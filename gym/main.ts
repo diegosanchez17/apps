@@ -1,4 +1,4 @@
-import '@fontsource/anton/400.css';
+import '@fontsource-variable/archivo/wdth.css';
 import '../shared/base.css';
 import './gym.css';
 import { createStore } from '../shared/storage';
@@ -21,21 +21,38 @@ interface Session {
 
 interface GymData {
   sessions: Session[];
-  draft: Session | null;
+  // One in-progress workout per day, so switching day tabs never loses what was typed.
+  drafts: Record<string, Session>;
+  draft?: Session | null;  // Legacy single draft, migrated into drafts.
 }
 
-const store = createStore<GymData>('gym', { sessions: [], draft: null });
-let data = store.load();
-// Sample sessions from the first mockup are not real training data.
-data.sessions = data.sessions.filter((session) => !session.demo);
+const store = createStore<GymData>('gym', { sessions: [], drafts: {} });
+let data = normalize(store.load());
 let view: 'workout' | 'history' = 'workout';
-let selectedDayId = data.draft?.dayId ?? nextDayId();
+let selectedDayId = initialDayId();
 let restEndsAt = 0;
 let restTotal = 0;
 let restTimer = 0;
 
 const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+
+function normalize(loaded: GymData): GymData {
+  // Sample sessions from the first mockup are not real training data.
+  const sessions = (loaded.sessions ?? []).filter((session) => !session.demo);
+  const drafts = { ...(loaded.drafts ?? {}) };
+  if (loaded.draft) drafts[loaded.draft.dayId] ??= loaded.draft;
+  return { sessions, drafts };
+}
+
+function hasProgress(session: Session): boolean {
+  return Object.values(session.entries).flat().some((set) => set.done || set.weight || set.reps);
+}
+
+// Resume the workout in progress, if any; otherwise suggest the next day in the routine.
+function initialDayId(): string {
+  return Object.values(data.drafts).find(hasProgress)?.dayId ?? nextDayId();
+}
 
 function findDay(dayId: string): Day | undefined {
   return ROUTINE.find((day) => day.id === dayId);
@@ -57,19 +74,17 @@ function lastSessionFor(dayId: string): Session | undefined {
 
 function ensureDraft(): Session {
   const day = currentDay();
-  if (!data.draft || data.draft.dayId !== day.id) {
-    data.draft = {
-      id: crypto.randomUUID(),
-      date: new Date().toISOString(),
-      dayId: day.id,
-      entries: {},
-    };
-  }
+  const draft = data.drafts[day.id] ??= {
+    id: crypto.randomUUID(),
+    date: new Date().toISOString(),
+    dayId: day.id,
+    entries: {},
+  };
   // Make sure every exercise of the day has its rows, also for drafts saved before a routine change.
   for (const exercise of day.exercises) {
-    data.draft.entries[exercise.id] ??= Array.from({ length: exercise.sets }, () => ({ weight: '', reps: '', done: false }));
+    draft.entries[exercise.id] ??= Array.from({ length: exercise.sets }, () => ({ weight: '', reps: '', done: false }));
   }
-  return data.draft;
+  return draft;
 }
 
 function persist(): void {
@@ -106,7 +121,8 @@ function dayProgress(): { done: number; total: number } {
 }
 
 function applyDayColor(): void {
-  const color = currentDay().color;
+  // The history view invites to the next workout, so it takes that day's colour.
+  const color = view === 'history' ? findDay(nextDayId())!.color : currentDay().color;
   document.documentElement.style.setProperty('--day', color);
   themeMeta?.setAttribute('content', color);
 }
@@ -240,7 +256,7 @@ function renderBottom(): string {
     return `
       <div class="bottom-inner">
         <div class="progress"><strong>Próximo: ${escapeHtml(next.name)}</strong>${escapeHtml(next.focus)}</div>
-        <button class="btn-finish" data-view="workout">Entrenar</button>
+        <button class="btn-finish" data-action="train-next">Entrenar</button>
       </div>`;
   }
 
@@ -323,6 +339,11 @@ app.addEventListener('click', async (event) => {
     view = target.dataset.view as typeof view;
     render();
     window.scrollTo(0, 0);
+  } else if (target.dataset.action === 'train-next') {
+    selectedDayId = nextDayId();
+    view = 'workout';
+    render();
+    window.scrollTo(0, 0);
   } else if (target.dataset.day) {
     selectedDayId = target.dataset.day;
     render();
@@ -351,19 +372,19 @@ app.addEventListener('click', async (event) => {
     const dayExercises = new Set(currentDay().exercises.map((exercise) => exercise.id));
     const entries = Object.fromEntries(Object.entries(draft.entries).filter(([id]) => dayExercises.has(id)));
     data.sessions = [...data.sessions, { ...draft, entries, date: new Date().toISOString() }];
-    data.draft = null;
-    stopRest();
-    persist();
+    delete data.drafts[draft.dayId];
     selectedDayId = nextDayId();
     view = 'history';
+    stopRest();
+    persist();
     render();
     window.scrollTo(0, 0);
   } else if (target.dataset.action === 'export') {
     store.exportJson(data);
   } else if (target.dataset.action === 'import') {
     try {
-      data = await store.importJson();
-      selectedDayId = data.draft?.dayId ?? nextDayId();
+      data = normalize(await store.importJson());
+      selectedDayId = initialDayId();
       persist();
       render();
     } catch {

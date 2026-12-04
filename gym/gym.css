@@ -4,8 +4,16 @@ html:root {
   --accent: var(--day);
   --day-soft: color-mix(in srgb, var(--day) 14%, var(--surface));
   --day-softer: color-mix(in srgb, var(--day) 7%, var(--surface));
-  --day-deep: color-mix(in srgb, var(--day) 55%, #1e0b2e);
-  --display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --day-deep: color-mix(in srgb, var(--day) 58%, #0a0a0a);
+  /* Coloured text: darker in light mode so lime and yellow stay readable on white. */
+  --ink-shade: 32%;
+  --day-ink: color-mix(in srgb, var(--day), #000 var(--ink-shade));
+  --font: "Archivo Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Archivo Variable", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:root { --ink-shade: 0%; }
 }
 
 body {
@@ -30,7 +38,7 @@ body {
 .top-inner { max-width: 560px; margin: 0 auto; }
 .top-row { display: flex; align-items: center; justify-content: space-between; }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; }
+.brand h1 { margin: 0; font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 20px; letter-spacing: .01em; text-transform: uppercase; }
 
 .nav { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; }
 .nav button {
@@ -50,13 +58,13 @@ body {
 }
 .day-tab:active { transform: scale(.96); }
 .day-tab strong {
-  display: block; font-family: var(--display); font-weight: 400; font-size: 15px;
-  letter-spacing: .01em; text-transform: uppercase; color: var(--c);
+  display: block; font-family: var(--display); font-weight: 800; font-size: 12.5px; letter-spacing: -.01em;
+  color: color-mix(in srgb, var(--c), #000 var(--ink-shade));
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .day-tab.active {
   border-color: transparent; color: #fff;
-  background: linear-gradient(150deg, var(--c), color-mix(in srgb, var(--c) 55%, #1e0b2e));
+  background: linear-gradient(150deg, var(--c), color-mix(in srgb, var(--c) 58%, #0a0a0a));
   box-shadow: 0 6px 18px color-mix(in srgb, var(--c) 45%, transparent);
 }
 .day-tab.active strong { color: #fff; }
@@ -76,7 +84,7 @@ body {
 }
 .hero-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: relative; }
 .hero-kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
-.hero h2 { margin: 2px 0 6px; font-family: var(--display); font-weight: 400; font-size: 34px; line-height: 1.05; text-transform: uppercase; }
+.hero h2 { margin: 2px 0 6px; font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 25px; line-height: 1.1; text-transform: uppercase; }
 .hero-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .hero-chips span {
   font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
@@ -90,7 +98,7 @@ body {
 .ring .value { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .4s; }
 .ring-label {
   position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
-  font-family: var(--display); font-size: 20px; line-height: 1;
+  font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 16px; line-height: 1;
 }
 .ring-label small { display: block; font-family: var(--font); font-size: 10px; font-weight: 600; opacity: .8; }
 
@@ -108,7 +116,7 @@ body {
 .ex-head { display: flex; gap: 12px; align-items: flex-start; }
 .ex-num {
   flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
-  font-family: var(--display); font-size: 20px; color: var(--day); background: var(--day-soft);
+  font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 15px; color: var(--day-ink); background: var(--day-soft);
 }
 .exercise.complete .ex-num { background: var(--day); color: #fff; }
 .ex-title { flex: 1; min-width: 0; }
@@ -116,7 +124,7 @@ body {
 .ex-title p { margin: 0; font-size: 13px; color: var(--muted); }
 .ex-target {
   flex: none; font-weight: 800; font-size: 13px; white-space: nowrap;
-  color: var(--day); background: var(--day-soft); padding: 5px 10px; border-radius: 999px;
+  color: var(--day-ink); background: var(--day-soft); padding: 5px 10px; border-radius: 999px;
 }
 
 .ex-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 10px; }
@@ -176,7 +184,7 @@ body {
 .bottom-inner { display: flex; gap: 10px; align-items: center; padding: 10px 10px 10px 16px; }
 .progress { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
 .progress strong { display: block; font-size: 15px; color: var(--text); }
-.rest-time { font-family: var(--display); font-size: 26px; color: var(--day); line-height: 1; letter-spacing: .02em; }
+.rest-time { font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 22px; color: var(--day-ink); line-height: 1; }
 .btn-ghost { border: 0; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 13px; }
 .btn-finish {
   border: 0; border-radius: 14px; padding: 12px 18px; font-weight: 800; color: #fff;
@@ -191,9 +199,9 @@ body {
 .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .stat {
   border-radius: 18px; padding: 14px; color: #fff;
-  background: linear-gradient(140deg, var(--c), color-mix(in srgb, var(--c) 55%, #1e0b2e));
+  background: linear-gradient(140deg, var(--c), color-mix(in srgb, var(--c) 58%, #0a0a0a));
 }
-.stat b { display: block; font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1.1; }
+.stat b { display: block; font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 28px; line-height: 1.15; }
 .stat span { font-size: 12px; font-weight: 600; opacity: .9; }
 
 .session { border-left: 5px solid var(--c); }

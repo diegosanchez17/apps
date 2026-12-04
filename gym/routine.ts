@@ -29,7 +29,7 @@ const ex = (id: string, name: string, sets: number, reps: string, notes: string,
 export const ROUTINE: Day[] = [
   {
     id: 'quads', name: 'Cuádriceps y femoral', shortName: 'Cuádriceps', focus: 'Pierna',
-    color: '#f97316',
+    color: '#10b981',
     exercises: [
       ex('hack-squat', 'Sentadilla hack profunda', 4, '6-8', 'Básico pesado del día', true),
       ex('smith-bulgarian', 'Búlgaras en Smith', 3, '8-10', 'Por pierna'),
@@ -40,7 +40,7 @@ export const ROUTINE: Day[] = [
   },
   {
     id: 'push', name: 'Empuje', shortName: 'Empuje', focus: 'Pecho · hombro · tríceps',
-    color: '#ec4899',
+    color: '#84cc16',
     exercises: [
       ex('bench', 'Press banca plano con barra', 4, '6-8', 'Básico pesado del día', true),
       ex('pec-deck', 'Pec deck', 3, '8-10', 'Pecho'),
@@ -51,7 +51,7 @@ export const ROUTINE: Day[] = [
   },
   {
     id: 'glutes', name: 'Glúteo', shortName: 'Glúteo', focus: 'Glúteo · cadena posterior',
-    color: '#8b5cf6',
+    color: '#ef4444',
     exercises: [
       ex('hip-thrust', 'Hip thrust', 4, '6-8', 'Básico pesado del día', true),
       ex('rdl', 'Peso muerto rumano', 3, '8-10', 'Femoral y glúteo'),
@@ -62,7 +62,7 @@ export const ROUTINE: Day[] = [
   },
   {
     id: 'pull', name: 'Tirón', shortName: 'Tirón', focus: 'Espalda · hombro post. · bíceps',
-    color: '#0ea5e9',
+    color: '#eab308',
     exercises: [
       ex('assisted-pullup', 'Dominada asistida · agarre neutro', 4, '6-8', 'Básico pesado del día · palmas enfrentadas', true),
       ex('t-row', 'Remo en T', 3, '8-10', 'Grosor de espalda · espalda neutra'),
