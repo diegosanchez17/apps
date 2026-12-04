@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Mis apps</title>
+    <link rel="stylesheet" href="./shared/base.css" />
+    <style>
+      h1 { margin: 28px 0 4px; font-size: 28px; }
+      .apps { display: grid; gap: 12px; margin-top: 20px; }
+      .app {
+        display: flex; align-items: center; gap: 14px;
+        text-decoration: none; color: inherit;
+      }
+      .app-icon {
+        width: 48px; height: 48px; border-radius: 12px;
+        display: grid; place-items: center; font-size: 26px;
+        background: var(--surface-2);
+      }
+      .app h2 { margin: 0; font-size: 17px; }
+      .app p { margin: 2px 0 0; font-size: 14px; }
+      .soon { opacity: .55; }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <h1>Mis apps</h1>
+      <p class="muted">Ábrelas y usa "Añadir a pantalla de inicio" para instalarlas.</p>
+      <div class="apps">
+        <a class="card app" href="./gym/">
+          <div class="app-icon">🏋️</div>
+          <div>
+            <h2>Gimnasio</h2>
+            <p class="muted">Rutina y registro de pesos y repeticiones</p>
+          </div>
+        </a>
+        <div class="card app soon">
+          <div class="app-icon">＋</div>
+          <div>
+            <h2>Próxima app</h2>
+            <p class="muted">Carpeta nueva + una línea en vite.config.ts</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
