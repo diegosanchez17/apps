@@ -4,7 +4,7 @@ Personal mobile web apps (PWA), all in one repo and published to GitHub Pages.
 
 | App | Folder |
 |---|---|
-| Gimnasio — workout routine and weight/reps log | `gym/` |
+| Gimnasio — workout routine, weight/reps log and per-exercise progress charts | `gym/` |
 
 ## Local development
 
@@ -15,7 +15,7 @@ npm run dev
 
 ## Adding a new app
 
-1. Create `<name>/index.html` and `<name>/main.ts` (reuse `shared/` for styles and storage).
+1. Create `<name>/index.html` and `<name>/main.ts` (reuse `shared/` for styles, storage, motion helpers, toasts, icons and readable text on colours).
 2. Register `<name>` in the `APPS` list of `vite.config.ts`.
 3. Add its `manifest.webmanifest`, icons and `sw.js` under `public/<name>/`.
 4. Link it from the portal in `index.html`.
