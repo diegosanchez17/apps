@@ -11,7 +11,7 @@ import { formatRestLabel } from './progress';
 import { closeSheet, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import {
-  addExercise, createExerciseDef, exerciseName, findDay, insertExercise, isExerciseInUse, normalizeName, removeExercise,
+  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, insertExercise, isExerciseInUse, normalizeName, removeExercise,
   renameExercise, replaceExercise, setExerciseHidden, updateExercise,
   type ExerciseDef, type RoutineExercise,
 } from './data';
@@ -33,8 +33,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   const { data } = ctx;
   const opened = findDay(data, routineId, dayId);
   if (!opened || (start !== undefined && !opened.exercises[start])) return;
-  let index = start;
-  let view: View = index === undefined ? { kind: 'picker' } : { kind: 'fields' };
+  // The row is tracked by its exercise, not by its position: an undo from a toast (or any insert) can shift
+  // positions under the open sheet, and edits must still land on the exercise it shows.
+  let exerciseId = start === undefined ? undefined : opened.exercises[start].exerciseId;
+  // Where focus goes on close once the row is gone (it was removed from the sheet).
+  let removedAt: number | undefined;
+  let view: View = exerciseId === undefined ? { kind: 'picker' } : { kind: 'fields' };
   let query = '';
   // Rest chips of the row being edited: the fixed choices plus its own value when it is not one of them.
   // Kept while the sheet is open, so picking another chip never makes the extra one vanish.
@@ -42,7 +46,22 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   let body!: HTMLElement;
 
   const day = () => findDay(data, routineId, dayId);
-  const current = (): RoutineExercise | undefined => (index === undefined ? undefined : day()?.exercises[index]);
+  // Current position of the row, or undefined while adding or once it is no longer in the day.
+  const position = (): number | undefined => {
+    const d = day();
+    const at = d && exerciseId !== undefined ? findExerciseIndex(d, exerciseId) : -1;
+    return at < 0 ? undefined : at;
+  };
+  const current = (): RoutineExercise | undefined => {
+    const at = position();
+    return at === undefined ? undefined : day()!.exercises[at];
+  };
+  // Position of the row for an edit; closes the sheet if the exercise left the day meanwhile.
+  const target = (): number | undefined => {
+    const at = position();
+    if (at === undefined && exerciseId !== undefined) closeSheet();
+    return at;
+  };
 
   // ---- Views ----
 
@@ -139,7 +158,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   }
 
   function pickerHtml(): string {
-    const adding = index === undefined;
+    const adding = exerciseId === undefined;
     return `
       ${head(adding ? 'Añadir ejercicio' : 'Cambiar ejercicio', !adding, adding ? 'Cancelar' : 'Listo')}
       <div class="ex-search">
@@ -195,16 +214,17 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
 
   // ---- Actions ----
 
-  function choose(exerciseId: string): void {
-    const d = day();
-    if (!d) return;
+  function choose(chosen: string): void {
+    if (!day()) return;
     try {
-      if (index === undefined) {
-        addExercise(data, routineId, dayId, { exerciseId, ...NEW_EXERCISE });
-        index = d.exercises.length - 1;
-      } else if (d.exercises[index]?.exerciseId !== exerciseId) {
-        replaceExercise(data, routineId, dayId, index, exerciseId);
+      if (exerciseId === undefined) {
+        addExercise(data, routineId, dayId, { exerciseId: chosen, ...NEW_EXERCISE });
+      } else if (chosen !== exerciseId) {
+        const at = target();
+        if (at === undefined) return;
+        replaceExercise(data, routineId, dayId, at, chosen);
       }
+      exerciseId = chosen;
     } catch {
       // Already in this day: the picker shows it disabled, so this only guards against a stale list.
       refreshResults();
@@ -264,11 +284,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   }
 
   function stepSets(button: HTMLElement): void {
+    const at = target();
     const ex = current();
-    if (!ex || index === undefined) return;
+    if (!ex || at === undefined) return;
     const sets = Math.min(MAX_SETS, Math.max(MIN_SETS, ex.sets + Number(button.dataset.step)));
     if (sets === ex.sets) return;
-    updateExercise(data, routineId, dayId, index, { sets });
+    updateExercise(data, routineId, dayId, at, { sets });
     saveEdit(ctx);
     const output = body.querySelector<HTMLElement>('.ex-sets')!;
     output.textContent = String(sets);
@@ -281,7 +302,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   }
 
   function setRest(chip: HTMLElement): void {
-    if (index === undefined) return;
+    const at = target();
+    if (at === undefined) return;
     const restSeconds = Number(chip.dataset.rest);
     body.querySelectorAll<HTMLElement>('.ex-chip').forEach((item) => {
       const checked = item === chip;
@@ -289,14 +311,16 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       item.tabIndex = checked ? 0 : -1;
     });
     if (current()?.restSeconds === restSeconds) return;
-    updateExercise(data, routineId, dayId, index, { restSeconds });
+    updateExercise(data, routineId, dayId, at, { restSeconds });
     saveEdit(ctx);
   }
 
   function remove(): void {
     const d = day();
-    if (index === undefined || !d) return;
-    const at = index;
+    const at = target();
+    if (at === undefined || !d) return;
+    removedAt = at;
+    exerciseId = undefined;
     const removed = removeExercise(data, routineId, dayId, at);
     const name = exerciseName(data, removed.exerciseId);
     ctx.persist();
@@ -327,7 +351,10 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   // ---- Sheet ----
 
   openSheet('', {
-    returnFocus: () => (index === undefined ? null : rowButton(index)) ?? addButton(),
+    returnFocus: () => {
+      const at = position() ?? removedAt;
+      return (at === undefined ? null : rowButton(at)) ?? addButton();
+    },
     initialFocus: () => body.querySelector<HTMLElement>(view.kind === 'picker' ? '[data-ex-search]' : '.ex-pick'),
     setup(element) {
       body = element;
@@ -382,16 +409,18 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       body.addEventListener('change', (event) => {
         const input = event.target as HTMLInputElement;
         const field = input.dataset.exField;
+        if (!field) return;
+        const at = target();
         const ex = current();
-        if (!field || !ex || index === undefined) return;
+        if (!ex || at === undefined) return;
         const value = input.value.trim();
         if (field === 'reps') {
           // Reps are required: clearing them keeps the previous value.
           if (!value || value === ex.reps) { input.value = ex.reps; return; }
-          updateExercise(data, routineId, dayId, index, { reps: value });
+          updateExercise(data, routineId, dayId, at, { reps: value });
         } else {
           if (value === (ex.notes ?? '')) { input.value = value; return; }
-          updateExercise(data, routineId, dayId, index, { notes: value || undefined });
+          updateExercise(data, routineId, dayId, at, { notes: value || undefined });
         }
         input.value = value;
         saveEdit(ctx);

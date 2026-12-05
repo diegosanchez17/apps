@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeRoutine, activateRoutine, addDay, addExercise, createExerciseDef, createRoutine, draftKey, duplicateRoutine,
-  exerciseName, findDay, isExerciseInUse, migrate, moveExercise, nextDayId, normalizeName, removeRoutine, replaceExercise,
+  exerciseName, findDay, findExerciseIndex, insertExercise, isExerciseInUse, migrate, moveExercise, nextDayId, normalizeName,
+  removeExercise, removeRoutine, replaceExercise,
   syncDraft,
   type GymData, type Session,
 } from './data';
@@ -174,6 +175,19 @@ describe('gym routine operations', () => {
     expect(() => replaceExercise(data, r.id, dayId, 0, 'dips')).toThrow();
     replaceExercise(data, r.id, dayId, 1, 'dips');
     expect(r.days[0].exercises[1].exerciseId).toBe('dips');
+  });
+
+  it('findExerciseIndex follows an exercise after an undo shifts the rows', () => {
+    const data = fresh();
+    const r = createRoutine(data, 'Nueva');
+    const day = r.days[0];
+    for (const id of ['a', 'b', 'c']) addExercise(data, r.id, day.id, { exerciseId: id, sets: 3, reps: '8', restSeconds: 90 });
+    const removed = removeExercise(data, r.id, day.id, 0);
+    expect(findExerciseIndex(day, 'c')).toBe(1);
+    insertExercise(data, r.id, day.id, 0, removed);
+    expect(findExerciseIndex(day, 'c')).toBe(2);
+    expect(findExerciseIndex(day, 'a')).toBe(0);
+    expect(findExerciseIndex(day, 'zzz')).toBe(-1);
   });
 
   it('normalizeName ignores case, accents and spaces', () => {

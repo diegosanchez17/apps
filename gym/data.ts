@@ -74,6 +74,11 @@ export function activeRoutine(data: GymData): Routine {
 export const findDay = (data: GymData, routineId: string, dayId: string): RoutineDay | undefined =>
   findRoutine(data, routineId)?.days.find((day) => day.id === dayId);
 
+// Position of an exercise in a day, or -1. Views keep the exercise id and resolve it on each edit,
+// since positions shift when exercises are inserted or removed.
+export const findExerciseIndex = (day: RoutineDay, exerciseId: string): number =>
+  day.exercises.findIndex((e) => e.exerciseId === exerciseId);
+
 export const exerciseName = (data: GymData, id: string): string => data.exercises[id]?.name ?? id;
 
 // Legacy (pre-routines) and v2 data share the same loose shape on load, so everything is optional here.
