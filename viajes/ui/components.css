@@ -16,7 +16,7 @@
 }
 .btn .icon { font-size: 18px; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.btn-primary:hover { background: #38332c; border-color: #38332c; }
+.btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--bg)); border-color: transparent; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn-small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
@@ -425,7 +425,13 @@ body.sheet-open { overflow: hidden; }
   border: 2px solid #fff; box-shadow: 0 2px 6px rgb(42 39 34 / 0.3);
 }
 .map-picker { height: min(60dvh, 520px); border-radius: var(--radius); overflow: hidden; margin-top: 8px; }
-.leaflet-container { font-family: var(--font); background: #e8eef0; }
+body .leaflet-container { font-family: var(--font); background: var(--map-sea); }
+/* Leaflet's own controls follow the theme. */
+body .leaflet-bar { border: 0; border-radius: 12px; overflow: hidden; }
+body .leaflet-bar a, body .leaflet-bar a:hover, body .leaflet-bar a:focus { background: var(--surface); color: var(--text); border-color: var(--border); }
+body .leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--surface) 82%, transparent); color: var(--muted); }
+body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
+.route-map { color: var(--text); }
 .map-pin span {
   display: grid;
   place-items: center;

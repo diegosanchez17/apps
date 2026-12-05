@@ -1,23 +1,39 @@
 // World map of visited and upcoming countries. No tiles: just country shapes in the app's palette.
+// Shapes come from the 1:50m Natural Earth set (loaded on demand), detailed enough for Cabo Verde or the Canaries;
+// countries too small to see at world scale also get a dot so they can be found and tapped.
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { feature } from 'topojson-client';
-import type { FeatureCollection, Geometry } from 'geojson';
+import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import type { Topology, GeometryCollection } from 'topojson-specification';
-import world from 'world-atlas/countries-110m.json';
 import { numericToAlpha2 } from '../data/countries';
 import type { CountryStatus } from '../data/types';
 
-// Pastel pink for visited, pastel orange for upcoming (same as the legend in Mi Mundo).
-const COLORS: Record<CountryStatus, string> = { visited: '#f0356f', wished: '#ff9a1f', none: '#e3dbcd' };
+type Country = Feature<Geometry, { name: string }>;
+interface WorldShapes {
+  countries: FeatureCollection<Geometry, { name: string }>;
+  /** Small countries and where to draw their dot. */
+  dots: { feature: Country; at: L.LatLngExpression }[];
+}
 
-let shapes: FeatureCollection<Geometry, { name: string }> | null = null;
+// Colours come from the theme tokens, so the map follows light and dark mode.
+const TOKENS: Record<CountryStatus, string> = { visited: '--done', wished: '--next', none: '--map-none' };
+const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/** Land area under this many square degrees is a speck at world zoom (Cabo Verde is about 0.35). */
+const SMALL = 0.5;
 
 // Rings that cross the antimeridian (Russia, Fiji) would draw a line across the whole map: shift their
 // western half by 360° so they continue past 180° instead.
-function unwrap(ring: number[][]): number[][] {
+function unwrap(ring: Position[]): Position[] {
   const crosses = ring.some(([lng]) => lng > 160) && ring.some(([lng]) => lng < -160);
   return crosses ? ring.map(([lng, lat]) => [lng < 0 ? lng + 360 : lng, lat]) : ring;
+}
+
+function polygons(geometry: Geometry): Position[][][] {
+  if (geometry.type === 'Polygon') return [geometry.coordinates];
+  if (geometry.type === 'MultiPolygon') return geometry.coordinates;
+  return [];
 }
 
 function fixGeometry(geometry: Geometry): Geometry {
@@ -26,14 +42,37 @@ function fixGeometry(geometry: Geometry): Geometry {
   return geometry;
 }
 
-function countriesGeo(): FeatureCollection<Geometry, { name: string }> {
-  if (shapes) return shapes;
-  const topology = world as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
-  const all = feature(topology, topology.objects.countries) as FeatureCollection<Geometry, { name: string }>;
-  shapes = {
-    ...all,
-    features: all.features.filter((f) => f.id !== '010').map((f) => ({ ...f, geometry: fixGeometry(f.geometry) })),
-  };
+/** Planar area of the outer rings, in square degrees: only used to tell tiny countries apart. */
+function area(geometry: Geometry): number {
+  return polygons(geometry).reduce((sum, [outer]) => {
+    let twice = 0;
+    for (let i = 0; i < outer.length - 1; i++) twice += outer[i][0] * outer[i + 1][1] - outer[i + 1][0] * outer[i][1];
+    return sum + Math.abs(twice) / 2;
+  }, 0);
+}
+
+/** Centre of the country's bounding box. */
+function centre(geometry: Geometry): L.LatLngExpression {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const poly of polygons(geometry)) for (const [x, y] of poly[0]) {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  return [(minY + maxY) / 2, (minX + maxX) / 2];
+}
+
+let shapes: Promise<WorldShapes> | null = null;
+
+function worldShapes(): Promise<WorldShapes> {
+  shapes ??= import('world-atlas/countries-50m.json').then(({ default: world }) => {
+    const topology = world as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
+    const all = feature(topology, topology.objects.countries) as FeatureCollection<Geometry, { name: string }>;
+    const features = all.features.filter((f) => f.id !== '010').map((f) => ({ ...f, geometry: fixGeometry(f.geometry) }));
+    const dots = features
+      .filter((f) => numericToAlpha2(String(f.id ?? '')) && area(f.geometry) < SMALL)
+      .map((f) => ({ feature: f, at: centre(f.geometry) }));
+    return { countries: { ...all, features }, dots };
+  });
   return shapes;
 }
 
@@ -43,28 +82,53 @@ export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => Count
     attributionControl: false,
     worldCopyJump: false,
     minZoom: 0,
-    maxZoom: 6,
+    maxZoom: 7,
     zoomSnap: 0.1,
     maxBounds: [[-70, -200], [86, 215]],
     maxBoundsViscosity: 0.8,
   });
-  const layer = L.geoJSON(countriesGeo(), {
-    style: (f) => {
-      const code = numericToAlpha2(String(f?.id ?? '')) ?? '';
-      const status = statusOf(code);
-      return { color: '#f6f2eb', weight: 0.8, fillColor: COLORS[status], fillOpacity: 1 };
-    },
-    onEachFeature: (f, shape) => {
-      const code = numericToAlpha2(String(f.id ?? ''));
-      if (!code) return;
-      shape.on('click', () => onPick(code));
-    },
-  }).addTo(map);
   map.fitBounds([[-56, -168], [78, 190]]);
+  const codeOf = (f?: Country): string => numericToAlpha2(String(f?.id ?? '')) ?? '';
+  const fill = (f?: Country): string => token(TOKENS[statusOf(codeOf(f))]);
+
+  let alive = true;
+  let restyle = (): void => undefined;
+  void worldShapes().then(({ countries, dots }) => {
+    if (!alive) return;
+    const style = (f?: Country): L.PathOptions => ({ color: token('--map-line'), weight: 0.6, fillColor: fill(f), fillOpacity: 1 });
+    const layer = L.geoJSON(countries, {
+      style,
+      onEachFeature: (f, shape) => {
+        const code = codeOf(f);
+        if (code) shape.on('click', () => onPick(code));
+      },
+    }).addTo(map);
+    const markers = dots.map(({ feature: f, at }) => {
+      const marked = statusOf(codeOf(f)) !== 'none';
+      return L.circleMarker(at, {
+        radius: marked ? 4.5 : 2.5,
+        color: token('--map-line'),
+        weight: 1,
+        fillColor: fill(f),
+        fillOpacity: 1,
+        bubblingMouseEvents: false,
+      }).on('click', () => onPick(codeOf(f))).addTo(map);
+    });
+    restyle = () => {
+      layer.setStyle(style);
+      markers.forEach((marker, i) => marker.setStyle({ color: token('--map-line'), fillColor: fill(dots[i].feature) }));
+    };
+  });
+
+  // Switching the phone between light and dark while the app is open repaints the map too.
+  const scheme = window.matchMedia('(prefers-color-scheme: dark)');
+  const onScheme = (): void => restyle();
+  scheme.addEventListener('change', onScheme);
   const resize = new ResizeObserver(() => map.invalidateSize());
   resize.observe(el);
-  void layer;
   return () => {
+    alive = false;
+    scheme.removeEventListener('change', onScheme);
     resize.disconnect();
     map.remove();
   };

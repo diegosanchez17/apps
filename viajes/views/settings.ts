@@ -41,7 +41,7 @@ export function renderSettings(root: HTMLElement): void {
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
   root.innerHTML = `
-    ${topbar('Ajustes', { back: '#/', actions: '<span style="width:44px"></span>' })}
+    ${topbar('Ajustes')}
     <div class="page">
       <h1 class="page-title" style="margin-top:12px">Ajustes</h1>
       <p class="muted">Tus datos y fotos se guardan solo en este navegador. Tienes ${esc(totals(repo.state()))}.</p>

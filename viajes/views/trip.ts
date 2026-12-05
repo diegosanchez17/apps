@@ -24,7 +24,7 @@ function mountRouteMap(el: HTMLElement, dests: Destination[], note: HTMLElement)
   if (missing) note.textContent = `${missing} destino${missing === 1 ? '' : 's'} sin ubicación: edítalo${missing === 1 ? '' : 's'} para verlo${missing === 1 ? '' : 's'} en el mapa.`;
   const map = baseMap(el, { scrollWheelZoom: false });
   const points = located.map(({ dest }) => L.latLng(dest.lat!, dest.lng!));
-  if (points.length > 1) L.polyline(points, { color: '#1d1a16', weight: 2, dashArray: '2 7', opacity: 0.6, lineCap: 'round' }).addTo(map);
+  if (points.length > 1) L.polyline(points, { color: 'currentColor', weight: 2, dashArray: '2 7', opacity: 0.6, lineCap: 'round' }).addTo(map);
   located.forEach(({ dest, index }) => {
     L.marker([dest.lat!, dest.lng!], {
       title: dest.name,

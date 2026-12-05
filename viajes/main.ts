@@ -31,10 +31,10 @@ const TABS: { route: RouteName; path: string; label: string; icon: IconName }[] 
   { route: 'search', path: '#/buscar', label: 'Buscar', icon: 'search' },
 ];
 
-// Which bottom tab stays highlighted on detail screens.
+// Which drawer entry stays highlighted on detail screens.
 const TAB_OF: Record<RouteName, RouteName> = {
   world: 'world', country: 'world', trips: 'trips', trip: 'trips', destination: 'trips',
-  diary: 'diary', wishlist: 'wishlist', search: 'search', settings: 'search',
+  diary: 'diary', wishlist: 'wishlist', search: 'search', settings: 'settings',
 };
 
 const VIEWS: Record<RouteName, ViewRenderer> = {
@@ -55,10 +55,84 @@ polyfillCountryFlagEmojis('Twemoji Country Flags', flagFontUrl);
 const app = document.getElementById('app')!;
 app.innerHTML = `
   <main id="view"></main>
-  <nav class="tabbar" aria-label="Secciones">
-    ${TABS.map((tab) => `<a href="${tab.path}" data-tab="${tab.route}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
-  </nav>`;
+  <div class="drawer-layer">
+    <div class="drawer-backdrop" data-drawer-close></div>
+    <nav class="drawer" id="drawer" aria-label="Secciones">
+      <p class="drawer-title">Mis Viajes</p>
+      <div class="drawer-links">
+        ${TABS.map((tab) => `<a href="${tab.path}" data-tab="${tab.route}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
+      </div>
+      <a class="drawer-settings" href="#/ajustes" data-tab="settings">${icon('settings')}<span>Ajustes</span></a>
+    </nav>
+  </div>`;
 const viewRoot = app.querySelector<HTMLElement>('#view')!;
+setupDrawer();
+
+/** Side menu: opens from the menu button in the top bar, closes on a link, the backdrop, Escape or a swipe left. */
+function setupDrawer(): void {
+  const layer = app.querySelector<HTMLElement>('.drawer-layer')!;
+  const drawer = layer.querySelector<HTMLElement>('.drawer')!;
+  drawer.inert = true;
+  let opener: HTMLElement | null = null;
+  const setOpen = (open: boolean): void => {
+    if (layer.classList.contains('open') === open) return;
+    layer.classList.toggle('open', open);
+    drawer.inert = !open;
+    document.body.classList.toggle('drawer-open', open);
+    if (open) drawer.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
+    else opener?.focus({ preventScroll: true });
+  };
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element;
+    const button = target.closest<HTMLElement>('[data-drawer]');
+    if (button) {
+      opener = button;
+      setOpen(true);
+    } else if (target.closest('[data-drawer-close], .drawer a')) {
+      opener = null;
+      setOpen(false);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setOpen(false);
+  });
+
+  // Swipe left to close, following the finger.
+  let startX = 0;
+  let lastX = 0;
+  let lastT = 0;
+  let velocity = 0;
+  let dragging = false;
+  drawer.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse') return;
+    dragging = true;
+    startX = lastX = event.clientX;
+    lastT = event.timeStamp;
+    velocity = 0;
+  });
+  drawer.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    const dx = Math.min(0, event.clientX - startX);
+    if (dx < -6) {
+      drawer.style.transition = 'none';
+      drawer.style.transform = `translateX(${dx}px)`;
+    }
+    const dt = event.timeStamp - lastT;
+    if (dt > 0) velocity = (event.clientX - lastX) / dt;
+    lastX = event.clientX;
+    lastT = event.timeStamp;
+  });
+  const release = (): void => {
+    if (!dragging) return;
+    dragging = false;
+    const dx = lastX - startX;
+    drawer.style.transition = '';
+    drawer.style.transform = '';
+    if (dx < -drawer.offsetWidth / 3 || (dx < -20 && velocity < -0.5)) setOpen(false);
+  };
+  drawer.addEventListener('pointerup', release);
+  drawer.addEventListener('pointercancel', release);
+}
 
 let current: Route | null = null;
 let cleanup: Cleanup;

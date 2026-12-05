@@ -64,7 +64,6 @@ export function renderWorld(root: HTMLElement): () => void {
   root.innerHTML = `
     ${topbar('')}
     <div class="page">
-      <p class="page-kicker">Mi mundo</p>
       <h1 class="page-title">${stats.countries ? `${stats.countries} ${stats.countries === 1 ? 'país' : 'países'} y contando` : 'Tu mapa empieza aquí'}</h1>
       <div class="world-map" aria-label="Mapa de países visitados y próximos"></div>
       <div class="map-legend">
