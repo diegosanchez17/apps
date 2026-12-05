@@ -12,6 +12,10 @@ import { showToast } from '../shared/toast';
 import { createStore } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import {
+  closeRoutinesMenu, handleRoutinesClick, renderRoutines, setArchivedOpen,
+  type RoutinesContext, type RoutinesState,
+} from './routines';
+import {
   activeRoutine, draftKey, exerciseName, findDay, migrate, nextDayId, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
@@ -19,9 +23,10 @@ import {
 // Neutral colour for views that need a day colour while the active routine has no days.
 const FALLBACK_COLOR = '#84cc16';
 
-const store = createStore<unknown>('gym', {});
+const store = createStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
-let view: 'workout' | 'history' | 'stats' = 'workout';
+let view: 'workout' | 'history' | 'stats' | 'routines' = 'workout';
+const routinesState: RoutinesState = { screen: 'list' };
 let selectedDayId: string | undefined = initialDayId();
 let restEndsAt = 0;
 let restTotal = 0;
@@ -34,6 +39,7 @@ const VIEWS = {
   workout: { label: 'Entreno', icon: icon('dumbbell') },
   history: { label: 'Historial', icon: icon('calendar') },
   stats: { label: 'Estadísticas', icon: icon('chart') },
+  routines: { label: 'Rutinas', icon: icon('list') },
 };
 
 // Side menu with the three views. It lives outside #app so re-renders never cut its slide animation.
@@ -82,6 +88,8 @@ drawer.addEventListener('click', (event) => {
   const changed = item.dataset.view !== view;
   view = item.dataset.view as typeof view;
   if (changed) {
+    Object.assign(routinesState, { screen: 'list' });
+    closeRoutinesMenu();
     render(true);
     window.scrollTo(0, 0);
   }
@@ -89,7 +97,9 @@ drawer.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
+  if (event.key !== 'Escape') return;
+  if (drawer.classList.contains('open')) closeDrawer();
+  else if (view === 'routines' && closeRoutinesMenu()) render();
 });
 
 function hasProgress(session: Session): boolean {
@@ -105,7 +115,10 @@ function initialDayId(): string | undefined {
 
 function currentDay(): RoutineDay | undefined {
   const routine = activeRoutine(data);
-  return findDay(data, routine.id, selectedDayId ?? '') ?? routine.days[0];
+  const day = findDay(data, routine.id, selectedDayId ?? '') ?? routine.days[0];
+  // A stale selection (day removed, routine switched) is replaced so a tab shows as active.
+  if (day && day.id !== selectedDayId) selectedDayId = day.id;
+  return day;
 }
 
 // Sets of an exercise from the most recent saved session that logged it, in any routine.
@@ -166,7 +179,7 @@ function dayProgress(): { done: number; total: number } {
 function applyDayColor(): void {
   // The history view invites to the next workout, so it takes that day's colour.
   const routine = activeRoutine(data);
-  const color = (view === 'history' ? findDay(data, routine.id, nextDayId(data) ?? '') : currentDay())?.color ?? FALLBACK_COLOR;
+  const color = (view === 'routines' ? routine.days[0] : view === 'history' ? findDay(data, routine.id, nextDayId(data) ?? '') : currentDay())?.color ?? FALLBACK_COLOR;
   const paint = paintFor(color);
   const root = document.documentElement.style;
   root.setProperty('--day', color);
@@ -255,7 +268,8 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
 
 function renderWorkout(): string {
   const day = currentDay();
-  const empty = `<div class="card empty">${icon('dumbbell')}Esta rutina aún no tiene ejercicios</div>`;
+  const empty = `<div class="card empty">${icon('dumbbell')}Esta rutina aún no tiene ejercicios
+    <button class="btn btn-primary empty-action" data-action="edit-routine">Editar rutina</button></div>`;
   if (!day) return empty;
   const draft = ensureDraft(day);
   if (day.exercises.length === 0) return renderHero(day) + empty;
@@ -411,7 +425,10 @@ function render(animateEntry = false): void {
       <strong>${escapeHtml(day.shortName ?? day.name)}</strong>
     </button>`).join('');
 
-  const content = { workout: renderWorkout, history: renderHistory, stats: renderStats }[view]();
+  const content = {
+    workout: renderWorkout, history: renderHistory, stats: renderStats,
+    routines: () => renderRoutines(routinesState, data),
+  }[view]();
   updateDrawer();
 
   // The title opens the side menu with the three views; the current one is named on the right.
@@ -423,14 +440,14 @@ function render(animateEntry = false): void {
                       aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}Gimnasio</button></h1>
           <span class="view-name">${VIEWS[view].label}</span>
         </div>
-        ${view !== 'history' && days.length ? `<div class="days">${dayTabs}</div>` : ''}
+        ${view !== 'history' && view !== 'routines' && days.length ? `<div class="days">${dayTabs}</div>` : ''}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
-    <footer class="bottom" id="bottom">
+    ${view === 'routines' ? '' : `<footer class="bottom" id="bottom">
       <div class="bar"><div id="bar-fill"></div></div>
       <div class="bottom-inner" id="bottom-inner"></div>
-    </footer>`;
+    </footer>`}`;
   bottomMode = '';
   refreshBottom();
 }
@@ -539,11 +556,35 @@ app.addEventListener('input', (event) => {
   persist();
 });
 
+// The archived routines <details> keeps its state across list re-renders.
+app.addEventListener('toggle', (event) => {
+  const details = event.target as HTMLDetailsElement;
+  if (details.classList.contains('rt-archived')) setArchivedOpen(details.open);
+}, true);
+
+function goWorkout(): void {
+  // The active routine changed: resume or suggest a day of the new routine, not the old selection.
+  selectedDayId = initialDayId();
+  view = 'workout';
+  render(true);
+  window.scrollTo(0, 0);
+}
+
 app.addEventListener('click', async (event) => {
   const target = (event.target as HTMLElement).closest('button');
   if (!target) return;
 
-  if (target.dataset.action === 'menu') {
+  if (view === 'routines') {
+    const ctx: RoutinesContext = { data, state: routinesState, persist, rerender: render, goWorkout };
+    if (handleRoutinesClick(target, ctx)) return;
+  }
+
+  if (target.dataset.action === 'edit-routine') {
+    Object.assign(routinesState, { screen: 'edit', routineId: activeRoutine(data).id });
+    view = 'routines';
+    render(true);
+    window.scrollTo(0, 0);
+  } else if (target.dataset.action === 'menu') {
     openDrawer();
   } else if (target.dataset.action === 'train-next') {
     selectedDayId = nextDayId(data) ?? selectedDayId;
