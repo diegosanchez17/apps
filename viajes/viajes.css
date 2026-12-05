@@ -602,4 +602,23 @@ body.map-full-open { overflow: hidden; }
 .results .thumb { border-radius: 50%; color: var(--accent); background-color: var(--sand-2); }
 .search-hint { margin-top: 22px; padding: 18px; border-radius: var(--radius); background: var(--surface); color: var(--muted); }
 
+/* ——— Documents: each category on a beige bar, files in rounded panels with round category icons ——— */
+.page-sub { font-weight: 600; color: var(--accent); }
+.doc-group .section-head {
+  align-items: center;
+  min-height: 50px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-2);
+}
+.doc-group .cat-head { display: flex; align-items: center; gap: 10px; font-size: 19px; color: var(--accent); }
+.doc-group .cat-head .icon { color: var(--c); font-size: 20px; }
+.doc-group .section-head > .muted { min-width: 28px; padding: 3px 10px; border-radius: 999px; background: var(--bg); color: var(--accent-strong); font-size: 13px; font-weight: 700; text-align: center; }
+.doc-list.panel { padding: 6px 14px; border-radius: var(--radius); }
+.doc-list .row { gap: 14px; min-height: 64px; }
+.doc-list .row > .icon { color: var(--accent); }
+.doc-list .doc-icon { border-radius: 50%; }
+.doc-list .doc-icon.doc-thumb { border-radius: 14px; }
+.page .empty .empty-icon { border-radius: 50%; background: var(--sand-2); color: var(--accent); }
+
 textarea.memories { margin-top: 10px; min-height: 110px; }
