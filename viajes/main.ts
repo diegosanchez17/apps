@@ -68,8 +68,10 @@ let pending = false;
 function render(route: Route, entering: boolean): void {
   if (typeof cleanup === 'function') cleanup();
   cleanup = undefined;
-  viewRoot.innerHTML = '';
-  cleanup = VIEWS[route.name](viewRoot, route);
+  // A fresh container per render, so listeners from the previous render never pile up.
+  const screen = document.createElement('div');
+  viewRoot.replaceChildren(screen);
+  cleanup = VIEWS[route.name](screen, route);
   if (entering) {
     viewRoot.classList.remove('view-enter');
     void viewRoot.offsetWidth;

@@ -138,10 +138,10 @@ export function describeCounts(counts: Partial<Record<TableName, number>> = {}):
 }
 
 /** Asks before deleting; says exactly what goes with it. Resolves true only on explicit confirmation. */
-export function confirmDelete(what: string, counts?: Partial<Record<TableName, number>>, verb = 'Borrar'): Promise<boolean> {
+export function confirmDelete(what: string, counts?: Partial<Record<TableName, number>>, verb = 'Borrar', note = ''): Promise<boolean> {
   return new Promise((resolve) => {
     let answered = false;
-    const detail = describeCounts(counts);
+    const detail = [note, describeCounts(counts)].filter(Boolean).join(' ');
     openSheet({
       title: `¿${verb} ${what}?`,
       body: `<p class="muted">${escapeHtml(detail || 'Esta acción no se puede deshacer.')}${detail ? ' Esta acción no se puede deshacer.' : ''}</p>`,

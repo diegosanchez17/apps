@@ -437,3 +437,4 @@ body.sheet-open { overflow: hidden; }
 @keyframes fade-out { to { opacity: 0; } }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.map-tiles { filter: saturate(0.55) sepia(0.12) brightness(1.03); }

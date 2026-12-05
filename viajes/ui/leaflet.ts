@@ -1,4 +1,4 @@
-// Shared Leaflet setup: light CARTO tiles that match the sand palette.
+// Shared Leaflet setup for the destination map and the location picker.
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -6,10 +6,11 @@ export { L };
 
 export function baseMap(el: HTMLElement, options: L.MapOptions = {}): L.Map {
   const map = L.map(el, { zoomControl: false, attributionControl: true, ...options });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  // OpenStreetMap's own tiles: free, no key. Softened with CSS (.map-tiles) to sit on the sand palette.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    subdomains: 'abcd',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+    className: 'map-tiles',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   return map;
