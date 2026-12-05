@@ -12,7 +12,16 @@ Personal mobile web apps (PWA), all in one repo and published to GitHub Pages.
 ```
 npm install
 npm run dev
+npm test
 ```
+
+## Mis Viajes
+
+- Everything (data and photos) lives in IndexedDB in the browser; nothing is sent anywhere. Photos are shrunk on the device (1600 px, WebP) before saving.
+- `viajes/data/repo.ts` is the only door to the data, so a sync backend can replace `db.ts` later without touching the screens.
+- Ajustes → «Exportar copia» downloads one file with data and photos; «Importar copia» loads it on another device.
+- On iPhone, install it from Safari's share menu («Añadir a pantalla de inicio»): Safari can clear data of websites not opened for 7 days.
+- Maps use OpenStreetMap tiles and need a connection; the world map works offline.
 
 ## Adding a new app
 
