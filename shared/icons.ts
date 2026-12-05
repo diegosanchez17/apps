@@ -35,6 +35,7 @@ const PATHS = {
   move: '<path d="M4 12h16M14 6l6 6-6 6"/>',
   wallet: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16.5" height="11.5" rx="2.5"/><path d="M16 14h.01"/>',
   bed: '<path d="M3.5 19V6M3.5 15h17V19M3.5 11h6.5a2 2 0 0 1 2 2v2M12 11h6a2.5 2.5 0 0 1 2.5 2.5V15"/>',
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   route: '<circle cx="6" cy="18" r="2.25"/><circle cx="18" cy="6" r="2.25"/><path d="M8.25 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.75"/>',
 };
 

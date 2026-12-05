@@ -438,3 +438,15 @@ body.sheet-open { overflow: hidden; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .map-tiles { filter: saturate(0.55) sepia(0.12) brightness(1.03); }
+
+.row-btn { width: 100%; border: 0; background: none; text-align: left; font-size: 16px; }
+.panel .row-btn + .row-btn { border-top: 1px solid var(--border); }
+.settings-list .row > .icon { font-size: 22px; color: var(--muted); }
+.settings-list .row-main small { display: block; }
+.wish-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.wish-grid > .empty { grid-column: 1 / -1; }
+@media (min-width: 640px) { .wish-grid { grid-template-columns: repeat(3, 1fr); } }
+.wish-card { border: 0; text-align: left; font: inherit; min-height: 200px; }
+.wish-card h3 { font-size: 19px; }
+.wish-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.results { padding-bottom: 20px; }
