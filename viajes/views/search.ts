@@ -35,7 +35,7 @@ export function renderSearch(root: HTMLElement): void {
     const q = fold(query);
     const state = repo.state();
     if (!q && category === 'all') {
-      results.innerHTML = '<p class="muted" style="margin-top:20px">Busca entre tus viajes, destinos, lugares de tus checklists y tu wishlist. O elige una categoría para ver todos tus lugares de ese tipo.</p>';
+      results.innerHTML = '<p class="search-hint">Busca entre tus viajes, destinos, lugares de tus checklists y tu wishlist. O elige una categoría para ver todos tus lugares de ese tipo.</p>';
       return;
     }
     const destName = (id: string): string => repo.get('destinations', id)?.name ?? '';
@@ -58,7 +58,7 @@ export function renderSearch(root: HTMLElement): void {
         <a class="row" href="#/wishlist"><span class="thumb">${icon(WISH_KINDS[w.kind].icon)}</span>
         <span class="row-main"><strong>${esc(w.name)}</strong><small>${esc(WISH_KINDS[w.kind].label)}</small></span>${icon('chevron')}</a>`).join('')}</div></section>`,
     ].filter(Boolean);
-    results.innerHTML = groups.length ? groups.join('') : `<p class="muted" style="margin-top:20px">Nada coincide${query ? ` con «${esc(query)}»` : ''}.</p>`;
+    results.innerHTML = groups.length ? groups.join('') : `<p class="search-hint">Nada coincide${query ? ` con «${esc(query)}»` : ''}.</p>`;
   };
   paint();
 

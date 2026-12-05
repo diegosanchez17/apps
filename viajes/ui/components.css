@@ -335,11 +335,11 @@ input[type='date'].input, input[type='time'].input { appearance: none; -webkit-a
 .toggle input:checked + .toggle-track { background: var(--done); }
 .toggle input:focus-visible + .toggle-track { outline: 2px solid var(--text); outline-offset: 2px; }
 
-.stars { display: inline-flex; gap: 2px; color: #ffb020; }
+.stars { display: inline-flex; gap: 2px; color: var(--next); }
 .stars .icon { fill: currentColor; }
 .stars .off { color: var(--sand-3); }
 .stars-input .star { border: 0; background: none; padding: 4px; font-size: 28px; color: var(--sand-3); }
-.stars-input .star.on { color: #ffb020; }
+.stars-input .star.on { color: var(--next); }
 .stars-input .star.on .icon { fill: currentColor; }
 
 /* ——— Sheets ——— */
@@ -483,6 +483,7 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 .wish-grid > .empty { grid-column: 1 / -1; }
 @media (min-width: 640px) { .wish-grid { grid-template-columns: repeat(3, 1fr); } }
 .wish-card { border: 0; text-align: left; font: inherit; min-height: 200px; }
-.wish-card h3 { font-size: 19px; }
-.wish-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.photo-card.wish-card { padding-top: 50px; }
+.photo-card.wish-card h3 { font-size: 15px; line-height: 1.1; }
+.wish-note { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .results { padding-bottom: 20px; }

@@ -164,7 +164,7 @@ export function renderDiary(root: HTMLElement): void {
               </div>
               <div class="journal-body">
                 <p class="muted">${flags(trip.countryCodes)} ${esc(formatRange(start, end))}</p>
-                ${dests.length ? `<p>${dests.map((d) => esc(d.name)).join(' → ')}</p>` : ''}
+                ${dests.length ? `<p class="journal-route">${dests.map((d) => esc(d.name)).join(' → ')}</p>` : ''}
                 ${trip.memories ? `<p class="journal-quote">«${esc(trip.memories.slice(0, 160))}${trip.memories.length > 160 ? '…' : ''}»</p>` : ''}
                 <div class="journal-foot">${starsView(trip.rating)}<span class="muted">${money(spent(trip.id), trip.currency)} gastados</span></div>
                 ${photos.length ? `<div class="journal-photos">${photos.map((p) => `<span style="background-image:url('${repo.photoUrl(p.id)}')"></span>`).join('')}</div>` : ''}

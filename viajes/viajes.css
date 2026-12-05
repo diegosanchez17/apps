@@ -538,24 +538,68 @@ body.map-full-open { overflow: hidden; }
 .expense-list { margin-top: 8px; }
 .row.expense { width: 100%; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; }
 
-/* ——— Journal ——— */
-.year { margin: 0 0 12px; font-size: 40px; color: var(--sand-3); }
+/* ——— Journal: each year on a beige bar, each trip a framed photo card like the upcoming ones ——— */
+.year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-2);
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: 22px;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
 .journal {
   display: block;
-  margin-bottom: 18px;
-  border-radius: var(--radius);
-  overflow: hidden;
+  margin-bottom: 20px;
+  padding: 10px 10px 4px;
+  border-radius: var(--radius-xl);
   background: var(--surface);
   text-decoration: none;
   color: inherit;
+  transition: transform 200ms var(--ease-out);
 }
-.journal-cover { display: flex; align-items: flex-end; height: 190px; padding: 16px; color: #fff; }
-.journal-cover h3 { margin: 0; font-size: 28px; }
-.journal-body { padding: 14px 16px 16px; }
+.journal:active { transform: scale(0.985); }
+@media (hover: hover) { .journal:hover { transform: translateY(-2px); } }
+.journal-cover { display: flex; align-items: flex-end; height: clamp(170px, 48vw, 230px); padding: 18px; border-radius: var(--radius); color: #fff; background-color: var(--sand-2); }
+.journal-cover h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: clamp(22px, 7vw, 32px);
+  line-height: 1.02;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.3);
+}
+.journal-body { padding: 14px 8px 12px; }
 .journal-body p { margin: 0 0 8px; }
-.journal-quote { font-style: italic; font-size: 17px; line-height: 1.4; }
-.journal-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
-.journal-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; }
-.journal-photos span { aspect-ratio: 1; border-radius: 8px; background: var(--sand) center / cover; }
+.journal-route { font-weight: 700; color: var(--accent); }
+.journal-quote { font-style: italic; font-size: 16px; line-height: 1.45; }
+.journal-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
+.journal-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.journal-photos span { aspect-ratio: 1; border-radius: 14px; background: var(--sand) center / cover; }
+
+/* ——— Wishlist ——— */
+.wish-card .badge { background: var(--sand-2); color: var(--text); font-weight: 600; }
+.wish-card .badge .icon { color: var(--accent); }
+
+/* ——— Search ——— */
+.search .input { min-height: 50px; background: var(--surface); }
+.search .icon { color: var(--accent); }
+.page .chip-soft { min-height: 34px; padding: 5px 13px; font-size: 13px; background: var(--sand); }
+.page .chip-soft .icon { color: var(--accent); }
+.page .chip-soft[aria-pressed='true'] .icon { color: inherit; }
+.results .panel { padding: 6px 14px; border-radius: var(--radius); }
+.results .row > .icon { color: var(--accent); }
+.results .thumb { border-radius: 50%; color: var(--accent); background-color: var(--sand-2); }
+.search-hint { margin-top: 22px; padding: 18px; border-radius: var(--radius); background: var(--surface); color: var(--muted); }
 
 textarea.memories { margin-top: 10px; min-height: 110px; }
