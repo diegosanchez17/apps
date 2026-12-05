@@ -5,6 +5,7 @@ Personal mobile web apps (PWA), all in one repo and published to GitHub Pages.
 | App | Folder |
 |---|---|
 | Gimnasio — workout routine, weight/reps log and per-exercise progress charts | `gym/` |
+| Mis Viajes — countries, trips, day-by-day itineraries, place guides and travel diary | `viajes/` |
 
 ## Local development
 

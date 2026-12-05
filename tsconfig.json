@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["shared", "gym"]
+  "include": ["shared", "gym", "viajes", "vitest.config.ts"]
 }
