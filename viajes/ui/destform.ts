@@ -4,6 +4,7 @@ import { dayCount } from '../data/dates';
 import * as repo from '../data/repo';
 import { DESTINATION_KINDS, type Destination, type DestinationKind } from '../data/types';
 import { openFormSheet, type CoordsValue, type Field } from './form';
+import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { navigate } from './router';
 import { confirmChoice } from './sheet';
@@ -125,15 +126,8 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
         return;
       }
       if (key === 'coverPhotoId') {
-        const old = repo.get('destinations', dest.id)?.coverPhotoId;
-        if (value instanceof Blob) {
-          const photo = await savePhoto('destination', dest.id, value);
-          if (photo) await repo.update('destinations', dest.id, { coverPhotoId: photo.id });
-        } else {
-          await repo.update('destinations', dest.id, { coverPhotoId: undefined });
-        }
-        if (old) await repo.remove('photos', old);
-        return;
+        const blob = value instanceof Blob ? value : null;
+        return replaceEntityPhoto('destinations', dest.id, 'coverPhotoId', blob ? () => savePhoto('destination', dest.id, blob) : null);
       }
       if (key === 'name' && !String(value).trim()) {
         error.textContent = 'El destino necesita un nombre.';

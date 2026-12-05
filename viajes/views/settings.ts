@@ -16,6 +16,17 @@ function totals(tables: Readonly<Tables>): string {
   return `${tables.trips.length} viajes, ${tables.destinations.length} destinos, ${tables.places.length} lugares y ${tables.photos.length} fotos`;
 }
 
+/** Replaces everything; on failure (storage full) the old data stays and the user is told. */
+async function replaceOrWarn(tables: Tables): Promise<boolean> {
+  try {
+    await repo.replaceAll(tables);
+    return true;
+  } catch {
+    showToast('No se pudo importar', 'No hay espacio suficiente en el navegador. Tus datos siguen como estaban.', { icon: icon('close'), color: '#b4513f' });
+    return false;
+  }
+}
+
 function pickFile(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -78,13 +89,13 @@ export function renderSettings(root: HTMLElement): void {
       return;
     }
     if (!(await confirmDelete('tus datos actuales', undefined, 'Sustituir', `Se cargarán ${totals(tables)} desde «${file.name}».`))) return;
-    await repo.replaceAll(tables);
+    if (!(await replaceOrWarn(tables))) return;
     showToast('Copia importada', totals(tables), { icon: icon('upload') });
   });
   on(root, '[data-sample]', async () => {
     const empty = TABLE_NAMES.every((t) => repo.state()[t].length === 0);
     if (!empty && !(await confirmDelete('tus datos actuales', undefined, 'Sustituir', 'Los datos de ejemplo sustituyen todo lo que hay ahora. Exporta una copia antes si quieres conservarlo.'))) return;
-    await repo.replaceAll(buildSeed(new Date()));
+    if (!(await replaceOrWarn(buildSeed(new Date())))) return;
     showToast('Datos de ejemplo cargados', '', { icon: icon('compass') });
   });
   on(root, '[data-wipe]', async () => {

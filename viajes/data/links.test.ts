@@ -18,3 +18,11 @@ describe('links', () => {
     expect(normalizeUrl('http://a.com')).toBe('http://a.com');
   });
 });
+
+describe('unsafe links', () => {
+  it('only keeps http and https', () => {
+    expect(normalizeUrl('javascript:alert(1)')).toBe('');
+    expect(normalizeUrl('data:text/html,hi')).toBe('');
+    expect(normalizeUrl('https://ok.com')).toBe('https://ok.com');
+  });
+});

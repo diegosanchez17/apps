@@ -57,6 +57,17 @@ export async function commit(db: IDBDatabase, changes: Change[]): Promise<void> 
   await done(tx);
 }
 
+/** Replaces every table in one transaction: if anything fails, the previous data stays untouched. */
+export async function replaceRows(db: IDBDatabase, tables: Tables): Promise<void> {
+  const tx = db.transaction(TABLE_NAMES, 'readwrite');
+  for (const table of TABLE_NAMES) {
+    const store = tx.objectStore(table);
+    store.clear();
+    (tables[table] as { id: string }[]).forEach((row) => store.put(row));
+  }
+  await done(tx);
+}
+
 export async function clearAll(db: IDBDatabase): Promise<void> {
   const tx = db.transaction(TABLE_NAMES, 'readwrite');
   TABLE_NAMES.forEach((table) => tx.objectStore(table).clear());

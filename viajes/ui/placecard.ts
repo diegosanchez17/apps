@@ -8,6 +8,7 @@ import * as repo from '../data/repo';
 import { PLACE_CATEGORIES, type Place, type PlaceCategory } from '../data/types';
 import { coverStyle } from './cover';
 import { openFormSheet, type CoordsValue, type Field } from './form';
+import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { confirmDelete, openSheet, pickOption } from './sheet';
 
@@ -87,15 +88,8 @@ export function openPlaceForm(destId: string, place?: Place, defaults: Partial<P
     extra: remove,
     onChange: async (key, value) => {
       if (key === 'photoId') {
-        const old = repo.get('places', place.id)?.photoId;
-        if (value instanceof Blob) {
-          const photo = await savePhoto('place', place.id, value);
-          if (photo) await repo.update('places', place.id, { photoId: photo.id });
-        } else {
-          await repo.update('places', place.id, { photoId: undefined });
-        }
-        if (old) await repo.remove('photos', old);
-        return;
+        const blob = value instanceof Blob ? value : null;
+        return replaceEntityPhoto('places', place.id, 'photoId', blob ? () => savePhoto('place', place.id, blob) : null);
       }
       if (key === 'name' && !String(value).trim()) return;
       await repo.update('places', place.id, toPatch(key, value));

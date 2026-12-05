@@ -3,6 +3,7 @@ import { countryInfo } from '../data/countries';
 import * as repo from '../data/repo';
 import { TRIP_STATUS, type Trip, type TripStatus } from '../data/types';
 import { openFormSheet, type Field } from './form';
+import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { navigate } from './router';
 
@@ -70,15 +71,8 @@ export function openTripForm(trip?: Trip): void {
       sheet.body.querySelector('.form-error')!.textContent = error ?? '';
       if (error && (key === 'startDate' || key === 'endDate')) return;
       if (key === 'coverPhotoId') {
-        const old = trip.coverPhotoId;
-        if (value instanceof Blob) {
-          const photo = await savePhoto('trip', trip.id, value);
-          if (photo) await repo.update('trips', trip.id, { coverPhotoId: photo.id });
-        } else {
-          await repo.update('trips', trip.id, { coverPhotoId: undefined });
-        }
-        if (old) await repo.remove('photos', old);
-        return;
+        const blob = value instanceof Blob ? value : null;
+        return replaceEntityPhoto('trips', trip.id, 'coverPhotoId', blob ? () => savePhoto('trip', trip.id, blob) : null);
       }
       if (key === 'title' && !String(value).trim()) return;
       if (key === 'countryCodes') await ensureCountries(value as string[]);

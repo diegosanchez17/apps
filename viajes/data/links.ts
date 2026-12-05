@@ -26,7 +26,9 @@ export function parseMapsCoords(url: string): Coords | null {
 export function normalizeUrl(text: string): string {
   const value = (text ?? '').trim();
   if (!value) return '';
-  return /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`;
+  // Only web links: a javascript: or data: link would run code when tapped.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return /^https?:\/\//i.test(value) ? value : '';
+  return `https://${value}`;
 }
 
 export function mapsLink(coords: Coords | undefined, name: string): string {

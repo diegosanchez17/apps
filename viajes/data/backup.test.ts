@@ -22,3 +22,26 @@ describe('backup', () => {
     await expect(parseBackup('{"app":"viajes","version":1,"tables":{"trips":"x"}}')).rejects.toThrow('Este archivo no es una copia de Mis Viajes');
   });
 });
+
+describe('backup sanitizing', () => {
+  const wrap = (tables: object) => JSON.stringify({ app: 'viajes', version: 1, tables });
+
+  it('rejects ids that could break out of HTML attributes', async () => {
+    await expect(parseBackup(wrap({ trips: [{ id: 'x"><img src=x onerror=alert(1)>', title: 'T' }] })))
+      .rejects.toThrow('Este archivo no es una copia de Mis Viajes');
+  });
+
+  it('drops malformed dates, unknown enums and unsafe links', async () => {
+    const tables = await parseBackup(wrap({
+      trips: [{ id: 't1', title: 'T', status: 'weird', startDate: '"><x', countryCodes: ['TH', '<b>'] }],
+      places: [{ id: 'p1', destinationId: 'd1', name: 'P', category: 'nope', webUrl: 'javascript:alert(1)', mapsUrl: 'https://maps.google.com/?q=1,2' }],
+    }));
+    expect(tables.trips[0].status).toBe('pending');
+    expect(tables.trips[0].startDate).toBeUndefined();
+    expect(tables.trips[0].countryCodes).toEqual(['TH']);
+    expect(tables.trips[0].memories).toBe('');
+    expect(tables.places[0].category).toBe('otros');
+    expect(tables.places[0].webUrl).toBe('');
+    expect(tables.places[0].mapsUrl).toBe('https://maps.google.com/?q=1,2');
+  });
+});

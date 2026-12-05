@@ -1,5 +1,6 @@
 // One-file backup with data and photos, for moving to another device or keeping a copy.
-import { emptyTables, TABLE_NAMES, type Photo, type Tables } from './types';
+import { sanitizeRow } from './sanitize';
+import { emptyTables, TABLE_NAMES, type Tables } from './types';
 
 const APP = 'viajes';
 const VERSION = 1;
@@ -39,10 +40,19 @@ export async function parseBackup(text: string): Promise<Tables> {
   const tables = emptyTables();
   for (const name of TABLE_NAMES) {
     const rows = payload.tables[name] ?? [];
-    if (!Array.isArray(rows) || rows.some((row) => !row || typeof row !== 'object' || typeof (row as { id?: unknown }).id !== 'string')) throw new Error(INVALID);
-    (tables as unknown as Record<string, unknown[]>)[name] = rows;
+    if (!Array.isArray(rows) || rows.some((row) => !row || typeof row !== 'object')) throw new Error(INVALID);
+    let clean: Record<string, unknown>[];
+    try {
+      clean = rows.map((row: Record<string, unknown>) => {
+        const out = sanitizeRow(name, row);
+        if (name === 'photos') out.blob = dataUrlToBlob(String(row.blob ?? ''));
+        return out;
+      });
+    } catch {
+      throw new Error(INVALID);
+    }
+    (tables as unknown as Record<string, unknown[]>)[name] = clean;
   }
-  tables.photos = (tables.photos as unknown as (Omit<Photo, 'blob'> & { blob: string })[]).map((photo) => ({ ...photo, blob: dataUrlToBlob(photo.blob) }));
   return tables;
 }
 

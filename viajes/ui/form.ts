@@ -34,7 +34,8 @@ export interface CoordsValue {
 }
 
 type Values = Record<string, unknown>;
-type OnChange = (key: string, value: unknown) => void;
+/** Return false (or a promise of false) when the change could not be applied, so the field can undo it. */
+type OnChange = (key: string, value: unknown) => unknown;
 
 const TEXT_DELAY = 400;
 
@@ -169,11 +170,12 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
           const [file] = await choosePhotos();
           if (!file) return;
           paint(file);
-          onChange(field.key, file);
+          // Not stored (storage full): show again the photo that is still saved.
+          if ((await onChange(field.key, file)) === false) paint(current);
         });
-        wrap.querySelector('[data-clear]')?.addEventListener('click', () => {
+        wrap.querySelector('[data-clear]')?.addEventListener('click', async () => {
           paint(undefined);
-          onChange(field.key, null);
+          if ((await onChange(field.key, null)) === false) paint(current);
         });
       };
       paint(value);
@@ -193,7 +195,7 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
         else if (input.value.trim()) status.textContent = 'No encuentro coordenadas en ese enlace. Usa «Elegir en el mapa».';
         else status.textContent = 'Sin ubicación';
       };
-      const emit = (): void => onChange(field.key, { url: input.value.trim(), lat: coords?.lat, lng: coords?.lng } satisfies CoordsValue);
+      const emit = (): void => void onChange(field.key, { url: input.value.trim(), lat: coords?.lat, lng: coords?.lng } satisfies CoordsValue);
       show();
       input.addEventListener('input', () => later(() => {
         const parsed = parseMapsCoords(input.value);
@@ -295,7 +297,7 @@ export function openFormSheet(options: FormSheetOptions): Sheet {
   body.appendChild(formFields(options.fields, values, (key, value) => {
     values[key] = value;
     error.textContent = '';
-    options.onChange?.(key, value);
+    return options.onChange?.(key, value);
   }));
   if (options.extra) body.appendChild(options.extra);
   body.appendChild(error);

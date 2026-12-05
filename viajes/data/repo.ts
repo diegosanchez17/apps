@@ -1,6 +1,6 @@
 // The only door to the data. Keeps every table in memory, applies changes there first (instant UI),
 // then saves them to IndexedDB in one transaction. A future sync backend replaces db.ts, not this API.
-import { clearAll, commit, loadAll, openDb, type Change } from './db';
+import { commit, loadAll, openDb, replaceRows, type Change } from './db';
 import { planDaySync, type DaySyncPlan } from './days';
 import { nextPosition } from './order';
 import {
@@ -52,12 +52,20 @@ function notify(): void {
   listeners.forEach((fn) => fn());
 }
 
-async function save(changes: Change[]): Promise<void> {
+/** Tables are replaced, never mutated in place, so a shallow copy is a full snapshot. */
+function snapshot(): Tables {
+  return { ...tables };
+}
+
+/** Saves the changes; if saving fails, memory goes back to `before` so the screen never shows unsaved data. */
+async function save(changes: Change[], before: Tables): Promise<void> {
   notify();
   if (!db) return;
   try {
     await commit(db, changes);
   } catch (error) {
+    tables = before;
+    notify();
     console.error('No se pudo guardar', error);
     errorListeners.forEach((fn) => fn(error));
     throw error;
@@ -117,13 +125,19 @@ export function onPersistError(fn: (error: unknown) => void): () => void {
 }
 
 export async function replaceAll(next: Tables): Promise<void> {
+  const full = { ...emptyTables(), ...next };
+  // Write first, in one transaction: if it fails (storage full), the current data stays as it was.
+  if (db) {
+    try {
+      await replaceRows(db, full);
+    } catch (error) {
+      console.error('No se pudieron sustituir los datos', error);
+      throw error;
+    }
+  }
   photoUrls.forEach((url) => URL.revokeObjectURL(url));
   photoUrls.clear();
-  tables = { ...emptyTables(), ...next };
-  if (db) {
-    await clearAll(db);
-    await commit(db, TABLE_NAMES.map((table) => ({ table, put: rows(table) })));
-  }
+  tables = full;
   notify();
 }
 
@@ -143,18 +157,12 @@ function siblings(table: TableName, row: AnyRow): AnyRow[] {
 }
 
 export async function create<K extends TableName>(table: K, data: NewRow<K>): Promise<Row<K>> {
+  const before = snapshot();
   const stamp = now();
   const row = { ...structuredCloneSafe(DEFAULTS[table]), ...data, id: data.id ?? crypto.randomUUID(), createdAt: stamp, updatedAt: stamp } as unknown as AnyRow;
   if (PARENT_KEY[table] && typeof row.position !== 'number') row.position = nextPosition(siblings(table, row) as { position: number }[]);
   setRows(table, [...rows(table), row]);
-  try {
-    await save([{ table, put: [row] }]);
-  } catch (error) {
-    // Not saved (storage full): take it back out so nothing points at a row that will not survive a reload.
-    setRows(table, rows(table).filter((other) => other.id !== row.id));
-    notify();
-    throw error;
-  }
+  await save([{ table, put: [row] }], before);
   return row as unknown as Row<K>;
 }
 
@@ -163,11 +171,12 @@ function structuredCloneSafe<T>(value: T): T {
 }
 
 export async function update<K extends TableName>(table: K, id: string, patch: Partial<Row<K>>): Promise<Row<K>> {
+  const before = snapshot();
   const current = get(table, id) as unknown as AnyRow | undefined;
   if (!current) throw new Error(`No existe ${table}/${id}`);
   const row = { ...current, ...patch, id, updatedAt: now() } as AnyRow;
   setRows(table, rows(table).map((other) => (other.id === id ? row : other)));
-  await save([{ table, put: [row] }]);
+  await save([{ table, put: [row] }], before);
   return row as unknown as Row<K>;
 }
 
@@ -207,6 +216,7 @@ export function cascadeCount(table: TableName, id: string): Partial<Record<Table
 }
 
 export async function remove(table: TableName, id: string): Promise<void> {
+  const before = snapshot();
   const plan: Plan = new Map();
   collect(table, id, plan);
   const changes: Change[] = [];
@@ -229,7 +239,7 @@ export async function remove(table: TableName, id: string): Promise<void> {
   // Cover/photo references to deleted photos are cleared so nothing points at a missing image.
   const gonePhotos = plan.get('photos');
   if (gonePhotos?.size) changes.push(...clearPhotoRefs(gonePhotos));
-  await save(changes);
+  await save(changes, before);
 }
 
 function detach(activity: Activity): Activity {
@@ -294,11 +304,13 @@ function renumber(table: TableName, ids: string[], extra: (row: AnyRow) => AnyRo
 }
 
 export async function reorder(table: 'destinations' | 'days' | 'activities' | 'photos', orderedIds: string[]): Promise<void> {
+  const before = snapshot();
   const changed = renumber(table, orderedIds);
-  await save([{ table, put: changed }]);
+  await save([{ table, put: changed }], before);
 }
 
 export async function moveActivity(activityId: string, toDayId: string, toIndex: number): Promise<void> {
+  const before = snapshot();
   const activity = get('activities', activityId);
   if (!activity) return;
   const fromDayId = activity.dayId;
@@ -308,7 +320,7 @@ export async function moveActivity(activityId: string, toDayId: string, toIndex:
   if (fromDayId !== toDayId) {
     changed.push(...renumber('activities', ordered('activities', fromDayId).map((row) => row.id)));
   }
-  await save([{ table: 'activities', put: changed }]);
+  await save([{ table: 'activities', put: changed }], before);
 }
 
 // ——— Days ———
@@ -326,6 +338,7 @@ export function previewDates(destId: string, start: string, end: string): DaySyn
 
 /** Saves new stay dates and makes the day list match: one day per date, never deleting content unless told to. */
 export async function applyDates(destId: string, start: string, end: string, removeConflicts: boolean): Promise<void> {
+  const before = snapshot();
   const plan = previewDates(destId, start, end);
   const changes: Change[] = [];
   const stamp = now();
@@ -364,7 +377,7 @@ export async function applyDates(destId: string, start: string, end: string, rem
   const dated = days.filter((row) => row.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const rest = days.filter((row) => !row.date).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   changes.push({ table: 'days', put: renumber('days', [...dated, ...rest].map((row) => row.id)) });
-  await save(changes);
+  await save(changes, before);
 }
 
 export async function addDay(destId: string): Promise<Day> {
@@ -372,6 +385,7 @@ export async function addDay(destId: string): Promise<Day> {
 }
 
 export async function duplicateDay(dayId: string): Promise<Day> {
+  const before = snapshot();
   const day = get('days', dayId);
   if (!day) throw new Error('Día no encontrado');
   const stamp = now();
@@ -382,7 +396,7 @@ export async function duplicateDay(dayId: string): Promise<Day> {
   const activities = ordered('activities', dayId).map((row) => ({ ...row, id: crypto.randomUUID(), dayId: copy.id, createdAt: stamp, updatedAt: stamp }));
   setRows('days', [...rows('days'), copy as unknown as AnyRow]);
   setRows('activities', [...rows('activities'), ...(activities as unknown as AnyRow[])]);
-  await save([{ table: 'days', put: [copy] }, { table: 'activities', put: activities }]);
+  await save([{ table: 'days', put: [copy] }, { table: 'activities', put: activities }], before);
   return copy;
 }
 

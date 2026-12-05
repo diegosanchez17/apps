@@ -5,6 +5,7 @@ import { formatDay } from '../data/dates';
 import * as repo from '../data/repo';
 import { ACTIVITY_CATEGORIES, PLACE_CATEGORIES, type Activity, type ActivityCategory, type Day } from '../data/types';
 import { openFormSheet, type Field } from './form';
+import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { openPlaceCard } from './placecard';
 import { confirmDelete, openSheet, pickOption } from './sheet';
@@ -122,15 +123,8 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
     extra: footer,
     onChange: async (key, value) => {
       if (key === 'photoId') {
-        const old = repo.get('activities', activity.id)?.photoId;
-        if (value instanceof Blob) {
-          const photo = await savePhoto('activity', activity.id, value);
-          if (photo) await repo.update('activities', activity.id, { photoId: photo.id });
-        } else {
-          await repo.update('activities', activity.id, { photoId: undefined });
-        }
-        if (old) await repo.remove('photos', old);
-        return;
+        const blob = value instanceof Blob ? value : null;
+        return replaceEntityPhoto('activities', activity.id, 'photoId', blob ? () => savePhoto('activity', activity.id, blob) : null);
       }
       if (key === 'name' && !String(value).trim()) return;
       await repo.update('activities', activity.id, { [key]: value || (key === 'time' ? undefined : '') } as Partial<Activity>);
