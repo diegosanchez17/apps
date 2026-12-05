@@ -2,6 +2,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/fraunces/full.css';
 import '../shared/base.css';
 import './viajes.css';
+import './ui/components.css';
 import { icon, type IconName } from '../shared/icons';
 import { registerServiceWorker } from '../shared/pwa';
 import { onRoute, type Route, type RouteName } from './ui/router';

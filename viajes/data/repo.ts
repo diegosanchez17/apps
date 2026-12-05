@@ -147,7 +147,14 @@ export async function create<K extends TableName>(table: K, data: NewRow<K>): Pr
   const row = { ...structuredCloneSafe(DEFAULTS[table]), ...data, id: data.id ?? crypto.randomUUID(), createdAt: stamp, updatedAt: stamp } as unknown as AnyRow;
   if (PARENT_KEY[table] && typeof row.position !== 'number') row.position = nextPosition(siblings(table, row) as { position: number }[]);
   setRows(table, [...rows(table), row]);
-  await save([{ table, put: [row] }]);
+  try {
+    await save([{ table, put: [row] }]);
+  } catch (error) {
+    // Not saved (storage full): take it back out so nothing points at a row that will not survive a reload.
+    setRows(table, rows(table).filter((other) => other.id !== row.id));
+    notify();
+    throw error;
+  }
   return row as unknown as Row<K>;
 }
 
