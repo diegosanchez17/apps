@@ -9,7 +9,7 @@ import { numericToAlpha2 } from '../data/countries';
 import type { CountryStatus } from '../data/types';
 
 // Pastel pink for visited, pastel orange for upcoming (same as the legend in Mi Mundo).
-const COLORS: Record<CountryStatus, string> = { visited: '#f2a7bb', wished: '#f8c48f', none: '#e6dccb' };
+const COLORS: Record<CountryStatus, string> = { visited: '#f0356f', wished: '#ff9a1f', none: '#e3dbcd' };
 
 let shapes: FeatureCollection<Geometry, { name: string }> | null = null;
 
@@ -52,7 +52,7 @@ export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => Count
     style: (f) => {
       const code = numericToAlpha2(String(f?.id ?? '')) ?? '';
       const status = statusOf(code);
-      return { color: '#faf7f2', weight: 0.8, fillColor: COLORS[status], fillOpacity: 1 };
+      return { color: '#f6f2eb', weight: 0.8, fillColor: COLORS[status], fillOpacity: 1 };
     },
     onEachFeature: (f, shape) => {
       const code = numericToAlpha2(String(f.id ?? ''));

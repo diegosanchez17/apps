@@ -24,11 +24,11 @@ export function pickOnMap(start: Coords | null, fallback?: Coords): Promise<Coor
     });
     const center = start ?? fallback ?? { lat: 20, lng: 0 };
     const map = baseMap(body.querySelector<HTMLElement>('.map-picker')!).setView([center.lat, center.lng], start || fallback ? 13 : 2);
-    let marker: L.Marker | null = start ? L.marker([start.lat, start.lng], { icon: pinIcon('#5f7f6a', 'pin') }).addTo(map) : null;
+    let marker: L.Marker | null = start ? L.marker([start.lat, start.lng], { icon: pinIcon('#f0356f', 'pin') }).addTo(map) : null;
     map.on('click', (event: L.LeafletMouseEvent) => {
       chosen = { lat: Number(event.latlng.lat.toFixed(6)), lng: Number(event.latlng.lng.toFixed(6)) };
       marker?.remove();
-      marker = L.marker(event.latlng, { icon: pinIcon('#5f7f6a', 'pin') }).addTo(map);
+      marker = L.marker(event.latlng, { icon: pinIcon('#f0356f', 'pin') }).addTo(map);
     });
     settle(map);
     void sheet;

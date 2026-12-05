@@ -165,25 +165,25 @@ interface CategoryInfo {
 }
 
 export const PLACE_CATEGORIES: Record<PlaceCategory, CategoryInfo> = {
-  playas: { label: 'Playas', icon: 'umbrella', color: '#4f93a8' },
-  restaurantes: { label: 'Restaurantes', icon: 'utensils', color: '#c0714f' },
-  cafeterias: { label: 'Cafeterías', icon: 'coffee', color: '#9a7550' },
-  actividades: { label: 'Actividades', icon: 'waves', color: '#6c78b4' },
-  excursiones: { label: 'Excursiones', icon: 'mountain', color: '#8a7a3a' },
-  miradores: { label: 'Miradores', icon: 'sunrise', color: '#c8894a' },
-  naturaleza: { label: 'Naturaleza', icon: 'leaf', color: '#5f7f6a' },
-  alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#8e6a8f' },
-  otros: { label: 'Otros', icon: 'pin', color: '#7b746a' },
+  playas: { label: 'Playas', icon: 'umbrella', color: '#0fa3c4' },
+  restaurantes: { label: 'Restaurantes', icon: 'utensils', color: '#f2583e' },
+  cafeterias: { label: 'Cafeterías', icon: 'coffee', color: '#b0743c' },
+  actividades: { label: 'Actividades', icon: 'waves', color: '#5b6cff' },
+  excursiones: { label: 'Excursiones', icon: 'mountain', color: '#5f9e2f' },
+  miradores: { label: 'Miradores', icon: 'sunrise', color: '#ff9a1f' },
+  naturaleza: { label: 'Naturaleza', icon: 'leaf', color: '#16a36b' },
+  alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#a855f7' },
+  otros: { label: 'Otros', icon: 'pin', color: '#776d60' },
 };
 
 export const ACTIVITY_CATEGORIES: Record<ActivityCategory, CategoryInfo> = {
-  playa: { label: 'Playa', icon: 'umbrella', color: '#4f93a8' },
-  restaurante: { label: 'Restaurante', icon: 'utensils', color: '#c0714f' },
-  excursion: { label: 'Excursión', icon: 'mountain', color: '#8a7a3a' },
-  actividad: { label: 'Actividad', icon: 'waves', color: '#6c78b4' },
-  transporte: { label: 'Transporte', icon: 'boat', color: '#6b8fa8' },
-  alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#8e6a8f' },
-  otro: { label: 'Otro', icon: 'pin', color: '#7b746a' },
+  playa: { label: 'Playa', icon: 'umbrella', color: '#0fa3c4' },
+  restaurante: { label: 'Restaurante', icon: 'utensils', color: '#f2583e' },
+  excursion: { label: 'Excursión', icon: 'mountain', color: '#5f9e2f' },
+  actividad: { label: 'Actividad', icon: 'waves', color: '#5b6cff' },
+  transporte: { label: 'Transporte', icon: 'boat', color: '#2f86d6' },
+  alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#a855f7' },
+  otro: { label: 'Otro', icon: 'pin', color: '#776d60' },
 };
 
 /** Place category → the activity category it becomes in the itinerary. */

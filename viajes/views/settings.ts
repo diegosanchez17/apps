@@ -21,7 +21,7 @@ async function replaceOrWarn(tables: Tables): Promise<boolean> {
     await repo.replaceAll(tables);
     return true;
   } catch {
-    showToast('No se pudo importar', 'No hay espacio suficiente en el navegador. Tus datos siguen como estaban.', { icon: icon('close'), color: '#b4513f' });
+    showToast('No se pudo importar', 'No hay espacio suficiente en el navegador. Tus datos siguen como estaban.', { icon: icon('close'), color: '#d6422b' });
     return false;
   }
 }
@@ -83,7 +83,7 @@ export function renderSettings(root: HTMLElement): void {
     try {
       tables = await parseBackup(await file.text());
     } catch (error) {
-      showToast('No se pudo importar', (error as Error).message, { icon: icon('close'), color: '#b4513f' });
+      showToast('No se pudo importar', (error as Error).message, { icon: icon('close'), color: '#d6422b' });
       return;
     }
     if (!(await confirmDelete('tus datos actuales', undefined, 'Sustituir', `Se cargarán ${totals(tables)} desde «${file.name}».`))) return;

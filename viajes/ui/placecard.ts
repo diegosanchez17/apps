@@ -101,7 +101,7 @@ export async function deletePlace(place: Place): Promise<boolean> {
 export async function addToItinerary(place: Place): Promise<void> {
   const days = repo.ordered('days', place.destinationId);
   if (!days.length) {
-    showToast('Este destino aún no tiene días', 'Pon fechas al destino o añade un día en el itinerario.', { icon: icon('calendar'), color: '#b4513f' });
+    showToast('Este destino aún no tiene días', 'Pon fechas al destino o añade un día en el itinerario.', { icon: icon('calendar'), color: '#d6422b' });
     return;
   }
   const usedIn = new Set(repo.state().activities.filter((a) => a.placeId === place.id).map((a) => a.dayId));

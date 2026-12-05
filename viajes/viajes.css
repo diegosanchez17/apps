@@ -1,46 +1,47 @@
-/* Mis Viajes: travel-magazine look on sand tones. Overrides the shared tokens; light mode only. */
+/* Mis Viajes: soft sand canvas, flat warm-white surfaces, one sans, vivid colour only where it means something. Light mode only. */
 :root,
 :root:is(*) {
-  --bg: #faf7f2;
-  --surface: #ffffff;
-  --surface-2: #f1ebe1;
-  --sand: #f1ebe1;
-  --sand-2: #e6dccb;
-  --sand-3: #d6c8b0;
-  --text: #2a2722;
-  --muted: #6e665a;
-  --border: #e9e1d3;
-  --accent: #5f7f6a;
-  --accent-strong: #4b6a56;
-  --accent-soft: #e3ebe4;
+  --bg: #f6f2eb;
+  --surface: #fffdf9;
+  --surface-2: #efe9df;
+  --sand: #efe9df;
+  --sand-2: #e5ddd0;
+  --sand-3: #d3c8b6;
+  --text: #1d1a16;
+  --muted: #776d60;
+  --border: #ebe4d8;
+  --accent: #1d1a16;
+  --accent-strong: #1d1a16;
+  --accent-soft: #e5ddd0;
   --accent-text: #ffffff;
   --blue: #6b8fa8;
   --blue-soft: #e2ebf2;
   /* Trip and country status, same everywhere (map, rings, badges). */
-  --done: #f2a7bb;
-  --done-soft: #fbe4eb;
-  --done-ink: #6e2c40;
-  --next: #f8c48f;
-  --next-soft: #fdeedd;
-  --next-ink: #6b3f0f;
-  --danger: #b4513f;
-  --radius: 18px;
-  --radius-sm: 12px;
-  --shadow: 0 1px 2px rgb(42 39 34 / 0.05), 0 8px 24px -12px rgb(42 39 34 / 0.18);
+  --done: #f0356f;
+  --done-soft: #ffe0ea;
+  --done-ink: #ffffff;
+  --next: #ff9a1f;
+  --next-soft: #ffecd4;
+  --next-ink: #3d1f00;
+  --danger: #d6422b;
+  --radius: 20px;
+  --radius-sm: 14px;
+  --shadow: none;
   --font: 'Twemoji Country Flags', 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --serif: 'Twemoji Country Flags', 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  /* One family everywhere: titles get weight and tight tracking instead of a second typeface. */
+  --serif: var(--font);
   --nav-h: 64px;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #faf7f2;
-    --surface: #ffffff;
-    --surface-2: #f1ebe1;
-    --text: #2a2722;
-    --muted: #6e665a;
-    --border: #e9e1d3;
+    --bg: #f6f2eb;
+    --surface: #fffdf9;
+    --surface-2: #efe9df;
+    --text: #1d1a16;
+    --muted: #776d60;
+    --border: #ebe4d8;
     color-scheme: light;
   }
 }
@@ -57,9 +58,8 @@ body {
 
 h1, h2, h3, .serif {
   font-family: var(--serif);
-  font-weight: 560;
-  letter-spacing: -0.01em;
-  font-variation-settings: 'opsz' 96, 'SOFT' 50;
+  font-weight: 650;
+  letter-spacing: -0.025em;
 }
 
 a { color: inherit; }
@@ -92,7 +92,7 @@ textarea { font: inherit; color: inherit; }
   margin: 0;
   font-family: var(--serif);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 650;
   text-align: center;
   overflow: hidden;
   white-space: nowrap;
@@ -129,7 +129,6 @@ textarea { font: inherit; color: inherit; }
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border);
 }
 .tabbar a {
   display: flex;
@@ -144,7 +143,8 @@ textarea { font: inherit; color: inherit; }
   transition: color 160ms var(--ease-out);
 }
 .tabbar a .icon { font-size: 23px; }
-.tabbar a[aria-current='page'] { color: var(--accent-strong); font-weight: 650; }
+.tabbar a[aria-current='page'] { color: var(--text); font-weight: 650; }
+.tabbar a[aria-current='page'] .icon { color: var(--done); }
 
 .view-enter { animation: view-in 240ms var(--ease-out); }
 .rise { animation: rise 420ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
@@ -158,22 +158,22 @@ textarea { font: inherit; color: inherit; }
 .world-map {
   height: clamp(220px, 52vw, 380px);
   margin: 16px -18px 0;
-  background: #e9eef0;
+  background: transparent;
   border-radius: 0;
 }
 @media (min-width: 720px) { .world-map { margin: 16px 0 0; border-radius: var(--radius); } }
 .world-map path { cursor: pointer; transition: fill-opacity 160ms var(--ease-out); }
 .world-map path:hover { fill-opacity: 0.8; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 16px; font-size: 13px; }
-.map-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: 0; }
+.map-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
 .map-legend .muted { margin-left: auto; }
 
-.rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 18px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 22px 10px 18px; border-radius: var(--radius); background: var(--surface); }
 .ring { margin: 0; text-align: center; }
-.ring + .ring { border-left: 1px solid var(--border); }
+.ring circle { stroke-linecap: round; }
 .ring-chart { position: relative; width: min(100%, 96px); margin: 0 auto; }
 .ring svg { display: block; width: 100%; }
-.ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 23px; font-weight: 560; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+.ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
 .ring circle[data-arc] { transition: stroke-dasharray 900ms var(--ease-out); }
 .ring figcaption { margin-top: 8px; font-size: 12.5px; color: var(--muted); line-height: 1.25; }
 
@@ -207,7 +207,7 @@ textarea { font: inherit; color: inherit; }
   background-color: var(--sand-2);
 }
 .hero-inner { width: 100%; max-width: 720px; margin: 0 auto; padding: 0 18px; }
-.hero h1 { margin: 10px 0 6px; font-size: clamp(34px, 9vw, 52px); line-height: 1.02; text-shadow: 0 2px 18px rgb(0 0 0 / 0.25); }
+.hero h1 { margin: 10px 0 6px; font-size: clamp(34px, 9vw, 52px); line-height: 1.02; letter-spacing: -0.035em; }
 .hero p { margin: 2px 0; font-size: 15px; opacity: 0.95; }
 .hero-flag { font-size: 44px; line-height: 1; }
 
@@ -229,7 +229,6 @@ textarea { font: inherit; color: inherit; }
   padding: 10px 12px 10px 4px;
   border-radius: var(--radius-sm);
   background: var(--surface);
-  border: 1px solid var(--border);
 }
 .grip {
   display: grid;
@@ -317,9 +316,9 @@ textarea { font: inherit; color: inherit; }
 
 /* ——— Budget ——— */
 .budget-head { display: flex; justify-content: space-between; gap: 12px; }
-.budget-head b { display: block; font-family: var(--serif); font-size: 26px; font-weight: 560; }
-.meter { height: 10px; margin: 12px 0 8px; border-radius: 999px; background: var(--sand); overflow: hidden; }
-.meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 400ms var(--ease-out); }
+.budget-head b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+.meter { height: 8px; margin: 12px 0 8px; border-radius: 999px; background: var(--sand); overflow: hidden; }
+.meter span { display: block; height: 100%; border-radius: inherit; background: var(--done); transition: width 400ms var(--ease-out); }
 .meter.over span { background: var(--danger); }
 .expense-list { margin-top: 8px; }
 .row.expense { width: 100%; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; }
@@ -332,16 +331,14 @@ textarea { font: inherit; color: inherit; }
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--surface);
-  border: 1px solid var(--border);
   text-decoration: none;
   color: inherit;
-  box-shadow: var(--shadow);
 }
 .journal-cover { display: flex; align-items: flex-end; height: 190px; padding: 16px; color: #fff; }
 .journal-cover h3 { margin: 0; font-size: 28px; }
 .journal-body { padding: 14px 16px 16px; }
 .journal-body p { margin: 0 0 8px; }
-.journal-quote { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.4; }
+.journal-quote { font-style: italic; font-size: 17px; line-height: 1.4; }
 .journal-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
 .journal-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; }
 .journal-photos span { aspect-ratio: 1; border-radius: 8px; background: var(--sand) center / cover; }

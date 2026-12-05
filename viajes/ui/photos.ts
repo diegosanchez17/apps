@@ -51,9 +51,9 @@ export async function savePhoto(entityType: EntityType, entityId: string, file: 
     return await repo.create('photos', { blob, width, height, caption, entityType, entityId } as never);
   } catch (error) {
     if (isQuotaError(error) || isQuotaError((error as { cause?: unknown })?.cause)) {
-      showToast('No queda espacio para fotos', 'Borra fotos antiguas o exporta una copia.', { icon: icon('image'), color: '#b4513f' });
+      showToast('No queda espacio para fotos', 'Borra fotos antiguas o exporta una copia.', { icon: icon('image'), color: '#d6422b' });
     } else {
-      showToast('No se pudo guardar la foto', 'Prueba con otra imagen.', { icon: icon('image'), color: '#b4513f' });
+      showToast('No se pudo guardar la foto', 'Prueba con otra imagen.', { icon: icon('image'), color: '#d6422b' });
     }
     console.error(error);
     return null;

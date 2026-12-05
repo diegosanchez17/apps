@@ -11,7 +11,7 @@ export interface LocationValue {
   lng?: number;
 }
 
-const PIN = '#e58fa6';
+const PIN = '#f0356f';
 
 export function locationField(
   label: string, value: unknown, center: Coords | undefined, onChange: (value: LocationValue) => void,

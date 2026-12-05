@@ -1,5 +1,4 @@
 import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource-variable/fraunces/full.css';
 import '../shared/base.css';
 import './viajes.css';
 import './ui/components.css';
@@ -123,7 +122,7 @@ repo.subscribe(() => {
 });
 
 repo.onPersistError(() => {
-  showToast('No se pudo guardar', 'Puede que el almacenamiento esté lleno.', { icon: icon('close'), color: '#b4513f' });
+  showToast('No se pudo guardar', 'Puede que el almacenamiento esté lleno.', { icon: icon('close'), color: '#d6422b' });
 });
 
 async function start(): Promise<void> {

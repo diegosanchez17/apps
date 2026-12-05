@@ -1,12 +1,12 @@
-// Cover backgrounds: the photo with a soft dark fade for legible text or, without a photo, one calm solid colour
+// Cover backgrounds: the photo with a soft dark fade for legible text or, without a photo, one vivid solid colour
 // from the palette with a fine paper grain, so an empty cover looks intentional rather than half-loaded.
 const COLORS = [
-  '#6f8b78', // sage
-  '#6f8fa6', // sea
-  '#a88a64', // sand
-  '#b4775f', // terracotta
-  '#85819f', // dusk
-  '#5f8f88', // lagoon
+  '#13a89e', // lagoon
+  '#2f86d6', // sea
+  '#f2583e', // coral
+  '#7c5cff', // dusk
+  '#e8a317', // mango
+  '#18a058', // jungle
 ];
 
 // Fine noise, tiled; it keeps flat colour from looking like a placeholder.
