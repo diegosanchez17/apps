@@ -147,7 +147,6 @@ export function renderDiary(root: HTMLElement): void {
   root.innerHTML = `
     ${topbar('')}
     <div class="page">
-      <p class="page-kicker">Diario</p>
       <h1 class="page-title">Lo que ya viví</h1>
       ${trips.length ? [...byYear].map(([year, list]) => `
         <section class="section">

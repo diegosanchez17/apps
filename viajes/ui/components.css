@@ -44,7 +44,7 @@
 .fab .icon { font-size: 22px; }
 
 /* ——— Headings and sections ——— */
-.page-title { margin: 4px 0 2px; font-size: 36px; line-height: 1.02; letter-spacing: -0.035em; }
+.page-title { margin: 12px 0 2px; font-size: 36px; line-height: 1.02; letter-spacing: -0.035em; }
 .page-kicker { margin: 22px 0 0; font-size: 14px; font-weight: 500; color: var(--muted); }
 .section { margin-top: 40px; }
 .section-head {

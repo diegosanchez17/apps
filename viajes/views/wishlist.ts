@@ -131,7 +131,6 @@ export function renderWishlist(root: HTMLElement): void {
   root.innerHTML = `
     ${topbar('')}
     <div class="page">
-      <p class="page-kicker">Wishlist</p>
       <h1 class="page-title">Algún día…</h1>
       <div class="chips scroll" style="margin-top:18px" role="group" aria-label="Tipo" data-keep-scroll="kinds">
         <button class="chip" data-kind="all" aria-pressed="${kindFilter === 'all'}">Todo <span class="count">${items.length}</span></button>

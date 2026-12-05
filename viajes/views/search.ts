@@ -18,7 +18,6 @@ export function renderSearch(root: HTMLElement): void {
   root.innerHTML = `
     ${topbar('')}
     <div class="page">
-      <p class="page-kicker">Buscar</p>
       <h1 class="page-title">¿Qué buscas?</h1>
       <div class="search" style="margin-top:18px">${icon('search')}<input class="input" type="search" placeholder="Playas, Bangkok, ramen…" aria-label="Buscar en todo" enterkeyhint="search"></div>
       <div class="chips scroll" style="margin-top:12px" role="group" aria-label="Categoría de lugar" data-keep-scroll="searchcats">

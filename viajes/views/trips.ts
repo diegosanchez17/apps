@@ -43,7 +43,6 @@ export function renderTrips(root: HTMLElement): void {
   root.innerHTML = `
     ${topbar('')}
     <div class="page">
-      <p class="page-kicker">Biblioteca</p>
       <h1 class="page-title">Mis viajes</h1>
       <div class="search" style="margin-top:18px">${icon('search')}<input class="input" type="search" placeholder="Buscar por viaje, país o destino" aria-label="Buscar viajes"></div>
       <div class="chips scroll" style="margin-top:12px" role="group" aria-label="Filtrar por estado" data-keep-scroll="filters">
