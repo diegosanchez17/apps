@@ -1,10 +1,12 @@
-// One-file backup with data and photos, for moving to another device or keeping a copy.
+// One-file backup with data, photos and documents, for moving to another device or keeping a copy.
 import { sanitizeRow } from './sanitize';
 import { emptyTables, TABLE_NAMES, type Tables } from './types';
 
 const APP = 'viajes';
 const VERSION = 1;
 const INVALID = 'Este archivo no es una copia de Mis Viajes';
+/** Tables whose rows carry a file. */
+const FILE_TABLES = new Set<string>(['photos', 'documents']);
 
 async function blobToDataUrl(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -24,7 +26,8 @@ function dataUrlToBlob(url: string): Blob {
 
 export async function exportBackup(tables: Tables): Promise<Blob> {
   const photos = await Promise.all(tables.photos.map(async (photo) => ({ ...photo, blob: await blobToDataUrl(photo.blob) })));
-  const payload = { app: APP, version: VERSION, exportedAt: new Date().toISOString(), tables: { ...tables, photos } };
+  const documents = await Promise.all(tables.documents.map(async (doc) => ({ ...doc, blob: await blobToDataUrl(doc.blob) })));
+  const payload = { app: APP, version: VERSION, exportedAt: new Date().toISOString(), tables: { ...tables, photos, documents } };
   return new Blob([JSON.stringify(payload)], { type: 'application/json' });
 }
 
@@ -45,7 +48,7 @@ export async function parseBackup(text: string): Promise<Tables> {
     try {
       clean = rows.map((row: Record<string, unknown>) => {
         const out = sanitizeRow(name, row);
-        if (name === 'photos') out.blob = dataUrlToBlob(String(row.blob ?? ''));
+        if (FILE_TABLES.has(name)) out.blob = dataUrlToBlob(String(row.blob ?? ''));
         return out;
       });
     } catch {

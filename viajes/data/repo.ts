@@ -29,6 +29,7 @@ const DEFAULTS: { [K in TableName]: Partial<Row<K>> } = {
   expenses: { concept: '', amount: 0, category: '' },
   wishItems: { kind: 'lugar', name: '', links: [], notes: '', photoIds: [] },
   photos: { caption: '', width: 0, height: 0 },
+  documents: { name: '', category: 'otros', size: 0 },
 };
 
 /** Field that groups siblings for ordering, per ordered table. */
@@ -206,6 +207,7 @@ function collect(table: TableName, id: string, plan: Plan): void {
   if (table === 'trips') {
     children('destinations', 'tripId');
     children('expenses', 'tripId');
+    children('documents', 'tripId');
   }
   if (table === 'destinations') {
     children('days', 'destinationId');

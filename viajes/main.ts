@@ -13,6 +13,7 @@ import { onRoute, type Route, type RouteName } from './ui/router';
 import { renderCountry } from './views/country';
 import { renderDestination } from './views/destination';
 import { renderDiary } from './views/diary';
+import { renderDocuments } from './views/documents';
 import { renderSearch } from './views/search';
 import { renderSettings } from './views/settings';
 import { renderTrip } from './views/trip';
@@ -33,7 +34,7 @@ const TABS: { route: RouteName; path: string; label: string; icon: IconName }[] 
 
 // Which drawer entry stays highlighted on detail screens.
 const TAB_OF: Record<RouteName, RouteName> = {
-  world: 'world', country: 'world', trips: 'trips', trip: 'trips', destination: 'trips',
+  world: 'world', country: 'world', trips: 'trips', trip: 'trips', documents: 'trips', destination: 'trips',
   diary: 'diary', wishlist: 'wishlist', search: 'search', settings: 'settings',
 };
 
@@ -41,6 +42,7 @@ const VIEWS: Record<RouteName, ViewRenderer> = {
   world: (root) => renderWorld(root),
   trips: (root) => renderTrips(root),
   trip: (root, route) => renderTrip(root, route.id!),
+  documents: (root, route) => renderDocuments(root, route.id!),
   country: (root, route) => renderCountry(root, route.id!),
   destination: (root, route) => renderDestination(root, route.id!, route.tab ?? 'itinerario'),
   diary: (root) => renderDiary(root),

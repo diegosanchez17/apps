@@ -6,6 +6,7 @@ import type { Expense, Trip } from '../data/types';
 import { openFormSheet, type Field } from '../ui/form';
 import { confirmDelete } from '../ui/sheet';
 import { cover, emptyState, esc, flags, money, on, starsView, topbar, tripDates, tripDestinations } from './common';
+import { bindTripDocuments, tripDocumentsSection } from './documents';
 
 const EXPENSE_CATEGORIES = ['Transporte', 'Alojamiento', 'Comida', 'Actividades', 'Compras', 'Otros'];
 
@@ -100,6 +101,7 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
     </section>` : ''}
     ${done && stays.length ? `<section class="section"><div class="section-head"><h2>Alojamientos</h2></div><div class="panel">${stays.map((p) => `
       <div class="row"><span class="thumb">${icon('bed')}</span><span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(dests.find((d) => d.id === p.destinationId)?.name ?? '')}${p.price ? ` · ${esc(p.price)}` : ''}</small></span>${starsView(p.rating)}</div>`).join('')}</div></section>` : ''}
+    ${tripDocumentsSection(trip)}
     <section class="section">
       <div class="section-head"><h2>${done ? 'Gastos' : 'Presupuesto'}</h2></div>
       ${budgetHtml(trip)}
@@ -128,6 +130,7 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
     const n = Number(star.dataset.star);
     void repo.update('trips', trip.id, { rating: n === trip.rating ? 0 : n });
   });
+  bindTripDocuments(root, trip);
   on(root, '[data-add-expense]', () => openExpenseForm(trip));
   on(root, '[data-expense]', (row) => {
     const expense = repo.get('expenses', row.dataset.expense);

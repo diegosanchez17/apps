@@ -16,6 +16,23 @@ describe('backup', () => {
     expect(back.photos[0].blob.type).toBe('image/webp');
   });
 
+  it('round-trips trip documents with their file', async () => {
+    const tables = buildSeed(new Date('2026-12-05'));
+    const blob = new Blob([new Uint8Array([37, 80, 68, 70])], { type: 'application/pdf' });
+    tables.documents.push({ id: 'd1', createdAt: '', updatedAt: '', tripId: tables.trips[0].id, category: 'seguros', name: 'Póliza', blob, size: 4 });
+    const back = await parseBackup(await (await exportBackup(tables)).text());
+    expect(back.documents[0]).toMatchObject({ id: 'd1', category: 'seguros', name: 'Póliza', size: 4 });
+    expect(back.documents[0].blob.type).toBe('application/pdf');
+    expect(back.documents[0].blob.size).toBe(4);
+  });
+
+  it('falls back to «otros» for unknown document categories', async () => {
+    const tables = buildSeed(new Date('2026-12-05'));
+    tables.documents.push({ id: 'd2', createdAt: '', updatedAt: '', tripId: tables.trips[0].id, category: 'hack' as never, name: 'x', blob: new Blob(['x']), size: 1 });
+    const back = await parseBackup(await (await exportBackup(tables)).text());
+    expect(back.documents[0].category).toBe('otros');
+  });
+
   it('rejects files from other apps or broken files', async () => {
     await expect(parseBackup('{"app":"gym"}')).rejects.toThrow('Este archivo no es una copia de Mis Viajes');
     await expect(parseBackup('no json')).rejects.toThrow('Este archivo no es una copia de Mis Viajes');

@@ -6,6 +6,7 @@ describe('parseRoute', () => {
     expect(parseRoute('')).toEqual({ name: 'world' });
     expect(parseRoute('#/viajes')).toEqual({ name: 'trips' });
     expect(parseRoute('#/viaje/abc')).toEqual({ name: 'trip', id: 'abc' });
+    expect(parseRoute('#/viaje/abc/documentos')).toEqual({ name: 'documents', id: 'abc' });
     expect(parseRoute('#/pais/TH')).toEqual({ name: 'country', id: 'TH' });
     expect(parseRoute('#/destino/x/guia')).toEqual({ name: 'destination', id: 'x', tab: 'guia' });
     expect(parseRoute('#/destino/x')).toEqual({ name: 'destination', id: 'x', tab: 'itinerario' });

@@ -1,7 +1,7 @@
 // Thin IndexedDB wrapper: one object store per table, rows keyed by id.
 import { emptyTables, TABLE_NAMES, type TableName, type Tables } from './types';
 
-const VERSION = 1;
+const VERSION = 2;
 
 function promisify<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {

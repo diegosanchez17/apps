@@ -16,6 +16,7 @@ export type PlaceStatus = 'pending' | 'visited' | 'none';
 export type ActivityCategory = 'playa' | 'restaurante' | 'excursion' | 'actividad' | 'transporte' | 'alojamiento' | 'otro';
 export type WishKind = 'pais' | 'ciudad' | 'isla' | 'lugar' | 'experiencia' | 'actividad';
 export type EntityType = 'country' | 'trip' | 'destination' | 'place' | 'day' | 'activity' | 'wishItem';
+export type DocumentCategory = 'transporte' | 'alojamiento' | 'seguros' | 'identidad' | 'reservas' | 'otros';
 
 /** id is the ISO 3166-1 alpha-2 code. */
 export interface Country extends Base {
@@ -124,6 +125,15 @@ export interface Photo extends Base {
   position: number;
 }
 
+/** A file kept for a trip (boarding pass, booking, insurance policy...). Stored on the device only. */
+export interface TripDocument extends Base {
+  tripId: string;
+  category: DocumentCategory;
+  name: string;
+  blob: Blob;
+  size: number;
+}
+
 export interface Tables {
   countries: Country[];
   trips: Trip[];
@@ -134,16 +144,17 @@ export interface Tables {
   expenses: Expense[];
   wishItems: WishItem[];
   photos: Photo[];
+  documents: TripDocument[];
 }
 
 export type TableName = keyof Tables;
 export type Row<K extends TableName> = Tables[K][number];
 export type NewRow<K extends TableName> = Omit<Row<K>, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
 
-export const TABLE_NAMES: TableName[] = ['countries', 'trips', 'destinations', 'places', 'days', 'activities', 'expenses', 'wishItems', 'photos'];
+export const TABLE_NAMES: TableName[] = ['countries', 'trips', 'destinations', 'places', 'days', 'activities', 'expenses', 'wishItems', 'photos', 'documents'];
 
 export function emptyTables(): Tables {
-  return { countries: [], trips: [], destinations: [], places: [], days: [], activities: [], expenses: [], wishItems: [], photos: [] };
+  return { countries: [], trips: [], destinations: [], places: [], days: [], activities: [], expenses: [], wishItems: [], photos: [], documents: [] };
 }
 
 export const TABLE_LABELS: Record<TableName, [string, string]> = {
@@ -156,6 +167,7 @@ export const TABLE_LABELS: Record<TableName, [string, string]> = {
   expenses: ['gasto', 'gastos'],
   wishItems: ['deseo', 'deseos'],
   photos: ['foto', 'fotos'],
+  documents: ['documento', 'documentos'],
 };
 
 interface CategoryInfo {
@@ -190,6 +202,15 @@ export const ACTIVITY_CATEGORIES: Record<ActivityCategory, CategoryInfo> = {
 export const PLACE_TO_ACTIVITY: Record<PlaceCategory, ActivityCategory> = {
   playas: 'playa', restaurantes: 'restaurante', cafeterias: 'restaurante', actividades: 'actividad',
   excursiones: 'excursion', miradores: 'excursion', naturaleza: 'excursion', alojamiento: 'alojamiento', otros: 'otro',
+};
+
+export const DOCUMENT_CATEGORIES: Record<DocumentCategory, CategoryInfo> = {
+  transporte: { label: 'Billetes de transporte', icon: 'plane', color: '#2f86d6' },
+  alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#a855f7' },
+  seguros: { label: 'Seguros', icon: 'shield', color: '#16a36b' },
+  identidad: { label: 'Pasaporte y visados', icon: 'idcard', color: '#f2583e' },
+  reservas: { label: 'Entradas y reservas', icon: 'ticket', color: '#e8a317' },
+  otros: { label: 'Otros', icon: 'file', color: '#776d60' },
 };
 
 export const TRIP_STATUS: Record<TripStatus, string> = { done: 'Realizado', planning: 'Próximo' };

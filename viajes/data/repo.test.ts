@@ -134,6 +134,23 @@ describe('repo', () => {
     expect(repo.state().days).toHaveLength(0);
   });
 
+  it('deleting a trip deletes its documents', async () => {
+    const { trip } = await makeTrip();
+    const doc = await repo.create('documents', { tripId: trip.id, category: 'transporte', name: 'Billete', blob: new Blob(['x']), size: 1 });
+    expect(repo.cascadeCount('trips', trip.id)).toMatchObject({ documents: 1 });
+    await repo.remove('trips', trip.id);
+    expect(repo.get('documents', doc.id)).toBeUndefined();
+    await repo.initRepo({ dbName, seed: false });
+    expect(repo.state().documents).toHaveLength(0);
+  });
+
+  it('documents persist across reloads', async () => {
+    const { trip } = await makeTrip();
+    await repo.create('documents', { tripId: trip.id, category: 'seguros', name: 'Póliza', blob: new Blob(['abc'], { type: 'application/pdf' }), size: 3 });
+    await repo.initRepo({ dbName, seed: false });
+    expect(repo.state().documents.map((d) => d.name)).toEqual(['Póliza']);
+  });
+
   it('duplicateDay copies activities with same placeId', async () => {
     const { dest } = await makeTrip();
     await repo.applyDates(dest.id, '2027-05-12', '2027-05-12', false);

@@ -2,7 +2,7 @@
 // run code through links, or break screens with values the app never writes.
 import { normalizeUrl } from './links';
 import {
-  ACTIVITY_CATEGORIES, PLACE_CATEGORIES, TRIP_STATUS, WISH_KINDS, type TableName,
+  ACTIVITY_CATEGORIES, DOCUMENT_CATEGORIES, PLACE_CATEGORIES, TRIP_STATUS, WISH_KINDS, type TableName,
 } from './types';
 
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
@@ -48,6 +48,7 @@ const SCHEMA: Record<TableName, Record<string, Spec>> = {
     width: 'num', height: 'num', caption: 'text', entityId: 'ref', position: 'num',
     entityType: oneOf(['country', 'trip', 'destination', 'place', 'day', 'activity', 'wishItem'], 'trip'),
   },
+  documents: { tripId: 'ref', category: oneOf(Object.keys(DOCUMENT_CATEGORIES), 'otros'), name: 'text', size: 'num' },
 };
 
 export class UnsafeBackupError extends Error {}

@@ -1,6 +1,6 @@
 // Hash routes so the app works under any GitHub Pages sub-path without server rewrites.
 export type DestinationTab = 'itinerario' | 'guia' | 'mapa';
-export type RouteName = 'world' | 'trips' | 'trip' | 'country' | 'destination' | 'diary' | 'wishlist' | 'search' | 'settings';
+export type RouteName = 'world' | 'trips' | 'trip' | 'documents' | 'country' | 'destination' | 'diary' | 'wishlist' | 'search' | 'settings';
 
 export interface Route {
   name: RouteName;
@@ -21,7 +21,7 @@ export function parseRoute(hash: string): Route {
   const [head, id, extra] = parts;
   if (!head) return { name: 'world' };
   if (SIMPLE[head] && !id) return { name: SIMPLE[head] };
-  if (head === 'viaje' && id) return { name: 'trip', id };
+  if (head === 'viaje' && id) return { name: extra === 'documentos' ? 'documents' : 'trip', id };
   if (head === 'pais' && id) return { name: 'country', id };
   if (head === 'destino' && id) {
     const tab: DestinationTab = extra === 'guia' || extra === 'mapa' ? extra : 'itinerario';
