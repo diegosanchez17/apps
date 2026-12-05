@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { activeRoutine, draftKey, exerciseName, findDay, migrate, type GymData } from './data';
+import {
+  activeRoutine, activateRoutine, addDay, addExercise, createExerciseDef, createRoutine, draftKey, duplicateRoutine,
+  exerciseName, findDay, isExerciseInUse, migrate, moveExercise, nextDayId, removeRoutine, syncDraft,
+  type GymData, type Session,
+} from './data';
 
 const set = { weight: '80', reps: '8', done: true };
 
@@ -68,5 +72,148 @@ describe('gym data migration', () => {
     expect(migrate(v2)).toEqual(v2);
     expect(findDay(v2, 'r2', 'd1')?.name).toBe('Día 1');
     expect(activeRoutine(v2).id).toBe('r2');
+  });
+});
+
+const fresh = (): GymData => migrate({ sessions: [], drafts: {} });
+const session = (routineId: string, dayId: string, date: string): Session => ({ id: date, date, routineId, dayId, entries: {} });
+
+describe('gym routine operations', () => {
+  it('duplicateRoutine keeps exercise ids', () => {
+    const data = fresh();
+    const src = activeRoutine(data);
+    const copy = duplicateRoutine(data, src.id);
+    expect(copy.name).toBe('Rutina 03 (copia)');
+    expect(copy.id).not.toBe(src.id);
+    expect(copy.days.map((d) => d.id)).toEqual(src.days.map((d) => d.id));
+    expect(copy.days[0].exercises.map((e) => e.exerciseId)).toEqual(src.days[0].exercises.map((e) => e.exerciseId));
+    copy.days[0].exercises[0].sets = 99;
+    expect(src.days[0].exercises[0].sets).not.toBe(99);
+    expect(data.routines).toContain(copy);
+  });
+
+  it('removeRoutine archives when sessions exist', () => {
+    const data = fresh();
+    const other = createRoutine(data, 'Otra');
+    data.sessions.push(session(other.id, other.days[0].id, '2026-12-01T00:00:00.000Z'));
+    expect(removeRoutine(data, other.id)).toBe('archived');
+    expect(other.archived).toBe(true);
+    expect(data.routines).toContain(other);
+  });
+
+  it('removeRoutine deletes when unused', () => {
+    const data = fresh();
+    const other = createRoutine(data, 'Otra');
+    data.drafts[draftKey(other.id, other.days[0].id)] = session(other.id, other.days[0].id, '');
+    expect(removeRoutine(data, other.id)).toBe('deleted');
+    expect(data.routines).not.toContain(other);
+    expect(Object.keys(data.drafts)).toEqual([]);
+  });
+
+  it('removeRoutine throws on active', () => {
+    const data = fresh();
+    expect(() => removeRoutine(data, data.activeRoutineId)).toThrow();
+    expect(data.routines).toHaveLength(1);
+  });
+
+  it('activateRoutine sets activatedAt and unarchives', () => {
+    const data = fresh();
+    const other = createRoutine(data, 'Otra');
+    other.archived = true;
+    activateRoutine(data, other.id);
+    expect(data.activeRoutineId).toBe(other.id);
+    expect(other.archived).toBeUndefined();
+    expect(other.activatedAt).toBeDefined();
+  });
+
+  it('nextDayId ignores sessions from other routines', () => {
+    const data = fresh();
+    const r = activeRoutine(data);
+    const [d0, d1] = r.days;
+    expect(nextDayId(data)).toBe(d0.id);
+    data.sessions.push(session(r.id, d0.id, '2026-12-01T00:00:00.000Z'));
+    expect(nextDayId(data)).toBe(d1.id);
+    data.sessions.push(session('other', r.days[3].id, '2026-12-02T00:00:00.000Z'));
+    expect(nextDayId(data)).toBe(d1.id);
+    data.sessions.push(session(r.id, r.days[3].id, '2026-12-03T00:00:00.000Z'));
+    expect(nextDayId(data)).toBe(d0.id);
+  });
+
+  it('nextDayId undefined for empty routine', () => {
+    const data = fresh();
+    activeRoutine(data).days = [];
+    expect(nextDayId(data)).toBeUndefined();
+  });
+
+  it('addDay picks the first unused color', () => {
+    const data = fresh();
+    const r = createRoutine(data, 'Nueva');
+    const day = addDay(data, r.id);
+    expect(day.color).not.toBe(r.days[0].color);
+    expect(new Set(r.days.map((d) => d.id)).size).toBe(2);
+  });
+
+  it('addExercise rejects duplicate in day', () => {
+    const data = fresh();
+    const r = createRoutine(data, 'Nueva');
+    const ex = { exerciseId: 'bench', sets: 3, reps: '8', restSeconds: 90 };
+    addExercise(data, r.id, r.days[0].id, ex);
+    expect(() => addExercise(data, r.id, r.days[0].id, { ...ex })).toThrow();
+    expect(r.days[0].exercises).toHaveLength(1);
+  });
+
+  it("createExerciseDef reuses 'press banca plano con barra' for 'Press Banca Plano con barra'", () => {
+    const data = fresh();
+    data.exercises.bench.name = 'press banca plano con barra';
+    data.exercises.bench.hidden = true;
+    const def = createExerciseDef(data, '  Press Banca Plano con barra ');
+    expect(def.id).toBe('bench');
+    expect(def.hidden).toBeFalsy();
+    const accent = createExerciseDef(data, 'Fondos Pecho Ñ');
+    expect(createExerciseDef(data, 'fondos pecho n')).toBe(accent);
+    expect(createExerciseDef(data, 'Dominadas')).toBe(createExerciseDef(data, 'dominádas'));
+  });
+
+  it('isExerciseInUse checks all routines', () => {
+    const data = fresh();
+    expect(isExerciseInUse(data, 'bench')).toBe(true);
+    expect(isExerciseInUse(data, 'nope')).toBe(false);
+  });
+
+  it('moveExercise reorders', () => {
+    const data = fresh();
+    const r = activeRoutine(data);
+    const day = r.days[0];
+    const ids = day.exercises.map((e) => e.exerciseId);
+    moveExercise(data, r.id, day.id, 0, 2);
+    expect(day.exercises.map((e) => e.exerciseId)).toEqual([ids[1], ids[2], ids[0], ...ids.slice(3)]);
+  });
+});
+
+describe('syncDraft', () => {
+  const full = { weight: '80', reps: '8', done: true };
+  const empty = () => ({ weight: '', reps: '', done: false });
+  const mkDay = (sets: number, ids = ['a']) => ({
+    id: 'd', name: 'D', focus: '', color: '#fff',
+    exercises: ids.map((exerciseId) => ({ exerciseId, sets, reps: '8', restSeconds: 60 })),
+  });
+  const mkDraft = (entries: Session['entries']): Session => ({ id: 'x', date: '', routineId: 'r', dayId: 'd', entries });
+
+  it('pads and trims only empty rows', () => {
+    const a = mkDraft({ a: [full, empty(), empty(), empty()] });
+    syncDraft(a, mkDay(2));
+    expect(a.entries.a).toEqual([full, empty()]);
+
+    const b = mkDraft({ a: [full, full, empty(), full] });
+    syncDraft(b, mkDay(2));
+    expect(b.entries.a).toHaveLength(4);
+
+    const c = mkDraft({ a: [full, empty(), empty()] });
+    syncDraft(c, mkDay(5));
+    expect(c.entries.a).toHaveLength(5);
+
+    const d = mkDraft({ a: [full] });
+    syncDraft(d, mkDay(3, ['a', 'n']));
+    expect(d.entries.n).toEqual([empty(), empty(), empty()]);
   });
 });

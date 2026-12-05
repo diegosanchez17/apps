@@ -132,3 +132,168 @@ export function migrate(input: unknown): GymData {
 
   return { version: 2, sessions, drafts, exercises, routines, activeRoutineId };
 }
+
+// ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----
+
+export const DAY_COLORS: string[] = ['#10b981', '#84cc16', '#ef4444', '#eab308', '#3b82f6', '#8b5cf6', '#ec4899', '#f97316'];
+
+function needRoutine(data: GymData, id: string): Routine {
+  const routine = findRoutine(data, id);
+  if (!routine) throw new Error(`Unknown routine: ${id}`);
+  return routine;
+}
+
+function needDay(data: GymData, routineId: string, dayId: string): RoutineDay {
+  const day = needRoutine(data, routineId).days.find((d) => d.id === dayId);
+  if (!day) throw new Error(`Unknown day: ${dayId}`);
+  return day;
+}
+
+function checkIndex(list: unknown[], index: number, max = list.length - 1): void {
+  if (!Number.isInteger(index) || index < 0 || index > max) throw new Error(`Index out of range: ${index}`);
+}
+
+function move<T>(list: T[], from: number, to: number): void {
+  checkIndex(list, from);
+  checkIndex(list, to);
+  list.splice(to, 0, ...list.splice(from, 1));
+}
+
+const newDay = (name: string, color: string): RoutineDay => ({ id: crypto.randomUUID(), name, focus: '', color, exercises: [] });
+
+export function nextDayId(data: GymData): string | undefined {
+  const routine = activeRoutine(data);
+  if (routine.days.length === 0) return undefined;
+  const last = data.sessions.filter((s) => s.routineId === routine.id)
+    .reduce<Session | undefined>((a, s) => (!a || s.date > a.date ? s : a), undefined);
+  const index = last ? routine.days.findIndex((d) => d.id === last.dayId) : -1;
+  return routine.days[(index + 1) % routine.days.length].id;
+}
+
+export function createRoutine(data: GymData, name: string): Routine {
+  const routine: Routine = { id: crypto.randomUUID(), name, createdAt: new Date().toISOString(), days: [newDay('Día 1', DAY_COLORS[0])] };
+  data.routines.push(routine);
+  return routine;
+}
+
+export function duplicateRoutine(data: GymData, id: string): Routine {
+  const copy: Routine = structuredClone(needRoutine(data, id));
+  copy.id = crypto.randomUUID();
+  copy.name = `${copy.name} (copia)`;
+  copy.createdAt = new Date().toISOString();
+  delete copy.activatedAt;
+  delete copy.archived;
+  data.routines.push(copy);
+  return copy;
+}
+
+export function activateRoutine(data: GymData, id: string): void {
+  const routine = needRoutine(data, id);
+  routine.activatedAt = new Date().toISOString();
+  delete routine.archived;
+  data.activeRoutineId = id;
+}
+
+export function removeRoutine(data: GymData, id: string): 'archived' | 'deleted' {
+  const routine = needRoutine(data, id);
+  if (id === data.activeRoutineId) throw new Error('Cannot remove the active routine');
+  if (data.sessions.some((s) => s.routineId === id)) {
+    routine.archived = true;
+    return 'archived';
+  }
+  data.routines.splice(data.routines.indexOf(routine), 1);
+  for (const [key, draft] of Object.entries(data.drafts)) if (draft.routineId === id) delete data.drafts[key];
+  return 'deleted';
+}
+
+export function addDay(data: GymData, routineId: string): RoutineDay {
+  const routine = needRoutine(data, routineId);
+  const color = DAY_COLORS.find((c) => !routine.days.some((d) => d.color === c)) ?? DAY_COLORS[routine.days.length % DAY_COLORS.length];
+  const day = newDay(`Día ${routine.days.length + 1}`, color);
+  routine.days.push(day);
+  return day;
+}
+
+export function updateDay(data: GymData, routineId: string, dayId: string, patch: Partial<Omit<RoutineDay, 'id' | 'exercises'>>): void {
+  Object.assign(needDay(data, routineId, dayId), patch);
+}
+
+export function removeDay(data: GymData, routineId: string, dayId: string): void {
+  const routine = needRoutine(data, routineId);
+  needDay(data, routineId, dayId);
+  routine.days = routine.days.filter((d) => d.id !== dayId);
+}
+
+export function moveDay(data: GymData, routineId: string, from: number, to: number): void {
+  move(needRoutine(data, routineId).days, from, to);
+}
+
+export function addExercise(data: GymData, routineId: string, dayId: string, ex: RoutineExercise): void {
+  const day = needDay(data, routineId, dayId);
+  if (day.exercises.some((e) => e.exerciseId === ex.exerciseId)) throw new Error(`Exercise already in day: ${ex.exerciseId}`);
+  day.exercises.push(ex);
+}
+
+export function updateExercise(data: GymData, routineId: string, dayId: string, index: number, patch: Partial<Omit<RoutineExercise, 'exerciseId'>>): void {
+  const day = needDay(data, routineId, dayId);
+  checkIndex(day.exercises, index);
+  Object.assign(day.exercises[index], patch);
+}
+
+export function removeExercise(data: GymData, routineId: string, dayId: string, index: number): RoutineExercise {
+  const day = needDay(data, routineId, dayId);
+  checkIndex(day.exercises, index);
+  return day.exercises.splice(index, 1)[0];
+}
+
+// Counterpart of removeExercise, used to undo it: puts the exercise back at its old position.
+export function insertExercise(data: GymData, routineId: string, dayId: string, index: number, ex: RoutineExercise): void {
+  const day = needDay(data, routineId, dayId);
+  checkIndex(day.exercises, index, day.exercises.length);
+  if (day.exercises.some((e) => e.exerciseId === ex.exerciseId)) throw new Error(`Exercise already in day: ${ex.exerciseId}`);
+  day.exercises.splice(index, 0, ex);
+}
+
+export function moveExercise(data: GymData, routineId: string, dayId: string, from: number, to: number): void {
+  move(needDay(data, routineId, dayId).exercises, from, to);
+}
+
+const normalizeName = (name: string): string => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+export function createExerciseDef(data: GymData, name: string): ExerciseDef {
+  const key = normalizeName(name);
+  const existing = Object.values(data.exercises).find((e) => normalizeName(e.name) === key);
+  if (existing) {
+    delete existing.hidden;
+    return existing;
+  }
+  const def: ExerciseDef = { id: crypto.randomUUID(), name: name.trim() };
+  data.exercises[def.id] = def;
+  return def;
+}
+
+export function renameExercise(data: GymData, id: string, name: string): void {
+  const def = data.exercises[id];
+  if (!def) throw new Error(`Unknown exercise: ${id}`);
+  def.name = name.trim();
+}
+
+export function setExerciseHidden(data: GymData, id: string, hidden: boolean): void {
+  const def = data.exercises[id];
+  if (!def) throw new Error(`Unknown exercise: ${id}`);
+  if (hidden) def.hidden = true; else delete def.hidden;
+}
+
+export const isExerciseInUse = (data: GymData, id: string): boolean =>
+  data.routines.some((r) => r.days.some((d) => d.exercises.some((e) => e.exerciseId === id)));
+
+// Brings an in-progress draft in line with an edited day: new exercises get rows, and each exercise is
+// padded up to `sets` rows or trimmed down to it, dropping only empty rows from the end.
+export function syncDraft(draft: Session, day: RoutineDay): void {
+  const isEmpty = (row: SetLog) => !row.weight && !row.reps && !row.done;
+  for (const { exerciseId, sets } of day.exercises) {
+    const rows = draft.entries[exerciseId] ?? (draft.entries[exerciseId] = []);
+    while (rows.length > sets && isEmpty(rows[rows.length - 1])) rows.pop();
+    while (rows.length < sets) rows.push({ weight: '', reps: '', done: false });
+  }
+}
