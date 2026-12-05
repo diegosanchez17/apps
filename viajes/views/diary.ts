@@ -4,7 +4,6 @@ import { formatRange, yearOf } from '../data/dates';
 import * as repo from '../data/repo';
 import { PLACE_CATEGORIES, type Expense, type Trip } from '../data/types';
 import { openFormSheet, type Field } from '../ui/form';
-import { bindGallery, galleryHtml } from '../ui/gallery';
 import { confirmDelete } from '../ui/sheet';
 import { cover, emptyState, esc, flags, money, on, starsView, topbar, tripDates, tripDestinations } from './common';
 
@@ -99,10 +98,6 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
         <textarea class="input memories" rows="4" placeholder="¿Qué no quieres olvidar de este viaje?" aria-label="Recuerdos"></textarea>
       </div>
     </section>` : ''}
-    <section class="section">
-      <div class="section-head"><h2>Fotos</h2></div>
-      ${galleryHtml(trip.id)}
-    </section>
     ${done && stays.length ? `<section class="section"><div class="section-head"><h2>Alojamientos</h2></div><div class="panel">${stays.map((p) => `
       <div class="row"><span class="thumb">${PLACE_CATEGORIES.alojamiento.emoji}</span><span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(dests.find((d) => d.id === p.destinationId)?.name ?? '')}${p.price ? ` · ${esc(p.price)}` : ''}</small></span>${starsView(p.rating)}</div>`).join('')}</div></section>` : ''}
     <section class="section">
@@ -138,7 +133,6 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
     const expense = repo.get('expenses', row.dataset.expense);
     if (expense) openExpenseForm(trip, expense);
   });
-  bindGallery(root, 'trip', trip.id);
 }
 
 export function renderDiary(root: HTMLElement): void {

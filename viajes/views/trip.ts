@@ -2,36 +2,45 @@
 import Sortable from 'sortablejs';
 import { icon } from '../../shared/icons';
 import { showToast } from '../../shared/toast';
-import { countryInfo } from '../data/countries';
-import { dayCount, formatRange, formatShort } from '../data/dates';
+import { dayCount, formatRange } from '../data/dates';
 import * as repo from '../data/repo';
-import { DESTINATION_KINDS, TRIP_STATUS, type Destination, type Trip, type TripStatus } from '../data/types';
+import { TRIP_STATUS, type Destination, type Trip, type TripStatus } from '../data/types';
 import { openDestinationForm } from '../ui/destform';
 import { pickAndSavePhoto } from '../ui/photos';
 import { navigate } from '../ui/router';
 import { confirmDelete, pickOption } from '../ui/sheet';
 import { openTripForm } from '../ui/tripform';
+import { baseMap, L, settle } from '../ui/leaflet';
 import { cover, countryNames, destinationCard, emptyState, esc, flags, on, openMenu, statusBadge, topbar, tripDates } from './common';
 import { renderTripDiary } from './diary';
 
 let reordering = false;
 let reorderingTrip = '';
 
-export function timeline(dests: Destination[]): string {
-  if (!dests.length) return '';
-  return `<ol class="timeline">${dests.map((dest, index) => {
-    const days = dayCount(dest.startDate, dest.endDate);
-    const nights = Math.max(0, days - 1);
-    const label = index === 0 ? 'Inicio' : index === dests.length - 1 ? 'Final' : `Parada ${index + 1}`;
-    return `<li>
-      <span class="tl-dot">${index + 1}</span>
-      <a class="tl-body" href="#/destino/${dest.id}">
-        <small>${label} · ${dest.startDate ? esc(formatShort(dest.startDate)) : 'sin fecha'}${dest.endDate && dest.endDate !== dest.startDate ? ` → ${esc(formatShort(dest.endDate))}` : ''}</small>
-        <strong>${countryInfo(dest.countryCode).flag} ${esc(dest.name)}</strong>
-        <span class="muted">${esc(DESTINATION_KINDS[dest.kind])}${days ? ` · ${days} día${days === 1 ? '' : 's'}${nights ? `, ${nights} noche${nights === 1 ? '' : 's'}` : ''}` : ''}</span>
-      </a>
-    </li>`;
-  }).join('')}</ol>`;
+/** Numbered points in visiting order, joined by a dashed line. Destinations without a location are listed below. */
+function mountRouteMap(el: HTMLElement, dests: Destination[], note: HTMLElement): () => void {
+  const located = dests.map((dest, index) => ({ dest, index })).filter(({ dest }) => dest.lat !== undefined && dest.lng !== undefined);
+  const missing = dests.length - located.length;
+  if (missing) note.textContent = `${missing} destino${missing === 1 ? '' : 's'} sin ubicación: edítalo${missing === 1 ? '' : 's'} para verlo${missing === 1 ? '' : 's'} en el mapa.`;
+  const map = baseMap(el, { scrollWheelZoom: false });
+  const points = located.map(({ dest }) => L.latLng(dest.lat!, dest.lng!));
+  if (points.length > 1) L.polyline(points, { color: '#6e665a', weight: 2, dashArray: '6 6', opacity: 0.7 }).addTo(map);
+  located.forEach(({ dest, index }) => {
+    L.marker([dest.lat!, dest.lng!], {
+      title: dest.name,
+      icon: L.divIcon({ className: 'route-pin', html: `<span>${index + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] }),
+    }).bindTooltip(dest.name, { direction: 'top', offset: [0, -14] }).on('click', () => navigate(`/destino/${dest.id}`)).addTo(map);
+  });
+  if (points.length > 1) map.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 10 });
+  else if (points.length === 1) map.setView(points[0], 9);
+  else map.setView([20, 0], 1);
+  settle(map);
+  const resize = new ResizeObserver(() => map.invalidateSize());
+  resize.observe(el);
+  return () => {
+    resize.disconnect();
+    map.remove();
+  };
 }
 
 function tripMenu(trip: Trip): void {
@@ -101,12 +110,14 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
         <button class="btn btn-block add-dest" data-add-dest style="margin-top:14px">${icon('plus')} Añadir destino</button>
       </section>
 
-      ${dests.length ? `<section class="section"><div class="section-head"><h2>Recorrido</h2></div>${timeline(dests)}</section>` : ''}
+      ${dests.length ? `<section class="section"><div class="section-head"><h2>Recorrido</h2></div><div class="route-map" aria-label="Mapa del recorrido"></div><p class="field-hint route-note"></p></section>` : ''}
 
       <div class="trip-diary"></div>
     </div>`;
 
   renderTripDiary(root.querySelector<HTMLElement>('.trip-diary')!, trip);
+  const routeEl = root.querySelector<HTMLElement>('.route-map');
+  const unmountRoute = routeEl ? mountRouteMap(routeEl, dests, root.querySelector<HTMLElement>('.route-note')!) : () => undefined;
 
   on(root, '[data-menu]', () => tripMenu(trip));
   on(root, '[data-add-dest]', () => openDestinationForm(id));
@@ -131,6 +142,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
   }
   return () => {
     sortable?.destroy();
+    unmountRoute();
   };
 }
 

@@ -36,7 +36,7 @@ describe('backup sanitizing', () => {
       trips: [{ id: 't1', title: 'T', status: 'weird', startDate: '"><x', countryCodes: ['TH', '<b>'] }],
       places: [{ id: 'p1', destinationId: 'd1', name: 'P', category: 'nope', webUrl: 'javascript:alert(1)', mapsUrl: 'https://maps.google.com/?q=1,2' }],
     }));
-    expect(tables.trips[0].status).toBe('pending');
+    expect(tables.trips[0].status).toBe('planning');
     expect(tables.trips[0].startDate).toBeUndefined();
     expect(tables.trips[0].countryCodes).toEqual(['TH']);
     expect(tables.trips[0].memories).toBe('');

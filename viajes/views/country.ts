@@ -7,7 +7,7 @@ import { WISH_KINDS, type CountryStatus } from '../data/types';
 import { pickAndSavePhoto } from '../ui/photos';
 import { cover, emptyState, esc, on, topbar, tripCard } from './common';
 
-const STATUS_LABEL: Record<CountryStatus, string> = { visited: 'Visitado', wished: 'Deseado', none: 'Sin marcar' };
+const STATUS_LABEL: Record<CountryStatus, string> = { visited: 'Visitado', wished: 'Próximo', none: 'Sin marcar' };
 
 export function renderCountry(root: HTMLElement, code: string): void {
   const info = countryInfo(code);

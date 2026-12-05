@@ -8,7 +8,7 @@ export interface Base {
 }
 
 export type CountryStatus = 'visited' | 'wished' | 'none';
-export type TripStatus = 'done' | 'planning' | 'pending';
+export type TripStatus = 'done' | 'planning';
 export type DestinationKind = 'city' | 'island' | 'region';
 export type DestinationStatus = 'planned' | 'visited';
 export type PlaceCategory = 'playas' | 'restaurantes' | 'cafeterias' | 'actividades' | 'excursiones' | 'miradores' | 'naturaleza' | 'alojamiento' | 'otros';
@@ -89,6 +89,8 @@ export interface Activity extends Base {
   category: ActivityCategory;
   description: string;
   location: string;
+  lat?: number;
+  lng?: number;
   notes: string;
   price: string;
   url: string;
@@ -191,7 +193,7 @@ export const PLACE_TO_ACTIVITY: Record<PlaceCategory, ActivityCategory> = {
   excursiones: 'excursion', miradores: 'excursion', naturaleza: 'excursion', alojamiento: 'alojamiento', otros: 'otro',
 };
 
-export const TRIP_STATUS: Record<TripStatus, string> = { done: 'Realizado', planning: 'En planificación', pending: 'Pendiente' };
+export const TRIP_STATUS: Record<TripStatus, string> = { done: 'Realizado', planning: 'Próximo' };
 export const DESTINATION_KINDS: Record<DestinationKind, string> = { city: 'Ciudad', island: 'Isla', region: 'Región' };
 export const WISH_KINDS: Record<WishKind, { label: string; emoji: string }> = {
   pais: { label: 'País', emoji: '🌍' },

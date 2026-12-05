@@ -3,11 +3,13 @@ import { icon } from '../../shared/icons';
 import { escapeHtml } from '../../shared/html';
 import { showToast } from '../../shared/toast';
 import { formatDay } from '../data/dates';
-import { mapsLink, normalizeUrl } from '../data/links';
+import type { Coords } from '../data/links';
 import * as repo from '../data/repo';
 import { PLACE_CATEGORIES, type Place, type PlaceCategory } from '../data/types';
 import { coverStyle } from './cover';
-import { openFormSheet, type CoordsValue, type Field } from './form';
+import { openFormSheet, type Field } from './form';
+import { baseMap, L, pinIcon, settle } from './leaflet';
+import type { LocationValue } from './locationfield';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { confirmDelete, openSheet, pickOption } from './sheet';
@@ -21,18 +23,9 @@ function fields(center?: { lat: number; lng: number }): Field[] {
     { key: 'category', label: 'Categoría', type: 'select', options: CATEGORY_OPTIONS },
     { key: 'photoId', label: 'Foto', type: 'photo' },
     { key: 'description', label: 'Descripción', type: 'textarea' },
-    { key: 'coords', label: 'Ubicación en el mapa', type: 'coords', center, hint: 'Pega el enlace de Google Maps del sitio o elígelo en el mapa.' },
-    { key: 'address', label: 'Dirección o zona', type: 'text' },
+    { key: 'location', label: 'Ubicación', type: 'location', center },
     { key: 'price', label: 'Precio aprox.', type: 'text', half: true, placeholder: '15 €' },
     { key: 'rating', label: 'Mi valoración', type: 'stars', half: true },
-    { key: 'webUrl', label: 'Web', type: 'url', placeholder: 'https://' },
-    { key: 'instagramUrl', label: 'Instagram', type: 'url', placeholder: 'instagram.com/…' },
-    { key: 'notes', label: 'Notas', type: 'textarea' },
-    { key: 'favorite', label: 'Favorito', type: 'toggle' },
-    {
-      key: 'status', label: 'Estado', type: 'segmented',
-      options: [{ value: 'none', label: 'Sin marcar' }, { value: 'pending', label: 'Pendiente' }, { value: 'visited', label: 'Visitado' }],
-    },
   ];
 }
 
@@ -42,11 +35,10 @@ function destCenter(destId: string): { lat: number; lng: number } | undefined {
 }
 
 function toPatch(key: string, value: unknown): Partial<Place> {
-  if (key === 'coords') {
-    const coords = value as CoordsValue;
-    return { lat: coords.lat, lng: coords.lng, mapsUrl: coords.url };
+  if (key === 'location') {
+    const where = value as LocationValue;
+    return { lat: where.lat, lng: where.lng };
   }
-  if (key === 'webUrl' || key === 'instagramUrl') return { [key]: normalizeUrl(String(value ?? '')) };
   return { [key]: value } as Partial<Place>;
 }
 
@@ -55,23 +47,20 @@ export function openPlaceForm(destId: string, place?: Place, defaults: Partial<P
     openFormSheet({
       title: 'Nuevo lugar',
       fields: fields(destCenter(destId)),
-      values: { category: 'otros', status: 'pending', ...defaults },
-      createLabel: 'Guardar en la guía',
+      values: { category: 'otros', ...defaults },
+      createLabel: 'Guardar en la checklist',
       onCreate: async (values) => {
-        const coords = values.coords as CoordsValue | undefined;
+        const where = (values.location ?? {}) as LocationValue;
         const created = await repo.create('places', {
           destinationId: destId, name: String(values.name).trim(), category: values.category as PlaceCategory,
-          description: String(values.description ?? ''), address: String(values.address ?? ''), price: String(values.price ?? ''),
-          lat: coords?.lat, lng: coords?.lng, mapsUrl: coords?.url ?? '',
-          webUrl: normalizeUrl(String(values.webUrl ?? '')), instagramUrl: normalizeUrl(String(values.instagramUrl ?? '')),
-          rating: Number(values.rating) || 0, notes: String(values.notes ?? ''), favorite: !!values.favorite,
-          status: (values.status as Place['status']) ?? 'pending',
+          description: String(values.description ?? ''), price: String(values.price ?? ''),
+          lat: where.lat, lng: where.lng, rating: Number(values.rating) || 0,
         } as never);
         if (values.photoId instanceof Blob) {
           const photo = await savePhoto('place', created.id, values.photoId);
           if (photo) await repo.update('places', created.id, { photoId: photo.id });
         }
-        showToast('Guardado en tu guía', created.name, { icon: icon('book') });
+        showToast('Guardado en tu checklist', created.name, { icon: icon('book') });
       },
     });
     return;
@@ -84,7 +73,7 @@ export function openPlaceForm(destId: string, place?: Place, defaults: Partial<P
   const sheet = openFormSheet({
     title: 'Editar lugar',
     fields: fields(destCenter(destId)),
-    values: { ...place, coords: { url: place.mapsUrl, lat: place.lat, lng: place.lng } },
+    values: { ...place, location: { lat: place.lat, lng: place.lng } },
     extra: remove,
     onChange: async (key, value) => {
       if (key === 'photoId') {
@@ -135,11 +124,6 @@ export function openPlaceCard(placeId: string): void {
   const usedIn = repo.state().activities.filter((a) => a.placeId === place.id)
     .map((a) => days.findIndex((d) => d.id === a.dayId) + 1).filter((n) => n > 0).sort((a, b) => a - b);
   const coords = place.lat !== undefined && place.lng !== undefined ? { lat: place.lat, lng: place.lng } : undefined;
-  const links = [
-    { href: place.mapsUrl || mapsLink(coords, place.name), label: 'Google Maps', icon: 'map' as const },
-    place.webUrl && { href: place.webUrl, label: 'Web', icon: 'link' as const },
-    place.instagramUrl && { href: place.instagramUrl, label: 'Instagram', icon: 'image' as const },
-  ].filter(Boolean) as { href: string; label: string; icon: 'map' | 'link' | 'image' }[];
 
   const body = document.createElement('div');
   body.className = 'place-card';
@@ -147,38 +131,30 @@ export function openPlaceCard(placeId: string): void {
     <p class="place-cat" style="--c:${info.color}">${info.emoji} ${escapeHtml(info.label)}${place.price ? ` · ${escapeHtml(place.price)}` : ''}</p>
     ${place.rating ? `<div class="stars">${[1, 2, 3, 4, 5].map((n) => `<span class="${n <= place.rating ? '' : 'off'}">${icon('star')}</span>`).join('')}</div>` : ''}
     ${place.description ? `<p>${escapeHtml(place.description)}</p>` : ''}
-    ${place.address ? `<p class="muted">${icon('pin')} ${escapeHtml(place.address)}</p>` : ''}
-    <div class="marks" role="group" aria-label="Marcas">
-      <button type="button" class="chip" data-mark="favorite" aria-pressed="${place.favorite}">${icon('heart')} Favorito</button>
-      <button type="button" class="chip" data-mark="pending" aria-pressed="${place.status === 'pending'}">${icon('clock')} Pendiente</button>
-      <button type="button" class="chip" data-mark="visited" aria-pressed="${place.status === 'visited'}">${icon('check')} Visitado</button>
-    </div>
-    <div class="link-row">${links.map((l) => `<a class="btn btn-small" href="${escapeHtml(l.href)}" target="_blank" rel="noopener noreferrer">${icon(l.icon)} ${l.label}</a>`).join('')}</div>
-    ${place.notes ? `<div class="note"><small>Mis notas</small><p>${escapeHtml(place.notes)}</p></div>` : ''}
+    ${coords ? '<div class="mini-map" aria-label="Mapa del lugar"></div>' : `<p class="muted">${icon('pin')} Sin ubicación. Pulsa «Editar» para buscarla en el mapa.</p>`}
     <p class="muted used-in">${usedIn.length ? `En el itinerario: día ${usedIn.join(', ')}` : 'Aún no está en el itinerario.'}</p>`;
 
+  let unmount = (): void => undefined;
   const sheet = openSheet({
     title: place.name,
     hero: coverStyle(place.id, repo.photoUrl(place.photoId)),
     body,
     tall: true,
+    onClose: () => unmount(),
     actions: [
       { label: 'Editar', onClick: () => openPlaceForm(place.destinationId, place) },
       { label: 'Añadir al itinerario', primary: true, onClick: () => addToItinerary(repo.get('places', place.id) ?? place) },
     ],
   });
-  body.addEventListener('click', async (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-mark]');
-    if (!button) return;
-    const current = repo.get('places', place.id)!;
-    const mark = button.dataset.mark!;
-    const patch: Partial<Place> = mark === 'favorite'
-      ? { favorite: !current.favorite }
-      : { status: current.status === mark ? 'none' : (mark as Place['status']) };
-    const next = await repo.update('places', place.id, patch);
-    body.querySelector('[data-mark="favorite"]')!.setAttribute('aria-pressed', String(next.favorite));
-    body.querySelector('[data-mark="pending"]')!.setAttribute('aria-pressed', String(next.status === 'pending'));
-    body.querySelector('[data-mark="visited"]')!.setAttribute('aria-pressed', String(next.status === 'visited'));
-  });
+  const mapEl = body.querySelector<HTMLElement>('.mini-map');
+  if (mapEl && coords) unmount = miniMap(mapEl, coords, PLACE_CATEGORIES[place.category].color, info.emoji);
   void sheet;
+}
+
+/** A small map with one pin, for place and activity sheets. Returns the cleanup. */
+export function miniMap(el: HTMLElement, at: Coords, color: string, emoji: string): () => void {
+  const map = baseMap(el, { scrollWheelZoom: false }).setView([at.lat, at.lng], 15);
+  L.marker([at.lat, at.lng], { icon: pinIcon(color, emoji) }).addTo(map);
+  settle(map);
+  return () => map.remove();
 }

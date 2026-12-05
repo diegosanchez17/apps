@@ -4,27 +4,35 @@ import { escapeHtml } from '../../shared/html';
 import { formatDay } from '../data/dates';
 import * as repo from '../data/repo';
 import { ACTIVITY_CATEGORIES, PLACE_CATEGORIES, type Activity, type ActivityCategory, type Day } from '../data/types';
+import type { Coords } from '../data/links';
 import { openFormSheet, type Field } from './form';
+import type { LocationValue } from './locationfield';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
-import { openPlaceCard } from './placecard';
+import { miniMap, openPlaceCard } from './placecard';
 import { confirmDelete, openSheet, pickOption } from './sheet';
 
 const CATEGORY_OPTIONS = (Object.keys(ACTIVITY_CATEGORIES) as ActivityCategory[])
   .map((value) => ({ value, label: `${ACTIVITY_CATEGORIES[value].emoji} ${ACTIVITY_CATEGORIES[value].label}` }));
 
-function ownFields(): Field[] {
+function ownFields(center?: Coords): Field[] {
   return [
     { key: 'name', label: 'Nombre', type: 'text', required: true, placeholder: 'Snorkel en Shark Bay' },
     { key: 'category', label: 'Categoría', type: 'select', options: CATEGORY_OPTIONS, half: true },
     { key: 'time', label: 'Hora', type: 'time', half: true },
     { key: 'description', label: 'Descripción', type: 'textarea' },
-    { key: 'location', label: 'Ubicación', type: 'text', placeholder: 'Dirección o zona' },
+    { key: 'location', label: 'Zona', type: 'text', placeholder: 'Sairee, centro…' },
+    { key: 'where', label: 'En el mapa', type: 'location', center },
     { key: 'price', label: 'Precio aprox.', type: 'text', half: true, placeholder: '20 €' },
     { key: 'url', label: 'Enlace', type: 'url', half: true, placeholder: 'https://' },
     { key: 'notes', label: 'Notas', type: 'textarea' },
     { key: 'photoId', label: 'Foto', type: 'photo' },
   ];
+}
+
+function centerOfDay(dayId: string): Coords | undefined {
+  const dest = repo.get('destinations', repo.get('days', dayId)?.destinationId);
+  return dest?.lat !== undefined && dest.lng !== undefined ? { lat: dest.lat, lng: dest.lng } : undefined;
 }
 
 export function dayLabel(day: Day, index: number): string {
@@ -53,7 +61,7 @@ export function openAddActivity(dayId: string, destId: string): void {
   body.className = 'menu-list';
   body.innerHTML = `
     <button type="button" data-new>${icon('edit')}<span>Escribir una actividad nueva</span></button>
-    <button type="button" data-guide>${icon('book')}<span>Elegir un lugar de mi guía</span></button>`;
+    <button type="button" data-guide>${icon('book')}<span>Elegir de mi checklist</span></button>`;
   const sheet = openSheet({ title: 'Añadir al día', body });
   body.querySelector('[data-new]')!.addEventListener('click', () => {
     sheet.close();
@@ -61,7 +69,7 @@ export function openAddActivity(dayId: string, destId: string): void {
   });
   body.querySelector('[data-guide]')!.addEventListener('click', async () => {
     sheet.close();
-    const placeId = await pickOption('Lugares de la guía', places.sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) => ({
+    const placeId = await pickOption('Mi checklist', places.sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) => ({
       value: p.id, label: `${PLACE_CATEGORIES[p.category].emoji} ${p.name}`, detail: PLACE_CATEGORIES[p.category].label,
     })));
     if (placeId) await repo.addPlaceToDay(placeId, dayId);
@@ -72,7 +80,7 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
   if (!activity) {
     openFormSheet({
       title: 'Nueva actividad',
-      fields: ownFields(),
+      fields: ownFields(centerOfDay(dayId)),
       values: { category: 'actividad' },
       createLabel: 'Añadir',
       onCreate: async (values) => {
@@ -80,6 +88,7 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
           dayId, name: String(values.name).trim(), category: values.category as ActivityCategory, time: (values.time as string) || undefined,
           description: String(values.description ?? ''), location: String(values.location ?? ''), price: String(values.price ?? ''),
           url: String(values.url ?? ''), notes: String(values.notes ?? ''),
+          lat: (values.where as LocationValue | undefined)?.lat, lng: (values.where as LocationValue | undefined)?.lng,
         } as never);
         if (values.photoId instanceof Blob) {
           const photo = await savePhoto('activity', created.id, values.photoId);
@@ -106,20 +115,20 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
     summary.type = 'button';
     summary.className = 'linked-place';
     summary.innerHTML = `<span class="thumb" style="${place.photoId ? `background-image:url('${repo.photoUrl(place.photoId)}')` : ''}">${place.photoId ? '' : PLACE_CATEGORIES[place.category].emoji}</span>
-      <span class="row-main"><small>Lugar de tu guía</small><strong>${escapeHtml(place.name)}</strong><small>Toca para ver o editar la ficha</small></span>${icon('chevron')}`;
+      <span class="row-main"><small>De tu checklist</small><strong>${escapeHtml(place.name)}</strong><small>Toca para ver o editar la ficha</small></span>${icon('chevron')}`;
     summary.addEventListener('click', () => openPlaceCard(place.id));
     fields = [
       { key: 'time', label: 'Hora', type: 'time' },
       { key: 'notes', label: 'Notas para este día', type: 'textarea', placeholder: 'Ej.: ir temprano, reservar…' },
     ];
   } else {
-    fields = ownFields();
+    fields = ownFields(centerOfDay(activity.dayId));
   }
 
   const sheet = openFormSheet({
     title: place ? place.name : 'Editar actividad',
     fields,
-    values: { ...activity },
+    values: { ...activity, where: { lat: activity.lat, lng: activity.lng } },
     extra: footer,
     onChange: async (key, value) => {
       if (key === 'photoId') {
@@ -127,10 +136,26 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
         return replaceEntityPhoto('activities', activity.id, 'photoId', blob ? () => savePhoto('activity', activity.id, blob) : null);
       }
       if (key === 'name' && !String(value).trim()) return;
+      if (key === 'where') {
+        const where = value as LocationValue;
+        await repo.update('activities', activity.id, { lat: where.lat, lng: where.lng });
+        return;
+      }
       await repo.update('activities', activity.id, { [key]: value || (key === 'time' ? undefined : '') } as Partial<Activity>);
     },
   });
   if (summary) sheet.body.querySelector('.form')!.before(summary);
+  if (place && place.lat !== undefined && place.lng !== undefined) {
+    const mapEl = document.createElement('div');
+    mapEl.className = 'mini-map';
+    sheet.body.querySelector('.form')!.before(mapEl);
+    const unmount = miniMap(mapEl, { lat: place.lat, lng: place.lng }, PLACE_CATEGORIES[place.category].color, PLACE_CATEGORIES[place.category].emoji);
+    new MutationObserver((_, observer) => {
+      if (mapEl.isConnected) return;
+      observer.disconnect();
+      unmount();
+    }).observe(document.body, { childList: true, subtree: true });
+  }
   footer.querySelector('[data-move]')!.addEventListener('click', async () => {
     sheet.close();
     await moveToDay(repo.get('activities', activity.id) ?? activity, destId);

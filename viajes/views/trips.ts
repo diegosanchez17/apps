@@ -2,7 +2,7 @@
 import { icon } from '../../shared/icons';
 import { fold } from '../data/countries';
 import * as repo from '../data/repo';
-import { TRIP_STATUS, type Trip, type TripStatus } from '../data/types';
+import type { Trip, TripStatus } from '../data/types';
 import { openTripForm } from '../ui/tripform';
 import { countryNames, emptyState, on, topbar, tripCard, tripDates, tripDestinations } from './common';
 
@@ -25,8 +25,9 @@ function byDate(a: Trip, b: Trip): number {
 
 export function renderTrips(root: HTMLElement): void {
   const all = [...repo.state().trips].sort(byDate);
-  const counts = { all: all.length, done: 0, planning: 0, pending: 0 } as Record<TripStatus | 'all', number>;
+  const counts: Record<TripStatus | 'all', number> = { all: all.length, done: 0, planning: 0 };
   all.forEach((trip) => counts[trip.status]++);
+  const labels: Record<TripStatus | 'all', string> = { all: 'Todos', planning: 'Próximos', done: 'Realizados' };
 
   root.innerHTML = `
     ${topbar('')}
@@ -35,9 +36,9 @@ export function renderTrips(root: HTMLElement): void {
       <h1 class="page-title">Mis viajes</h1>
       <div class="search" style="margin-top:18px">${icon('search')}<input class="input" type="search" placeholder="Buscar por viaje, país o destino" aria-label="Buscar viajes"></div>
       <div class="chips scroll" style="margin-top:12px" role="group" aria-label="Filtrar por estado" data-keep-scroll="filters">
-        ${(['all', 'planning', 'pending', 'done'] as const).map((key) => `
+        ${(['all', 'planning', 'done'] as const).map((key) => `
           <button class="chip" data-filter="${key}" aria-pressed="${filter === key}">
-            ${key === 'all' ? 'Todos' : TRIP_STATUS[key]} <span class="count">${counts[key]}</span>
+            ${labels[key]} <span class="count">${counts[key]}</span>
           </button>`).join('')}
       </div>
       <div class="card-grid trips-grid" style="margin-top:18px"></div>

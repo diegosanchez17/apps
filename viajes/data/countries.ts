@@ -45,3 +45,11 @@ export function searchCountries(query: string): CountryInfo[] {
   const contains = COUNTRIES.filter((country) => !fold(country.name).startsWith(q) && fold(country.name).includes(q));
   return [...starts, ...contains];
 }
+
+/** Sovereign countries in the world (193 UN members + Vatican + Palestine). */
+export const WORLD_COUNTRIES = 195;
+
+/** Percentage of the world's countries visited, rounded, never above 100. */
+export function worldShare(visited: number): number {
+  return Math.min(100, Math.round((visited / WORLD_COUNTRIES) * 100));
+}

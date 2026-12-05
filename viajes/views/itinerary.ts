@@ -4,7 +4,7 @@ import { icon } from '../../shared/icons';
 import { formatDay, todayIso } from '../data/dates';
 import * as repo from '../data/repo';
 import { ACTIVITY_CATEGORIES, type Day, type Destination } from '../data/types';
-import { moveToDay, openActivityForm, openAddActivity } from '../ui/activityform';
+import { openActivityForm, openAddActivity } from '../ui/activityform';
 import { changeDates, openDestinationForm } from '../ui/destform';
 import { openFormSheet } from '../ui/form';
 import { navigate } from '../ui/router';
@@ -33,12 +33,11 @@ function activityHtml(id: string, chrono = false): string {
         <span class="act-icon" style="--c:${cat.color}">${cat.emoji}</span>
         <span class="act-text">
           <strong>${esc(a.name || 'Sin nombre')}</strong>
-          <small>${[a.location, a.price].filter(Boolean).map(esc).join(' · ')}${a.place ? `${a.location || a.price ? ' · ' : ''}<span class="from-guide">${icon('book')} guía</span>` : ''}</small>
+          <small>${[a.location, a.price].filter(Boolean).map(esc).join(' · ')}${a.place ? `${a.location || a.price ? ' · ' : ''}<span class="from-guide">${icon('book')} checklist</span>` : ''}</small>
           ${a.notes ? `<small class="act-notes">${esc(a.notes)}</small>` : ''}
         </span>
         ${photo ? `<span class="act-photo" style="background-image:url('${photo}')"></span>` : ''}
       </button>
-      ${chrono ? '' : `<button type="button" class="icon-btn act-more" data-act-menu="${a.id}" aria-label="Opciones">${icon('more')}</button>`}
     </li>`;
 }
 
@@ -196,20 +195,6 @@ export function renderItinerary(root: HTMLElement, dest: Destination): () => voi
   on(root, '[data-edit-act]', (button) => {
     const activity = repo.get('activities', button.dataset.editAct);
     if (activity) openActivityForm(activity.dayId, activity);
-  });
-  on(root, '[data-act-menu]', (button) => {
-    const activity = repo.get('activities', button.dataset.actMenu);
-    if (!activity) return;
-    const name = repo.resolveActivity(activity).name || 'Actividad';
-    openMenu(name, [
-      { label: 'Editar', icon: 'edit', run: () => openActivityForm(activity.dayId, activity) },
-      { label: 'Mover a otro día', icon: 'move', run: () => moveToDay(activity, dest.id) },
-      {
-        label: 'Quitar del itinerario', icon: 'trash', danger: true, run: async () => {
-          if (await confirmDelete(`«${name}» del itinerario`, undefined, 'Quitar')) await repo.remove('activities', activity.id);
-        },
-      },
-    ]);
   });
   on(root, '[data-day-menu]', (button) => {
     const index = days.findIndex((d) => d.id === button.dataset.dayMenu);

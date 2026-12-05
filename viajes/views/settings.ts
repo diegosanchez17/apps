@@ -3,8 +3,7 @@ import { icon } from '../../shared/icons';
 import { showToast } from '../../shared/toast';
 import { downloadBlob, exportBackup, parseBackup } from '../data/backup';
 import * as repo from '../data/repo';
-import { buildSeed } from '../data/seed';
-import { TABLE_NAMES, type Tables } from '../data/types';
+import type { Tables } from '../data/types';
 import { confirmDelete } from '../ui/sheet';
 import { esc, on, topbar } from './common';
 
@@ -62,7 +61,6 @@ export function renderSettings(root: HTMLElement): void {
       <section class="section">
         <div class="section-head"><h2>Datos</h2></div>
         <div class="panel settings-list">
-          <button class="row row-btn" data-sample>${icon('compass')}<span class="row-main"><strong>Cargar datos de ejemplo</strong><small>Tailandia, Portugal y una wishlist</small></span></button>
           <button class="row row-btn danger-text" data-wipe>${icon('trash')}<span class="row-main"><strong>Borrar todo</strong><small>Viajes, lugares, fotos… de este dispositivo</small></span></button>
         </div>
       </section>
@@ -91,12 +89,6 @@ export function renderSettings(root: HTMLElement): void {
     if (!(await confirmDelete('tus datos actuales', undefined, 'Sustituir', `Se cargarán ${totals(tables)} desde «${file.name}».`))) return;
     if (!(await replaceOrWarn(tables))) return;
     showToast('Copia importada', totals(tables), { icon: icon('upload') });
-  });
-  on(root, '[data-sample]', async () => {
-    const empty = TABLE_NAMES.every((t) => repo.state()[t].length === 0);
-    if (!empty && !(await confirmDelete('tus datos actuales', undefined, 'Sustituir', 'Los datos de ejemplo sustituyen todo lo que hay ahora. Exporta una copia antes si quieres conservarlo.'))) return;
-    if (!(await replaceOrWarn(buildSeed(new Date())))) return;
-    showToast('Datos de ejemplo cargados', '', { icon: icon('compass') });
   });
   on(root, '[data-wipe]', async () => {
     if (!(await confirmDelete('todos tus datos', undefined, 'Borrar todo', `Se borrarán ${totals(repo.state())}.`))) return;

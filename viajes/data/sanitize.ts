@@ -21,7 +21,7 @@ const COMMON: Record<string, Spec> = { createdAt: 'stamp', updatedAt: 'stamp' };
 const SCHEMA: Record<TableName, Record<string, Spec>> = {
   countries: { name: 'text', flag: 'text', coverPhotoId: 'ref', status: oneOf(['visited', 'wished', 'none'], 'none') },
   trips: {
-    title: 'text', countryCodes: 'iso2s', startDate: 'date', endDate: 'date', status: oneOf(Object.keys(TRIP_STATUS), 'pending'),
+    title: 'text', countryCodes: 'iso2s', startDate: 'date', endDate: 'date', status: oneOf(Object.keys(TRIP_STATUS), 'planning'),
     budget: 'optNum', currency: 'text', memories: 'text', rating: 'num', coverPhotoId: 'ref',
   },
   destinations: {
@@ -37,7 +37,7 @@ const SCHEMA: Record<TableName, Record<string, Spec>> = {
   days: { destinationId: 'ref', date: 'date', title: 'text', notes: 'text', position: 'num' },
   activities: {
     dayId: 'ref', position: 'num', time: 'time', placeId: 'ref', name: 'text',
-    category: oneOf(Object.keys(ACTIVITY_CATEGORIES), 'otro'), description: 'text', location: 'text', notes: 'text',
+    category: oneOf(Object.keys(ACTIVITY_CATEGORIES), 'otro'), description: 'text', location: 'text', lat: 'optNum', lng: 'optNum', notes: 'text',
     price: 'text', url: 'url', photoId: 'ref',
   },
   expenses: { tripId: 'ref', concept: 'text', amount: 'num', category: 'text', date: 'date' },

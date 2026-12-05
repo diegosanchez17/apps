@@ -1,7 +1,8 @@
-// Destination map: every guide place with a category marker; filter to the places of one itinerary day.
+// Destination map: every checklist place and located activity with a category marker; filter to one itinerary day.
 import { formatDay } from '../data/dates';
 import * as repo from '../data/repo';
-import { PLACE_CATEGORIES, type Destination, type Place } from '../data/types';
+import { ACTIVITY_CATEGORIES, PLACE_CATEGORIES, type Destination } from '../data/types';
+import { openActivityForm } from '../ui/activityform';
 import { baseMap, L, pinIcon } from '../ui/leaflet';
 import { openPlaceCard } from '../ui/placecard';
 import { esc, on } from './common';
@@ -28,32 +29,44 @@ export function renderDestinationMap(root: HTMLElement, dest: Destination): () =
   const note = root.querySelector<HTMLElement>('.map-note')!;
   const missing = places.length - located.length;
   if (!navigator.onLine) note.textContent = 'El mapa necesita conexión para mostrar el fondo.';
-  else if (!places.length) note.textContent = 'Añade lugares a tu guía para verlos en el mapa.';
-  else if (missing) note.textContent = `${missing} lugar${missing === 1 ? '' : 'es'} sin ubicación: edítalos y pega su enlace de Google Maps.`;
+  else if (!places.length) note.textContent = 'Añade lugares a tu checklist para verlos en el mapa.';
+  else if (missing) note.textContent = `${missing} lugar${missing === 1 ? '' : 'es'} sin ubicación: edítalos y búscalos en el mapa.`;
 
   const map = baseMap(root.querySelector<HTMLElement>('.dest-map')!);
   const layer = L.layerGroup().addTo(map);
 
-  const visible = (): Place[] => {
-    if (selected === 'all') return located;
+  interface Point { lat: number; lng: number; name: string; color: string; emoji: string; open: () => void }
+  const dayIds = new Set(days.map((d) => d.id));
+  const ownActivities = (dayFilter: string): Point[] => repo.state().activities
+    .filter((a) => !a.placeId && a.lat !== undefined && a.lng !== undefined && (dayFilter === 'all' ? dayIds.has(a.dayId) : a.dayId === dayFilter))
+    .map((a) => {
+      const info = ACTIVITY_CATEGORIES[a.category];
+      return { lat: a.lat!, lng: a.lng!, name: a.name, color: info.color, emoji: info.emoji, open: () => openActivityForm(a.dayId, a) };
+    });
+  const placePoint = (p: (typeof located)[number]): Point => {
+    const info = PLACE_CATEGORIES[p.category];
+    return { lat: p.lat!, lng: p.lng!, name: p.name, color: info.color, emoji: info.emoji, open: () => openPlaceCard(p.id) };
+  };
+
+  const visible = (): Point[] => {
+    if (selected === 'all') return [...located.map(placePoint), ...ownActivities('all')];
     const ids = new Set(repo.ordered('activities', selected).map((a) => a.placeId).filter(Boolean));
-    return located.filter((p) => ids.has(p.id));
+    return [...located.filter((p) => ids.has(p.id)).map(placePoint), ...ownActivities(selected)];
   };
 
   const draw = (): void => {
     layer.clearLayers();
     const list = visible();
-    list.forEach((place) => {
-      const info = PLACE_CATEGORIES[place.category];
-      L.marker([place.lat!, place.lng!], { icon: pinIcon(info.color, info.emoji), title: place.name, keyboard: true })
-        .on('click', () => openPlaceCard(place.id))
+    list.forEach((point) => {
+      L.marker([point.lat, point.lng], { icon: pinIcon(point.color, point.emoji), title: point.name, keyboard: true })
+        .on('click', point.open)
         .addTo(layer);
     });
-    if (list.length > 1) map.fitBounds(L.latLngBounds(list.map((p) => [p.lat!, p.lng!])), { padding: [36, 36], maxZoom: 15 });
-    else if (list.length === 1) map.setView([list[0].lat!, list[0].lng!], 14);
+    if (list.length > 1) map.fitBounds(L.latLngBounds(list.map((p) => [p.lat, p.lng])), { padding: [36, 36], maxZoom: 15 });
+    else if (list.length === 1) map.setView([list[0].lat, list[0].lng], 14);
     else if (dest.lat !== undefined && dest.lng !== undefined) map.setView([dest.lat, dest.lng], 11);
     else map.setView([20, 0], 2);
-    if (selected !== 'all' && !list.length) note.textContent = 'Este día no tiene lugares de la guía con ubicación.';
+    if (selected !== 'all' && !list.length) note.textContent = 'Este día no tiene lugares ni actividades con ubicación.';
   };
   draw();
 

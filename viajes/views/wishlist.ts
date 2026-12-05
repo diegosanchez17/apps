@@ -19,7 +19,7 @@ function fields(): Field[] {
   return [
     { key: 'kind', label: 'Tipo', type: 'segmented', options: (Object.keys(WISH_KINDS) as WishKind[]).map((value) => ({ value, label: `${WISH_KINDS[value].emoji} ${WISH_KINDS[value].label}` })) },
     { key: 'name', label: 'Nombre', type: 'text', required: true, placeholder: 'Ver auroras boreales' },
-    { key: 'countryCode', label: 'País', type: 'country', hint: 'Si es un país, se marcará como «deseado» en tu mapa.' },
+    { key: 'countryCode', label: 'País', type: 'country' },
     { key: 'links', label: 'Enlaces', type: 'textarea', placeholder: 'Uno por línea' },
     { key: 'notes', label: 'Notas', type: 'textarea' },
   ];
@@ -67,7 +67,7 @@ function openWishForm(item?: WishItem): void {
 async function makeTrip(item: WishItem): Promise<void> {
   const codes = item.countryCode ? [item.countryCode] : [];
   const trip = await repo.create('trips', {
-    title: item.kind === 'pais' ? item.name : `Viaje a ${item.name}`, countryCodes: codes, status: 'pending',
+    title: item.kind === 'pais' ? item.name : `Viaje a ${item.name}`, countryCodes: codes, status: 'planning',
     currency: 'EUR', memories: '', rating: 0,
   });
   if ((item.kind === 'ciudad' || item.kind === 'isla') && item.countryCode) {

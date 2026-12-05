@@ -1,4 +1,4 @@
-// Destination page: header plus three tabs — Mi Itinerario, Mi Guía and the map.
+// Destination page: header plus three tabs — Mi Itinerario, Checklist and the map.
 import { icon } from '../../shared/icons';
 import { showToast } from '../../shared/toast';
 import { countryInfo } from '../data/countries';
@@ -17,7 +17,7 @@ import { renderItinerary } from './itinerary';
 
 const TABS: { id: DestinationTab; label: string }[] = [
   { id: 'itinerario', label: 'Mi itinerario' },
-  { id: 'guia', label: 'Mi guía' },
+  { id: 'guia', label: 'Checklist' },
   { id: 'mapa', label: 'Mapa' },
 ];
 

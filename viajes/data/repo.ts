@@ -18,7 +18,7 @@ type AnyRow = { id: string; createdAt: string; updatedAt: string; position?: num
 
 const DEFAULTS: { [K in TableName]: Partial<Row<K>> } = {
   countries: { name: '', flag: '', status: 'none' },
-  trips: { title: '', countryCodes: [], status: 'pending', currency: 'EUR', memories: '', rating: 0 },
+  trips: { title: '', countryCodes: [], status: 'planning', currency: 'EUR', memories: '', rating: 0 },
   destinations: { name: '', countryCode: '', kind: 'city', status: 'planned' },
   places: {
     name: '', category: 'otros', description: '', address: '', price: '', mapsUrl: '', webUrl: '', instagramUrl: '',
@@ -85,6 +85,7 @@ export async function initRepo(options: InitOptions = {}): Promise<void> {
   db?.close();
   db = await openDb(options.dbName);
   tables = await loadAll(db);
+  await migrate();
   const empty = TABLE_NAMES.every((table) => rows(table).length === 0);
   const seededKey = `viajes:seeded:${options.dbName ?? 'viajes'}`;
   if (options.seed !== false && options.seedData && empty && !readFlag(seededKey)) {
@@ -92,6 +93,17 @@ export async function initRepo(options: InitOptions = {}): Promise<void> {
     writeFlag(seededKey);
   }
   notify();
+}
+
+/** Trips saved before «Pendiente» was dropped become «Próximo». */
+async function migrate(): Promise<void> {
+  const old = rows('trips').filter((trip) => trip.status === 'pending');
+  if (!old.length) return;
+  const before = snapshot();
+  const fixed = old.map((trip) => ({ ...trip, status: 'planning' }));
+  const ids = new Set(fixed.map((trip) => trip.id));
+  setRows('trips', [...rows('trips').filter((trip) => !ids.has(trip.id)), ...fixed]);
+  await save([{ table: 'trips', put: fixed }], before);
 }
 
 function readFlag(key: string): boolean {
@@ -429,6 +441,8 @@ export function resolveActivity(activity: Activity): ResolvedActivity {
     price: place.price,
     url: place.webUrl || place.mapsUrl || place.instagramUrl,
     photoId: place.photoId,
+    lat: place.lat,
+    lng: place.lng,
   };
 }
 
@@ -440,8 +454,8 @@ export function countryStatus(code: string): CountryStatus {
   const trips = rows('trips').filter((trip) => (trip.countryCodes as string[]).includes(code));
   if (trips.some((trip) => trip.status === 'done')) return 'visited';
   if (rows('destinations').some((d) => d.countryCode === code && d.status === 'visited')) return 'visited';
+  // «Próximo»: marked by hand or with a trip still to do.
   if (manual === 'wished') return 'wished';
-  if (rows('wishItems').some((item) => item.countryCode === code && item.kind === 'pais')) return 'wished';
   if (trips.length) return 'wished';
   return 'none';
 }

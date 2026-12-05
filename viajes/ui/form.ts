@@ -4,11 +4,12 @@ import { escapeHtml } from '../../shared/html';
 import { COUNTRIES, countryInfo, fold, searchCountries } from '../data/countries';
 import { parseMapsCoords, type Coords } from '../data/links';
 import * as repo from '../data/repo';
+import { locationField } from './locationfield';
 import { choosePhotos } from './photos';
 import { openSheet, type Sheet } from './sheet';
 
 export type FieldType = 'text' | 'textarea' | 'date' | 'time' | 'number' | 'select' | 'segmented' | 'stars' | 'url'
-  | 'country' | 'countries' | 'photo' | 'coords' | 'toggle';
+  | 'country' | 'countries' | 'photo' | 'coords' | 'location' | 'toggle';
 
 export interface Field {
   key: string;
@@ -181,6 +182,9 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
       paint(value);
       break;
     }
+    case 'location':
+      wrap.appendChild(locationField(field.label, value, field.center, (next) => void onChange(field.key, next)));
+      break;
     case 'coords': {
       const current = (value ?? { url: '' }) as CoordsValue;
       wrap.innerHTML = `${label}

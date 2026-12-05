@@ -155,6 +155,13 @@ textarea { font: inherit; color: inherit; }
 .map-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: 0; }
 .map-legend .muted { margin-left: auto; }
 
+.rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ring { margin: 0; padding: 14px 8px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); text-align: center; }
+.ring-chart { position: relative; width: min(100%, 96px); margin: 0 auto; }
+.ring svg { display: block; width: 100%; }
+.ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 23px; font-weight: 560; line-height: 1; }
+.ring figcaption { margin-top: 8px; font-size: 12.5px; color: var(--muted); line-height: 1.25; }
+
 .wish-banner {
   display: flex;
   align-items: center;

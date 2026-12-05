@@ -25,6 +25,14 @@ beforeEach(async () => {
 });
 
 describe('repo', () => {
+  it('turns old «pendiente» trips into «próximo» when loading', async () => {
+    const trip = await repo.create('trips', { title: 'Old', countryCodes: [], status: 'pending', currency: 'EUR', memories: '', rating: 0 } as never);
+    await repo.initRepo({ dbName, seed: false });
+    expect(repo.get('trips', trip.id)!.status).toBe('planning');
+    await repo.initRepo({ dbName, seed: false });
+    expect(repo.get('trips', trip.id)!.status).toBe('planning');
+  });
+
   it('creates 4 days for 12–15 May', async () => {
     const { dest } = await makeTrip();
     await repo.applyDates(dest.id, '2027-05-12', '2027-05-15', false);
@@ -72,6 +80,9 @@ describe('repo', () => {
     expect(stored.name).toBe('');
     expect(repo.resolveActivity(stored).name).toBe('Nuevo');
     expect(repo.resolveActivity(stored).category).toBe('playa');
+    await repo.update('places', place.id, { lat: 10.1, lng: 99.8 });
+    const moved = repo.resolveActivity(repo.get('activities', act.id)!);
+    expect([moved.lat, moved.lng]).toEqual([10.1, 99.8]);
   });
 
   it('deleting a place detaches activities', async () => {
@@ -147,11 +158,13 @@ describe('repo', () => {
     expect(calls).toBeGreaterThan(0);
   });
 
-  it('country status comes from trips and wishlist', async () => {
+  it('country status: done trips are visited, upcoming trips are «próximo», the wishlist does not count', async () => {
     await repo.create('trips', { title: 'Done', countryCodes: ['PT'], status: 'done', currency: 'EUR', memories: '', rating: 0 });
+    await repo.create('trips', { title: 'Next', countryCodes: ['TH'], status: 'planning', currency: 'EUR', memories: '', rating: 0 });
     await repo.create('wishItems', { kind: 'pais', name: 'Japón', countryCode: 'JP', links: [], notes: '', photoIds: [] });
     expect(repo.countryStatus('PT')).toBe('visited');
-    expect(repo.countryStatus('JP')).toBe('wished');
+    expect(repo.countryStatus('TH')).toBe('wished');
+    expect(repo.countryStatus('JP')).toBe('none');
     expect(repo.countryStatus('FR')).toBe('none');
     await repo.setCountryStatus('FR', 'visited');
     expect(repo.countryStatus('FR')).toBe('visited');

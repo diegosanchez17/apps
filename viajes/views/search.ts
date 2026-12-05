@@ -36,7 +36,7 @@ export function renderSearch(root: HTMLElement): void {
     const q = fold(query);
     const state = repo.state();
     if (!q && category === 'all') {
-      results.innerHTML = '<p class="muted" style="margin-top:20px">Busca entre tus viajes, destinos, lugares de las guías y tu wishlist. O elige una categoría para ver todos tus lugares de ese tipo.</p>';
+      results.innerHTML = '<p class="muted" style="margin-top:20px">Busca entre tus viajes, destinos, lugares de tus checklists y tu wishlist. O elige una categoría para ver todos tus lugares de ese tipo.</p>';
       return;
     }
     const destName = (id: string): string => repo.get('destinations', id)?.name ?? '';

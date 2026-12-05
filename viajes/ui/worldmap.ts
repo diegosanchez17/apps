@@ -1,4 +1,4 @@
-// World map of visited and wished countries. No tiles: just country shapes in the app's palette.
+// World map of visited and upcoming countries. No tiles: just country shapes in the app's palette.
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { feature } from 'topojson-client';
@@ -8,7 +8,8 @@ import world from 'world-atlas/countries-110m.json';
 import { numericToAlpha2 } from '../data/countries';
 import type { CountryStatus } from '../data/types';
 
-const COLORS: Record<CountryStatus, string> = { visited: '#5f7f6a', wished: '#8fb0c6', none: '#e6dccb' };
+// Pastel pink for visited, pastel orange for upcoming (same as the legend in Mi Mundo).
+const COLORS: Record<CountryStatus, string> = { visited: '#f2a7bb', wished: '#f8c48f', none: '#e6dccb' };
 
 let shapes: FeatureCollection<Geometry, { name: string }> | null = null;
 
