@@ -1,6 +1,9 @@
 // Routine 03 (December 2026), option B (4 days) from Rutina_3_Empuje_Tiron_Pierna.pdf,
 // with two swaps on push day: incline dumbbell press → pec deck, skull crushers → triceps on the dip machine.
 // Days are listed in the recommended training order; the app suggests them in that sequence.
+// Now only the migration seed: the live routines and catalog live in gym/data.ts (GymData).
+
+import type { ExerciseDef, Routine, RoutineExercise } from './data';
 
 export interface Exercise {
   id: string;
@@ -26,7 +29,7 @@ const REST = 75;         // 1-1:30 min on the rest
 const ex = (id: string, name: string, sets: number, reps: string, notes: string, heavy = false): Exercise =>
   ({ id, name, sets, reps, notes, restSeconds: heavy ? HEAVY_REST : REST });
 
-export const ROUTINE: Day[] = [
+const DAYS: Day[] = [
   {
     id: 'quads', name: 'Cuádriceps y femoral', shortName: 'Cuádriceps', focus: 'Pierna',
     color: '#10b981',
@@ -72,3 +75,17 @@ export const ROUTINE: Day[] = [
     ],
   },
 ];
+
+export const ROUTINE: Day[] = DAYS;
+
+export const SEED_EXERCISES: ExerciseDef[] = DAYS.flatMap((day) => day.exercises.map(({ id, name }) => ({ id, name })));
+
+export const SEED_ROUTINE: Routine = {
+  id: 'rutina-03',
+  name: 'Rutina 03',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  days: DAYS.map(({ exercises, ...day }) => ({
+    ...day,
+    exercises: exercises.map(({ id, sets, reps, restSeconds, notes }): RoutineExercise => ({ exerciseId: id, sets, reps, restSeconds, notes })),
+  })),
+};
