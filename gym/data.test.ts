@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeRoutine, activateRoutine, addDay, addExercise, createExerciseDef, createRoutine, draftKey, duplicateRoutine,
-  exerciseName, findDay, isExerciseInUse, migrate, moveExercise, nextDayId, removeRoutine, syncDraft,
+  exerciseName, findDay, isExerciseInUse, migrate, moveExercise, nextDayId, normalizeName, removeRoutine, replaceExercise,
+  syncDraft,
   type GymData, type Session,
 } from './data';
 
@@ -160,6 +161,23 @@ describe('gym routine operations', () => {
     addExercise(data, r.id, r.days[0].id, ex);
     expect(() => addExercise(data, r.id, r.days[0].id, { ...ex })).toThrow();
     expect(r.days[0].exercises).toHaveLength(1);
+  });
+
+  it('replaceExercise keeps the row settings and rejects duplicates', () => {
+    const data = fresh();
+    const r = createRoutine(data, 'Nueva');
+    const dayId = r.days[0].id;
+    addExercise(data, r.id, dayId, { exerciseId: 'bench', sets: 4, reps: '6-8', restSeconds: 150, notes: 'Pausa' });
+    addExercise(data, r.id, dayId, { exerciseId: 'dips', sets: 3, reps: '10', restSeconds: 90 });
+    replaceExercise(data, r.id, dayId, 0, 'incline');
+    expect(r.days[0].exercises[0]).toEqual({ exerciseId: 'incline', sets: 4, reps: '6-8', restSeconds: 150, notes: 'Pausa' });
+    expect(() => replaceExercise(data, r.id, dayId, 0, 'dips')).toThrow();
+    replaceExercise(data, r.id, dayId, 1, 'dips');
+    expect(r.days[0].exercises[1].exerciseId).toBe('dips');
+  });
+
+  it('normalizeName ignores case, accents and spaces', () => {
+    expect(normalizeName('  Dominádas ÑU ')).toBe('dominadas nu');
   });
 
   it("createExerciseDef reuses 'press banca plano con barra' for 'Press Banca Plano con barra'", () => {

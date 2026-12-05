@@ -12,9 +12,10 @@ import { showToast } from '../shared/toast';
 import { createStore } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import {
-  closeRoutinesMenu, closeSheet, handleRoutinesClick, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
+  closeRoutinesMenu, handleRoutinesClick, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
+import { closeSheet } from './sheet';
 import {
   activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, migrate, nextDayId, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,

@@ -514,3 +514,99 @@ html:root { --chart-shade: 28%; --chart: color-mix(in srgb, var(--day), #000 var
 .rt-color[aria-checked="true"] .icon { opacity: 1; transform: none; }
 .rt-color:focus-visible { outline: 2px solid var(--text); outline-offset: 5px; }
 .sheet-remove { width: 100%; margin-top: 22px; }
+
+/* ---------- Exercise sheet ---------- */
+
+/* Tokens derived from --day are re-derived here: the sheet sets --day to the colour of the day being edited. */
+.sheet-body {
+  --day-soft: color-mix(in srgb, var(--day) 14%, var(--surface));
+  --day-ink: color-mix(in srgb, var(--day), #000 var(--ink-shade));
+}
+@media (prefers-color-scheme: dark) { .sheet-body { --day-ink: color-mix(in srgb, var(--day), #fff 25%); } }
+/* Toasts (such as «Deshacer») sit above the sheet. */
+body .toast-region { z-index: 50; }
+
+.ex-back {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -10px;
+  border: 0; border-radius: 12px; background: transparent;
+}
+.ex-back .icon { width: 22px; height: 22px; }
+/* «Guardado» goes under the title, so long titles keep one line next to «Listo». */
+.ex-titles { flex: 1; min-width: 0; }
+.ex-titles h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-titles .sheet-status { font-size: 12px; line-height: 1.2; }
+.ex-titles .sheet-status:empty { display: none; }
+
+.ex-name-row { display: flex; gap: 8px; }
+.ex-pick {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px 0 14px;
+  border: 1.5px solid transparent; border-radius: 12px; background: var(--surface-2); text-align: left; font-size: 16px; font-weight: 700;
+}
+.ex-pick span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-pick .icon { width: 18px; height: 18px; color: var(--muted); }
+.ex-icon {
+  flex: none; display: grid; place-items: center; width: 48px; height: 48px;
+  border: 0; border-radius: 12px; background: var(--surface-2); color: var(--muted);
+}
+.ex-icon .icon { width: 20px; height: 20px; }
+
+.ex-stepper { display: flex; align-items: center; gap: 6px; }
+.ex-step {
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 0;
+  border: 0; border-radius: 12px; background: var(--surface-2); font-size: 24px; font-weight: 700; line-height: 1;
+}
+.ex-step:active:not(:disabled) { transform: scale(.94); }
+.ex-step:disabled { opacity: .35; cursor: default; }
+.ex-sets { min-width: 44px; text-align: center; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; }
+
+/* One row that shares the width, also with the sixth (extra) chip. */
+.ex-chips { display: flex; gap: 6px; }
+.ex-chip {
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border: 1.5px solid transparent; border-radius: 999px;
+  background: var(--surface-2); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.ex-chip[aria-checked="true"] { background: var(--day); color: var(--day-on); }
+.ex-chip:active { transform: scale(.96); }
+.ex-chip:focus-visible, .ex-step:focus-visible, .ex-pick:focus-visible, .ex-icon:focus-visible, .ex-option:focus-visible, .ex-mini:focus-visible {
+  outline: 2px solid var(--day-ink); outline-offset: 2px;
+}
+
+/* Picker: a steady height so the list does not jump under the thumb as the search narrows it. */
+.sheet-body.is-picker { min-height: min(620px, 78dvh); }
+.ex-search {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px;
+  margin: 0 -16px; padding: 6px 16px 10px; background: var(--surface);
+}
+.ex-search .icon { position: absolute; left: 30px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.ex-search input {
+  flex: 1; min-width: 0; min-height: 48px; padding: 0 14px 0 42px; font-size: 16px;
+  background: var(--surface-2); border: 1.5px solid transparent; border-radius: 12px;
+}
+.ex-search input:focus { outline: none; border-color: var(--day); background: var(--surface); }
+.ex-results { list-style: none; margin: 0; padding: 0; }
+.ex-result { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border); }
+.ex-result:last-child { border-bottom: 0; }
+.ex-option {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 4px;
+  border: 0; border-radius: 10px; background: transparent; text-align: left; font-size: 15px;
+}
+.ex-option span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ex-option small { flex: none; font-size: 12px; color: var(--muted); }
+.ex-option .icon { width: 18px; height: 18px; color: var(--day-ink); }
+.ex-option:disabled { color: var(--muted); cursor: default; }
+.ex-option[aria-current="true"] { font-weight: 700; }
+.ex-create { font-weight: 700; color: var(--day-ink); }
+.ex-mini {
+  flex: none; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent;
+  font-size: 13px; font-weight: 600; color: var(--muted);
+}
+.ex-none { padding: 18px 4px; color: var(--muted); font-size: 14px; }
+
+.ex-hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.ex-error { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #dc2626; }
+.ex-error:empty { display: none; }
+@media (prefers-color-scheme: dark) { .ex-error { color: #f87171; } }
+.ex-confirm { width: 100%; min-height: 48px; margin-top: 18px; }
+
+@media (prefers-reduced-motion: reduce) { .ex-chip { transition: none; } }

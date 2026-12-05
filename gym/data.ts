@@ -257,11 +257,20 @@ export function insertExercise(data: GymData, routineId: string, dayId: string, 
   day.exercises.splice(index, 0, ex);
 }
 
+// Swaps the exercise of a row for another one, keeping its sets, reps, rest and notes.
+export function replaceExercise(data: GymData, routineId: string, dayId: string, index: number, exerciseId: string): void {
+  const day = needDay(data, routineId, dayId);
+  checkIndex(day.exercises, index);
+  if (day.exercises.some((e, i) => i !== index && e.exerciseId === exerciseId)) throw new Error(`Exercise already in day: ${exerciseId}`);
+  day.exercises[index].exerciseId = exerciseId;
+}
+
 export function moveExercise(data: GymData, routineId: string, dayId: string, from: number, to: number): void {
   move(needDay(data, routineId, dayId).exercises, from, to);
 }
 
-const normalizeName = (name: string): string => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+// Key to compare exercise names: ignores case, accents and surrounding spaces.
+export const normalizeName = (name: string): string => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
 export function createExerciseDef(data: GymData, name: string): ExerciseDef {
   const key = normalizeName(name);

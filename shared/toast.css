@@ -25,6 +25,14 @@
 .toast strong { display: block; font-weight: 700; }
 .toast-detail { font-size: 13px; opacity: .7; }
 
+.toast-action {
+  flex: none; min-height: 44px; margin: -8px -8px -8px auto; padding: 0 14px;
+  border: 0; border-radius: 12px; background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit; font: inherit; font-weight: 800;
+}
+.toast-action:active { transform: scale(.97); }
+.toast-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(18px) scale(.96); }
 }

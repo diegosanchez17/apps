@@ -4,7 +4,16 @@ import { paintFor } from './color';
 import { icon as drawIcon } from './icons';
 
 const VISIBLE_MS = 3200;
+// Toasts with an action stay longer, so there is time to reach it.
+const ACTION_VISIBLE_MS = 6000;
 let region: HTMLElement | null = null;
+
+export interface ToastOptions {
+  icon?: string;
+  color?: string;
+  // Optional button such as «Deshacer»; tapping it runs onClick and dismisses the toast.
+  action?: { label: string; onClick(): void };
+}
 
 function getRegion(): HTMLElement {
   if (!region) {
@@ -18,8 +27,8 @@ function getRegion(): HTMLElement {
 }
 
 // `icon` is trusted SVG markup, normally from shared/icons.ts.
-export function showToast(title: string, detail = '', options: { icon?: string; color?: string } = {}): void {
-  const { icon = drawIcon('check'), color } = options;
+export function showToast(title: string, detail = '', options: ToastOptions = {}): void {
+  const { icon = drawIcon('check'), color, action } = options;
   const toast = document.createElement('div');
   toast.className = 'toast';
   if (color) {
@@ -37,6 +46,23 @@ export function showToast(title: string, detail = '', options: { icon?: string; 
     toast.addEventListener('animationend', () => toast.remove(), { once: true });
   };
   toast.addEventListener('click', dismiss);
+
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'toast-action';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      if (toast.classList.contains('leaving')) return;
+      action.onClick();
+    });
+    toast.appendChild(button);
+  }
+
   getRegion().appendChild(toast);
-  window.setTimeout(dismiss, VISIBLE_MS);
+  window.setTimeout(() => {
+    // Never pull the action away from under the keyboard focus: wait until focus leaves the toast.
+    if (toast.contains(document.activeElement)) toast.addEventListener('focusout', dismiss, { once: true });
+    else dismiss();
+  }, action ? ACTION_VISIBLE_MS : VISIBLE_MS);
 }

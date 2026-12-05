@@ -1,0 +1,97 @@
+// Generic bottom sheet of the routine editor (day sheet, exercise sheet) and its autosave feedback.
+
+import { animate } from '../shared/motion';
+
+export interface SheetOptions {
+  // Attaches the sheet's own listeners; the body element is new on every open.
+  setup?(body: HTMLElement): void;
+  // Element to focus on open; by default the first field, else the first button.
+  initialFocus?(body: HTMLElement): HTMLElement | null | undefined;
+  // Where focus goes on close when the element that opened the sheet was re-rendered away.
+  returnFocus?(): HTMLElement | null | undefined;
+  onClose?(): void;
+}
+
+let sheet: HTMLElement | undefined;
+let sheetOptions: SheetOptions = {};
+let sheetOpener: HTMLElement | null = null;
+
+// Lives outside #app, like the drawer, so re-renders behind it never cut its animation.
+function ensureSheet(): HTMLElement {
+  if (sheet) return sheet;
+  sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  sheet.inert = true;
+  sheet.innerHTML = `
+    <div class="sheet-backdrop" data-sheet-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></div>`;
+  sheet.addEventListener('click', (event) => {
+    if ((event.target as HTMLElement).closest('[data-sheet-close]')) closeSheet();
+  });
+  document.body.appendChild(sheet);
+  return sheet;
+}
+
+export const isSheetOpen = (): boolean => !!sheet?.classList.contains('open');
+
+// Opens (or refills) the sheet with `html`, which should contain an element with id="sheet-title".
+export function openSheet(html: string, options: SheetOptions = {}): HTMLElement {
+  const root = ensureSheet();
+  if (!isSheetOpen()) {
+    const focused = document.activeElement;
+    sheetOpener = focused instanceof HTMLElement && focused !== document.body ? focused : null;
+  }
+  sheetOptions = options;
+  const panel = root.querySelector<HTMLElement>('.sheet-panel')!;
+  const body = document.createElement('div');
+  body.className = 'sheet-body';
+  body.innerHTML = html;
+  panel.replaceChildren(body);
+  options.setup?.(body);
+
+  const app = document.getElementById('app');
+  if (app) app.inert = true;
+  root.inert = false;
+  root.classList.add('open');
+  const first = options.initialFocus?.(body)
+    ?? body.querySelector<HTMLElement>('input, select, textarea') ?? body.querySelector<HTMLElement>('button') ?? panel;
+  first.focus({ preventScroll: true });
+  return body;
+}
+
+// Returns whether the sheet was open.
+export function closeSheet(): boolean {
+  if (!sheet || !isSheetOpen()) return false;
+  // Blurring first commits a field being edited (its change event) before the sheet goes inert.
+  if (sheet.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  sheet.classList.remove('open');
+  sheet.inert = true;
+  const app = document.getElementById('app');
+  if (app) app.inert = false;
+  const options = sheetOptions;
+  sheetOptions = {};
+  options.onClose?.();
+  const target = sheetOpener?.isConnected ? sheetOpener : options.returnFocus?.();
+  target?.focus({ preventScroll: true });
+  sheetOpener = null;
+  return true;
+}
+
+// Shows the autosave status: the editor header pops, the sheet (if open) announces it.
+export function flashSaved(): void {
+  const status = document.querySelector<HTMLElement>('.rt-status');
+  animate(status, [{ opacity: 0.2, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
+  const sheetStatus = sheet?.querySelector<HTMLElement>('.sheet-status');
+  if (sheetStatus) {
+    sheetStatus.textContent = '';
+    // Emptied first so screen readers announce it again on every save.
+    setTimeout(() => { sheetStatus.textContent = 'Guardado'; }, 60);
+  }
+}
+
+// Saves an edit: persists, refreshes the editor behind the sheet (unless told not to) and flashes «Guardado».
+export function saveEdit(ctx: { persist(): void; rerender(animate?: boolean): void }, rerender = true): void {
+  ctx.persist();
+  if (rerender) ctx.rerender();
+  flashSaved();
+}
