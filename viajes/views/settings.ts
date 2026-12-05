@@ -44,8 +44,10 @@ export function renderSettings(root: HTMLElement): void {
     ${topbar('Ajustes')}
     <div class="page">
       <h1 class="page-title" style="margin-top:12px">Ajustes</h1>
-      <p class="muted">Tus datos y fotos se guardan solo en este navegador. Tienes ${esc(totals(repo.state()))}.</p>
-      <p class="muted storage-use"></p>
+      <div class="settings-info">
+        <p>Tus datos y fotos se guardan solo en este navegador. Tienes ${esc(totals(repo.state()))}.</p>
+        <p class="muted storage-use"></p>
+      </div>
       ${isIos && !standalone ? `<div class="note" style="margin-top:12px"><small>Importante en iPhone</small>
         <p>Añade la app a la pantalla de inicio (Compartir → «Añadir a pantalla de inicio»). Si no, Safari puede borrar los datos tras 7 días sin abrirla.</p></div>` : ''}
 

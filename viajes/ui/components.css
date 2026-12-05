@@ -477,8 +477,23 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 
 .row-btn { width: 100%; border: 0; background: none; text-align: left; font-size: 16px; }
 .panel .row-btn + .row-btn { border-top: 1px solid var(--border); }
-.settings-list .row > .icon { font-size: 22px; color: var(--muted); }
+.settings-info { margin-top: 14px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface); font-size: 15px; }
+.settings-info p { margin: 0; }
+.settings-info .storage-use:not(:empty) { margin-top: 6px; font-size: 14px; }
+.settings-list { padding: 6px 14px; border-radius: var(--radius); }
+.settings-list .row { gap: 14px; min-height: 66px; }
+/* Icons in beige circles, as in the side menu. */
+.settings-list .row > .icon {
+  width: 42px;
+  height: 42px;
+  padding: 11px;
+  border-radius: 50%;
+  background: var(--sand-2);
+  color: var(--accent);
+}
+.settings-list .row-main strong { font-weight: 700; }
 .settings-list .row-main small { display: block; }
+.settings-list .danger-text > .icon { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
 .wish-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
 .wish-grid > .empty { grid-column: 1 / -1; }
 @media (min-width: 640px) { .wish-grid { grid-template-columns: repeat(3, 1fr); } }
