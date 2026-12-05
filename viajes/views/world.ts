@@ -1,13 +1,13 @@
 // Mi Mundo: the map of where I've been and want to go, with the numbers and what's next.
 import { countryInfo, worldShare } from '../data/countries';
-import { todayIso } from '../data/dates';
+import { formatRange, todayIso } from '../data/dates';
 import * as repo from '../data/repo';
-import type { CountryStatus } from '../data/types';
+import type { CountryStatus, Trip } from '../data/types';
 import { navigate } from '../ui/router';
 import { openTripForm } from '../ui/tripform';
 import { openSheet } from '../ui/sheet';
 import { mountWorldMap } from '../ui/worldmap';
-import { emptyState, esc, on, stagger, topbar, tripCard, tripDates } from './common';
+import { countryNames, cover, emptyState, esc, flags, on, stagger, topbar, tripDates, tripDestinations } from './common';
 
 /** Map colours, shared with the world map: pastel pink for visited, pastel orange for upcoming. */
 export const VISITED_COLOR = 'var(--done)';
@@ -37,17 +37,32 @@ function ring(parts: { value: number; color: string }[], total: number, center: 
   const arcs = parts.map(({ value, color }) => {
     const size = total > 0 ? (Math.max(0, value) / total) * length : 0;
     const dash = `${size.toFixed(2)} ${(length - size).toFixed(2)}`;
-    const arc = size > 0 ? `<circle data-arc="${dash}" r="${r}" cx="50" cy="50" fill="none" style="stroke:${color}" stroke-width="12"
+    const arc = size > 0 ? `<circle data-arc="${dash}" r="${r}" cx="50" cy="50" fill="none" style="stroke:${color}" stroke-width="9"
       stroke-dasharray="${ringsDrawn ? dash : `0 ${length.toFixed(2)}`}" stroke-dashoffset="${(-offset).toFixed(2)}" />` : '';
     offset += size;
     return arc;
   }).join('');
   return `<figure class="ring">
     <div class="ring-chart"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-90 50 50)">
-      <circle r="${r}" cx="50" cy="50" fill="none" style="stroke:var(--sand)" stroke-width="12" />${arcs}</g></svg>
-    <b>${center}</b></div>
-    <figcaption>${label}</figcaption>
+      <circle r="${r}" cx="50" cy="50" fill="none" style="stroke:var(--done-soft)" stroke-width="9" />${arcs}</g></svg>
+    <figcaption><b>${center}</b>${label}</figcaption></div>
   </figure>`;
+}
+
+/** Upcoming trip: the name above the photo, all of it framed in the upcoming colour. */
+function nextTripCard(trip: Trip): string {
+  const { start, end } = tripDates(trip);
+  const count = tripDestinations(trip.id).length;
+  return `
+    <a class="next-card" href="#/viaje/${trip.id}">
+      <h3>${esc(trip.title || 'Viaje sin título')}</h3>
+      <span class="next-photo" style="background:${cover(trip.id, trip.coverPhotoId)}"></span>
+      <span class="next-meta">
+        <span>${flags(trip.countryCodes)} ${esc(countryNames(trip.countryCodes))}</span>
+        <span>${esc(formatRange(start, end))}</span>
+        <span>${count} destino${count === 1 ? '' : 's'}</span>
+      </span>
+    </a>`;
 }
 
 export function renderWorld(root: HTMLElement): () => void {
@@ -71,17 +86,18 @@ export function renderWorld(root: HTMLElement): () => void {
         <span><i style="background:${UPCOMING_COLOR}"></i>Próximos</span>
         <span class="muted">Toca un país para marcarlo</span>
       </div>
-      <div class="rings">
-        ${ring([{ value: stats.countries, color: VISITED_COLOR }, { value: stats.upcoming, color: UPCOMING_COLOR }], stats.countries + stats.upcoming,
-          String(stats.countries), stats.countries === 1 ? 'país visitado' : 'países visitados')}
-        ${ring([{ value: stats.share, color: VISITED_COLOR }], 100, `${stats.share}%`, 'del mundo visto')}
-        ${ring([{ value: stats.doneTrips, color: VISITED_COLOR }, { value: stats.trips - stats.doneTrips, color: UPCOMING_COLOR }], stats.trips,
-          String(stats.trips), stats.trips === 1 ? 'viaje en total' : 'viajes en total')}
+      <div class="world-stats">
+        ${ring([{ value: 100, color: VISITED_COLOR }], 100, `${stats.share}%`, 'del mundo visto')}
+        <dl class="stat-lines">
+          <div style="--c:${VISITED_COLOR}"><dt>${stats.countries === 1 ? 'País visitado' : 'Países visitados'}</dt><dd>${stats.countries}</dd></div>
+          <div style="--c:${UPCOMING_COLOR}"><dt>${stats.upcoming === 1 ? 'País próximo' : 'Países próximos'}</dt><dd>${stats.upcoming}</dd></div>
+          <div style="--c:var(--accent)"><dt>${stats.trips === 1 ? 'Viaje en total' : 'Viajes en total'}</dt><dd>${stats.trips}</dd></div>
+        </dl>
       </div>
 
-      <section class="section">
+      <section class="section section-next">
         <div class="section-head"><h2>Próximos viajes</h2><a href="#/viajes">Ver todos</a></div>
-        ${upcoming.length ? `<div class="carousel">${upcoming.map((trip) => tripCard(trip, true)).join('')}</div>`
+        ${upcoming.length ? `<div class="carousel next-carousel">${upcoming.map(nextTripCard).join('')}</div>`
           : emptyState('suitcase', 'No hay viajes en el horizonte.', { label: 'Planear un viaje', attr: 'data-new-trip' })}
       </section>
 

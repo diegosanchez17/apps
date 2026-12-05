@@ -70,17 +70,17 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
 
   root.innerHTML = `
     ${topbar(trip.title, { back: '#/viajes', onPhoto: true, actions: `<button class="icon-btn on-photo" data-menu aria-label="Opciones del viaje">${icon('more')}</button>` })}
-    <header class="hero" style="background:${cover(trip.id, trip.coverPhotoId)}">
+    <header class="hero hero-trip" style="background:${cover(trip.id, trip.coverPhotoId)}">
       <div class="hero-inner">
-        ${statusBadge(trip)}
         <h1>${esc(trip.title)}</h1>
-        <p>${flags(trip.countryCodes)} ${esc(countryNames(trip.countryCodes))}</p>
-        <p>${esc(formatRange(start, end))}${totalDays ? ` · ${totalDays} días` : ''} · ${dests.length} destino${dests.length === 1 ? '' : 's'}</p>
+        ${statusBadge(trip)}
+        <p class="hero-country">${flags(trip.countryCodes)} ${esc(countryNames(trip.countryCodes))}</p>
+        <p class="hero-facts"><span>${esc(formatRange(start, end))}</span>${totalDays ? `<span>${totalDays} días</span>` : ''}<span>${dests.length} destino${dests.length === 1 ? '' : 's'}</span></p>
       </div>
     </header>
     <div class="page">
-      <section class="section">
-        <div class="section-head">
+      <section class="section section-dests">
+        <div class="section-head section-bar">
           <h2>Destinos</h2>
           ${dests.length > 1 ? `<button class="link-btn" data-reorder>${reordering ? 'Hecho' : 'Reordenar'}</button>` : ''}
         </div>

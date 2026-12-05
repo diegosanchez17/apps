@@ -75,10 +75,12 @@ export function renderDestination(root: HTMLElement, id: string, tab: Destinatio
     ${topbar(dest.name, { back: `#/viaje/${dest.tripId}`, onPhoto: true, actions: `<button class="icon-btn on-photo" data-menu aria-label="Opciones del destino">${icon('more')}</button>` })}
     <header class="hero hero-short" style="background:${cover(dest.id, dest.coverPhotoId)}">
       <div class="hero-inner">
-        <span class="badge">${country.flag} ${esc(country.name)} · ${esc(DESTINATION_KINDS[dest.kind])}</span>
-        <h1>${esc(dest.name)}</h1>
-        <p>${esc(formatRange(dest.startDate, dest.endDate))}${days ? ` · ${days} día${days === 1 ? '' : 's'}` : ''}</p>
-        ${trip ? `<p class="hero-sub">${order + 1}.ª parada de <a href="#/viaje/${trip.id}">${esc(trip.title)}</a></p>` : ''}
+        <div class="hero-glass">
+          <span class="hero-kind">${country.flag} ${esc(country.name)} · ${esc(DESTINATION_KINDS[dest.kind])}</span>
+          <h1>${esc(dest.name)}</h1>
+          <p>${esc(formatRange(dest.startDate, dest.endDate))}${days ? ` · ${days} día${days === 1 ? '' : 's'}` : ''}</p>
+          ${trip ? `<p class="hero-sub">${order + 1}.ª parada de <a href="#/viaje/${trip.id}">${esc(trip.title)}</a></p>` : ''}
+        </div>
       </div>
     </header>
     <div class="page">
