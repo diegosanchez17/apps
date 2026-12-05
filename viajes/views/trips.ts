@@ -4,7 +4,8 @@ import { fold } from '../data/countries';
 import * as repo from '../data/repo';
 import type { Trip, TripStatus } from '../data/types';
 import { openTripForm } from '../ui/tripform';
-import { countryNames, emptyState, on, topbar, tripCard, tripDates, tripDestinations } from './common';
+import { todayIso } from '../data/dates';
+import { countryNames, emptyState, on, stagger, topbar, tripCard, tripDates, tripDestinations } from './common';
 
 let filter: TripStatus | 'all' = 'all';
 let query = '';
@@ -21,6 +22,16 @@ function byDate(a: Trip, b: Trip): number {
   const db = tripDates(b).start ?? '';
   if (!da || !db) return da ? -1 : db ? 1 : b.createdAt.localeCompare(a.createdAt);
   return db.localeCompare(da);
+}
+
+/** The upcoming trip that starts soonest (dated ones first). */
+function nextTrip(list: Trip[]): Trip | undefined {
+  const today = todayIso();
+  return list
+    .filter((trip) => trip.status === 'planning')
+    .map((trip) => ({ trip, start: tripDates(trip).start }))
+    .filter(({ start }) => !start || start >= today)
+    .sort((a, b) => (a.start ?? '9999').localeCompare(b.start ?? '9999'))[0]?.trip;
 }
 
 export function renderTrips(root: HTMLElement): void {
@@ -52,8 +63,16 @@ export function renderTrips(root: HTMLElement): void {
   const paint = (): void => {
     const q = fold(query);
     const list = all.filter((trip) => (filter === 'all' || trip.status === filter) && matches(trip, q));
-    if (list.length) grid.innerHTML = list.map((trip) => tripCard(trip)).join('');
-    else if (!all.length) grid.innerHTML = emptyState('🧭', 'Aún no hay viajes. Empieza por el primero.', { label: 'Nuevo viaje', attr: 'data-new' });
+    // The closest upcoming trip leads, big; everything else sits in a compact grid below.
+    const next = filter !== 'done' && !q ? nextTrip(list) : undefined;
+    const rest = list.filter((trip) => trip !== next);
+    if (list.length) {
+      grid.innerHTML = (next ? tripCard(next, false, true) : '')
+        + (next && rest.length ? '<p class="grid-label">Todos tus viajes</p>' : '')
+        + rest.map((trip) => tripCard(trip, true)).join('');
+      stagger(grid, 'trips');
+    }
+    else if (!all.length) grid.innerHTML = emptyState('compass', 'Aún no hay viajes. Empieza por el primero.', { label: 'Nuevo viaje', attr: 'data-new' });
     else grid.innerHTML = `<p class="muted">Ningún viaje coincide${query ? ` con «${query.replace(/[<>&]/g, '')}»` : ''}.</p>`;
   };
   paint();

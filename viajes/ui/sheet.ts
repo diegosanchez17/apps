@@ -91,6 +91,7 @@ export function openSheet(options: SheetOptions): Sheet {
   root.addEventListener('click', (event) => {
     if ((event.target as HTMLElement).closest('[data-close]')) sheet.close();
   });
+  enableDragToClose(root, sheet);
   document.body.appendChild(root);
   document.body.classList.add('sheet-open');
   stack.push(sheet);
@@ -99,6 +100,56 @@ export function openSheet(options: SheetOptions): Sheet {
   if (first && window.matchMedia('(pointer: fine)').matches) first.focus({ preventScroll: true });
   else root.querySelector<HTMLElement>('.sheet')!.focus({ preventScroll: true });
   return sheet;
+}
+
+/** Pull the sheet down to close it: far enough (a quarter of its height) or fast enough (a flick). */
+function enableDragToClose(root: HTMLElement, sheet: Sheet): void {
+  const panel = root.querySelector<HTMLElement>('.sheet')!;
+  const backdrop = root.querySelector<HTMLElement>('.sheet-backdrop')!;
+  let startY = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let velocity = 0;
+  let dragging = false;
+
+  panel.addEventListener('pointerdown', (event) => {
+    const target = event.target as HTMLElement;
+    if (!target.closest('.sheet-grabber, .sheet-hero, .sheet-head') || target.closest('button, a, input')) return;
+    dragging = true;
+    startY = lastY = event.clientY;
+    lastT = event.timeStamp;
+    velocity = 0;
+    panel.setPointerCapture(event.pointerId);
+    panel.style.transition = 'none';
+    backdrop.style.transition = 'none';
+  });
+  panel.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    const dy = event.clientY - startY;
+    // Upwards it resists (a fifth of the movement): the sheet is already fully open.
+    const offset = dy > 0 ? dy : dy / 5;
+    panel.style.transform = `translateY(${offset}px)`;
+    backdrop.style.opacity = String(Math.max(0.2, 1 - Math.max(0, dy) / (panel.offsetHeight * 1.2)));
+    const dt = event.timeStamp - lastT;
+    if (dt > 0) velocity = (event.clientY - lastY) / dt;
+    lastY = event.clientY;
+    lastT = event.timeStamp;
+  });
+  const release = (): void => {
+    if (!dragging) return;
+    dragging = false;
+    const dy = lastY - startY;
+    if (dy > panel.offsetHeight / 4 || (dy > 20 && velocity > 0.5)) {
+      sheet.close();
+      return;
+    }
+    panel.style.transition = 'transform 260ms var(--ease-out)';
+    backdrop.style.transition = 'opacity 260ms var(--ease-out)';
+    panel.style.transform = '';
+    backdrop.style.opacity = '';
+  };
+  panel.addEventListener('pointerup', release);
+  panel.addEventListener('pointercancel', release);
 }
 
 export function closeAllSheets(): void {

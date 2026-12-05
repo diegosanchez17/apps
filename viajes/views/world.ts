@@ -7,11 +7,11 @@ import { navigate } from '../ui/router';
 import { openTripForm } from '../ui/tripform';
 import { openSheet } from '../ui/sheet';
 import { mountWorldMap } from '../ui/worldmap';
-import { emptyState, esc, on, topbar, tripCard, tripDates } from './common';
+import { emptyState, esc, on, stagger, topbar, tripCard, tripDates } from './common';
 
 /** Map colours, shared with the world map: pastel pink for visited, pastel orange for upcoming. */
-export const VISITED_COLOR = '#f2a7bb';
-export const UPCOMING_COLOR = '#f8c48f';
+export const VISITED_COLOR = 'var(--done)';
+export const UPCOMING_COLOR = 'var(--next)';
 
 export function worldStats(): { countries: number; upcoming: number; share: number; trips: number; doneTrips: number } {
   const { trips, destinations, countries } = repo.state();
@@ -27,6 +27,8 @@ export function worldStats(): { countries: number; upcoming: number; share: numb
   };
 }
 
+let ringsDrawn = false;
+
 /** A donut made of coloured arcs over a sand track, with a number in the middle. */
 function ring(parts: { value: number; color: string }[], total: number, center: string, label: string): string {
   const r = 40;
@@ -34,14 +36,15 @@ function ring(parts: { value: number; color: string }[], total: number, center: 
   let offset = 0;
   const arcs = parts.map(({ value, color }) => {
     const size = total > 0 ? (Math.max(0, value) / total) * length : 0;
-    const arc = size > 0 ? `<circle r="${r}" cx="50" cy="50" fill="none" stroke="${color}" stroke-width="12"
-      stroke-dasharray="${size.toFixed(2)} ${(length - size).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" />` : '';
+    const dash = `${size.toFixed(2)} ${(length - size).toFixed(2)}`;
+    const arc = size > 0 ? `<circle data-arc="${dash}" r="${r}" cx="50" cy="50" fill="none" style="stroke:${color}" stroke-width="12"
+      stroke-dasharray="${ringsDrawn ? dash : `0 ${length.toFixed(2)}`}" stroke-dashoffset="${(-offset).toFixed(2)}" />` : '';
     offset += size;
     return arc;
   }).join('');
   return `<figure class="ring">
     <div class="ring-chart"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-90 50 50)">
-      <circle r="${r}" cx="50" cy="50" fill="none" stroke="var(--sand)" stroke-width="12" />${arcs}</g></svg>
+      <circle r="${r}" cx="50" cy="50" fill="none" style="stroke:var(--sand)" stroke-width="12" />${arcs}</g></svg>
     <b>${center}</b></div>
     <figcaption>${label}</figcaption>
   </figure>`;
@@ -80,12 +83,21 @@ export function renderWorld(root: HTMLElement): () => void {
       <section class="section">
         <div class="section-head"><h2>Próximos viajes</h2><a href="#/viajes">Ver todos</a></div>
         ${upcoming.length ? `<div class="carousel">${upcoming.map((trip) => tripCard(trip, true)).join('')}</div>`
-          : emptyState('🧳', 'No hay viajes en el horizonte.', { label: 'Planear un viaje', attr: 'data-new-trip' })}
+          : emptyState('suitcase', 'No hay viajes en el horizonte.', { label: 'Planear un viaje', attr: 'data-new-trip' })}
       </section>
 
     </div>`;
 
   on(root, '[data-new-trip]', () => openTripForm());
+  if (!ringsDrawn) {
+    ringsDrawn = true;
+    // Two frames so the empty arcs are painted before they grow.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      root.querySelectorAll<SVGCircleElement>('circle[data-arc]').forEach((arc) => arc.setAttribute('stroke-dasharray', arc.dataset.arc!));
+    }));
+  }
+  const carousel = root.querySelector<HTMLElement>('.carousel');
+  if (carousel) stagger(carousel, 'world');
   return mountWorldMap(root.querySelector<HTMLElement>('.world-map')!, (code) => repo.countryStatus(code), openCountrySheet);
 }
 

@@ -39,7 +39,7 @@ export function locationField(
 
   const show = (): void => {
     marker?.remove();
-    marker = coords ? L.marker([coords.lat, coords.lng], { icon: pinIcon(PIN, '📍') }).addTo(map) : null;
+    marker = coords ? L.marker([coords.lat, coords.lng], { icon: pinIcon(PIN, 'pin') }).addTo(map) : null;
     status.textContent = coords ? 'Toca el mapa para ajustar el punto.' : 'Busca el sitio o toca el mapa para colocarlo.';
   };
   const set = (next: Coords): void => {

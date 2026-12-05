@@ -4,15 +4,15 @@ import { icon } from '../../shared/icons';
 import * as repo from '../data/repo';
 import { PLACE_CATEGORIES, type Destination, type Place, type PlaceCategory } from '../data/types';
 import { addToItinerary, openPlaceCard, openPlaceForm } from '../ui/placecard';
-import { cover, emptyState, esc, on, starsView } from './common';
+import { cover, emptyState, esc, on, stagger, starsView } from './common';
 
 function placeCard(place: Place, days: number[]): string {
   const info = PLACE_CATEGORIES[place.category];
   return `
     <article class="place-tile" data-place="${place.id}">
       <button type="button" class="place-photo" data-open="${place.id}" style="background:${cover(place.id, place.photoId)}" aria-label="Ver ${esc(place.name)}">
-        <span class="badge">${info.emoji} ${esc(info.label)}</span>
-        ${days.length ? `<span class="badge corner done" title="En el itinerario">${icon('calendar')} ${days.join(', ')}</span>` : ''}
+        <span class="badge">${icon(info.icon)} ${esc(info.label)}</span>
+        ${days.length ? `<span class="badge corner" title="En el itinerario">${icon('calendar')} ${days.join(', ')}</span>` : ''}
       </button>
       <div class="place-info">
         <button type="button" class="place-name" data-open="${place.id}">${esc(place.name)}</button>
@@ -36,12 +36,14 @@ export function renderGuide(root: HTMLElement, dest: Destination): void {
   root.innerHTML = `
     ${places.length ? groups.map(({ category, list }) => `
       <section class="section checklist-group">
-        <div class="section-head"><h2>${PLACE_CATEGORIES[category].emoji} ${esc(PLACE_CATEGORIES[category].label)}</h2><span class="muted">${list.length}</span></div>
+        <div class="section-head"><h2 class="cat-head" style="--c:${PLACE_CATEGORIES[category].color}">${icon(PLACE_CATEGORIES[category].icon)} ${esc(PLACE_CATEGORIES[category].label)}</h2><span class="muted">${list.length}</span></div>
         <div class="place-grid">${list.map((p) => placeCard(p, daysOf(p))).join('')}</div>
       </section>`).join('')
-    : `<div style="margin-top:20px">${emptyState('🧭', 'Tu checklist de este destino está vacía. Apunta playas, restaurantes, miradores, excursiones…', { label: 'Añadir lugar', attr: 'data-new-place' })}</div>`}
+    : `<div style="margin-top:20px">${emptyState('compass', 'Tu checklist de este destino está vacía. Apunta playas, restaurantes, miradores, excursiones…', { label: 'Añadir lugar', attr: 'data-new-place' })}</div>`}
     <button class="fab" data-new-place>${icon('plus')} Nuevo lugar</button>`;
 
+  const first = root.querySelector<HTMLElement>('.place-grid');
+  if (first) stagger(first, `guide-${dest.id}`);
   on(root, '[data-open]', (button) => openPlaceCard(button.dataset.open!));
   on(root, '[data-add-it]', (button) => {
     const place = repo.get('places', button.dataset.addIt);

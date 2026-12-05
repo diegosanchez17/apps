@@ -161,30 +161,29 @@ export const TABLE_LABELS: Record<TableName, [string, string]> = {
 interface CategoryInfo {
   label: string;
   icon: IconName;
-  emoji: string;
   color: string;
 }
 
 export const PLACE_CATEGORIES: Record<PlaceCategory, CategoryInfo> = {
-  playas: { label: 'Playas', icon: 'pin', emoji: '🏖️', color: '#4f93a8' },
-  restaurantes: { label: 'Restaurantes', icon: 'pin', emoji: '🍽️', color: '#c0714f' },
-  cafeterias: { label: 'Cafeterías', icon: 'pin', emoji: '☕', color: '#9a7550' },
-  actividades: { label: 'Actividades', icon: 'pin', emoji: '🤿', color: '#6c78b4' },
-  excursiones: { label: 'Excursiones', icon: 'pin', emoji: '🥾', color: '#8a7a3a' },
-  miradores: { label: 'Miradores', icon: 'pin', emoji: '🌅', color: '#c8894a' },
-  naturaleza: { label: 'Naturaleza', icon: 'pin', emoji: '🌿', color: '#5f7f6a' },
-  alojamiento: { label: 'Alojamiento', icon: 'bed', emoji: '🛏️', color: '#8e6a8f' },
-  otros: { label: 'Otros', icon: 'pin', emoji: '📍', color: '#7b746a' },
+  playas: { label: 'Playas', icon: 'umbrella', color: '#4f93a8' },
+  restaurantes: { label: 'Restaurantes', icon: 'utensils', color: '#c0714f' },
+  cafeterias: { label: 'Cafeterías', icon: 'coffee', color: '#9a7550' },
+  actividades: { label: 'Actividades', icon: 'waves', color: '#6c78b4' },
+  excursiones: { label: 'Excursiones', icon: 'mountain', color: '#8a7a3a' },
+  miradores: { label: 'Miradores', icon: 'sunrise', color: '#c8894a' },
+  naturaleza: { label: 'Naturaleza', icon: 'leaf', color: '#5f7f6a' },
+  alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#8e6a8f' },
+  otros: { label: 'Otros', icon: 'pin', color: '#7b746a' },
 };
 
 export const ACTIVITY_CATEGORIES: Record<ActivityCategory, CategoryInfo> = {
-  playa: { label: 'Playa', icon: 'pin', emoji: '🏖️', color: '#4f93a8' },
-  restaurante: { label: 'Restaurante', icon: 'pin', emoji: '🍽️', color: '#c0714f' },
-  excursion: { label: 'Excursión', icon: 'pin', emoji: '🥾', color: '#8a7a3a' },
-  actividad: { label: 'Actividad', icon: 'pin', emoji: '🤿', color: '#6c78b4' },
-  transporte: { label: 'Transporte', icon: 'route', emoji: '⛴️', color: '#6b8fa8' },
-  alojamiento: { label: 'Alojamiento', icon: 'bed', emoji: '🛏️', color: '#8e6a8f' },
-  otro: { label: 'Otro', icon: 'pin', emoji: '📍', color: '#7b746a' },
+  playa: { label: 'Playa', icon: 'umbrella', color: '#4f93a8' },
+  restaurante: { label: 'Restaurante', icon: 'utensils', color: '#c0714f' },
+  excursion: { label: 'Excursión', icon: 'mountain', color: '#8a7a3a' },
+  actividad: { label: 'Actividad', icon: 'waves', color: '#6c78b4' },
+  transporte: { label: 'Transporte', icon: 'boat', color: '#6b8fa8' },
+  alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#8e6a8f' },
+  otro: { label: 'Otro', icon: 'pin', color: '#7b746a' },
 };
 
 /** Place category → the activity category it becomes in the itinerary. */
@@ -195,11 +194,11 @@ export const PLACE_TO_ACTIVITY: Record<PlaceCategory, ActivityCategory> = {
 
 export const TRIP_STATUS: Record<TripStatus, string> = { done: 'Realizado', planning: 'Próximo' };
 export const DESTINATION_KINDS: Record<DestinationKind, string> = { city: 'Ciudad', island: 'Isla', region: 'Región' };
-export const WISH_KINDS: Record<WishKind, { label: string; emoji: string }> = {
-  pais: { label: 'País', emoji: '🌍' },
-  ciudad: { label: 'Ciudad', emoji: '🏙️' },
-  isla: { label: 'Isla', emoji: '🏝️' },
-  lugar: { label: 'Lugar', emoji: '📍' },
-  experiencia: { label: 'Experiencia', emoji: '✨' },
-  actividad: { label: 'Actividad', emoji: '🎯' },
+export const WISH_KINDS: Record<WishKind, { label: string; icon: IconName }> = {
+  pais: { label: 'País', icon: 'globe' },
+  ciudad: { label: 'Ciudad', icon: 'building' },
+  isla: { label: 'Isla', icon: 'palm' },
+  lugar: { label: 'Lugar', icon: 'pin' },
+  experiencia: { label: 'Experiencia', icon: 'sparkle' },
+  actividad: { label: 'Actividad', icon: 'target' },
 };

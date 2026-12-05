@@ -21,6 +21,20 @@ const TABS: { id: DestinationTab; label: string }[] = [
   { id: 'mapa', label: 'Mapa' },
 ];
 
+let lastTab = -1;
+
+/** Starts the pill where the previous tab was and lets CSS slide it to the current one. */
+function slidePill(pill: HTMLElement, index: number): void {
+  pill.style.setProperty('--tab', String(lastTab >= 0 ? lastTab : index));
+  const from = lastTab;
+  lastTab = index;
+  if (from < 0 || from === index) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    pill.classList.add('moving');
+    pill.style.setProperty('--tab', String(index));
+  }));
+}
+
 function destinationMenu(dest: Destination): void {
   openMenu(dest.name, [
     { label: 'Editar destino', icon: 'edit', run: () => openDestinationForm(dest.tripId, dest) },
@@ -48,7 +62,7 @@ function destinationMenu(dest: Destination): void {
 export function renderDestination(root: HTMLElement, id: string, tab: DestinationTab): (() => void) | void {
   const dest = repo.get('destinations', id);
   if (!dest) {
-    root.innerHTML = `${topbar('Destino', { back: '#/viajes' })}<div class="page">${emptyState('📍', 'Este destino ya no existe.')}</div>`;
+    root.innerHTML = `${topbar('Destino', { back: '#/viajes' })}<div class="page">${emptyState('pin', 'Este destino ya no existe.')}</div>`;
     return;
   }
   const trip = repo.get('trips', dest.tripId);
@@ -69,12 +83,14 @@ export function renderDestination(root: HTMLElement, id: string, tab: Destinatio
     </header>
     <div class="page">
       <nav class="tabs dest-tabs" aria-label="Secciones del destino">
+        <span class="tab-pill" aria-hidden="true"></span>
         ${TABS.map((t) => `<a href="#/destino/${id}${t.id === 'itinerario' ? '' : `/${t.id}`}" ${t.id === tab ? 'aria-current="page"' : ''}>${t.label}</a>`).join('')}
       </nav>
       <div class="dest-content"></div>
     </div>`;
 
   on(root, '[data-menu]', () => destinationMenu(dest));
+  slidePill(root.querySelector<HTMLElement>('.tab-pill')!, TABS.findIndex((t) => t.id === tab));
   const content = root.querySelector<HTMLElement>('.dest-content')!;
   if (tab === 'guia') return renderGuide(content, dest);
   if (tab === 'mapa') return renderDestinationMap(content, dest);

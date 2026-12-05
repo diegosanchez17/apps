@@ -1,4 +1,5 @@
 // Destination map: every checklist place and located activity with a category marker; filter to one itinerary day.
+import type { IconName } from '../../shared/icons';
 import { formatDay } from '../data/dates';
 import * as repo from '../data/repo';
 import { ACTIVITY_CATEGORIES, PLACE_CATEGORIES, type Destination } from '../data/types';
@@ -35,17 +36,17 @@ export function renderDestinationMap(root: HTMLElement, dest: Destination): () =
   const map = baseMap(root.querySelector<HTMLElement>('.dest-map')!);
   const layer = L.layerGroup().addTo(map);
 
-  interface Point { lat: number; lng: number; name: string; color: string; emoji: string; open: () => void }
+  interface Point { lat: number; lng: number; name: string; color: string; icon: IconName; open: () => void }
   const dayIds = new Set(days.map((d) => d.id));
   const ownActivities = (dayFilter: string): Point[] => repo.state().activities
     .filter((a) => !a.placeId && a.lat !== undefined && a.lng !== undefined && (dayFilter === 'all' ? dayIds.has(a.dayId) : a.dayId === dayFilter))
     .map((a) => {
       const info = ACTIVITY_CATEGORIES[a.category];
-      return { lat: a.lat!, lng: a.lng!, name: a.name, color: info.color, emoji: info.emoji, open: () => openActivityForm(a.dayId, a) };
+      return { lat: a.lat!, lng: a.lng!, name: a.name, color: info.color, icon: info.icon, open: () => openActivityForm(a.dayId, a) };
     });
   const placePoint = (p: (typeof located)[number]): Point => {
     const info = PLACE_CATEGORIES[p.category];
-    return { lat: p.lat!, lng: p.lng!, name: p.name, color: info.color, emoji: info.emoji, open: () => openPlaceCard(p.id) };
+    return { lat: p.lat!, lng: p.lng!, name: p.name, color: info.color, icon: info.icon, open: () => openPlaceCard(p.id) };
   };
 
   const visible = (): Point[] => {
@@ -58,7 +59,7 @@ export function renderDestinationMap(root: HTMLElement, dest: Destination): () =
     layer.clearLayers();
     const list = visible();
     list.forEach((point) => {
-      L.marker([point.lat, point.lng], { icon: pinIcon(point.color, point.emoji), title: point.name, keyboard: true })
+      L.marker([point.lat, point.lng], { icon: pinIcon(point.color, point.icon), title: point.name, keyboard: true })
         .on('click', point.open)
         .addTo(layer);
     });

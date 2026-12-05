@@ -75,7 +75,7 @@ function tripMenu(trip: Trip): void {
 export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
   const trip = repo.get('trips', id);
   if (!trip) {
-    root.innerHTML = `${topbar('Viaje', { back: '#/viajes' })}<div class="page">${emptyState('🗺️', 'Este viaje ya no existe.')}</div>`;
+    root.innerHTML = `${topbar('Viaje', { back: '#/viajes' })}<div class="page">${emptyState('map', 'Este viaje ya no existe.')}</div>`;
     return;
   }
   if (reorderingTrip !== id) reordering = false;
@@ -106,7 +106,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
             ? `<div class="reorder-row" data-id="${dest.id}"><span class="grip" aria-hidden="true">${icon('grip')}</span><span class="thumb" style="background:${cover(dest.id, dest.coverPhotoId)}"></span><span class="row-main"><strong>${index + 1}. ${esc(dest.name)}</strong><small>${esc(formatRange(dest.startDate, dest.endDate))}</small></span></div>`
             : destinationCard(dest, index + 1)).join('')}
         </div>
-        ${dests.length ? '' : emptyState('📍', 'Añade la primera ciudad, isla o región del viaje.')}
+        ${dests.length ? '' : emptyState('pin', 'Añade la primera ciudad, isla o región del viaje.')}
         <button class="btn btn-block add-dest" data-add-dest style="margin-top:14px">${icon('plus')} Añadir destino</button>
       </section>
 

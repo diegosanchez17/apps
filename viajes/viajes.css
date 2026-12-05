@@ -16,6 +16,13 @@
   --accent-text: #ffffff;
   --blue: #6b8fa8;
   --blue-soft: #e2ebf2;
+  /* Trip and country status, same everywhere (map, rings, badges). */
+  --done: #f2a7bb;
+  --done-soft: #fbe4eb;
+  --done-ink: #6e2c40;
+  --next: #f8c48f;
+  --next-soft: #fdeedd;
+  --next-ink: #6b3f0f;
   --danger: #b4513f;
   --radius: 18px;
   --radius-sm: 12px;
@@ -37,6 +44,10 @@
     color-scheme: light;
   }
 }
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+.budget-head b, .stat b, .chip .count, .day-count, .money { font-variant-numeric: tabular-nums lining-nums; }
 
 body {
   font-size: 16px;
@@ -135,9 +146,11 @@ textarea { font: inherit; color: inherit; }
 .tabbar a .icon { font-size: 23px; }
 .tabbar a[aria-current='page'] { color: var(--accent-strong); font-weight: 650; }
 
-.view-enter { animation: view-in 320ms var(--ease-out); }
+.view-enter { animation: view-in 240ms var(--ease-out); }
+.rise { animation: rise 420ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes view-in {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -155,11 +168,13 @@ textarea { font: inherit; color: inherit; }
 .map-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: 0; }
 .map-legend .muted { margin-left: auto; }
 
-.rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.ring { margin: 0; padding: 14px 8px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); text-align: center; }
+.rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 18px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.ring { margin: 0; text-align: center; }
+.ring + .ring { border-left: 1px solid var(--border); }
 .ring-chart { position: relative; width: min(100%, 96px); margin: 0 auto; }
 .ring svg { display: block; width: 100%; }
-.ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 23px; font-weight: 560; line-height: 1; }
+.ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 23px; font-weight: 560; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+.ring circle[data-arc] { transition: stroke-dasharray 900ms var(--ease-out); }
 .ring figcaption { margin-top: 8px; font-size: 12.5px; color: var(--muted); line-height: 1.25; }
 
 .wish-banner {

@@ -30,7 +30,7 @@ function activityHtml(id: string, chrono = false): string {
       ${chrono ? '' : `<span class="grip" aria-label="Arrastrar para mover">${icon('grip')}</span>`}
       <button type="button" class="act-main" data-edit-act="${a.id}">
         <span class="act-time">${a.time ? esc(a.time) : '—'}</span>
-        <span class="act-icon" style="--c:${cat.color}">${cat.emoji}</span>
+        <span class="act-icon" style="--c:${cat.color}">${icon(cat.icon)}</span>
         <span class="act-text">
           <strong>${esc(a.name || 'Sin nombre')}</strong>
           <small>${[a.location, a.price].filter(Boolean).map(esc).join(' · ')}${a.place ? `${a.location || a.price ? ' · ' : ''}<span class="from-guide">${icon('book')} checklist</span>` : ''}</small>
@@ -119,7 +119,7 @@ export function renderItinerary(root: HTMLElement, dest: Destination): () => voi
         <button type="button" data-mode="chrono" aria-pressed="${mode === 'chrono'}">${icon('clock')} Cronológico</button>
       </div>
     </div>
-    ${days.length ? '' : `<div class="empty"><span class="empty-emoji">🗓️</span>
+    ${days.length ? '' : `<div class="empty"><span class="empty-icon">${icon('calendar')}</span>
       <p>Pon las fechas de tu estancia y crearé un día por cada fecha.</p>
       <div class="dates-quick">
         <label>Llegada<input class="input" type="date" data-quick="start" value="${dest.startDate ?? ''}"></label>

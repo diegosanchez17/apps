@@ -1,6 +1,7 @@
 // Shared Leaflet setup for the destination map and the location picker.
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { icon, type IconName } from '../../shared/icons';
 
 export { L };
 
@@ -22,10 +23,10 @@ export function settle(map: L.Map): void {
   window.setTimeout(() => map.invalidateSize(), 350);
 }
 
-export function pinIcon(color: string, emoji: string, size = 34): L.DivIcon {
+export function pinIcon(color: string, name: IconName, size = 34): L.DivIcon {
   return L.divIcon({
     className: 'map-pin',
-    html: `<span style="--pin:${color};width:${size}px;height:${size}px">${emoji}</span>`,
+    html: `<span style="--pin:${color};width:${size}px;height:${size}px">${icon(name)}</span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });

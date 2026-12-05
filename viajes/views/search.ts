@@ -23,7 +23,7 @@ export function renderSearch(root: HTMLElement): void {
       <div class="search" style="margin-top:18px">${icon('search')}<input class="input" type="search" placeholder="Playas, Bangkok, ramen…" aria-label="Buscar en todo" enterkeyhint="search"></div>
       <div class="chips scroll" style="margin-top:12px" role="group" aria-label="Categoría de lugar" data-keep-scroll="searchcats">
         <button class="chip chip-soft" data-scat="all" aria-pressed="${category === 'all'}">Todo</button>
-        ${(Object.keys(PLACE_CATEGORIES) as PlaceCategory[]).map((c) => `<button class="chip chip-soft" data-scat="${c}" aria-pressed="${category === c}">${PLACE_CATEGORIES[c].emoji} ${PLACE_CATEGORIES[c].label}</button>`).join('')}
+        ${(Object.keys(PLACE_CATEGORIES) as PlaceCategory[]).map((c) => `<button class="chip chip-soft" data-scat="${c}" aria-pressed="${category === c}">${icon(PLACE_CATEGORIES[c].icon)} ${PLACE_CATEGORIES[c].label}</button>`).join('')}
       </div>
       <div class="results" aria-live="polite"></div>
     </div>`;
@@ -53,10 +53,10 @@ export function renderSearch(root: HTMLElement): void {
         <a class="row" href="#/destino/${d.id}"><span class="thumb" style="background:${cover(d.id, d.coverPhotoId)}"></span>
         <span class="row-main"><strong>${esc(d.name)}</strong><small>${countryInfo(d.countryCode).flag} ${esc(formatRange(d.startDate, d.endDate))}</small></span>${icon('chevron')}</a>`).join('')}</div></section>`,
       places.length && `<section class="section"><div class="section-head"><h2>Lugares</h2></div><div class="panel">${places.map((p) => `
-        <button type="button" class="row row-btn" data-place="${p.id}"><span class="thumb" style="background:${cover(p.id, p.photoId)}">${p.photoId ? '' : PLACE_CATEGORIES[p.category].emoji}</span>
+        <button type="button" class="row row-btn" data-place="${p.id}"><span class="thumb" style="background:${cover(p.id, p.photoId)}">${p.photoId ? '' : icon(PLACE_CATEGORIES[p.category].icon)}</span>
         <span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(PLACE_CATEGORIES[p.category].label)} · ${esc(destName(p.destinationId))}</small></span>${icon('chevron')}</button>`).join('')}</div></section>`,
       wishes.length && `<section class="section"><div class="section-head"><h2>Wishlist</h2></div><div class="panel">${wishes.map((w) => `
-        <a class="row" href="#/wishlist"><span class="thumb">${WISH_KINDS[w.kind].emoji}</span>
+        <a class="row" href="#/wishlist"><span class="thumb">${icon(WISH_KINDS[w.kind].icon)}</span>
         <span class="row-main"><strong>${esc(w.name)}</strong><small>${esc(WISH_KINDS[w.kind].label)}</small></span>${icon('chevron')}</a>`).join('')}</div></section>`,
     ].filter(Boolean);
     results.innerHTML = groups.length ? groups.join('') : `<p class="muted" style="margin-top:20px">Nada coincide${query ? ` con «${esc(query)}»` : ''}.</p>`;

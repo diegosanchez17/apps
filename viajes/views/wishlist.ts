@@ -17,7 +17,7 @@ let kindFilter: WishKind | 'all' = 'all';
 
 function fields(): Field[] {
   return [
-    { key: 'kind', label: 'Tipo', type: 'segmented', options: (Object.keys(WISH_KINDS) as WishKind[]).map((value) => ({ value, label: `${WISH_KINDS[value].emoji} ${WISH_KINDS[value].label}` })) },
+    { key: 'kind', label: 'Tipo', type: 'segmented', options: (Object.keys(WISH_KINDS) as WishKind[]).map((value) => ({ value, label: WISH_KINDS[value].label })) },
     { key: 'name', label: 'Nombre', type: 'text', required: true, placeholder: 'Ver auroras boreales' },
     { key: 'countryCode', label: 'País', type: 'country' },
     { key: 'links', label: 'Enlaces', type: 'textarea', placeholder: 'Uno por línea' },
@@ -82,7 +82,7 @@ function openWish(item: WishItem): void {
   const country = item.countryCode ? countryInfo(item.countryCode) : null;
   const body = document.createElement('div');
   body.innerHTML = `
-    <p class="muted">${info.emoji} ${esc(info.label)}${country ? ` · ${country.flag} ${esc(country.name)}` : ''}</p>
+    <p class="muted">${esc(info.label)}${country ? ` · ${country.flag} ${esc(country.name)}` : ''}</p>
     ${item.notes ? `<p style="white-space:pre-line">${esc(item.notes)}</p>` : ''}
     ${item.links.length ? `<div class="link-row">${item.links.map((link) => {
       let host = link;
@@ -136,17 +136,17 @@ export function renderWishlist(root: HTMLElement): void {
       <div class="chips scroll" style="margin-top:18px" role="group" aria-label="Tipo" data-keep-scroll="kinds">
         <button class="chip" data-kind="all" aria-pressed="${kindFilter === 'all'}">Todo <span class="count">${items.length}</span></button>
         ${(Object.keys(WISH_KINDS) as WishKind[]).filter((k) => counts.has(k)).map((k) => `
-          <button class="chip" data-kind="${k}" aria-pressed="${kindFilter === k}">${WISH_KINDS[k].emoji} ${WISH_KINDS[k].label} <span class="count">${counts.get(k)}</span></button>`).join('')}
+          <button class="chip" data-kind="${k}" aria-pressed="${kindFilter === k}">${icon(WISH_KINDS[k].icon)} ${WISH_KINDS[k].label} <span class="count">${counts.get(k)}</span></button>`).join('')}
       </div>
       <div class="wish-grid">
         ${list.length ? list.map((item) => {
           const country = item.countryCode ? countryInfo(item.countryCode) : null;
           return `<button type="button" class="photo-card small wish-card" data-wish="${item.id}" style="background:${cover(item.id, firstPhoto(item))}">
-            <span class="badge">${WISH_KINDS[item.kind].emoji} ${esc(WISH_KINDS[item.kind].label)}</span>
+            <span class="badge">${icon(WISH_KINDS[item.kind].icon)} ${esc(WISH_KINDS[item.kind].label)}</span>
             <h3>${esc(item.name)}</h3>
             <div class="meta">${country ? `<span>${country.flag} ${esc(country.name)}</span>` : ''}${item.notes ? `<span class="wish-note">${esc(item.notes)}</span>` : ''}</div>
           </button>`;
-        }).join('') : emptyState('✨', 'Apunta aquí los sitios y experiencias con los que sueñas.', { label: 'Añadir deseo', attr: 'data-new' })}
+        }).join('') : emptyState('sparkle', 'Apunta aquí los sitios y experiencias con los que sueñas.', { label: 'Añadir deseo', attr: 'data-new' })}
       </div>
     </div>
     <button class="fab" data-new>${icon('plus')} Nuevo deseo</button>`;

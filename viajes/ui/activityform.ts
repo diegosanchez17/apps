@@ -13,7 +13,7 @@ import { miniMap, openPlaceCard } from './placecard';
 import { confirmDelete, openSheet, pickOption } from './sheet';
 
 const CATEGORY_OPTIONS = (Object.keys(ACTIVITY_CATEGORIES) as ActivityCategory[])
-  .map((value) => ({ value, label: `${ACTIVITY_CATEGORIES[value].emoji} ${ACTIVITY_CATEGORIES[value].label}` }));
+  .map((value) => ({ value, label: ACTIVITY_CATEGORIES[value].label }));
 
 function ownFields(center?: Coords): Field[] {
   return [
@@ -70,7 +70,7 @@ export function openAddActivity(dayId: string, destId: string): void {
   body.querySelector('[data-guide]')!.addEventListener('click', async () => {
     sheet.close();
     const placeId = await pickOption('Mi checklist', places.sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) => ({
-      value: p.id, label: `${PLACE_CATEGORIES[p.category].emoji} ${p.name}`, detail: PLACE_CATEGORIES[p.category].label,
+      value: p.id, label: p.name, detail: PLACE_CATEGORIES[p.category].label,
     })));
     if (placeId) await repo.addPlaceToDay(placeId, dayId);
   });
@@ -114,7 +114,7 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
     summary = document.createElement('button');
     summary.type = 'button';
     summary.className = 'linked-place';
-    summary.innerHTML = `<span class="thumb" style="${place.photoId ? `background-image:url('${repo.photoUrl(place.photoId)}')` : ''}">${place.photoId ? '' : PLACE_CATEGORIES[place.category].emoji}</span>
+    summary.innerHTML = `<span class="thumb" style="${place.photoId ? `background-image:url('${repo.photoUrl(place.photoId)}')` : ''}">${place.photoId ? '' : icon(PLACE_CATEGORIES[place.category].icon)}</span>
       <span class="row-main"><small>De tu checklist</small><strong>${escapeHtml(place.name)}</strong><small>Toca para ver o editar la ficha</small></span>${icon('chevron')}`;
     summary.addEventListener('click', () => openPlaceCard(place.id));
     fields = [
@@ -149,7 +149,7 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
     const mapEl = document.createElement('div');
     mapEl.className = 'mini-map';
     sheet.body.querySelector('.form')!.before(mapEl);
-    const unmount = miniMap(mapEl, { lat: place.lat, lng: place.lng }, PLACE_CATEGORIES[place.category].color, PLACE_CATEGORIES[place.category].emoji);
+    const unmount = miniMap(mapEl, { lat: place.lat, lng: place.lng }, PLACE_CATEGORIES[place.category].color, PLACE_CATEGORIES[place.category].icon);
     new MutationObserver((_, observer) => {
       if (mapEl.isConnected) return;
       observer.disconnect();

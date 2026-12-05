@@ -33,7 +33,7 @@ export function renderCountry(root: HTMLElement, code: string): void {
       </div>
       <section class="section">
         <div class="section-head"><h2>Viajes</h2></div>
-        ${trips.length ? `<div class="card-grid">${trips.map((trip) => tripCard(trip, true)).join('')}</div>` : emptyState(info.flag, `Aún no hay viajes a ${info.name}.`)}
+        ${trips.length ? `<div class="card-grid">${trips.map((trip) => tripCard(trip, true)).join('')}</div>` : emptyState('suitcase', `Aún no hay viajes a ${info.name}.`)}
       </section>
       ${dests.length ? `<section class="section"><div class="section-head"><h2>Destinos</h2></div><div class="panel">${dests.map((dest) => `
         <a class="row" href="#/destino/${dest.id}">
@@ -41,7 +41,7 @@ export function renderCountry(root: HTMLElement, code: string): void {
           <span class="row-main"><strong>${esc(dest.name)}</strong><small>${esc(formatRange(dest.startDate, dest.endDate))}</small></span>${icon('chevron')}
         </a>`).join('')}</div></section>` : ''}
       ${wishes.length ? `<section class="section"><div class="section-head"><h2>En mi wishlist</h2><a href="#/wishlist">Ver</a></div><div class="panel">${wishes.map((item) => `
-        <div class="row"><span class="thumb">${WISH_KINDS[item.kind].emoji}</span><span class="row-main"><strong>${esc(item.name)}</strong><small>${esc(item.notes)}</small></span></div>`).join('')}</div></section>` : ''}
+        <div class="row"><span class="thumb">${icon(WISH_KINDS[item.kind].icon)}</span><span class="row-main"><strong>${esc(item.name)}</strong><small>${esc(item.notes)}</small></span></div>`).join('')}</div></section>` : ''}
     </div>`;
 
   on(root, '[data-status]', async (button) => {

@@ -1,5 +1,5 @@
 // Guide places: the card (read view with quick marks and «Añadir al itinerario») and the form.
-import { icon } from '../../shared/icons';
+import { icon, type IconName } from '../../shared/icons';
 import { escapeHtml } from '../../shared/html';
 import { showToast } from '../../shared/toast';
 import { formatDay } from '../data/dates';
@@ -15,7 +15,7 @@ import { savePhoto } from './photos';
 import { confirmDelete, openSheet, pickOption } from './sheet';
 
 const CATEGORY_OPTIONS = (Object.keys(PLACE_CATEGORIES) as PlaceCategory[])
-  .map((value) => ({ value, label: `${PLACE_CATEGORIES[value].emoji} ${PLACE_CATEGORIES[value].label}` }));
+  .map((value) => ({ value, label: PLACE_CATEGORIES[value].label }));
 
 function fields(center?: { lat: number; lng: number }): Field[] {
   return [
@@ -128,7 +128,7 @@ export function openPlaceCard(placeId: string): void {
   const body = document.createElement('div');
   body.className = 'place-card';
   body.innerHTML = `
-    <p class="place-cat" style="--c:${info.color}">${info.emoji} ${escapeHtml(info.label)}${place.price ? ` · ${escapeHtml(place.price)}` : ''}</p>
+    <p class="place-cat" style="--c:${info.color}">${icon(info.icon)} ${escapeHtml(info.label)}${place.price ? ` · ${escapeHtml(place.price)}` : ''}</p>
     ${place.rating ? `<div class="stars">${[1, 2, 3, 4, 5].map((n) => `<span class="${n <= place.rating ? '' : 'off'}">${icon('star')}</span>`).join('')}</div>` : ''}
     ${place.description ? `<p>${escapeHtml(place.description)}</p>` : ''}
     ${coords ? '<div class="mini-map" aria-label="Mapa del lugar"></div>' : `<p class="muted">${icon('pin')} Sin ubicación. Pulsa «Editar» para buscarla en el mapa.</p>`}
@@ -147,14 +147,14 @@ export function openPlaceCard(placeId: string): void {
     ],
   });
   const mapEl = body.querySelector<HTMLElement>('.mini-map');
-  if (mapEl && coords) unmount = miniMap(mapEl, coords, PLACE_CATEGORIES[place.category].color, info.emoji);
+  if (mapEl && coords) unmount = miniMap(mapEl, coords, info.color, info.icon);
   void sheet;
 }
 
 /** A small map with one pin, for place and activity sheets. Returns the cleanup. */
-export function miniMap(el: HTMLElement, at: Coords, color: string, emoji: string): () => void {
+export function miniMap(el: HTMLElement, at: Coords, color: string, pin: IconName): () => void {
   const map = baseMap(el, { scrollWheelZoom: false }).setView([at.lat, at.lng], 15);
-  L.marker([at.lat, at.lng], { icon: pinIcon(color, emoji) }).addTo(map);
+  L.marker([at.lat, at.lng], { icon: pinIcon(color, pin) }).addTo(map);
   settle(map);
   return () => map.remove();
 }

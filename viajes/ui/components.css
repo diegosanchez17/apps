@@ -102,6 +102,13 @@
 
 .card-grid { display: grid; gap: 16px; }
 @media (min-width: 640px) { .card-grid { grid-template-columns: 1fr 1fr; } }
+.trips-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+.trips-grid > .featured, .trips-grid > .empty, .trips-grid > p, .trips-grid > .grid-label { grid-column: 1 / -1; }
+.photo-card.featured { min-height: 340px; padding: 22px; }
+.photo-card.featured h3 { font-size: 34px; }
+.featured-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.9; }
+.grid-label { margin: 10px 0 -2px; font-size: 13px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+@media (min-width: 640px) { .trips-grid { grid-template-columns: repeat(3, 1fr); } }
 
 .badge {
   display: inline-flex;
@@ -111,13 +118,13 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 650;
-  background: rgb(255 255 255 / 0.9);
+  background: var(--surface);
   color: var(--text);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 1px 2px rgb(42 39 34 / 0.12);
 }
-.badge.done { background: var(--accent); color: #fff; }
-.badge.planning { background: var(--blue); color: #fff; }
+.badge .icon { font-size: 13px; }
+.badge.done { background: var(--done); color: var(--done-ink); }
+.badge.planning { background: var(--next); color: var(--next-ink); }
 
 .carousel {
   display: grid;
@@ -157,7 +164,8 @@
   background: var(--sand-2) center / cover;
   display: grid;
   place-items: center;
-  font-size: 24px;
+  font-size: 22px;
+  color: var(--muted);
 }
 .row-main { flex: 1; min-width: 0; }
 .row-main strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -177,11 +185,19 @@
   padding: 40px 20px;
   text-align: center;
   color: var(--muted);
-  border: 1.5px dashed var(--sand-3);
   border-radius: var(--radius);
+  background: var(--surface-2);
 }
-.empty .empty-emoji { font-size: 40px; display: block; margin-bottom: 8px; }
+.empty .empty-icon { display: inline-grid; place-items: center; width: 52px; height: 52px; margin-bottom: 10px; border-radius: 16px; background: var(--surface); color: var(--muted); font-size: 24px; }
 .empty .btn { margin-top: 14px; }
+
+/* ——— Hit areas: small controls keep their look but get a 44 px tall touch area ——— */
+.chip, .btn-small, .tabs-small button, .icon-btn.small, .link-btn, .section-head a { position: relative; }
+.chip::after, .btn-small::after, .tabs-small button::after, .icon-btn.small::after, .link-btn::after, .section-head a::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
 
 /* ——— Chips, tabs, segmented ——— */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -361,6 +377,9 @@ input[type='date'].input, input[type='time'].input { appearance: none; -webkit-a
 .sheet-layer.leaving .sheet-backdrop { animation: fade-out 220ms var(--ease-out) forwards; }
 .sheet-layer.leaving .sheet { animation: sheet-out 220ms var(--ease-out) forwards; }
 .sheet-grabber { width: 40px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--sand-3); flex: none; }
+/* The parts that drag the sheet take the gesture instead of scrolling the page. */
+.sheet-grabber, .sheet-hero, .sheet-head { touch-action: none; }
+.sheet-grabber { box-sizing: content-box; padding: 6px 40px; margin-top: 2px; background-clip: content-box; cursor: grab; }
 .sheet-hero { flex: none; height: 200px; margin-bottom: -6px; }
 .sheet-hero + .sheet-grabber { display: none; }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px 20px; flex: none; }
@@ -413,7 +432,7 @@ body.sheet-open { overflow: hidden; }
 .route-map { height: 260px; border-radius: var(--radius); overflow: hidden; }
 .route-pin span {
   display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: #f2a7bb; color: #2a2722; font-weight: 700; font-size: 13px;
+  background: var(--text); color: var(--bg); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums;
   border: 2px solid #fff; box-shadow: 0 2px 6px rgb(42 39 34 / 0.3);
 }
 .map-picker { height: min(60dvh, 520px); border-radius: var(--radius); overflow: hidden; margin-top: 8px; }
@@ -425,9 +444,11 @@ body.sheet-open { overflow: hidden; }
   background: var(--pin, var(--accent));
   border: 2.5px solid #fff;
   box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
+  color: #fff;
   font-size: 16px;
   line-height: 1;
 }
+.map-pin .icon { stroke-width: 2.5; }
 
 /* ——— Menus ——— */
 .menu-list { display: flex; flex-direction: column; }

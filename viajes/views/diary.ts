@@ -2,7 +2,7 @@
 import { icon } from '../../shared/icons';
 import { formatRange, yearOf } from '../data/dates';
 import * as repo from '../data/repo';
-import { PLACE_CATEGORIES, type Expense, type Trip } from '../data/types';
+import type { Expense, Trip } from '../data/types';
 import { openFormSheet, type Field } from '../ui/form';
 import { confirmDelete } from '../ui/sheet';
 import { cover, emptyState, esc, flags, money, on, starsView, topbar, tripDates, tripDestinations } from './common';
@@ -99,7 +99,7 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
       </div>
     </section>` : ''}
     ${done && stays.length ? `<section class="section"><div class="section-head"><h2>Alojamientos</h2></div><div class="panel">${stays.map((p) => `
-      <div class="row"><span class="thumb">${PLACE_CATEGORIES.alojamiento.emoji}</span><span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(dests.find((d) => d.id === p.destinationId)?.name ?? '')}${p.price ? ` · ${esc(p.price)}` : ''}</small></span>${starsView(p.rating)}</div>`).join('')}</div></section>` : ''}
+      <div class="row"><span class="thumb">${icon('bed')}</span><span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(dests.find((d) => d.id === p.destinationId)?.name ?? '')}${p.price ? ` · ${esc(p.price)}` : ''}</small></span>${starsView(p.rating)}</div>`).join('')}</div></section>` : ''}
     <section class="section">
       <div class="section-head"><h2>${done ? 'Gastos' : 'Presupuesto'}</h2></div>
       ${budgetHtml(trip)}
@@ -169,6 +169,6 @@ export function renderDiary(root: HTMLElement): void {
               </div>
             </a>`;
           }).join('')}
-        </section>`).join('') : `<div style="margin-top:24px">${emptyState('📖', 'Cuando marques un viaje como «Realizado» aparecerá aquí como diario.')}</div>`}
+        </section>`).join('') : `<div style="margin-top:24px">${emptyState('book', 'Cuando marques un viaje como «Realizado» aparecerá aquí como diario.')}</div>`}
     </div>`;
 }

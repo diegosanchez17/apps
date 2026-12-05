@@ -47,14 +47,15 @@ export function statusBadge(trip: Trip): string {
   return `<span class="badge ${trip.status}">${esc(TRIP_STATUS[trip.status])}</span>`;
 }
 
-export function tripCard(trip: Trip, small = false): string {
+export function tripCard(trip: Trip, small = false, featured = false): string {
   const { start, end } = tripDates(trip);
   const year = yearOf(start);
   const count = tripDestinations(trip.id).length;
   return `
-    <a class="photo-card ${small ? 'small' : ''}" href="#/viaje/${trip.id}" style="background:${cover(trip.id, trip.coverPhotoId)}">
+    <a class="photo-card ${small ? 'small' : ''} ${featured ? 'featured' : ''}" href="#/viaje/${trip.id}" style="background:${cover(trip.id, trip.coverPhotoId)}">
       ${statusBadge(trip)}
       ${year ? `<span class="badge corner">${year}</span>` : ''}
+      ${featured ? '<p class="featured-kicker">Tu próximo viaje</p>' : ''}
       <h3>${esc(trip.title || 'Viaje sin título')}</h3>
       <div class="meta">
         <span>${flags(trip.countryCodes)} ${esc(countryNames(trip.countryCodes))}</span>
@@ -75,8 +76,8 @@ export function destinationCard(dest: Destination, order?: number): string {
     </a>`;
 }
 
-export function emptyState(emoji: string, text: string, action?: { label: string; attr: string }): string {
-  return `<div class="empty"><span class="empty-emoji">${emoji}</span><p>${esc(text)}</p>
+export function emptyState(name: IconName, text: string, action?: { label: string; attr: string }): string {
+  return `<div class="empty"><span class="empty-icon">${icon(name)}</span><p>${esc(text)}</p>
     ${action ? `<button class="btn btn-primary" ${action.attr}>${icon('plus')} ${esc(action.label)}</button>` : ''}</div>`;
 }
 
@@ -129,4 +130,16 @@ export function money(amount: number | undefined, currency = 'EUR'): string {
   } catch {
     return `${amount} ${currency}`;
   }
+}
+
+const staggered = new Set<string>();
+
+/** Lists rise in one after another, only the first time a screen is shown in this session. */
+export function stagger(container: HTMLElement, key: string): void {
+  if (staggered.has(key)) return;
+  staggered.add(key);
+  [...container.children].slice(0, 8).forEach((child, index) => {
+    (child as HTMLElement).style.setProperty('--i', String(index));
+    child.classList.add('rise');
+  });
 }
