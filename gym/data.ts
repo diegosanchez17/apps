@@ -304,6 +304,23 @@ export function setExerciseHidden(data: GymData, id: string, hidden: boolean): v
 export const isExerciseInUse = (data: GymData, id: string): boolean =>
   data.routines.some((r) => r.days.some((d) => d.exercises.some((e) => e.exerciseId === id)));
 
+// A workout (draft or saved) with at least one set that has a weight, reps or is ticked.
+export const hasProgress = (session: Session): boolean =>
+  Object.values(session.entries).flat().some((set) => set.done || set.weight || set.reps);
+
+// Whether today's draft of a day has logged sets, optionally only for one exercise. Used to warn before
+// an edit that would drop them (replacing the exercise, removing the day).
+export function hasDraftProgress(data: GymData, routineId: string, dayId: string, exerciseId?: string): boolean {
+  const draft = data.drafts[draftKey(routineId, dayId)];
+  if (!draft) return false;
+  if (exerciseId === undefined) return hasProgress(draft);
+  return hasProgress({ ...draft, entries: { [exerciseId]: draft.entries[exerciseId] ?? [] } });
+}
+
+// Whether any draft of a routine has logged sets (they go away if an unused routine is deleted).
+export const routineHasDraftProgress = (data: GymData, routineId: string): boolean =>
+  Object.values(data.drafts).some((draft) => draft.routineId === routineId && hasProgress(draft));
+
 // Brings an in-progress draft in line with an edited day: new exercises get rows, and each exercise is
 // padded up to `sets` rows or trimmed down to it, dropping only empty rows from the end.
 export function syncDraft(draft: Session, day: RoutineDay): void {

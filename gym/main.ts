@@ -15,9 +15,9 @@ import {
   closeRoutinesMenu, handleRoutinesClick, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
-import { closeSheet } from './sheet';
+import { closeSheet, commitFocusedField } from './sheet';
 import {
-  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, migrate, nextDayId, syncDraft,
+  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, hasProgress, migrate, nextDayId, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
 
@@ -108,10 +108,6 @@ document.addEventListener('keydown', (event) => {
     app.querySelector<HTMLElement>(`[data-action="rt-menu"][data-id="${CSS.escape(menuRoutineId)}"]`)?.focus();
   }
 });
-
-function hasProgress(session: Session): boolean {
-  return Object.values(session.entries).flat().some((set) => set.done || set.weight || set.reps);
-}
 
 // Resume the workout in progress, if any; otherwise suggest the next day in the routine.
 function initialDayId(): string | undefined {
@@ -238,6 +234,7 @@ function renderHero(day: RoutineDay): string {
 
 function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous?: SetLog[]): string {
   const name = exerciseName(data, exercise.exerciseId);
+  const exId = escapeHtml(exercise.exerciseId);
   const complete = sets.every((set) => set.done);
   const rows = sets.map((set, index) => {
     const prev = previous?.[index];
@@ -246,10 +243,10 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
       <div class="set ${set.done ? 'done' : ''}">
         <span class="set-num">${index + 1}</span>
         <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
-               data-ex="${exercise.exerciseId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
+               data-ex="${exId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
         <input inputmode="numeric" placeholder="${escapeHtml(prev?.reps || 'reps')}" value="${escapeHtml(set.reps)}"
-               data-ex="${exercise.exerciseId}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
-        <button class="set-check" data-check="${exercise.exerciseId}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
+               data-ex="${exId}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
+        <button class="set-check" data-check="${exId}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
       </div>`;
   }).join('');
 
@@ -295,8 +292,8 @@ function renderStats(): string {
   return `
     <div class="history stats-view">
       <div class="stats">
-        <div class="stat" style="${paintStyle(days[0]?.color ?? FALLBACK_COLOR)}"><b>${data.sessions.length}</b><span>entrenos en total</span></div>
-        <div class="stat" style="${paintStyle(days[2]?.color ?? FALLBACK_COLOR)}"><b>${streak}</b><span>${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div>
+        <div class="stat" style="${escapeHtml(paintStyle(days[0]?.color ?? FALLBACK_COLOR))}"><b>${data.sessions.length}</b><span>entrenos en total</span></div>
+        <div class="stat" style="${escapeHtml(paintStyle(days[2]?.color ?? FALLBACK_COLOR))}"><b>${streak}</b><span>${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div>
       </div>
       ${renderProgress(data, currentDay())}
     </div>`;
@@ -313,7 +310,7 @@ function renderHistory(): string {
         .map((item) => `<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatSets(item.sets))}</span></li>`)
         .join('');
       return `
-        <section class="card session" style="--c:${day.color}">
+        <section class="card session" style="--c:${escapeHtml(day.color)}">
           <div class="session-head">
             <h3><i class="dot"></i>${escapeHtml(day.name)}</h3>
             <span class="session-date">${formatDate(session.date)}</span>
@@ -422,11 +419,13 @@ function updateRing(): void {
 }
 
 function render(animateEntry = false): void {
+  // A routine-name field still focused would lose its edit when the markup below replaces it.
+  commitFocusedField(app);
   applyDayColor();
   const suggested = nextDayId(data);
   const days = activeRoutine(data).days;
   const dayTabs = days.map((day) => `
-    <button class="day-tab ${day.id === selectedDayId ? 'active' : ''}" style="--c:${day.color}" data-day="${day.id}"
+    <button class="day-tab ${day.id === selectedDayId ? 'active' : ''}" style="--c:${escapeHtml(day.color)}" data-day="${escapeHtml(day.id)}"
             aria-pressed="${day.id === selectedDayId}">
       ${day.id === suggested ? '<span class="today-badge">Hoy</span>' : ''}
       <strong>${escapeHtml(day.shortName ?? day.name)}</strong>

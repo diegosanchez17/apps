@@ -8,10 +8,10 @@ import { showToast } from '../shared/toast';
 import { animate, pop } from '../shared/motion';
 import { paintFor } from '../shared/color';
 import { formatRestLabel } from './progress';
-import { closeSheet, openSheet, saveEdit } from './sheet';
+import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import {
-  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, insertExercise, isExerciseInUse, normalizeName, removeExercise,
+  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, findRoutine, hasDraftProgress, insertExercise, isExerciseInUse, normalizeName, removeExercise,
   renameExercise, replaceExercise, setExerciseHidden, updateExercise,
   type ExerciseDef, type RoutineExercise,
 } from './data';
@@ -184,6 +184,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
 
   // Draws the current view. `direction` slides it in from the side it comes from.
   function show(direction?: 'forward' | 'back'): void {
+    // A field still focused (reps, note, name) saves via its change event before its markup goes away.
+    commitFocusedField(body);
     const ex = current();
     if (view.kind === 'fields' && !ex) { closeSheet(); return; }
     body.innerHTML = view.kind === 'picker' ? pickerHtml() : view.kind === 'rename' ? renameHtml(view.id) : fieldsHtml(ex!);
@@ -207,6 +209,13 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     focusView();
   }
 
+  function pickOnEnter(): void {
+    const key = normalizeName(query);
+    const options = [...body.querySelectorAll<HTMLButtonElement>('.ex-option:not(:disabled)')];
+    const exact = options.find((o) => o.dataset.exChoose !== undefined && normalizeName(data.exercises[o.dataset.exChoose]?.name ?? '') === key);
+    (exact ?? body.querySelector<HTMLElement>('[data-ex-create]') ?? options[0])?.click();
+  }
+
   function refreshResults(): void {
     const list = body.querySelector('.ex-results');
     if (list) list.innerHTML = resultsHtml();
@@ -222,6 +231,9 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       } else if (chosen !== exerciseId) {
         const at = target();
         if (at === undefined) return;
+        // The draft keeps rows only for the day's exercises: replacing drops what was logged today for this one.
+        if (hasDraftProgress(data, routineId, dayId, exerciseId)
+          && !confirm('Tienes series apuntadas hoy en este ejercicio; se perderán. ¿Cambiar de ejercicio?')) return;
         replaceExercise(data, routineId, dayId, at, chosen);
       }
       exerciseId = chosen;
@@ -243,24 +255,32 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     choose(createExerciseDef(data, name).id);
   }
 
-  function rename(id: string, back: 'fields' | 'picker'): void {
-    const input = body.querySelector<HTMLInputElement>('[data-ex-rename]')!;
-    const name = input.value.trim();
+  // Saves the name typed in the rename view. Returns false (and says why) when it clashes with another entry.
+  function commitRename(id: string, report: (message: string) => void): boolean {
+    const input = body.querySelector<HTMLInputElement>('[data-ex-rename]');
     const def = data.exercises[id];
-    if (!def) return;
-    if (name && name !== def.name) {
-      const key = normalizeName(name);
-      const clash = Object.values(data.exercises).find((e) => e.id !== id && !e.hidden && normalizeName(e.name) === key);
-      if (clash) {
-        body.querySelector('.ex-error')!.textContent = `Ya hay un ejercicio llamado «${clash.name}».`;
-        input.focus();
-        return;
-      }
-      renameExercise(data, id, name);
-      saveEdit(ctx);
+    if (!input || !def) return true;
+    const name = input.value.trim();
+    // Empty or unchanged: nothing to save.
+    if (!name || name === def.name) return true;
+    const key = normalizeName(name);
+    // Hidden entries count too: they come back with that name when it is created again.
+    const clash = Object.values(data.exercises).find((e) => e.id !== id && normalizeName(e.name) === key);
+    if (clash) {
+      report(`Ya hay un ejercicio llamado «${clash.name}».`);
+      return false;
     }
-    // Empty or unchanged: nothing to save, just go back.
-    go({ kind: back }, 'back');
+    renameExercise(data, id, name);
+    saveEdit(ctx);
+    return true;
+  }
+
+  function rename(id: string, back: 'fields' | 'picker'): void {
+    const ok = commitRename(id, (message) => {
+      body.querySelector('.ex-error')!.textContent = message;
+      body.querySelector<HTMLElement>('[data-ex-rename]')?.focus();
+    });
+    if (ok) go({ kind: back }, 'back');
   }
 
   function hide(id: string): void {
@@ -342,7 +362,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
             return;
           }
           saveEdit(ctx);
-          rowButton(Math.min(at, target.exercises.length - 1))?.focus({ preventScroll: true });
+          // Only when the editor behind is showing this very day; otherwise the index belongs to another list.
+          const state = ctx.state;
+          const shown = state.screen === 'edit' && state.routineId === routineId
+            && (state.dayId ?? findRoutine(data, routineId)?.days[0]?.id) === dayId;
+          if (shown) rowButton(Math.min(at, target.exercises.length - 1))?.focus({ preventScroll: true });
         },
       },
     });
@@ -356,6 +380,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       return (at === undefined ? null : rowButton(at)) ?? addButton();
     },
     initialFocus: () => body.querySelector<HTMLElement>(view.kind === 'picker' ? '[data-ex-search]' : '.ex-pick'),
+    // Closing from the rename view (Listo, backdrop, Escape) saves the typed name, like every other field.
+    onClose() {
+      if (view.kind !== 'rename') return;
+      commitRename(view.id, (message) => showToast('Nombre sin cambiar', message, { icon: icon('close'), color: '#d6422b' }));
+    },
     setup(element) {
       body = element;
       // The sheet is painted with the colour of the day being edited, not the page's active day.
@@ -431,8 +460,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         if (event.key === 'Enter' && target instanceof HTMLInputElement) {
           event.preventDefault();
           if (target.matches('[data-ex-search]')) {
-            // Enter picks the first available result (or «Crear») once something has been typed.
-            if (query.trim()) body.querySelector<HTMLElement>('.ex-option:not(:disabled)')?.click();
+            // Once something is typed, Enter picks the exact match, else «Crear», else the first result.
+            if (query.trim()) pickOnEnter();
           } else if (target.matches('[data-ex-rename]') && view.kind === 'rename') {
             rename(view.id, view.back);
           } else {

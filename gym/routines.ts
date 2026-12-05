@@ -12,7 +12,7 @@ import { closeSheet, openSheet, saveEdit } from './sheet';
 import { openExerciseSheet } from './exercise-sheet';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, DAY_COLORS, duplicateRoutine, exerciseName, FALLBACK_COLOR,
-  findDay, findRoutine, moveDay, moveExercise, removeDay, removeRoutine, updateDay,
+  findDay, findRoutine, hasDraftProgress, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, updateDay,
   type GymData, type Routine, type RoutineDay,
 } from './data';
 
@@ -107,8 +107,11 @@ function renderCard(data: GymData, routine: Routine, kind: 'active' | 'other' | 
 
 function renderList(data: GymData): string {
   const active = activeRoutine(data);
-  const others = data.routines.filter((r) => r.id !== active.id && !r.archived);
-  const archived = data.routines.filter((r) => r.id !== active.id && r.archived);
+  // Most recently activated (or created) first.
+  const stamp = (r: Routine): string => r.activatedAt ?? r.createdAt;
+  const recent = (a: Routine, b: Routine): number => stamp(b).localeCompare(stamp(a));
+  const others = data.routines.filter((r) => r.id !== active.id && !r.archived).sort(recent);
+  const archived = data.routines.filter((r) => r.id !== active.id && r.archived).sort(recent);
   return `
     <div class="routines">
       ${renderCard(data, active, 'active')}
@@ -387,7 +390,8 @@ function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fr
         if (!target.closest('[data-sheet-action="remove-day"]')) return;
         const current = findDay(ctx.data, routineId, dayId);
         if (!current) return;
-        if (!confirm(`¿Quitar el día «${current.name}» de la rutina? Los entrenos ya guardados no se pierden.`)) return;
+        const lost = hasDraftProgress(ctx.data, routineId, dayId) ? ' Tienes series apuntadas hoy en este día; se perderán.' : '';
+        if (!confirm(`¿Quitar el día «${current.name}» de la rutina? Los entrenos ya guardados no se pierden.${lost}`)) return;
         removeDay(ctx.data, routineId, dayId);
         const state = ctx.state;
         if (state.screen === 'edit' && (state.dayId === dayId || !state.dayId)) {
@@ -479,7 +483,9 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
     ctx.goWorkout();
     showToast('Rutina activada', routine.name, { color: routine.days[0]?.color });
   } else if (action === 'rt-delete') {
-    if (!confirm(`¿Borrar la rutina «${routine.name}»? Si tiene entrenos guardados se archivará y no los perderás.`)) return true;
+    const unused = !data.sessions.some((s) => s.routineId === routine.id);
+    const lost = unused && routineHasDraftProgress(data, routine.id) ? ' Tienes series apuntadas hoy en esta rutina; se perderán.' : '';
+    if (!confirm(`¿Borrar la rutina «${routine.name}»? Si tiene entrenos guardados se archivará y no los perderás.${lost}`)) return true;
     const result = removeRoutine(data, routine.id);
     menuId = undefined;
     ctx.persist();

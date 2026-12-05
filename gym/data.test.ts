@@ -59,6 +59,31 @@ describe('gym data migration', () => {
     expect(migrate(once)).toEqual(once);
   });
 
+  it('migrates a realistic v1 localStorage payload (parsed from JSON) and stays idempotent', () => {
+    const stored = JSON.stringify({
+      sessions: [
+        { id: 's1', date: '2026-10-05T17:30:00.000Z', dayId: 'push', entries: { bench: [set, { weight: '82.5', reps: '6', done: true }] } },
+        { id: 's2', date: '2026-10-07T17:30:00.000Z', dayId: 'pull', entries: { 'old-curl': [set] } },
+        { id: 'demo1', date: '2026-09-01T10:00:00.000Z', dayId: 'quads', entries: { 'hack-squat': [set] }, demo: true },
+      ],
+      drafts: {
+        glutes: { id: 'dg', date: '2026-10-09T09:00:00.000Z', dayId: 'glutes', entries: { 'hack-squat': [{ weight: '100', reps: '10', done: false }] } },
+      },
+      draft: { id: 'dq', date: '2026-10-10T09:00:00.000Z', dayId: 'quads', entries: { 'hack-squat': [set] } },
+    });
+    const data = migrate(JSON.parse(stored));
+
+    expect(data.sessions.map((s) => s.id)).toEqual(['s1', 's2']);
+    expect(data.sessions.every((s) => s.routineId === 'rutina-03')).toBe(true);
+    expect(data.sessions[0].day?.name).toBe('Empuje');
+    expect(Object.keys(data.drafts).sort()).toEqual([draftKey('rutina-03', 'glutes'), draftKey('rutina-03', 'quads')]);
+    expect(data.drafts[draftKey('rutina-03', 'glutes')].routineId).toBe('rutina-03');
+    expect(data.exercises['old-curl']).toEqual({ id: 'old-curl', name: 'old-curl' });
+
+    const again = migrate(JSON.parse(JSON.stringify(data)));
+    expect(again).toEqual(data);
+  });
+
   it('accepts v2 data untouched', () => {
     const base = migrate({ sessions: [], drafts: {} });
     const other = {

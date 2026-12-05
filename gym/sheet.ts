@@ -59,6 +59,20 @@ export function openSheet(html: string, options: SheetOptions = {}): HTMLElement
   return body;
 }
 
+let committing = false;
+
+// Text fields save on `change`, which does not fire when a focused field is removed from the DOM (and on iOS a
+// tapped button does not take focus, so nothing blurs it). Call before replacing a region's markup: a focused
+// input/textarea inside `root` is blurred first so its change handler saves. Re-entrant calls (a save that
+// re-renders) are ignored, so this never recurses.
+export function commitFocusedField(root: Element | null | undefined): void {
+  if (committing || !root) return;
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) || !root.contains(active)) return;
+  committing = true;
+  try { active.blur(); } finally { committing = false; }
+}
+
 // Returns whether the sheet was open.
 export function closeSheet(): boolean {
   if (!sheet || !isSheetOpen()) return false;
