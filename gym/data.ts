@@ -137,6 +137,9 @@ export function migrate(input: unknown): GymData {
 
 export const DAY_COLORS: string[] = ['#10b981', '#84cc16', '#ef4444', '#eab308', '#3b82f6', '#8b5cf6', '#ec4899', '#f97316'];
 
+// Neutral colour for views that need a day colour while a routine has no days.
+export const FALLBACK_COLOR = '#84cc16';
+
 function needRoutine(data: GymData, id: string): Routine {
   const routine = findRoutine(data, id);
   if (!routine) throw new Error(`Unknown routine: ${id}`);

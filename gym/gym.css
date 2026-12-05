@@ -408,4 +408,109 @@ html:root { --chart-shade: 28%; --chart: color-mix(in srgb, var(--day), #000 var
 }
 .rt-back .icon { width: 22px; height: 22px; }
 .empty-action { margin-top: 14px; min-height: 44px; font-weight: 700; border-radius: 12px; }
+.empty-action .icon { display: inline-block; width: 1em; height: 1em; margin: 0 2px 0 0; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .rt-menu { animation: none; } .rt-archived summary .icon { transition: none; } }
+
+/* ---------- Routine editor ---------- */
+
+/* minmax(0, …) lets long names ellipsize instead of widening the column. */
+.rt-editor { gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.rt-edit-head { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.rt-back-btn {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
+  border: 0; border-radius: 12px; background: transparent;
+}
+.rt-back-btn .icon { width: 22px; height: 22px; }
+.rt-name {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 8px;
+  border: 0; border-bottom: 1.5px dashed var(--border); border-radius: 0; background: transparent;
+  font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 20px;
+  transition: border-color 160ms var(--ease-out);
+}
+.rt-name:focus { outline: none; border-bottom-style: solid; border-color: var(--day); }
+.rt-status { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.rt-status .icon { width: 16px; height: 16px; }
+
+/* Days scroll sideways when they do not fit; the padding keeps the active tab's shadow visible. */
+.rt-days {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 -16px; padding: 4px 16px 14px;
+}
+.rt-days::-webkit-scrollbar { display: none; }
+.rt-days .day-tab {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 76px; max-width: 150px; min-height: 46px; padding: 0 14px;
+}
+.rt-days .day-tab strong { font-size: 13px; }
+.rt-days .day-tab .icon { width: 15px; height: 15px; opacity: .85; }
+.rt-days .rt-add-day { border-style: dashed; color: var(--muted); min-width: 52px; padding: 0 12px; }
+.rt-add-day .icon { width: 20px; height: 20px; }
+.rt-day-meta { margin: -8px 0 0; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+
+.rt-exercises { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rt-ex-row {
+  display: flex; align-items: center;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.grip {
+  flex: none; display: grid; place-items: center; width: 40px; height: 56px;
+  color: var(--muted); cursor: grab; touch-action: none;
+}
+.grip .icon { width: 22px; height: 22px; stroke-width: 3; }
+.rt-ex {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 14px 10px 0;
+  border: 0; background: transparent; text-align: left;
+}
+.rt-ex-text { flex: 1; min-width: 0; }
+.rt-ex-text b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-ex-text span { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rt-ex > .icon { width: 18px; height: 18px; color: var(--muted); }
+.drag-ghost { opacity: .35; }
+.drag-chosen { box-shadow: 0 12px 28px -10px rgb(0 0 0 / .35); }
+.enter .rt-exercises, .enter .rt-day-meta { animation: enter 320ms var(--ease-out) both; }
+
+/* ---------- Bottom sheet ---------- */
+
+.sheet { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.sheet.open { pointer-events: auto; }
+.sheet-backdrop {
+  position: absolute; inset: 0; background: rgb(0 0 0 / .4);
+  opacity: 0; transition: opacity 200ms var(--ease-out);
+}
+.sheet.open .sheet-backdrop { opacity: 1; transition-duration: 300ms; }
+.sheet-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; max-height: 88dvh; margin: 0 auto;
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 16px calc(18px + env(safe-area-inset-bottom));
+  background: var(--surface); border-radius: 24px 24px 0 0;
+  box-shadow: 0 -8px 30px rgb(0 0 0 / .2);
+  /* Closed: fully below the screen, shadow included. Enters slower than it leaves. */
+  transform: translateY(calc(100% + 40px)); transition: transform 200ms var(--ease-out);
+}
+.sheet.open .sheet-panel { transform: none; transition-duration: 300ms; }
+.sheet-panel:focus { outline: none; }
+.sheet-grab { width: 36px; height: 4px; margin: 8px auto 4px; border-radius: 999px; background: var(--border); }
+.sheet-head { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.sheet-head h2 { flex: 1; margin: 0; font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 18px; }
+.sheet-status { margin: 0; font-size: 13px; color: var(--muted); }
+.sheet-done { min-height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 700; }
+.field { display: grid; gap: 6px; margin-top: 14px; }
+.field > span { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.field small { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.field input {
+  min-height: 48px; padding: 0 14px; font-size: 16px;
+  background: var(--surface-2); border: 1.5px solid transparent; border-radius: 12px;
+}
+.field input::placeholder { color: var(--muted); opacity: 1; font-weight: 400; }
+.field input:focus { outline: none; border-color: var(--day); background: var(--surface); }
+.rt-colors { display: flex; flex-wrap: wrap; gap: 10px; }
+.rt-color {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--c); color: var(--c-on);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08);
+}
+.rt-color .icon { width: 20px; height: 20px; opacity: 0; transform: scale(.6); transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.rt-color[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+.rt-color[aria-checked="true"] .icon { opacity: 1; transform: none; }
+.rt-color:focus-visible { outline: 2px solid var(--text); outline-offset: 5px; }
+.sheet-remove { width: 100%; margin-top: 22px; }

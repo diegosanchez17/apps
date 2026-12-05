@@ -12,16 +12,13 @@ import { showToast } from '../shared/toast';
 import { createStore } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import {
-  closeRoutinesMenu, handleRoutinesClick, renderRoutines, setArchivedOpen,
+  closeRoutinesMenu, closeSheet, handleRoutinesClick, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
 import {
-  activeRoutine, draftKey, exerciseName, findDay, migrate, nextDayId, syncDraft,
+  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, migrate, nextDayId, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
-
-// Neutral colour for views that need a day colour while the active routine has no days.
-const FALLBACK_COLOR = '#84cc16';
 
 const store = createStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
@@ -85,11 +82,11 @@ drawer.addEventListener('click', (event) => {
   }
   const item = target.closest<HTMLElement>('[data-view]');
   if (!item) return;
-  const changed = item.dataset.view !== view;
+  // Choosing «Rutinas» again from the editor goes back to the list.
+  const changed = item.dataset.view !== view || (view === 'routines' && routinesState.screen !== 'list');
   view = item.dataset.view as typeof view;
   if (changed) {
-    Object.assign(routinesState, { screen: 'list' });
-    closeRoutinesMenu();
+    resetRoutines(routinesState);
     render(true);
     window.scrollTo(0, 0);
   }
@@ -98,8 +95,17 @@ drawer.addEventListener('click', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  if (drawer.classList.contains('open')) closeDrawer();
-  else if (view === 'routines' && closeRoutinesMenu()) render();
+  // One layer per press, topmost first: drawer, then bottom sheet, then the ⋯ menu of a routine.
+  if (drawer.classList.contains('open')) {
+    closeDrawer();
+  } else if (closeSheet()) {
+    // Closed.
+  } else if (view === 'routines') {
+    const menuRoutineId = closeRoutinesMenu();
+    if (!menuRoutineId) return;
+    render();
+    app.querySelector<HTMLElement>(`[data-action="rt-menu"][data-id="${CSS.escape(menuRoutineId)}"]`)?.focus();
+  }
 });
 
 function hasProgress(session: Session): boolean {
@@ -450,6 +456,11 @@ function render(animateEntry = false): void {
     </footer>`}`;
   bottomMode = '';
   refreshBottom();
+  mountRoutines(view === 'routines' ? app : null, routinesContext());
+}
+
+function routinesContext(): RoutinesContext {
+  return { data, state: routinesState, persist, rerender: render, goWorkout };
 }
 
 function startRest(seconds: number): void {
@@ -574,13 +585,10 @@ app.addEventListener('click', async (event) => {
   const target = (event.target as HTMLElement).closest('button');
   if (!target) return;
 
-  if (view === 'routines') {
-    const ctx: RoutinesContext = { data, state: routinesState, persist, rerender: render, goWorkout };
-    if (handleRoutinesClick(target, ctx)) return;
-  }
+  if (view === 'routines' && handleRoutinesClick(target, routinesContext())) return;
 
   if (target.dataset.action === 'edit-routine') {
-    Object.assign(routinesState, { screen: 'edit', routineId: activeRoutine(data).id });
+    resetRoutines(routinesState, { screen: 'edit', routineId: activeRoutine(data).id });
     view = 'routines';
     render(true);
     window.scrollTo(0, 0);
