@@ -4,11 +4,10 @@ import { icon } from '../../shared/icons';
 import { showToast } from '../../shared/toast';
 import { dayCount, formatRange } from '../data/dates';
 import * as repo from '../data/repo';
-import { TRIP_STATUS, type Destination, type Trip, type TripStatus } from '../data/types';
+import type { Destination, Trip } from '../data/types';
 import { openDestinationForm } from '../ui/destform';
-import { pickAndSavePhoto } from '../ui/photos';
 import { navigate } from '../ui/router';
-import { confirmDelete, pickOption } from '../ui/sheet';
+import { confirmDelete } from '../ui/sheet';
 import { openTripForm } from '../ui/tripform';
 import { baseMap, L, settle } from '../ui/leaflet';
 import { cover, countryNames, destinationCard, emptyState, esc, flags, on, openMenu, statusBadge, topbar, tripDates } from './common';
@@ -46,21 +45,6 @@ function mountRouteMap(el: HTMLElement, dests: Destination[], note: HTMLElement)
 function tripMenu(trip: Trip): void {
   openMenu(trip.title, [
     { label: 'Editar viaje', icon: 'edit', run: () => openTripForm(trip) },
-    {
-      label: 'Cambiar foto de portada', icon: 'image', run: async () => {
-        const old = trip.coverPhotoId;
-        const photo = await pickAndSavePhoto('trip', trip.id);
-        if (!photo) return;
-        await repo.update('trips', trip.id, { coverPhotoId: photo.id });
-        if (old) await repo.remove('photos', old);
-      },
-    },
-    {
-      label: 'Cambiar estado', icon: 'suitcase', run: async () => {
-        const status = await pickOption<TripStatus>('Estado del viaje', (Object.keys(TRIP_STATUS) as TripStatus[]).map((value) => ({ value, label: TRIP_STATUS[value] })));
-        if (status) await repo.update('trips', trip.id, { status });
-      },
-    },
     {
       label: 'Borrar viaje', icon: 'trash', danger: true, run: async () => {
         if (!(await confirmDelete(`«${trip.title}»`, repo.cascadeCount('trips', trip.id)))) return;
