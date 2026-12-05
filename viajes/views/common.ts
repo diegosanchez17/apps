@@ -1,0 +1,132 @@
+// Small render helpers shared by every screen.
+import { icon, type IconName } from '../../shared/icons';
+import { escapeHtml } from '../../shared/html';
+import { countryInfo } from '../data/countries';
+import { dayCount, formatRange, yearOf } from '../data/dates';
+import * as repo from '../data/repo';
+import { TRIP_STATUS, type Destination, type Trip } from '../data/types';
+import { coverStyle } from '../ui/cover';
+import { openSheet } from '../ui/sheet';
+
+export const esc = escapeHtml;
+
+export function cover(seed: string, photoId?: string): string {
+  return esc(coverStyle(seed, repo.photoUrl(photoId)));
+}
+
+export function flags(codes: string[]): string {
+  return codes.map((code) => countryInfo(code).flag).join(' ');
+}
+
+export function countryNames(codes: string[]): string {
+  return codes.map((code) => countryInfo(code).name).join(', ');
+}
+
+export function starsView(value: number): string {
+  if (!value) return '';
+  return `<span class="stars" aria-label="${value} de 5">${[1, 2, 3, 4, 5].map((n) =>
+    `<span class="${n <= value ? '' : 'off'}">${icon('star')}</span>`).join('')}</span>`;
+}
+
+export function tripDestinations(tripId: string): Destination[] {
+  return repo.ordered('destinations', tripId);
+}
+
+/** A trip's dates: its own, or the span of its destinations. */
+export function tripDates(trip: Trip): { start?: string; end?: string } {
+  const dests = tripDestinations(trip.id);
+  const starts = dests.map((d) => d.startDate).filter(Boolean) as string[];
+  const ends = dests.map((d) => d.endDate).filter(Boolean) as string[];
+  return {
+    start: trip.startDate || starts.sort()[0],
+    end: trip.endDate || ends.sort().at(-1),
+  };
+}
+
+export function statusBadge(trip: Trip): string {
+  return `<span class="badge ${trip.status}">${esc(TRIP_STATUS[trip.status])}</span>`;
+}
+
+export function tripCard(trip: Trip, small = false): string {
+  const { start, end } = tripDates(trip);
+  const year = yearOf(start);
+  const count = tripDestinations(trip.id).length;
+  return `
+    <a class="photo-card ${small ? 'small' : ''}" href="#/viaje/${trip.id}" style="background:${cover(trip.id, trip.coverPhotoId)}">
+      ${statusBadge(trip)}
+      ${year ? `<span class="badge corner">${year}</span>` : ''}
+      <h3>${esc(trip.title || 'Viaje sin título')}</h3>
+      <div class="meta">
+        <span>${flags(trip.countryCodes)} ${esc(countryNames(trip.countryCodes))}</span>
+        <span>${esc(formatRange(start, end))}</span>
+        <span>${count} destino${count === 1 ? '' : 's'}</span>
+      </div>
+    </a>`;
+}
+
+export function destinationCard(dest: Destination, order?: number): string {
+  const days = dayCount(dest.startDate, dest.endDate);
+  return `
+    <a class="photo-card small dest-card" href="#/destino/${dest.id}" data-id="${dest.id}" style="background:${cover(dest.id, dest.coverPhotoId)}">
+      ${order !== undefined ? `<span class="badge order">${order}</span>` : ''}
+      <span class="badge corner">${countryInfo(dest.countryCode).flag} ${days ? `${days} día${days === 1 ? '' : 's'}` : 'Sin fechas'}</span>
+      <h3>${esc(dest.name)}</h3>
+      <div class="meta"><span>${esc(formatRange(dest.startDate, dest.endDate))}</span></div>
+    </a>`;
+}
+
+export function emptyState(emoji: string, text: string, action?: { label: string; attr: string }): string {
+  return `<div class="empty"><span class="empty-emoji">${emoji}</span><p>${esc(text)}</p>
+    ${action ? `<button class="btn btn-primary" ${action.attr}>${icon('plus')} ${esc(action.label)}</button>` : ''}</div>`;
+}
+
+export function topbar(title: string, options: { back?: string; actions?: string; onPhoto?: boolean } = {}): string {
+  const cls = options.onPhoto ? 'icon-btn on-photo' : 'icon-btn';
+  return `<header class="topbar ${options.onPhoto ? 'topbar-photo' : ''}">
+    ${options.back ? `<a class="${cls}" href="${options.back}" aria-label="Volver">${icon('back')}</a>` : '<span style="width:44px"></span>'}
+    <p class="topbar-title">${esc(title)}</p>
+    ${options.actions ?? `<a class="${cls}" href="#/ajustes" aria-label="Ajustes">${icon('settings')}</a>`}
+  </header>`;
+}
+
+export interface MenuItem {
+  label: string;
+  icon: IconName;
+  danger?: boolean;
+  run: () => void;
+}
+
+export function openMenu(title: string, items: MenuItem[]): void {
+  const list = document.createElement('div');
+  list.className = 'menu-list';
+  const sheet = openSheet({ title, body: list });
+  for (const item of items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    if (item.danger) button.className = 'danger';
+    button.innerHTML = `${icon(item.icon)}<span></span>`;
+    button.querySelector('span')!.textContent = item.label;
+    button.addEventListener('click', () => {
+      sheet.close();
+      item.run();
+    });
+    list.appendChild(button);
+  }
+}
+
+/** Delegated click handling: `on(root, '[data-x]', (el) => …)`. */
+export function on(root: HTMLElement, selector: string, handler: (el: HTMLElement, event: Event) => void): void {
+  root.addEventListener('click', (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>(selector);
+    if (target && root.contains(target)) handler(target, event);
+  });
+}
+
+export function money(amount: number | undefined, currency = 'EUR'): string {
+  if (amount === undefined || amount === null || Number.isNaN(amount)) return '—';
+  try {
+    return new Intl.NumberFormat('es-ES', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
+  } catch {
+    return `${amount} ${currency}`;
+  }
+}

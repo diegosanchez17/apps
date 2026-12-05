@@ -1,0 +1,180 @@
+// Diario: past trips as a journal, and the diary sections of each trip (photos, spending, memories, rating).
+import { icon } from '../../shared/icons';
+import { formatRange, yearOf } from '../data/dates';
+import * as repo from '../data/repo';
+import { PLACE_CATEGORIES, type Expense, type Trip } from '../data/types';
+import { openFormSheet, type Field } from '../ui/form';
+import { bindGallery, galleryHtml } from '../ui/gallery';
+import { confirmDelete } from '../ui/sheet';
+import { cover, emptyState, esc, flags, money, on, starsView, topbar, tripDates, tripDestinations } from './common';
+
+const EXPENSE_CATEGORIES = ['Transporte', 'Alojamiento', 'Comida', 'Actividades', 'Compras', 'Otros'];
+
+export function spent(tripId: string): number {
+  return repo.state().expenses.filter((e) => e.tripId === tripId).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+}
+
+function expenseFields(): Field[] {
+  return [
+    { key: 'concept', label: 'Concepto', type: 'text', required: true, placeholder: 'Vuelos' },
+    { key: 'amount', label: 'Importe', type: 'number', required: true, half: true },
+    { key: 'category', label: 'Categoría', type: 'select', half: true, options: EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c })) },
+    { key: 'date', label: 'Fecha', type: 'date' },
+  ];
+}
+
+function openExpenseForm(trip: Trip, expense?: Expense): void {
+  if (!expense) {
+    openFormSheet({
+      title: 'Nuevo gasto',
+      fields: expenseFields(),
+      values: { category: 'Otros' },
+      createLabel: 'Añadir',
+      onCreate: async (values) => {
+        await repo.create('expenses', {
+          tripId: trip.id, concept: String(values.concept).trim(), amount: Number(values.amount) || 0,
+          category: String(values.category ?? 'Otros'), date: (values.date as string) || undefined,
+        });
+      },
+    });
+    return;
+  }
+  const remove = document.createElement('button');
+  remove.className = 'btn btn-ghost btn-block';
+  remove.style.marginTop = '16px';
+  remove.style.color = 'var(--danger)';
+  remove.innerHTML = `${icon('trash')} Borrar gasto`;
+  const sheet = openFormSheet({
+    title: 'Editar gasto',
+    fields: expenseFields(),
+    values: { ...expense },
+    extra: remove,
+    onChange: (key, value) => {
+      if (key === 'concept' && !String(value).trim()) return;
+      void repo.update('expenses', expense.id, { [key]: key === 'amount' ? Number(value) || 0 : value || undefined } as Partial<Expense>);
+    },
+  });
+  remove.addEventListener('click', async () => {
+    if (!(await confirmDelete(`el gasto «${expense.concept}»`))) return;
+    await repo.remove('expenses', expense.id);
+    sheet.close();
+  });
+}
+
+function budgetHtml(trip: Trip): string {
+  const expenses = repo.state().expenses.filter((e) => e.tripId === trip.id).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+  const total = spent(trip.id);
+  const budget = trip.budget ?? 0;
+  const ratio = budget ? total / budget : 0;
+  const byCategory = new Map<string, number>();
+  expenses.forEach((e) => byCategory.set(e.category || 'Otros', (byCategory.get(e.category || 'Otros') ?? 0) + (Number(e.amount) || 0)));
+  return `
+    <div class="panel budget">
+      <div class="budget-head">
+        <div><small class="muted">Gastado</small><b>${money(total, trip.currency)}</b></div>
+        <div style="text-align:right"><small class="muted">Presupuesto</small><b>${budget ? money(budget, trip.currency) : '—'}</b></div>
+      </div>
+      ${budget ? `<div class="meter ${ratio > 1 ? 'over' : ''}" role="meter" aria-valuemin="0" aria-valuemax="${budget}" aria-valuenow="${total}" aria-label="Gastado frente a presupuesto"><span style="width:${Math.min(100, ratio * 100)}%"></span></div>
+        <p class="field-hint">${ratio > 1 ? `Te has pasado ${money(total - budget, trip.currency)}` : `Quedan ${money(budget - total, trip.currency)}`}</p>` : '<p class="field-hint">Añade un presupuesto editando el viaje.</p>'}
+      ${byCategory.size ? `<div class="chips" style="margin-top:12px">${[...byCategory].map(([cat, sum]) => `<span class="chip">${esc(cat)} <span class="count">${money(sum, trip.currency)}</span></span>`).join('')}</div>` : ''}
+      <div class="expense-list">${expenses.map((e) => `
+        <button type="button" class="row expense" data-expense="${e.id}">
+          <span class="row-main"><strong>${esc(e.concept)}</strong><small>${esc(e.category)}${e.date ? ` · ${esc(formatRange(e.date))}` : ''}</small></span>
+          <b>${money(e.amount, trip.currency)}</b>
+        </button>`).join('')}</div>
+      <button class="btn btn-block" data-add-expense style="margin-top:12px">${icon('plus')} Añadir gasto</button>
+    </div>`;
+}
+
+/** Sections appended to the trip page. Past trips get the whole diary; others, photos and budget. */
+export function renderTripDiary(root: HTMLElement, trip: Trip): void {
+  const done = trip.status === 'done';
+  const dests = tripDestinations(trip.id);
+  const stays = repo.state().places.filter((p) => p.category === 'alojamiento' && dests.some((d) => d.id === p.destinationId));
+  root.innerHTML = `
+    ${done ? `<section class="section">
+      <div class="section-head"><h2>Recuerdos</h2></div>
+      <div class="panel">
+        <div class="stars stars-input" data-rating aria-label="Valoración">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star ${n <= trip.rating ? 'on' : ''}" data-star="${n}" aria-label="${n} estrella${n > 1 ? 's' : ''}">${icon('star')}</button>`).join('')}</div>
+        <textarea class="input memories" rows="4" placeholder="¿Qué no quieres olvidar de este viaje?" aria-label="Recuerdos"></textarea>
+      </div>
+    </section>` : ''}
+    <section class="section">
+      <div class="section-head"><h2>Fotos</h2></div>
+      ${galleryHtml(trip.id)}
+    </section>
+    ${done && stays.length ? `<section class="section"><div class="section-head"><h2>Alojamientos</h2></div><div class="panel">${stays.map((p) => `
+      <div class="row"><span class="thumb">${PLACE_CATEGORIES.alojamiento.emoji}</span><span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(dests.find((d) => d.id === p.destinationId)?.name ?? '')}${p.price ? ` · ${esc(p.price)}` : ''}</small></span>${starsView(p.rating)}</div>`).join('')}</div></section>` : ''}
+    <section class="section">
+      <div class="section-head"><h2>${done ? 'Gastos' : 'Presupuesto'}</h2></div>
+      ${budgetHtml(trip)}
+    </section>`;
+
+  const memories = root.querySelector<HTMLTextAreaElement>('.memories');
+  if (memories) {
+    memories.value = trip.memories;
+    let timer = 0;
+    const grow = (): void => {
+      memories.style.height = 'auto';
+      memories.style.height = `${memories.scrollHeight + 2}px`;
+    };
+    requestAnimationFrame(grow);
+    memories.addEventListener('input', () => {
+      grow();
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void repo.update('trips', trip.id, { memories: memories.value }), 400);
+    });
+    memories.addEventListener('change', () => {
+      window.clearTimeout(timer);
+      void repo.update('trips', trip.id, { memories: memories.value });
+    });
+  }
+  on(root, '[data-star]', (star) => {
+    const n = Number(star.dataset.star);
+    void repo.update('trips', trip.id, { rating: n === trip.rating ? 0 : n });
+  });
+  on(root, '[data-add-expense]', () => openExpenseForm(trip));
+  on(root, '[data-expense]', (row) => {
+    const expense = repo.get('expenses', row.dataset.expense);
+    if (expense) openExpenseForm(trip, expense);
+  });
+  bindGallery(root, 'trip', trip.id);
+}
+
+export function renderDiary(root: HTMLElement): void {
+  const trips = repo.state().trips.filter((t) => t.status === 'done')
+    .sort((a, b) => (tripDates(b).start ?? '').localeCompare(tripDates(a).start ?? ''));
+  const byYear = new Map<string, Trip[]>();
+  trips.forEach((trip) => {
+    const year = String(yearOf(tripDates(trip).start) ?? 'Sin fecha');
+    byYear.set(year, [...(byYear.get(year) ?? []), trip]);
+  });
+
+  root.innerHTML = `
+    ${topbar('')}
+    <div class="page">
+      <p class="page-kicker">Diario</p>
+      <h1 class="page-title">Lo que ya viví</h1>
+      ${trips.length ? [...byYear].map(([year, list]) => `
+        <section class="section">
+          <h2 class="year">${esc(year)}</h2>
+          ${list.map((trip) => {
+            const dests = tripDestinations(trip.id);
+            const photos = repo.ordered('photos', trip.id).slice(0, 4);
+            const { start, end } = tripDates(trip);
+            return `<a class="journal" href="#/viaje/${trip.id}">
+              <div class="journal-cover" style="background:${cover(trip.id, trip.coverPhotoId)}">
+                <h3>${esc(trip.title)}</h3>
+              </div>
+              <div class="journal-body">
+                <p class="muted">${flags(trip.countryCodes)} ${esc(formatRange(start, end))}</p>
+                ${dests.length ? `<p>${dests.map((d) => esc(d.name)).join(' → ')}</p>` : ''}
+                ${trip.memories ? `<p class="journal-quote">«${esc(trip.memories.slice(0, 160))}${trip.memories.length > 160 ? '…' : ''}»</p>` : ''}
+                <div class="journal-foot">${starsView(trip.rating)}<span class="muted">${money(spent(trip.id), trip.currency)} gastados</span></div>
+                ${photos.length ? `<div class="journal-photos">${photos.map((p) => `<span style="background-image:url('${repo.photoUrl(p.id)}')"></span>`).join('')}</div>` : ''}
+              </div>
+            </a>`;
+          }).join('')}
+        </section>`).join('') : `<div style="margin-top:24px">${emptyState('📖', 'Cuando marques un viaje como «Realizado» aparecerá aquí como diario.')}</div>`}
+    </div>`;
+}

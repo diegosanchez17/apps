@@ -1,0 +1,58 @@
+// A country: its status, the trips and destinations there, and what's on the wishlist for it.
+import { icon } from '../../shared/icons';
+import { countryInfo } from '../data/countries';
+import { formatRange } from '../data/dates';
+import * as repo from '../data/repo';
+import { WISH_KINDS, type CountryStatus } from '../data/types';
+import { pickAndSavePhoto } from '../ui/photos';
+import { cover, emptyState, esc, on, topbar, tripCard } from './common';
+
+const STATUS_LABEL: Record<CountryStatus, string> = { visited: 'Visitado', wished: 'Deseado', none: 'Sin marcar' };
+
+export function renderCountry(root: HTMLElement, code: string): void {
+  const info = countryInfo(code);
+  const status = repo.countryStatus(code);
+  const country = repo.get('countries', code);
+  const state = repo.state();
+  const trips = state.trips.filter((trip) => trip.countryCodes.includes(code));
+  const dests = state.destinations.filter((dest) => dest.countryCode === code)
+    .sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999'));
+  const wishes = state.wishItems.filter((item) => item.countryCode === code);
+
+  root.innerHTML = `
+    ${topbar(info.name, { back: '#/', onPhoto: true, actions: `<button class="icon-btn on-photo" data-photo aria-label="Cambiar foto">${icon('image')}</button>` })}
+    <header class="hero" style="background:${cover(code, country?.coverPhotoId)}">
+      <div class="hero-inner">
+        <span class="hero-flag">${info.flag}</span>
+        <h1>${esc(info.name)}</h1>
+      </div>
+    </header>
+    <div class="page">
+      <div class="segmented" role="radiogroup" aria-label="Estado del país" style="margin-top:18px">
+        ${(['visited', 'wished', 'none'] as CountryStatus[]).map((s) => `<button type="button" role="radio" aria-checked="${s === status}" data-status="${s}">${STATUS_LABEL[s]}</button>`).join('')}
+      </div>
+      <section class="section">
+        <div class="section-head"><h2>Viajes</h2></div>
+        ${trips.length ? `<div class="card-grid">${trips.map((trip) => tripCard(trip, true)).join('')}</div>` : emptyState(info.flag, `Aún no hay viajes a ${info.name}.`)}
+      </section>
+      ${dests.length ? `<section class="section"><div class="section-head"><h2>Destinos</h2></div><div class="panel">${dests.map((dest) => `
+        <a class="row" href="#/destino/${dest.id}">
+          <span class="thumb" style="background:${cover(dest.id, dest.coverPhotoId)}"></span>
+          <span class="row-main"><strong>${esc(dest.name)}</strong><small>${esc(formatRange(dest.startDate, dest.endDate))}</small></span>${icon('chevron')}
+        </a>`).join('')}</div></section>` : ''}
+      ${wishes.length ? `<section class="section"><div class="section-head"><h2>En mi wishlist</h2><a href="#/wishlist">Ver</a></div><div class="panel">${wishes.map((item) => `
+        <div class="row"><span class="thumb">${WISH_KINDS[item.kind].emoji}</span><span class="row-main"><strong>${esc(item.name)}</strong><small>${esc(item.notes)}</small></span></div>`).join('')}</div></section>` : ''}
+    </div>`;
+
+  on(root, '[data-status]', async (button) => {
+    await repo.setCountryStatus(code, button.dataset.status as CountryStatus, info);
+  });
+  on(root, '[data-photo]', async () => {
+    await repo.ensureCountry(code, info);
+    const old = repo.get('countries', code)?.coverPhotoId;
+    const photo = await pickAndSavePhoto('country', code);
+    if (!photo) return;
+    await repo.update('countries', code, { coverPhotoId: photo.id });
+    if (old) await repo.remove('photos', old);
+  });
+}

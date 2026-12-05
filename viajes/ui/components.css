@@ -96,7 +96,7 @@
 .photo-card h3 { margin: 0; font-size: 26px; line-height: 1.1; text-shadow: 0 1px 12px rgb(0 0 0 / 0.25); }
 .photo-card .meta { margin-top: 6px; font-size: 14px; opacity: 0.92; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .photo-card .badge { position: absolute; top: 14px; left: 14px; }
-.photo-card .corner { position: absolute; top: 14px; right: 14px; }
+.photo-card .corner { position: absolute; top: 14px; right: 14px; left: auto; }
 .photo-card.small { min-height: 180px; padding: 14px; }
 .photo-card.small h3 { font-size: 20px; }
 

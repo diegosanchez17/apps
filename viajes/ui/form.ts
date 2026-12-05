@@ -4,6 +4,7 @@ import { escapeHtml } from '../../shared/html';
 import { COUNTRIES, countryInfo, fold, searchCountries } from '../data/countries';
 import { parseMapsCoords, type Coords } from '../data/links';
 import * as repo from '../data/repo';
+import { choosePhotos } from './photos';
 import { openSheet, type Sheet } from './sheet';
 
 export type FieldType = 'text' | 'textarea' | 'date' | 'time' | 'number' | 'select' | 'segmented' | 'stars' | 'url'
@@ -85,7 +86,8 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
       input.value = value === undefined || value === null ? '' : String(value);
       const read = (): unknown => (field.type === 'number' ? (input.value === '' ? undefined : Number(input.value)) : input.value);
       const typed = field.type === 'text' || field.type === 'url' || field.type === 'number';
-      input.addEventListener('input', () => (typed ? later(() => onChange(field.key, read())) : onChange(field.key, read())));
+      // Dates and times report once, on change: their input event fires mid-edit on some browsers.
+      if (typed) input.addEventListener('input', () => later(() => onChange(field.key, read())));
       input.addEventListener('change', () => {
         window.clearTimeout(timer);
         onChange(field.key, read());
@@ -164,7 +166,6 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
             ${url ? '<button type="button" class="btn btn-ghost" data-clear>Quitar</button>' : ''}
           </div>`;
         wrap.querySelector('[data-pick]')!.addEventListener('click', async () => {
-          const { choosePhotos } = await import('./photos');
           const [file] = await choosePhotos();
           if (!file) return;
           paint(file);

@@ -1,0 +1,70 @@
+// Mis Viajes: every trip as a big photo card, with status filters and search.
+import { icon } from '../../shared/icons';
+import { fold } from '../data/countries';
+import * as repo from '../data/repo';
+import { TRIP_STATUS, type Trip, type TripStatus } from '../data/types';
+import { openTripForm } from '../ui/tripform';
+import { countryNames, emptyState, on, topbar, tripCard, tripDates, tripDestinations } from './common';
+
+let filter: TripStatus | 'all' = 'all';
+let query = '';
+
+function matches(trip: Trip, q: string): boolean {
+  if (!q) return true;
+  const text = [trip.title, countryNames(trip.countryCodes), ...tripDestinations(trip.id).map((d) => d.name)].join(' ');
+  return fold(text).includes(q);
+}
+
+/** Newest first; undated trips (still dreams) at the end. */
+function byDate(a: Trip, b: Trip): number {
+  const da = tripDates(a).start ?? '';
+  const db = tripDates(b).start ?? '';
+  if (!da || !db) return da ? -1 : db ? 1 : b.createdAt.localeCompare(a.createdAt);
+  return db.localeCompare(da);
+}
+
+export function renderTrips(root: HTMLElement): void {
+  const all = [...repo.state().trips].sort(byDate);
+  const counts = { all: all.length, done: 0, planning: 0, pending: 0 } as Record<TripStatus | 'all', number>;
+  all.forEach((trip) => counts[trip.status]++);
+
+  root.innerHTML = `
+    ${topbar('')}
+    <div class="page">
+      <p class="page-kicker">Biblioteca</p>
+      <h1 class="page-title">Mis viajes</h1>
+      <div class="search" style="margin-top:18px">${icon('search')}<input class="input" type="search" placeholder="Buscar por viaje, país o destino" aria-label="Buscar viajes"></div>
+      <div class="chips scroll" style="margin-top:12px" role="group" aria-label="Filtrar por estado" data-keep-scroll="filters">
+        ${(['all', 'planning', 'pending', 'done'] as const).map((key) => `
+          <button class="chip" data-filter="${key}" aria-pressed="${filter === key}">
+            ${key === 'all' ? 'Todos' : TRIP_STATUS[key]} <span class="count">${counts[key]}</span>
+          </button>`).join('')}
+      </div>
+      <div class="card-grid trips-grid" style="margin-top:18px"></div>
+    </div>
+    <button class="fab" data-new>${icon('plus')} Nuevo viaje</button>`;
+
+  const input = root.querySelector<HTMLInputElement>('input[type=search]')!;
+  const grid = root.querySelector<HTMLElement>('.trips-grid')!;
+  input.value = query;
+
+  const paint = (): void => {
+    const q = fold(query);
+    const list = all.filter((trip) => (filter === 'all' || trip.status === filter) && matches(trip, q));
+    if (list.length) grid.innerHTML = list.map((trip) => tripCard(trip)).join('');
+    else if (!all.length) grid.innerHTML = emptyState('🧭', 'Aún no hay viajes. Empieza por el primero.', { label: 'Nuevo viaje', attr: 'data-new' });
+    else grid.innerHTML = `<p class="muted">Ningún viaje coincide${query ? ` con «${query.replace(/[<>&]/g, '')}»` : ''}.</p>`;
+  };
+  paint();
+
+  input.addEventListener('input', () => {
+    query = input.value;
+    paint();
+  });
+  on(root, '[data-filter]', (button) => {
+    filter = button.dataset.filter as typeof filter;
+    root.querySelectorAll('[data-filter]').forEach((chip) => chip.setAttribute('aria-pressed', String(chip === button)));
+    paint();
+  });
+  on(root, '[data-new]', () => openTripForm());
+}
