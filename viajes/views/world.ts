@@ -1,4 +1,5 @@
 // Mi Mundo: the map of where I've been and want to go, with the numbers and what's next.
+import { icon } from '../../shared/icons';
 import { countryInfo, worldShare } from '../data/countries';
 import { formatRange, todayIso } from '../data/dates';
 import * as repo from '../data/repo';
@@ -6,7 +7,7 @@ import type { CountryStatus, Trip } from '../data/types';
 import { navigate } from '../ui/router';
 import { openTripForm } from '../ui/tripform';
 import { openSheet } from '../ui/sheet';
-import { mountWorldMap } from '../ui/worldmap';
+import { mountWorldMap, type WorldMap } from '../ui/worldmap';
 import { countryNames, cover, emptyState, esc, flags, on, stagger, topbar, tripDates, tripDestinations } from './common';
 
 /** Map colours, shared with the world map: pastel pink for visited, pastel orange for upcoming. */
@@ -44,8 +45,8 @@ function ring(parts: { value: number; color: string }[], total: number, center: 
   }).join('');
   return `<figure class="ring">
     <div class="ring-chart"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-90 50 50)">
-      <circle r="${r}" cx="50" cy="50" fill="none" style="stroke:var(--done-soft)" stroke-width="9" />${arcs}</g></svg>
-    <figcaption><b>${center}</b>${label}</figcaption></div>
+      <circle r="${r}" cx="50" cy="50" fill="none" style="stroke:var(--sand-2)" stroke-width="9" />${arcs}</g></svg>
+    <figcaption><b>${center}</b><span class="sr-only">${label}</span></figcaption></div>
   </figure>`;
 }
 
@@ -80,18 +81,20 @@ export function renderWorld(root: HTMLElement): () => void {
     ${topbar('')}
     <div class="page">
       <h1 class="page-title">${stats.countries ? `${stats.countries} ${stats.countries === 1 ? 'país' : 'países'} y contando` : 'Tu mapa empieza aquí'}</h1>
-      <div class="world-map" aria-label="Mapa de países visitados y próximos"></div>
-      <div class="map-legend">
-        <span><i style="background:${VISITED_COLOR}"></i>Visitados</span>
-        <span><i style="background:${UPCOMING_COLOR}"></i>Próximos</span>
-        <span class="muted">Toca un país para marcarlo</span>
+      <div class="map-panel">
+        <div class="world-map" aria-label="Mapa de países visitados y próximos"></div>
+        <button type="button" class="icon-btn map-full-btn" data-map-full aria-pressed="false" aria-label="Ver el mapa a pantalla completa">${icon('expand')}</button>
+        <div class="map-legend">
+          <span><i style="background:${VISITED_COLOR}"></i>Visitados</span>
+          <span><i style="background:${UPCOMING_COLOR}"></i>Próximos</span>
+        </div>
       </div>
       <div class="world-stats">
-        ${ring([{ value: 100, color: VISITED_COLOR }], 100, `${stats.share}%`, 'del mundo visto')}
+        ${ring([{ value: stats.share, color: VISITED_COLOR }], 100, `${stats.share}%`, 'del mundo visto')}
         <dl class="stat-lines">
           <div style="--c:${VISITED_COLOR}"><dt>${stats.countries === 1 ? 'País visitado' : 'Países visitados'}</dt><dd>${stats.countries}</dd></div>
           <div style="--c:${UPCOMING_COLOR}"><dt>${stats.upcoming === 1 ? 'País próximo' : 'Países próximos'}</dt><dd>${stats.upcoming}</dd></div>
-          <div style="--c:var(--accent)"><dt>${stats.trips === 1 ? 'Viaje en total' : 'Viajes en total'}</dt><dd>${stats.trips}</dd></div>
+          <div style="--c:var(--text)"><dt>${stats.trips === 1 ? 'Viaje en total' : 'Viajes en total'}</dt><dd>${stats.trips}</dd></div>
         </dl>
       </div>
 
@@ -113,7 +116,35 @@ export function renderWorld(root: HTMLElement): () => void {
   }
   const carousel = root.querySelector<HTMLElement>('.carousel');
   if (carousel) stagger(carousel, 'world');
-  return mountWorldMap(root.querySelector<HTMLElement>('.world-map')!, (code) => repo.countryStatus(code), openCountrySheet);
+  const worldMap = mountWorldMap(root.querySelector<HTMLElement>('.world-map')!, (code) => repo.countryStatus(code), openCountrySheet);
+  const unfull = setupFullMap(root.querySelector<HTMLElement>('.map-panel')!, worldMap);
+  return () => {
+    unfull();
+    worldMap.destroy();
+  };
+}
+
+/** The corner button blows the map up to the whole screen to pan and zoom freely; the same button or Esc brings it back. */
+function setupFullMap(panel: HTMLElement, worldMap: WorldMap): () => void {
+  const button = panel.querySelector<HTMLButtonElement>('[data-map-full]')!;
+  const setFull = (full: boolean): void => {
+    panel.classList.toggle('is-full', full);
+    document.body.classList.toggle('map-full-open', full);
+    button.setAttribute('aria-pressed', String(full));
+    button.setAttribute('aria-label', full ? 'Salir de pantalla completa' : 'Ver el mapa a pantalla completa');
+    button.innerHTML = icon(full ? 'close' : 'expand');
+    // Leaflet notices the new size through its ResizeObserver; wait a frame so the world fits the new box.
+    if (!full) requestAnimationFrame(() => worldMap.fitWorld());
+  };
+  button.addEventListener('click', () => setFull(!panel.classList.contains('is-full')));
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && panel.classList.contains('is-full')) setFull(false);
+  };
+  document.addEventListener('keydown', onKey);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    document.body.classList.remove('map-full-open');
+  };
 }
 
 const STATUS_LABEL: Record<CountryStatus, string> = { visited: 'Visitado', wished: 'Próximo', none: 'Sin marcar' };

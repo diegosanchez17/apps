@@ -42,6 +42,21 @@ function mountRouteMap(el: HTMLElement, dests: Destination[], note: HTMLElement)
   };
 }
 
+/** Keeps the trip name on one line: starts at the CSS size and shrinks it just enough to fit the width. */
+function fitTitle(title: HTMLElement): () => void {
+  const fit = (): void => {
+    title.style.fontSize = '';
+    const max = parseFloat(getComputedStyle(title).fontSize);
+    const width = title.clientWidth;
+    if (title.scrollWidth > width) title.style.fontSize = `${Math.floor(max * (width / title.scrollWidth) * 10) / 10}px`;
+  };
+  fit();
+  void document.fonts.ready.then(fit);
+  const resize = new ResizeObserver(fit);
+  resize.observe(title.parentElement!);
+  return () => resize.disconnect();
+}
+
 function tripMenu(trip: Trip): void {
   openMenu(trip.title, [
     { label: 'Editar viaje', icon: 'edit', run: () => openTripForm(trip) },
@@ -99,6 +114,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
       <div class="trip-diary"></div>
     </div>`;
 
+  const unfitTitle = fitTitle(root.querySelector<HTMLElement>('.hero-trip h1')!);
   renderTripDiary(root.querySelector<HTMLElement>('.trip-diary')!, trip);
   const routeEl = root.querySelector<HTMLElement>('.route-map');
   const unmountRoute = routeEl ? mountRouteMap(routeEl, dests, root.querySelector<HTMLElement>('.route-note')!) : () => undefined;
@@ -127,6 +143,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
   return () => {
     sortable?.destroy();
     unmountRoute();
+    unfitTitle();
   };
 }
 

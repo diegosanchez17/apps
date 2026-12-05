@@ -76,9 +76,16 @@ function worldShapes(): Promise<WorldShapes> {
   return shapes;
 }
 
-export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => CountryStatus, onPick: (code: string) => void): () => void {
+export interface WorldMap {
+  /** Back to the whole world in view. */
+  fitWorld: () => void;
+  destroy: () => void;
+}
+
+export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => CountryStatus, onPick: (code: string) => void): WorldMap {
   const map = L.map(el, {
-    zoomControl: false,
+    // Zoom buttons exist always; CSS shows them only when the map is full screen.
+    zoomControl: true,
     attributionControl: false,
     worldCopyJump: false,
     minZoom: 0,
@@ -87,7 +94,8 @@ export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => Count
     maxBounds: [[-70, -200], [86, 215]],
     maxBoundsViscosity: 0.8,
   });
-  map.fitBounds([[-56, -168], [78, 190]]);
+  const fitWorld = (): void => { map.fitBounds([[-56, -168], [78, 190]]); };
+  fitWorld();
   const codeOf = (f?: Country): string => numericToAlpha2(String(f?.id ?? '')) ?? '';
   const fill = (f?: Country): string => token(TOKENS[statusOf(codeOf(f))]);
 
@@ -126,10 +134,13 @@ export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => Count
   scheme.addEventListener('change', onScheme);
   const resize = new ResizeObserver(() => map.invalidateSize());
   resize.observe(el);
-  return () => {
-    alive = false;
-    scheme.removeEventListener('change', onScheme);
-    resize.disconnect();
-    map.remove();
+  return {
+    fitWorld,
+    destroy: () => {
+      alive = false;
+      scheme.removeEventListener('change', onScheme);
+      resize.disconnect();
+      map.remove();
+    },
   };
 }

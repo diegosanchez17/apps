@@ -36,7 +36,7 @@
   /* World map: sea, countries without status, borders. */
   --map-sea: transparent;
   --map-none: #7f8284;
-  --map-line: #ffffff;
+  --map-line: #f6f4f0;
   --on-photo: rgb(18 17 16 / 0.32);
   --nav-h: 0px;
   color-scheme: light;
@@ -67,7 +67,7 @@
     --next-soft: #3d2419;
     --danger: #ff6b55;
     --map-none: #4d5052;
-    --map-line: #141213;
+    --map-line: #1f1c1d;
     color-scheme: dark;
   }
   .map-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(0.9) saturate(0.6); }
@@ -168,32 +168,58 @@ textarea { font: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   padding: calc(env(safe-area-inset-top) + 18px) 12px calc(env(safe-area-inset-bottom) + 14px);
-  background: var(--surface);
+  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+  background: var(--bg);
+  box-shadow: 12px 0 40px -20px rgb(60 40 48 / 0.35);
   transform: translateX(-100%);
   transition: transform 320ms var(--ease-out);
   touch-action: pan-y;
 }
 .drawer-layer.open .drawer { transform: none; }
-.drawer-title { margin: 8px 12px 24px; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
-.drawer-links { display: flex; flex-direction: column; gap: 2px; }
+/* Same voice as the place names: wide, heavy capitals, over a beige bar like the section headers. */
+.drawer-title {
+  margin: 8px 0 22px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-2);
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: 20px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--accent);
+}
+.drawer-links { display: flex; flex-direction: column; gap: 4px; }
 .drawer a {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 50px;
-  padding: 0 14px;
-  border-radius: 14px;
-  font-size: 17px;
-  font-weight: 550;
+  min-height: 54px;
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--text);
   text-decoration: none;
   outline-offset: -2px;
-  transition: background 160ms var(--ease-out);
+  transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
 }
-.drawer a .icon { font-size: 22px; color: var(--muted); }
-.drawer a:active { background: var(--sand); }
-.drawer a[aria-current='page'] { background: var(--sand); }
-.drawer a[aria-current='page'] .icon { color: var(--done); }
+/* Each icon sits in a beige circle, like the stop numbers. */
+.drawer a .icon {
+  width: 42px;
+  height: 42px;
+  padding: 11px;
+  border-radius: 50%;
+  background: var(--sand-2);
+  color: var(--accent);
+  transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.drawer a:active { background: var(--surface); }
+@media (hover: hover) { .drawer a:not([aria-current='page']):hover { background: var(--surface); } }
+.drawer a[aria-current='page'] { background: var(--accent); color: var(--accent-text); }
+.drawer a[aria-current='page'] .icon { background: var(--bg); color: var(--accent); }
 .drawer-settings { margin-top: auto; }
 body.drawer-open { overflow: hidden; }
 
@@ -206,21 +232,48 @@ body.drawer-open { overflow: hidden; }
 }
 
 /* ——— Mi Mundo ——— */
-.world-map {
-  height: clamp(220px, 52vw, 380px);
-  margin: 16px -18px 0;
-  background: transparent;
-  border-radius: 0;
+/* Map and legend share one soft panel, like the numbers below. */
+.map-panel { position: relative; margin-top: 16px; padding: 10px 10px 14px; border-radius: var(--radius); background: var(--surface); }
+.map-full-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 5;
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  background: var(--bg);
+  color: var(--accent);
+  box-shadow: 0 4px 14px -6px rgb(60 40 48 / 0.35);
 }
-@media (min-width: 720px) { .world-map { margin: 16px 0 0; border-radius: var(--radius); } }
+.map-full-btn:hover { background: var(--bg); }
+.map-panel .leaflet-control-zoom { display: none; }
+/* Full screen: the panel covers everything, the map takes all the room above the legend. */
+.map-panel.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 12px);
+  border-radius: 0;
+  animation: map-full-in 260ms var(--ease-out);
+}
+.map-panel.is-full .world-map.leaflet-container { flex: 1; height: auto; }
+.map-panel.is-full .map-full-btn { top: calc(env(safe-area-inset-top) + 18px); right: 18px; }
+.map-panel.is-full .leaflet-control-zoom { display: block; }
+body.map-full-open { overflow: hidden; }
+@keyframes map-full-in { from { opacity: 0; transform: scale(0.97); } }
+.world-map.leaflet-container { height: clamp(200px, 50vw, 360px); border-radius: var(--radius-sm); background: transparent; }
 .world-map path { cursor: pointer; transition: fill-opacity 160ms var(--ease-out); }
 .world-map path:hover { fill-opacity: 0.8; }
-.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin: 14px 4px 18px; font-size: 15px; }
-.map-legend i { display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; vertical-align: -2px; }
-.map-legend .muted { flex-basis: 100%; font-size: 13px; }
+.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 10px 8px 0; font-size: 12.5px; font-weight: 500; }
+.map-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: 0; }
 
 /* One bold pink ring with the share of the world, and the counts read off to its right. */
-.world-stats { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); align-items: center; gap: 18px; margin-top: 6px; }
+/* The numbers get their own soft panel, well apart from the map above and the trips below. */
+.world-stats { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); align-items: center; gap: 16px; margin-top: 30px; padding: 22px 18px; border-radius: var(--radius); background: var(--surface); }
 .ring { margin: 0; }
 .ring circle { stroke-linecap: round; }
 .ring-chart { position: relative; width: 100%; max-width: 210px; }
@@ -241,20 +294,23 @@ body.drawer-open { overflow: hidden; }
   line-height: 1.15;
   color: var(--accent);
 }
-.ring b { font-size: clamp(34px, 11vw, 52px); font-weight: 300; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+.ring b { font-size: clamp(34px, 11vw, 52px); font-weight: 400; color: var(--text); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
 .stat-lines { display: flex; flex-direction: column; gap: 12px; margin: 0; }
 .stat-lines div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 2px solid var(--c); }
 .stat-lines dt {
   font-family: var(--display);
   font-stretch: 125%;
   font-weight: 800;
-  font-size: clamp(10px, 2.9vw, 13px);
+  font-size: clamp(9.5px, 2.7vw, 13px);
   letter-spacing: 0.02em;
+  white-space: nowrap;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--text);
 }
 .stat-lines dd { margin: 0; font-family: var(--display); font-stretch: 125%; font-weight: 850; font-size: clamp(24px, 7vw, 34px); line-height: 1; color: var(--c); }
 
+.section-next { margin-top: 48px; }
+.section-next .section-head { margin-bottom: 16px; }
 .section-next .section-head h2 { color: var(--next); font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
 .carousel.next-carousel { grid-auto-columns: min(100%, 440px); }
 .carousel.next-carousel:has(> :nth-child(2)) { grid-auto-columns: min(86%, 400px); }
@@ -315,9 +371,9 @@ body.drawer-open { overflow: hidden; }
 .hero-flag { font-size: 44px; line-height: 1; }
 
 /* Trip: name across the top, status in the middle, the facts stacked at the bottom. */
-.hero-trip { align-items: stretch; min-height: min(56vh, 420px); padding: 30px 0 24px; text-align: center; }
-.hero-trip .hero-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-inline: 56px; }
-.hero-trip h1 { margin: 0; }
+.hero-trip { align-items: stretch; min-height: min(56vh, 420px); padding: 64px 0 24px; text-align: center; }
+.hero-trip .hero-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-inline: 20px; }
+.hero-trip h1 { align-self: stretch; margin: 0; white-space: nowrap; overflow: hidden; overflow-wrap: normal; hyphens: manual; }
 .hero-trip .badge { margin-top: auto; padding: 6px 20px; font-size: 15px; font-weight: 500; }
 .hero-trip .hero-country { font-size: 14px; font-weight: 600; text-shadow: 0 1px 10px rgb(0 0 0 / 0.3); }
 .hero-trip .hero-facts { display: flex; flex-direction: column; gap: 2px; margin-top: auto; font-size: clamp(15px, 4.6vw, 20px); line-height: 1.15; text-shadow: 0 1px 12px rgb(0 0 0 / 0.3); }
@@ -337,20 +393,33 @@ body.drawer-open { overflow: hidden; }
 .section-bar .link-btn { position: absolute; right: 16px; top: 50%; translate: 0 -50%; color: var(--accent-strong); font-weight: 600; }
 
 .dest-list { position: relative; display: grid; gap: 14px; }
-/* The thread that ties the stops together runs through every number. */
+/* The thread that ties the stops together: under the cards it shows in the gaps; inside each card a segment runs
+   behind its number, so lifting a card on hover never puts the line over the circle. */
 .dest-list:not(.reordering):has(> :nth-child(2))::before {
   content: '';
   position: absolute;
   left: 39px;
   top: -14px;
-  /* Stops at the last number: card height minus where its circle sits. */
-  bottom: calc(clamp(170px, 46vw, 230px) - 40px);
+  bottom: 40px;
   width: 2px;
   background: var(--sand-2);
-  z-index: 2;
+  z-index: 0;
   pointer-events: none;
 }
-.dest-list .dest-card.photo-card { min-height: clamp(170px, 46vw, 230px); justify-content: flex-start; padding: 22px 18px 18px 80px; border-radius: var(--radius-xl); isolation: auto; }
+.dest-list:not(.reordering):has(> :nth-child(2)) .dest-card::after {
+  content: '';
+  position: absolute;
+  left: 39px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--sand-2);
+  z-index: 1;
+  pointer-events: none;
+}
+.dest-list:not(.reordering) .dest-card:first-child::after { top: 40px; }
+.dest-list:not(.reordering) .dest-card:last-child::after { bottom: auto; height: 40px; }
+.dest-list .dest-card.photo-card { min-height: clamp(170px, 46vw, 230px); justify-content: flex-start; padding: 22px 18px 18px 80px; border-radius: var(--radius-xl); }
 .dest-list .dest-card h3 { font-size: clamp(22px, 7vw, 32px); line-height: 1; padding-top: 10px; padding-right: 76px; text-shadow: 0 2px 14px rgb(0 0 0 / 0.35); overflow-wrap: break-word; hyphens: auto; }
 .dest-list .dest-card .meta { font-weight: 500; text-shadow: 0 1px 8px rgb(0 0 0 / 0.4); }
 .dest-card .badge.order {
