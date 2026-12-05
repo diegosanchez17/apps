@@ -1,19 +1,7 @@
 // Estadísticas view: consistency, records, volume and how the working weight of each exercise has moved.
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
-import { ROUTINE, type Day, type Exercise } from './routine';
-
-interface LoggedSet {
-  weight: string;
-  reps: string;
-}
-
-interface LoggedSession {
-  id: string;
-  date: string;
-  dayId: string;
-  entries: Record<string, LoggedSet[]>;
-}
+import { activeRoutine, exerciseName, findDay, type GymData, type RoutineDay, type Session, type SetLog } from './data';
 
 interface Point {
   date: string;
@@ -30,8 +18,8 @@ interface ChartPoint {
 export interface RecordEvent {
   sessionId: string;
   date: string;
-  exercise: Exercise;
-  day: Day;
+  exercise: { id: string; name: string };
+  day: { name: string; color: string };
   point: Point;
 }
 
@@ -40,13 +28,38 @@ const KG = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 // de-DE, which uses the same separators (1.234,5) and groups from 1.000.
 const VOLUME = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 const WEEKS_SHOWN = 10;
-const WEEKLY_GOAL = ROUTINE.length;
 const DAY_MS = 86_400_000;
 
 // Chart geometry in viewBox units; the SVG scales to the card width.
 const WIDTH = 320;
 const HEIGHT = 132;
 const PAD = { top: 16, right: 16, bottom: 24, left: 44 };
+
+// One workout per day of the active routine each week (at least 1, so an empty routine still draws a goal).
+const weeklyGoal = (data: GymData): number => Math.max(1, activeRoutine(data).days.length);
+
+// "2:30" for 150 seconds.
+export function formatRestLabel(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+// The day a session was done on: the live one while it exists, else the copy saved with the session.
+export function sessionDay(data: GymData, session: Session): { name: string; color: string } {
+  const live = findDay(data, session.routineId, session.dayId);
+  if (live) return { name: live.name, color: live.color };
+  return session.day ?? { name: 'Día eliminado', color: 'var(--muted)' };
+}
+
+const hasData = (sets: SetLog[] | undefined): boolean => !!sets?.some((set) => set.weight || set.reps);
+
+// Exercises logged in a session with their sets: the day's own exercises in routine order, then any other entries.
+export function historyItems(data: GymData, session: Session): { id: string; name: string; sets: SetLog[] }[] {
+  const dayIds = findDay(data, session.routineId, session.dayId)?.exercises.map((exercise) => exercise.exerciseId) ?? [];
+  const ids = [...new Set([...dayIds, ...Object.keys(session.entries)])];
+  return ids
+    .filter((id) => hasData(session.entries[id]))
+    .map((id) => ({ id, name: exerciseName(data, id), sets: session.entries[id] }));
+}
 
 function parseNumber(text: string): number {
   return Number(text.replace(',', '.'));
@@ -64,46 +77,56 @@ function isBetter(a: { weight: number; reps: number }, b: { weight: number; reps
   return a.weight > b.weight || (a.weight === b.weight && a.reps > b.reps);
 }
 
-function parsedSets(session: LoggedSession, exercise: Exercise): { weight: number; reps: number }[] {
-  return (session.entries[exercise.id] ?? [])
+function parsedSets(session: Session, exerciseId: string): { weight: number; reps: number }[] {
+  return (session.entries[exerciseId] ?? [])
     .map((set) => ({ weight: parseNumber(set.weight), reps: parseNumber(set.reps) || 0 }))
     .filter((set) => set.weight > 0);
 }
 
 // The heaviest set of a session for one exercise, and the most reps done at that weight.
-function topSet(session: LoggedSession, exercise: Exercise): Point | undefined {
-  const sets = parsedSets(session, exercise);
+function topSet(session: Session, exerciseId: string): Point | undefined {
+  const sets = parsedSets(session, exerciseId);
   if (sets.length === 0) return undefined;
   const top = sets.reduce((best, set) => (isBetter(set, best) ? set : best));
   return { date: session.date, ...top };
 }
 
-function topSets(exercise: Exercise, sessions: LoggedSession[]): Point[] {
-  return sessions.flatMap((session) => topSet(session, exercise) ?? []);
+function topSets(exerciseId: string, sessions: Session[]): Point[] {
+  return sessions.flatMap((session) => topSet(session, exerciseId) ?? []);
 }
 
 // Every time a session's top set beat all earlier ones. The first session of an exercise is the baseline, not a record.
-export function findRecords(sessions: LoggedSession[]): RecordEvent[] {
+export function findRecords(data: GymData): RecordEvent[] {
   const best = new Map<string, Point>();
   const events: RecordEvent[] = [];
-  for (const session of sessions) {
-    const day = ROUTINE.find((item) => item.id === session.dayId);
-    for (const exercise of day?.exercises ?? []) {
-      const top = topSet(session, exercise);
+  for (const session of data.sessions) {
+    const day = sessionDay(data, session);
+    for (const id of Object.keys(session.entries)) {
+      const top = topSet(session, id);
       if (!top) continue;
-      const previous = best.get(exercise.id);
-      if (!previous || isBetter(top, previous)) best.set(exercise.id, top);
-      if (previous && isBetter(top, previous)) events.push({ sessionId: session.id, date: session.date, exercise, day: day!, point: top });
+      const previous = best.get(id);
+      if (!previous || isBetter(top, previous)) best.set(id, top);
+      if (previous && isBetter(top, previous)) {
+        events.push({ sessionId: session.id, date: session.date, exercise: { id, name: exerciseName(data, id) }, day, point: top });
+      }
     }
   }
   return events;
 }
 
 // Sum of weight × reps over every set of the day's exercises.
-function sessionVolume(session: LoggedSession, day: Day): number {
+function sessionVolume(session: Session, day: RoutineDay): number {
   return day.exercises
-    .flatMap((exercise) => parsedSets(session, exercise))
+    .flatMap((exercise) => parsedSets(session, exercise.exerciseId))
     .reduce((total, set) => total + set.weight * set.reps, 0);
+}
+
+// Volume of each session done on this day of this routine, oldest first; sessions without volume are skipped.
+export function volumeSeries(data: GymData, routineId: string, day: RoutineDay): { date: string; value: number }[] {
+  return data.sessions
+    .filter((session) => session.routineId === routineId && session.dayId === day.id)
+    .map((session) => ({ date: session.date, value: sessionVolume(session, day) }))
+    .filter((point) => point.value > 0);
 }
 
 function weekStart(time: number): number {
@@ -113,7 +136,7 @@ function weekStart(time: number): number {
   return date.getTime();
 }
 
-function weeklyCounts(sessions: LoggedSession[]): Map<number, number> {
+function weeklyCounts(sessions: Session[]): Map<number, number> {
   const counts = new Map<number, number>();
   for (const session of sessions) {
     const week = weekStart(new Date(session.date).getTime());
@@ -123,7 +146,7 @@ function weeklyCounts(sessions: LoggedSession[]): Map<number, number> {
 }
 
 // Consecutive weeks with at least one workout, ending this week (or last week, while this one is still empty).
-export function weekStreak(sessions: LoggedSession[]): number {
+export function weekStreak(sessions: Session[]): number {
   const counts = weeklyCounts(sessions);
   let week = weekStart(Date.now());
   if (!counts.get(week)) week = weekStart(week - DAY_MS);
@@ -180,8 +203,9 @@ function renderLineChart(title: string, points: ChartPoint[], format: Intl.Numbe
     </div>`;
 }
 
-function renderConsistency(sessions: LoggedSession[]): string {
-  const counts = weeklyCounts(sessions);
+function renderConsistency(data: GymData): string {
+  const counts = weeklyCounts(data.sessions);
+  const WEEKLY_GOAL = weeklyGoal(data);
   const weeks: number[] = [];
   let week = weekStart(Date.now());
   for (let i = 0; i < WEEKS_SHOWN; i++) {
@@ -235,8 +259,8 @@ function renderConsistency(sessions: LoggedSession[]): string {
     </section>`;
 }
 
-function renderRecords(sessions: LoggedSession[]): string {
-  const recent = findRecords(sessions).reverse().slice(0, 5);
+function renderRecords(data: GymData): string {
+  const recent = findRecords(data).reverse().slice(0, 5);
   const list = recent.length
     ? `<ul class="records-list">${recent.map((record) => `
         <li style="--c:${record.day.color}">
@@ -251,11 +275,8 @@ function renderRecords(sessions: LoggedSession[]): string {
     </section>`;
 }
 
-function renderVolume(day: Day, sessions: LoggedSession[]): string {
-  const points = sessions
-    .filter((session) => session.dayId === day.id)
-    .map((session) => ({ date: session.date, value: sessionVolume(session, day) }))
-    .filter((point) => point.value > 0)
+function renderVolume(data: GymData, day: RoutineDay): string {
+  const points = volumeSeries(data, activeRoutine(data).id, day)
     .map((point) => ({ ...point, tip: `${shortDate(point.date)} · ${VOLUME.format(point.value)} kg` }));
   if (points.length < 2) return '';
   const first = points[0].value;
@@ -271,7 +292,7 @@ function renderVolume(day: Day, sessions: LoggedSession[]): string {
     </section>`;
 }
 
-function renderExerciseProgress(exercise: Exercise, points: Point[]): string {
+function renderExerciseProgress(name: string, points: Point[]): string {
   const first = points[0];
   const last = points.at(-1)!;
   const best = points.reduce((record, point) => (isBetter(point, record) ? point : record));
@@ -279,7 +300,7 @@ function renderExerciseProgress(exercise: Exercise, points: Point[]): string {
   return `
     <section class="card progress-card">
       <div class="pc-head">
-        <h3>${escapeHtml(exercise.name)}</h3>
+        <h3>${escapeHtml(name)}</h3>
         ${points.length > 1 ? renderDelta(first.weight, last.weight) : ''}
       </div>
       <dl class="pc-facts">
@@ -288,18 +309,19 @@ function renderExerciseProgress(exercise: Exercise, points: Point[]): string {
         <div><dt>Récord</dt><dd>${formatSet(best)}</dd></div>
       </dl>
       ${points.length > 1
-        ? renderLineChart(exercise.name, chartPoints)
+        ? renderLineChart(name, chartPoints)
         : '<p class="pc-hint">Guarda otro entreno de este día para ver la evolución.</p>'}
     </section>`;
 }
 
-function renderDayProgress(day: Day, sessions: LoggedSession[]): string {
+function renderDayProgress(data: GymData, day: RoutineDay): string {
   const withData: string[] = [];
   const withoutData: string[] = [];
-  for (const exercise of day.exercises) {
-    const points = topSets(exercise, sessions);
-    if (points.length) withData.push(renderExerciseProgress(exercise, points));
-    else withoutData.push(escapeHtml(exercise.name));
+  for (const { exerciseId } of day.exercises) {
+    const name = exerciseName(data, exerciseId);
+    const points = topSets(exerciseId, data.sessions);
+    if (points.length) withData.push(renderExerciseProgress(name, points));
+    else withoutData.push(escapeHtml(name));
   }
 
   const title = `<h2 class="section-title">Progreso de ${escapeHtml(day.name)}</h2>`;
@@ -310,12 +332,12 @@ function renderDayProgress(day: Day, sessions: LoggedSession[]): string {
   const pending = withoutData.length
     ? `<p class="card pc-pending">Sin datos todavía: ${withoutData.join(', ')}.</p>`
     : '';
-  return title + renderVolume(day, sessions) + withData.join('') + pending;
+  return title + renderVolume(data, day) + withData.join('') + pending;
 }
 
 // Consistency and records cover the whole routine; the day tabs pick whose progress is shown below them.
-export function renderProgress(day: Day, sessions: LoggedSession[]): string {
-  return renderConsistency(sessions) + renderRecords(sessions) + renderDayProgress(day, sessions);
+export function renderProgress(data: GymData, day: RoutineDay | undefined): string {
+  return renderConsistency(data) + renderRecords(data) + (day ? renderDayProgress(data, day) : '');
 }
 
 // Moves the tooltip (and, on line charts, the crosshair) to the mark nearest to the finger or the mouse.

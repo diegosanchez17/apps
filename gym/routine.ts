@@ -5,7 +5,7 @@
 
 import type { ExerciseDef, Routine, RoutineExercise } from './data';
 
-export interface Exercise {
+interface Exercise {
   id: string;
   name: string;
   sets: number;
@@ -14,7 +14,7 @@ export interface Exercise {
   notes?: string;
 }
 
-export interface Day {
+interface Day {
   id: string;
   name: string;
   shortName: string;
@@ -75,8 +75,6 @@ const DAYS: Day[] = [
     ],
   },
 ];
-
-export const ROUTINE: Day[] = DAYS;
 
 export const SEED_EXERCISES: ExerciseDef[] = DAYS.flatMap((day) => day.exercises.map(({ id, name }) => ({ id, name })));
 

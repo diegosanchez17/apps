@@ -5,37 +5,24 @@ import { animate, pop } from '../shared/motion';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
-import { findRecords, formatSet as formatRecord, renderProgress, showChartTip, weekStreak } from './progress';
+import {
+  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, renderProgress, sessionDay, showChartTip, weekStreak,
+} from './progress';
 import { showToast } from '../shared/toast';
 import { createStore } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
-import { ROUTINE, type Day, type Exercise } from './routine';
+import {
+  activeRoutine, draftKey, exerciseName, findDay, migrate, nextDayId, syncDraft,
+  type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
+} from './data';
 
-interface SetLog {
-  weight: string;
-  reps: string;
-  done: boolean;
-}
+// Neutral colour for views that need a day colour while the active routine has no days.
+const FALLBACK_COLOR = '#84cc16';
 
-interface Session {
-  id: string;
-  date: string;
-  dayId: string;
-  entries: Record<string, SetLog[]>;
-  demo?: boolean;
-}
-
-interface GymData {
-  sessions: Session[];
-  // One in-progress workout per day, so switching day tabs never loses what was typed.
-  drafts: Record<string, Session>;
-  draft?: Session | null;  // Legacy single draft, migrated into drafts.
-}
-
-const store = createStore<GymData>('gym', { sessions: [], drafts: {} });
-let data = normalize(store.load());
+const store = createStore<unknown>('gym', {});
+let data: GymData = migrate(store.load());
 let view: 'workout' | 'history' | 'stats' = 'workout';
-let selectedDayId = initialDayId();
+let selectedDayId: string | undefined = initialDayId();
 let restEndsAt = 0;
 let restTotal = 0;
 let restTimer = 0;
@@ -105,53 +92,42 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
 });
 
-function normalize(loaded: GymData): GymData {
-  // Sample sessions from the first mockup are not real training data.
-  const sessions = (loaded.sessions ?? []).filter((session) => !session.demo);
-  const drafts = { ...(loaded.drafts ?? {}) };
-  if (loaded.draft) drafts[loaded.draft.dayId] ??= loaded.draft;
-  return { sessions, drafts };
-}
-
 function hasProgress(session: Session): boolean {
   return Object.values(session.entries).flat().some((set) => set.done || set.weight || set.reps);
 }
 
 // Resume the workout in progress, if any; otherwise suggest the next day in the routine.
-function initialDayId(): string {
-  return Object.values(data.drafts).find(hasProgress)?.dayId ?? nextDayId();
+function initialDayId(): string | undefined {
+  const routine = activeRoutine(data);
+  const draft = Object.values(data.drafts).find((item) => item.routineId === routine.id && hasProgress(item) && findDay(data, routine.id, item.dayId));
+  return draft?.dayId ?? nextDayId(data);
 }
 
-function findDay(dayId: string): Day | undefined {
-  return ROUTINE.find((day) => day.id === dayId);
+function currentDay(): RoutineDay | undefined {
+  const routine = activeRoutine(data);
+  return findDay(data, routine.id, selectedDayId ?? '') ?? routine.days[0];
 }
 
-function nextDayId(): string {
-  const last = data.sessions.at(-1);
-  const index = last ? ROUTINE.findIndex((day) => day.id === last.dayId) : -1;
-  return ROUTINE[(index + 1) % ROUTINE.length].id;
+// Sets of an exercise from the most recent saved session that logged it, in any routine.
+function lastSetsFor(exerciseId: string): SetLog[] | undefined {
+  for (let i = data.sessions.length - 1; i >= 0; i--) {
+    const sets = data.sessions[i].entries[exerciseId];
+    if (sets?.some((set) => set.weight || set.reps)) return sets;
+  }
+  return undefined;
 }
 
-function currentDay(): Day {
-  return findDay(selectedDayId) ?? ROUTINE[0];
-}
-
-function lastSessionFor(dayId: string): Session | undefined {
-  return [...data.sessions].reverse().find((session) => session.dayId === dayId);
-}
-
-function ensureDraft(): Session {
-  const day = currentDay();
-  const draft = data.drafts[day.id] ??= {
+function ensureDraft(day: RoutineDay): Session {
+  const routineId = activeRoutine(data).id;
+  const draft = data.drafts[draftKey(routineId, day.id)] ??= {
     id: crypto.randomUUID(),
     date: new Date().toISOString(),
+    routineId,
     dayId: day.id,
     entries: {},
   };
   // Make sure every exercise of the day has its rows, also for drafts saved before a routine change.
-  for (const exercise of day.exercises) {
-    draft.entries[exercise.id] ??= Array.from({ length: exercise.sets }, () => ({ weight: '', reps: '', done: false }));
-  }
+  syncDraft(draft, day);
   return draft;
 }
 
@@ -174,19 +150,23 @@ function formatSets(sets: SetLog[]): string {
 }
 
 // Double progression: every set at the top of the rep range means it is time to add weight.
-function shouldRaiseWeight(exercise: Exercise, previous?: SetLog[]): boolean {
+function shouldRaiseWeight(exercise: RoutineExercise, previous?: SetLog[]): boolean {
   const top = Number(exercise.reps.split('-').at(-1));
   return !!previous && previous.length >= exercise.sets && previous.every((set) => Number(set.reps) >= top);
 }
 
 function dayProgress(): { done: number; total: number } {
-  const sets = currentDay().exercises.flatMap((exercise) => ensureDraft().entries[exercise.id]);
+  const day = currentDay();
+  if (!day) return { done: 0, total: 0 };
+  const draft = ensureDraft(day);
+  const sets = day.exercises.flatMap((exercise) => draft.entries[exercise.exerciseId]);
   return { done: sets.filter((set) => set.done).length, total: sets.length };
 }
 
 function applyDayColor(): void {
   // The history view invites to the next workout, so it takes that day's colour.
-  const color = view === 'history' ? findDay(nextDayId())!.color : currentDay().color;
+  const routine = activeRoutine(data);
+  const color = (view === 'history' ? findDay(data, routine.id, nextDayId(data) ?? '') : currentDay())?.color ?? FALLBACK_COLOR;
   const paint = paintFor(color);
   const root = document.documentElement.style;
   root.setProperty('--day', color);
@@ -217,10 +197,9 @@ function renderRing(done: number, total: number): string {
     </div>`;
 }
 
-function renderHero(): string {
-  const day = currentDay();
+function renderHero(day: RoutineDay): string {
   const { done, total } = dayProgress();
-  const isToday = day.id === nextDayId();
+  const isToday = day.id === nextDayId(data);
   return `
     <section class="hero" style="--i:0">
       <div class="hero-row">
@@ -237,19 +216,20 @@ function renderHero(): string {
     </section>`;
 }
 
-function renderExercise(exercise: Exercise, position: number, sets: SetLog[], previous?: SetLog[]): string {
+function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous?: SetLog[]): string {
+  const name = exerciseName(data, exercise.exerciseId);
   const complete = sets.every((set) => set.done);
   const rows = sets.map((set, index) => {
     const prev = previous?.[index];
-    const label = `serie ${index + 1} de ${escapeHtml(exercise.name)}`;
+    const label = `serie ${index + 1} de ${escapeHtml(name)}`;
     return `
       <div class="set ${set.done ? 'done' : ''}">
         <span class="set-num">${index + 1}</span>
         <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
-               data-ex="${exercise.id}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
+               data-ex="${exercise.exerciseId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
         <input inputmode="numeric" placeholder="${escapeHtml(prev?.reps || 'reps')}" value="${escapeHtml(set.reps)}"
-               data-ex="${exercise.id}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
-        <button class="set-check" data-check="${exercise.id}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
+               data-ex="${exercise.exerciseId}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
+        <button class="set-check" data-check="${exercise.exerciseId}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
       </div>`;
   }).join('');
 
@@ -258,13 +238,13 @@ function renderExercise(exercise: Exercise, position: number, sets: SetLog[], pr
       <div class="ex-head">
         <span class="ex-num" data-num="${String(position + 1).padStart(2, '0')}">${complete ? icon('check') : String(position + 1).padStart(2, '0')}</span>
         <div class="ex-title">
-          <h3>${escapeHtml(exercise.name)}</h3>
+          <h3>${escapeHtml(name)}</h3>
           <p>${escapeHtml(exercise.notes ?? '')}</p>
         </div>
         <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
       </div>
       <div class="ex-tags">
-        <span class="tag">${icon('timer')} ${exercise.restSeconds >= 150 ? '2-3 min' : '1-1:30 min'}</span>
+        <span class="tag">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
         ${previous ? `<span class="tag">Última: ${escapeHtml(formatSets(previous))}</span>` : ''}
         ${shouldRaiseWeight(exercise, previous) ? `<span class="tag tag-raise">${icon('arrowUp')} Sube el peso</span>` : ''}
       </div>
@@ -275,26 +255,29 @@ function renderExercise(exercise: Exercise, position: number, sets: SetLog[], pr
 
 function renderWorkout(): string {
   const day = currentDay();
-  const draft = ensureDraft();
-  const previous = lastSessionFor(day.id);
+  const empty = `<div class="card empty">${icon('dumbbell')}Esta rutina aún no tiene ejercicios</div>`;
+  if (!day) return empty;
+  const draft = ensureDraft(day);
+  if (day.exercises.length === 0) return renderHero(day) + empty;
   return `
-    ${renderHero()}
+    ${renderHero(day)}
     <div class="exercises">
       ${day.exercises
-        .map((exercise, position) => renderExercise(exercise, position, draft.entries[exercise.id], previous?.entries[exercise.id]))
+        .map((exercise, position) => renderExercise(exercise, position, draft.entries[exercise.exerciseId], lastSetsFor(exercise.exerciseId)))
         .join('')}
     </div>`;
 }
 
 function renderStats(): string {
   const streak = weekStreak(data.sessions);
+  const days = activeRoutine(data).days;
   return `
     <div class="history stats-view">
       <div class="stats">
-        <div class="stat" style="${paintStyle(ROUTINE[0].color)}"><b>${data.sessions.length}</b><span>entrenos en total</span></div>
-        <div class="stat" style="${paintStyle(ROUTINE[2].color)}"><b>${streak}</b><span>${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div>
+        <div class="stat" style="${paintStyle(days[0]?.color ?? FALLBACK_COLOR)}"><b>${data.sessions.length}</b><span>entrenos en total</span></div>
+        <div class="stat" style="${paintStyle(days[2]?.color ?? FALLBACK_COLOR)}"><b>${streak}</b><span>${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div>
       </div>
-      ${renderProgress(currentDay(), data.sessions)}
+      ${renderProgress(data, currentDay())}
     </div>`;
 }
 
@@ -304,15 +287,14 @@ function renderHistory(): string {
   const list = sessions.length === 0
     ? `<div class="card empty">${icon('dumbbell')}Aún no hay entrenos guardados.<br>¡El primero cuenta doble!</div>`
     : sessions.map((session) => {
-      const day = findDay(session.dayId);
-      const items = (day?.exercises ?? [])
-        .filter((exercise) => session.entries[exercise.id]?.some((set) => set.weight || set.reps))
-        .map((exercise) => `<li><span>${escapeHtml(exercise.name)}</span><span>${escapeHtml(formatSets(session.entries[exercise.id]))}</span></li>`)
+      const day = sessionDay(data, session);
+      const items = historyItems(data, session)
+        .map((item) => `<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatSets(item.sets))}</span></li>`)
         .join('');
       return `
-        <section class="card session" style="--c:${day?.color ?? 'var(--muted)'}">
+        <section class="card session" style="--c:${day.color}">
           <div class="session-head">
-            <h3><i class="dot"></i>${escapeHtml(day?.name ?? 'Día eliminado')}</h3>
+            <h3><i class="dot"></i>${escapeHtml(day.name)}</h3>
             <span class="session-date">${formatDate(session.date)}</span>
           </div>
           <ul>${items}</ul>
@@ -340,17 +322,13 @@ interface BottomState {
   time?: string;
 }
 
-function formatRest(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 function bottomState(): BottomState {
   if (view !== 'workout') {
-    const next = findDay(nextDayId())!;
+    const next = findDay(data, activeRoutine(data).id, nextDayId(data) ?? '');
     return {
       mode: 'history',
       percent: 0,
-      html: `<div class="progress"><strong>Próximo: ${escapeHtml(next.name)}</strong>${escapeHtml(next.focus)}</div>
+      html: !next ? '' : `<div class="progress"><strong>Próximo: ${escapeHtml(next.name)}</strong>${escapeHtml(next.focus)}</div>
              <button class="btn-finish" data-action="train-next">Entrenar</button>`,
     };
   }
@@ -358,7 +336,7 @@ function bottomState(): BottomState {
   const { done, total } = dayProgress();
   const rest = Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000));
   if (rest > 0) {
-    const time = formatRest(rest);
+    const time = formatRestLabel(rest);
     return {
       mode: 'rest',
       percent: (1 - rest / restTotal) * 100,
@@ -371,7 +349,7 @@ function bottomState(): BottomState {
   return {
     mode: 'progress',
     percent: total ? (done / total) * 100 : 0,
-    html: `<div class="progress"><strong>${escapeHtml(currentDay().name)}</strong><span class="series-count">${done}/${total} series</span></div>
+    html: `<div class="progress"><strong>${escapeHtml(currentDay()?.name ?? '')}</strong><span class="series-count">${done}/${total} series</span></div>
            <button class="btn-finish" data-action="finish" ${done === 0 ? 'disabled' : ''}>Terminar</button>`,
   };
 }
@@ -424,12 +402,13 @@ function updateRing(): void {
 
 function render(animateEntry = false): void {
   applyDayColor();
-  const suggested = nextDayId();
-  const dayTabs = ROUTINE.map((day) => `
+  const suggested = nextDayId(data);
+  const days = activeRoutine(data).days;
+  const dayTabs = days.map((day) => `
     <button class="day-tab ${day.id === selectedDayId ? 'active' : ''}" style="--c:${day.color}" data-day="${day.id}"
             aria-pressed="${day.id === selectedDayId}">
       ${day.id === suggested ? '<span class="today-badge">Hoy</span>' : ''}
-      <strong>${escapeHtml(day.shortName)}</strong>
+      <strong>${escapeHtml(day.shortName ?? day.name)}</strong>
     </button>`).join('');
 
   const content = { workout: renderWorkout, history: renderHistory, stats: renderStats }[view]();
@@ -444,7 +423,7 @@ function render(animateEntry = false): void {
                       aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}Gimnasio</button></h1>
           <span class="view-name">${VIEWS[view].label}</span>
         </div>
-        ${view !== 'history' ? `<div class="days">${dayTabs}</div>` : ''}
+        ${view !== 'history' && days.length ? `<div class="days">${dayTabs}</div>` : ''}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
@@ -479,11 +458,12 @@ function stopRest(): void {
 // Ticking a set only touches its row, its card, the ring and the bottom bar: no full re-render,
 // so the transitions run and the scroll position and focus stay where they are.
 function toggleSet(button: HTMLElement): void {
-  const exercise = currentDay().exercises.find((e) => e.id === button.dataset.check)!;
+  const day = currentDay()!;
+  const exercise = day.exercises.find((e) => e.exerciseId === button.dataset.check)!;
   const index = Number(button.dataset.set);
-  const sets = ensureDraft().entries[exercise.id];
+  const sets = ensureDraft(day).entries[exercise.exerciseId];
   const log = sets[index];
-  const previous = lastSessionFor(selectedDayId)?.entries[exercise.id]?.[index];
+  const previous = lastSetsFor(exercise.exerciseId)?.[index];
   // Ticking an empty set copies last session's values: the usual "same as last time" case.
   if (!log.done && !log.weight && !log.reps && previous) {
     log.weight = previous.weight;
@@ -515,13 +495,17 @@ function toggleSet(button: HTMLElement): void {
 
 function finishWorkout(): void {
   const day = currentDay();
-  const draft = ensureDraft();
+  if (!day) return;
+  const routineId = activeRoutine(data).id;
+  const draft = ensureDraft(day);
   const { done } = dayProgress();
-  const dayExercises = new Set(day.exercises.map((exercise) => exercise.id));
+  const dayExercises = new Set(day.exercises.map((exercise) => exercise.exerciseId));
   const entries = Object.fromEntries(Object.entries(draft.entries).filter(([id]) => dayExercises.has(id)));
-  data.sessions = [...data.sessions, { ...draft, entries, date: new Date().toISOString() }];
-  delete data.drafts[draft.dayId];
-  selectedDayId = nextDayId();
+  data.sessions = [...data.sessions, {
+    ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(),
+  }];
+  delete data.drafts[draftKey(routineId, day.id)];
+  selectedDayId = nextDayId(data);
   view = 'history';
   stopRest();
   persist();
@@ -529,7 +513,7 @@ function finishWorkout(): void {
   window.scrollTo(0, 0);
   showToast('Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}`, { color: day.color });
 
-  const records = findRecords(data.sessions).filter((record) => record.sessionId === draft.id);
+  const records = findRecords(data).filter((record) => record.sessionId === draft.id);
   if (records.length) {
     const title = records.length === 1 ? '¡Nuevo récord!' : `¡${records.length} récords nuevos!`;
     const detail = records.map((record) => `${record.exercise.name} ${formatRecord(record.point)}`).join(' · ');
@@ -549,7 +533,9 @@ app.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement;
   const { ex, set, field } = input.dataset;
   if (!ex || set === undefined || !field) return;
-  ensureDraft().entries[ex][Number(set)][field as 'weight' | 'reps'] = input.value;
+  const day = currentDay();
+  if (!day) return;
+  ensureDraft(day).entries[ex][Number(set)][field as 'weight' | 'reps'] = input.value;
   persist();
 });
 
@@ -560,7 +546,7 @@ app.addEventListener('click', async (event) => {
   if (target.dataset.action === 'menu') {
     openDrawer();
   } else if (target.dataset.action === 'train-next') {
-    selectedDayId = nextDayId();
+    selectedDayId = nextDayId(data) ?? selectedDayId;
     view = 'workout';
     render(true);
     window.scrollTo(0, 0);
@@ -582,7 +568,7 @@ app.addEventListener('click', async (event) => {
     store.exportJson(data);
   } else if (target.dataset.action === 'import') {
     try {
-      data = normalize(await store.importJson());
+      data = migrate(await store.importJson());
       selectedDayId = initialDayId();
       persist();
       render(true);
