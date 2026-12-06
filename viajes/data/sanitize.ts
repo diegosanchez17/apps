@@ -30,7 +30,7 @@ const SCHEMA: Record<TableName, Record<string, Spec>> = {
     status: oneOf(['planned', 'visited'], 'planned'),
   },
   places: {
-    destinationId: 'ref', name: 'text', category: oneOf(Object.keys(PLACE_CATEGORIES), 'otros'), description: 'text',
+    tripId: 'ref', destinationId: 'ref', name: 'text', category: oneOf(Object.keys(PLACE_CATEGORIES), 'otros'), description: 'text',
     address: 'text', lat: 'optNum', lng: 'optNum', price: 'text', mapsUrl: 'url', webUrl: 'url', instagramUrl: 'url',
     rating: 'num', notes: 'text', favorite: 'bool', status: oneOf(['pending', 'visited', 'none'], 'none'), photoId: 'ref',
   },

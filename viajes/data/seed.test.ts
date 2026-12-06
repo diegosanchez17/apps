@@ -28,7 +28,7 @@ describe('buildSeed', () => {
     const trips = ids(seed.trips), dests = ids(seed.destinations), days = ids(seed.days), places = ids(seed.places);
     expect(seed.destinations.every((d) => trips.has(d.tripId))).toBe(true);
     expect(seed.days.every((d) => dests.has(d.destinationId))).toBe(true);
-    expect(seed.places.every((p) => dests.has(p.destinationId))).toBe(true);
+    expect(seed.places.every((p) => trips.has(p.tripId) && dests.has(p.destinationId ?? ""))).toBe(true);
     expect(seed.activities.every((a) => days.has(a.dayId) && (!a.placeId || places.has(a.placeId)))).toBe(true);
     expect(seed.expenses.every((e) => trips.has(e.tripId))).toBe(true);
   });

@@ -89,8 +89,7 @@ function budgetHtml(trip: Trip): string {
 /** Sections appended to the trip page. Past trips get the whole diary; others, photos and budget. */
 export function renderTripDiary(root: HTMLElement, trip: Trip): void {
   const done = trip.status === 'done';
-  const dests = tripDestinations(trip.id);
-  const stays = repo.state().places.filter((p) => p.category === 'alojamiento' && dests.some((d) => d.id === p.destinationId));
+  const stays = repo.tripPlaces(trip.id).filter((p) => p.category === 'alojamiento');
   root.innerHTML = `
     ${done ? `<section class="section">
       <div class="section-head"><h2>Recuerdos</h2></div>
@@ -100,7 +99,7 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
       </div>
     </section>` : ''}
     ${done && stays.length ? `<section class="section"><div class="section-head"><h2>Alojamientos</h2></div><div class="panel">${stays.map((p) => `
-      <div class="row"><span class="thumb">${icon('bed')}</span><span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(dests.find((d) => d.id === p.destinationId)?.name ?? '')}${p.price ? ` · ${esc(p.price)}` : ''}</small></span>${starsView(p.rating)}</div>`).join('')}</div></section>` : ''}
+      <div class="row"><span class="thumb">${icon('bed')}</span><span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(repo.placeDestinations(p).map((d) => d.name).join(' · '))}${p.price ? ` · ${esc(p.price)}` : ''}</small></span>${starsView(p.rating)}</div>`).join('')}</div></section>` : ''}
     ${tripDocumentsSection(trip)}
     <section class="section">
       <div class="section-head"><h2>${done ? 'Gastos' : 'Presupuesto'}</h2></div>

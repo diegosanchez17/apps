@@ -151,6 +151,32 @@ describe('repo', () => {
     expect(repo.state().documents.map((d) => d.name)).toEqual(['Póliza']);
   });
 
+  it('checklist places belong to the trip, not a destination', async () => {
+    const { trip, dest } = await makeTrip();
+    const other = await repo.create('destinations', { tripId: trip.id, countryCode: 'TH', name: 'Bangkok', kind: 'city', status: 'planned' } as never);
+    await repo.applyDates(other.id, '2027-05-20', '2027-05-21', false);
+    const place = await repo.create('places', { tripId: trip.id, name: 'Wat Pho', category: 'otros' } as never);
+    expect(repo.tripPlaces(trip.id).map((p) => p.id)).toEqual([place.id]);
+    expect(repo.placeDestinations(place)).toEqual([]);
+    await repo.addPlaceToDay(place.id, daysOf(other.id)[1].id);
+    expect(repo.placeDestinations(place).map((d) => d.id)).toEqual([other.id]);
+    expect(repo.placeDays(place).map((d) => d.number)).toEqual([2]);
+    // Deleting a destination keeps its places in the checklist; deleting the trip takes them.
+    const saved = await repo.create('places', { destinationId: dest.id, name: 'Sairee', category: 'playas' } as never);
+    expect(saved.tripId).toBe(trip.id);
+    await repo.remove('destinations', dest.id);
+    expect(repo.get('places', saved.id)?.destinationId).toBeUndefined();
+    await repo.remove('trips', trip.id);
+    expect(repo.state().places).toEqual([]);
+  });
+
+  it('fills the trip of places saved under a destination', async () => {
+    const { trip, dest } = await makeTrip();
+    const tables = { ...repo.state(), places: [{ id: 'p1', destinationId: dest.id, name: 'P', category: 'playas' } as never] };
+    await repo.replaceAll(tables);
+    expect(repo.get('places', 'p1')?.tripId).toBe(trip.id);
+  });
+
   it('duplicateDay copies activities with same placeId', async () => {
     const { dest } = await makeTrip();
     await repo.applyDates(dest.id, '2027-05-12', '2027-05-12', false);

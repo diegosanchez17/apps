@@ -158,6 +158,10 @@ function navKind(from: Route, to: Route): NavKind {
 
 let current: Route | null = null;
 let cleanup: Cleanup;
+// Where each screen was scrolled to when left, so coming back lands in the same spot (like iOS).
+const scrollOf = new Map<string, number>();
+const screenKey = (route: Route): string => `${route.name}:${route.id ?? ''}`;
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 let pending = false;
 
 function render(route: Route, entering: boolean): void {
@@ -236,10 +240,13 @@ async function start(): Promise<void> {
   onRoute((route) => {
     const previous = current;
     const sameScreen = previous && previous.name === route.name && previous.id === route.id;
+    if (previous && !sameScreen) scrollOf.set(screenKey(previous), window.scrollY);
+    // Back to a shallower screen or to another section: where it was left. Going deeper: from the top.
+    const back = previous && !sameScreen && navKind(previous, route) !== 'push';
     const show = (enter: boolean): void => {
       current = route;
       render(route, enter);
-      if (!sameScreen) window.scrollTo(0, 0);
+      if (!sameScreen) window.scrollTo(0, back ? scrollOf.get(screenKey(route)) ?? 0 : 0);
     };
     // First screen, a tab inside the same screen, or a section picked in the side menu (which is sliding away
     // on its own): no screen transition, at most the gentle entry.

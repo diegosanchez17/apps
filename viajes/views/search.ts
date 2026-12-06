@@ -3,7 +3,7 @@ import { icon } from '../../shared/icons';
 import { countryInfo, fold } from '../data/countries';
 import { formatRange } from '../data/dates';
 import * as repo from '../data/repo';
-import { PLACE_CATEGORIES, WISH_KINDS, type PlaceCategory } from '../data/types';
+import { PLACE_CATEGORIES, WISH_KINDS, type Place, type PlaceCategory } from '../data/types';
 import { openPlaceCard } from '../ui/placecard';
 import { cover, esc, on, topbar } from './common';
 
@@ -38,11 +38,11 @@ export function renderSearch(root: HTMLElement): void {
       results.innerHTML = '<p class="search-hint">Busca entre tus viajes, destinos, lugares de tus checklists y tu wishlist. O elige una categoría para ver todos tus lugares de ese tipo.</p>';
       return;
     }
-    const destName = (id: string): string => repo.get('destinations', id)?.name ?? '';
+    const where = (p: Place): string => repo.placeDestinations(p).map((d) => d.name).join(' · ') || repo.get('trips', p.tripId)?.title || '';
     const trips = category === 'all' ? state.trips.filter((t) => hit(`${t.title} ${t.countryCodes.map((c) => countryInfo(c).name).join(' ')}`, q)) : [];
     const dests = category === 'all' ? state.destinations.filter((d) => hit(`${d.name} ${countryInfo(d.countryCode).name}`, q)) : [];
     const places = state.places.filter((p) => (category === 'all' || p.category === category)
-      && (!q || hit(`${p.name} ${p.description} ${p.notes} ${p.address} ${destName(p.destinationId)}`, q)));
+      && (!q || hit(`${p.name} ${p.description} ${p.notes} ${p.address} ${where(p)}`, q)));
     const wishes = category === 'all' ? state.wishItems.filter((w) => hit(`${w.name} ${w.notes} ${w.countryCode ? countryInfo(w.countryCode).name : ''}`, q)) : [];
     const groups = [
       trips.length && `<section class="section"><div class="section-head"><h2>Viajes</h2></div><div class="panel">${trips.map((t) => `
@@ -53,7 +53,7 @@ export function renderSearch(root: HTMLElement): void {
         <span class="row-main"><strong>${esc(d.name)}</strong><small>${countryInfo(d.countryCode).flag} ${esc(formatRange(d.startDate, d.endDate))}</small></span>${icon('chevron')}</a>`).join('')}</div></section>`,
       places.length && `<section class="section"><div class="section-head"><h2>Lugares</h2></div><div class="panel">${places.map((p) => `
         <button type="button" class="row row-btn" data-place="${p.id}"><span class="thumb" style="background:${cover(p.id, p.photoId)}">${p.photoId ? '' : icon(PLACE_CATEGORIES[p.category].icon)}</span>
-        <span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(PLACE_CATEGORIES[p.category].label)} · ${esc(destName(p.destinationId))}</small></span>${icon('chevron')}</button>`).join('')}</div></section>`,
+        <span class="row-main"><strong>${esc(p.name)}</strong><small>${esc(PLACE_CATEGORIES[p.category].label)} · ${esc(where(p))}</small></span>${icon('chevron')}</button>`).join('')}</div></section>`,
       wishes.length && `<section class="section"><div class="section-head"><h2>Wishlist</h2></div><div class="panel">${wishes.map((w) => `
         <a class="row" href="#/wishlist"><span class="thumb">${icon(WISH_KINDS[w.kind].icon)}</span>
         <span class="row-main"><strong>${esc(w.name)}</strong><small>${esc(WISH_KINDS[w.kind].label)}</small></span>${icon('chevron')}</a>`).join('')}</div></section>`,

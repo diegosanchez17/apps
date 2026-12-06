@@ -29,9 +29,11 @@ function fields(center?: { lat: number; lng: number }): Field[] {
   ];
 }
 
-function destCenter(destId: string): { lat: number; lng: number } | undefined {
-  const dest = repo.get('destinations', destId);
-  return dest?.lat !== undefined && dest.lng !== undefined ? { lat: dest.lat, lng: dest.lng } : undefined;
+/** Where the location search starts: the place's destination, else the trip's first one with a position. */
+function tripCenter(tripId: string, place?: Place): { lat: number; lng: number } | undefined {
+  const dests = [...(place ? repo.placeDestinations(place) : []), ...repo.ordered('destinations', tripId)];
+  const dest = dests.find((d) => d.lat !== undefined && d.lng !== undefined);
+  return dest ? { lat: dest.lat!, lng: dest.lng! } : undefined;
 }
 
 function toPatch(key: string, value: unknown): Partial<Place> {
@@ -42,17 +44,17 @@ function toPatch(key: string, value: unknown): Partial<Place> {
   return { [key]: value } as Partial<Place>;
 }
 
-export function openPlaceForm(destId: string, place?: Place, defaults: Partial<Place> = {}): void {
+export function openPlaceForm(tripId: string, place?: Place, defaults: Partial<Place> = {}): void {
   if (!place) {
     openFormSheet({
       title: 'Nuevo lugar',
-      fields: fields(destCenter(destId)),
+      fields: fields(tripCenter(tripId)),
       values: { category: 'otros', ...defaults },
       createLabel: 'Guardar en la checklist',
       onCreate: async (values) => {
         const where = (values.location ?? {}) as LocationValue;
         const created = await repo.create('places', {
-          destinationId: destId, name: String(values.name).trim(), category: values.category as PlaceCategory,
+          tripId, name: String(values.name).trim(), category: values.category as PlaceCategory,
           description: String(values.description ?? ''), price: String(values.price ?? ''),
           lat: where.lat, lng: where.lng, rating: Number(values.rating) || 0,
         } as never);
@@ -72,7 +74,7 @@ export function openPlaceForm(destId: string, place?: Place, defaults: Partial<P
   remove.innerHTML = `${icon('trash')} Borrar lugar`;
   const sheet = openFormSheet({
     title: 'Editar lugar',
-    fields: fields(destCenter(destId)),
+    fields: fields(tripCenter(tripId, place)),
     values: { ...place, location: { lat: place.lat, lng: place.lng } },
     extra: remove,
     onChange: async (key, value) => {
@@ -97,32 +99,47 @@ export async function deletePlace(place: Place): Promise<boolean> {
   return true;
 }
 
-/** Day picker + optional time, then creates the linked activity. */
+/** Day picker over every destination of the trip (the destination is chosen here), then creates the activity. */
 export async function addToItinerary(place: Place): Promise<void> {
-  const days = repo.ordered('days', place.destinationId);
+  const dests = repo.ordered('destinations', place.tripId);
+  const days = dests.flatMap((destination) => repo.ordered('days', destination.id).map((day, index) => ({ destination, day, number: index + 1 })));
   if (!days.length) {
-    showToast('Este destino aún no tiene días', 'Pon fechas al destino o añade un día en el itinerario.', { icon: icon('calendar'), color: '#d6422b' });
+    showToast('El viaje aún no tiene días', 'Pon fechas a un destino o añade un día en su itinerario.', { icon: icon('calendar'), color: '#d6422b' });
     return;
   }
+  // The destination the place already sits in comes first.
+  const home = repo.placeDestinations(place)[0]?.id;
+  if (home) days.sort((a, b) => Number(b.destination.id === home) - Number(a.destination.id === home));
   const usedIn = new Set(repo.state().activities.filter((a) => a.placeId === place.id).map((a) => a.dayId));
-  const dayId = await pickOption(`Añadir «${place.name}» a…`, days.map((day, index) => ({
+  const many = dests.length > 1;
+  const dayId = await pickOption(`Añadir «${place.name}» a…`, days.map(({ destination, day, number }) => ({
     value: day.id,
-    label: `Día ${index + 1}${day.date ? ` · ${formatDay(day.date)}` : ''}`,
+    label: `${many ? `${destination.name} · ` : ''}Día ${number}${day.date ? ` · ${formatDay(day.date)}` : ''}`,
     detail: [day.title, usedIn.has(day.id) ? 'Ya está en este día' : ''].filter(Boolean).join(' · '),
   })));
   if (!dayId) return;
   await repo.addPlaceToDay(place.id, dayId);
-  const index = days.findIndex((d) => d.id === dayId);
-  showToast(`Añadido al día ${index + 1}`, place.name, { icon: icon('calendar') });
+  const picked = days.find((d) => d.day.id === dayId)!;
+  showToast(`Añadido al día ${picked.number}${many ? ` de ${picked.destination.name}` : ''}`, place.name, { icon: icon('calendar') });
+}
+
+/** «día 2, 4» or «Koh Tao día 2 · Bangkok día 1» when the trip has several destinations. */
+export function placeDaysLabel(place: Place): string {
+  const byDest = new Map<string, { name: string; numbers: number[] }>();
+  for (const { destination, number } of repo.placeDays(place)) {
+    const entry = byDest.get(destination.id) ?? { name: destination.name, numbers: [] };
+    entry.numbers.push(number);
+    byDest.set(destination.id, entry);
+  }
+  const many = repo.ordered('destinations', place.tripId).length > 1;
+  return [...byDest.values()].map(({ name, numbers }) => `${many ? `${name} ` : ''}día ${numbers.join(', ')}`).join(' · ');
 }
 
 export function openPlaceCard(placeId: string): void {
   const place = repo.get('places', placeId);
   if (!place) return;
   const info = PLACE_CATEGORIES[place.category];
-  const days = repo.ordered('days', place.destinationId);
-  const usedIn = repo.state().activities.filter((a) => a.placeId === place.id)
-    .map((a) => days.findIndex((d) => d.id === a.dayId) + 1).filter((n) => n > 0).sort((a, b) => a - b);
+  const usedIn = placeDaysLabel(place);
   const coords = place.lat !== undefined && place.lng !== undefined ? { lat: place.lat, lng: place.lng } : undefined;
 
   const body = document.createElement('div');
@@ -132,7 +149,7 @@ export function openPlaceCard(placeId: string): void {
     ${place.rating ? `<div class="stars">${[1, 2, 3, 4, 5].map((n) => `<span class="${n <= place.rating ? '' : 'off'}">${icon('star')}</span>`).join('')}</div>` : ''}
     ${place.description ? `<p>${escapeHtml(place.description)}</p>` : ''}
     ${coords ? '<div class="mini-map" aria-label="Mapa del lugar"></div>' : `<p class="muted">${icon('pin')} Sin ubicación. Pulsa «Editar» para buscarla en el mapa.</p>`}
-    <p class="muted used-in">${usedIn.length ? `En el itinerario: día ${usedIn.join(', ')}` : 'Aún no está en el itinerario.'}</p>`;
+    <p class="muted used-in">${usedIn ? `En el itinerario: ${escapeHtml(usedIn)}` : 'Aún no está en el itinerario.'}</p>`;
 
   let unmount = (): void => undefined;
   const sheet = openSheet({
@@ -142,7 +159,7 @@ export function openPlaceCard(placeId: string): void {
     tall: true,
     onClose: () => unmount(),
     actions: [
-      { label: 'Editar', onClick: () => openPlaceForm(place.destinationId, place) },
+      { label: 'Editar', onClick: () => openPlaceForm(place.tripId, place) },
       { label: 'Añadir al itinerario', primary: true, onClick: () => addToItinerary(repo.get('places', place.id) ?? place) },
     ],
   });

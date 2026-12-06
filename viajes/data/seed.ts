@@ -56,7 +56,7 @@ export function buildSeed(today: Date): Tables {
       const placeIds = new Map<string, string>();
       for (const p of seed.places) {
         const place: Place = {
-          ...base(), destinationId: dest.id, name: p.name, category: p.category, description: p.description, address: '',
+          ...base(), tripId: row.id, destinationId: dest.id, name: p.name, category: p.category, description: p.description, address: '',
           lat: p.lat, lng: p.lng, price: p.price ?? '', mapsUrl: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`,
           webUrl: '', instagramUrl: '', rating: p.rating ?? 0, notes: p.notes ?? '', favorite: p.favorite ?? false, status: p.status ?? 'pending',
         };

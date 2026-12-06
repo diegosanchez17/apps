@@ -456,7 +456,7 @@ body.map-full-open { overflow: hidden; }
   content: '';
   position: absolute;
   left: 39px;
-  top: -14px;
+  top: 40px;
   bottom: 40px;
   width: 2px;
   background: var(--sand-2);

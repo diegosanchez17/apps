@@ -5,7 +5,7 @@ import { planDaySync, type DaySyncPlan } from './days';
 import { nextPosition } from './order';
 import {
   emptyTables, PLACE_TO_ACTIVITY, TABLE_NAMES,
-  type Activity, type CountryStatus, type Day, type NewRow, type Place, type Row, type TableName, type Tables,
+  type Activity, type CountryStatus, type Day, type Destination, type NewRow, type Place, type Row, type TableName, type Tables,
 } from './types';
 
 let db: IDBDatabase | null = null;
@@ -87,6 +87,7 @@ export async function initRepo(options: InitOptions = {}): Promise<void> {
   db = await openDb(options.dbName);
   tables = await loadAll(db);
   await migrate();
+  await fillPlaceTrips();
   const empty = TABLE_NAMES.every((table) => rows(table).length === 0);
   const seededKey = `viajes:seeded:${options.dbName ?? 'viajes'}`;
   if (options.seed !== false && options.seedData && empty && !readFlag(seededKey)) {
@@ -105,6 +106,22 @@ async function migrate(): Promise<void> {
   const ids = new Set(fixed.map((trip) => trip.id));
   setRows('trips', [...rows('trips').filter((trip) => !ids.has(trip.id)), ...fixed]);
   await save([{ table: 'trips', put: fixed }], before);
+}
+
+/** Places saved under a destination before the checklist moved to the trip get the trip too. */
+function withPlaceTrips(next: Tables): Tables {
+  const tripOf = new Map(next.destinations.map((d) => [d.id, d.tripId]));
+  if (next.places.every((p) => p.tripId)) return next;
+  return { ...next, places: next.places.map((p) => (p.tripId ? p : { ...p, tripId: tripOf.get(p.destinationId ?? '') ?? '' })) };
+}
+
+async function fillPlaceTrips(): Promise<void> {
+  const next = withPlaceTrips(tables);
+  if (next === tables) return;
+  const before = snapshot();
+  const fixed = next.places.filter((p, i) => p !== tables.places[i]);
+  setRows('places', next.places as unknown as AnyRow[]);
+  await save([{ table: 'places', put: fixed as unknown as AnyRow[] }], before);
 }
 
 function readFlag(key: string): boolean {
@@ -138,7 +155,7 @@ export function onPersistError(fn: (error: unknown) => void): () => void {
 }
 
 export async function replaceAll(next: Tables): Promise<void> {
-  const full = { ...emptyTables(), ...next };
+  const full = withPlaceTrips({ ...emptyTables(), ...next });
   // Write first, in one transaction: if it fails (storage full), the current data stays as it was.
   if (db) {
     try {
@@ -173,6 +190,7 @@ export async function create<K extends TableName>(table: K, data: NewRow<K>): Pr
   const before = snapshot();
   const stamp = now();
   const row = { ...structuredCloneSafe(DEFAULTS[table]), ...data, id: data.id ?? crypto.randomUUID(), createdAt: stamp, updatedAt: stamp } as unknown as AnyRow;
+  if (table === 'places' && !row.tripId) row.tripId = get('destinations', row.destinationId as string)?.tripId ?? '';
   if (PARENT_KEY[table] && typeof row.position !== 'number') row.position = nextPosition(siblings(table, row) as { position: number }[]);
   setRows(table, [...rows(table), row]);
   await save([{ table, put: [row] }], before);
@@ -208,11 +226,10 @@ function collect(table: TableName, id: string, plan: Plan): void {
     children('destinations', 'tripId');
     children('expenses', 'tripId');
     children('documents', 'tripId');
+    children('places', 'tripId');
   }
-  if (table === 'destinations') {
-    children('days', 'destinationId');
-    children('places', 'destinationId');
-  }
+  // Places stay in the trip's checklist when their destination goes.
+  if (table === 'destinations') children('days', 'destinationId');
   if (table === 'days') children('activities', 'dayId');
   if (table !== 'photos') rows('photos').filter((photo) => photo.entityId === id).forEach((photo) => collect('photos', photo.id, plan));
 }
@@ -244,6 +261,15 @@ export async function remove(table: TableName, id: string): Promise<void> {
     const byId = new Map(detached.map((row) => [row.id, row]));
     setRows('activities', rows('activities').map((row) => byId.get(row.id) ?? row));
     changes.push({ table: 'activities', put: detached });
+  }
+  const goneDests = plan.get('destinations') ?? new Set<string>();
+  const unhooked = rows('places')
+    .filter((row) => row.destinationId && goneDests.has(row.destinationId as string) && !removedPlaces.has(row.id))
+    .map((row) => ({ ...row, destinationId: undefined, updatedAt: now() }));
+  if (unhooked.length) {
+    const byId = new Map(unhooked.map((row) => [row.id, row]));
+    setRows('places', rows('places').map((row) => byId.get(row.id) ?? row));
+    changes.push({ table: 'places', put: unhooked });
   }
   plan.forEach((ids, name) => {
     setRows(name, rows(name).filter((row) => !ids.has(row.id)));
@@ -415,6 +441,30 @@ export async function duplicateDay(dayId: string): Promise<Day> {
 }
 
 // ——— Guide ↔ itinerary ———
+
+/** The trip's checklist, by name. */
+export function tripPlaces(tripId: string): Place[] {
+  return tables.places.filter((p) => p.tripId === tripId).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+export interface PlaceDay { destination: Destination; day: Day; number: number }
+
+/** Itinerary days a place is in, with the day's number inside its destination, in trip order. */
+export function placeDays(place: Place): PlaceDay[] {
+  const dayIds = new Set(tables.activities.filter((a) => a.placeId === place.id).map((a) => a.dayId));
+  if (!dayIds.size) return [];
+  return ordered('destinations', place.tripId).flatMap((destination) => ordered('days', destination.id)
+    .map((day, index) => ({ destination, day, number: index + 1 }))
+    .filter(({ day }) => dayIds.has(day.id)));
+}
+
+/** Destinations a place shows under: the ones whose days it is in, else the one it was saved under. */
+export function placeDestinations(place: Place): Destination[] {
+  const used = [...new Map(placeDays(place).map(({ destination }) => [destination.id, destination])).values()];
+  if (used.length) return used;
+  const saved = get('destinations', place.destinationId);
+  return saved ? [saved] : [];
+}
 
 export async function addPlaceToDay(placeId: string, dayId: string, time?: string): Promise<Activity> {
   const place = get('places', placeId);

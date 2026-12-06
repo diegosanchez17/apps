@@ -14,7 +14,8 @@ export function renderDestinationMap(root: HTMLElement, dest: Destination): () =
   const days = repo.ordered('days', dest.id);
   let selected = dayFilter.get(dest.id) ?? 'all';
   if (selected !== 'all' && !days.some((d) => d.id === selected)) selected = 'all';
-  const places = repo.state().places.filter((p) => p.destinationId === dest.id);
+  // Checklist places that are in this destination's days, or were saved under it.
+  const places = repo.tripPlaces(dest.tripId).filter((p) => repo.placeDestinations(p).some((d) => d.id === dest.id));
   const located = places.filter((p) => p.lat !== undefined && p.lng !== undefined);
 
   root.innerHTML = `
@@ -30,7 +31,7 @@ export function renderDestinationMap(root: HTMLElement, dest: Destination): () =
   const note = root.querySelector<HTMLElement>('.map-note')!;
   const missing = places.length - located.length;
   if (!navigator.onLine) note.textContent = 'El mapa necesita conexión para mostrar el fondo.';
-  else if (!places.length) note.textContent = 'Añade lugares de este destino a la checklist del viaje para verlos aquí.';
+  else if (!places.length) note.textContent = 'Añade lugares de la checklist del viaje a los días de este destino para verlos aquí.';
   else if (missing) note.textContent = `${missing} lugar${missing === 1 ? '' : 'es'} sin ubicación: edítalos y búscalos en el mapa.`;
 
   const map = baseMap(root.querySelector<HTMLElement>('.dest-map')!);

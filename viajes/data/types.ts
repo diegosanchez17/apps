@@ -53,8 +53,11 @@ export interface Destination extends Base {
   status: DestinationStatus;
 }
 
+/** A checklist place: it belongs to the trip; the destination comes from the days it is added to. */
 export interface Place extends Base {
-  destinationId: string;
+  tripId: string;
+  /** Destination it was first saved under (older data and samples); the map also shows it there. */
+  destinationId?: string;
   name: string;
   category: PlaceCategory;
   description: string;
