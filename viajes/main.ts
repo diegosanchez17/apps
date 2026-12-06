@@ -233,9 +233,12 @@ function hideSplash(): void {
   const wait = Math.max(0, 1100 - performance.now());
   window.setTimeout(() => {
     splash.classList.add('out');
-    // The top bar and page colours go back to the theme as the plane opens.
+    // The top bar and page colours go back to the theme as the plane opens. A fresh strip behind the status bar,
+    // because iOS takes the colour again only from an element that appears, not from one that changes.
     document.documentElement.classList.remove('splashing');
     applyPrefs();
+    const tint = document.getElementById('top-tint');
+    tint?.replaceWith(tint.cloneNode());
     const remove = (): void => splash.remove();
     splash.addEventListener('animationend', (event) => { if (event.target === splash) remove(); });
     window.setTimeout(remove, 2600);

@@ -38,11 +38,12 @@
       #splash.out .splash-plane { animation: splash-clear 500ms 200ms ease-in-out forwards; }
       html.splashing, html.splashing body { background: #0198b3; }
       /* Behind the iPhone status bar. iOS colours its top bar from the fixed element at the top of the page: blue
-         while the opening screen shows, then the theme's background, changed in place (removing it left the blue).
-         Afterwards it sits under the side menu, sheets and photo viewer, which bring their own colours. */
+         while the opening screen shows, then the theme's background (main.ts puts in a fresh strip then, because iOS
+         only looks again when an element appears). It always has some height: in the installed app the top safe
+         area can be 0, and iOS skipped it. Afterwards it sits under the side menu, sheets and photo viewer. */
       #top-tint {
-        position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: env(safe-area-inset-top); pointer-events: none;
-        background-color: var(--bg, #fff); transition: background-color 400ms ease;
+        position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: max(env(safe-area-inset-top), 6px); pointer-events: none;
+        background-color: var(--bg, #fff);
       }
       html.splashing #top-tint { z-index: 10000; background-color: #0198b3; }
       @keyframes splash-zoom { to { transform: scale(30); } }
