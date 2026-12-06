@@ -1,4 +1,5 @@
 import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/montserrat';
 import '../shared/base.css';
 import './gym.css';
 import { animate, dragToDismiss, navigate, pop, type NavKind } from '../shared/motion';
@@ -34,18 +35,19 @@ let restTimer = 0;
 const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
+// Each section has its own tint in the side menu, as in Mis Viajes; Entreno takes the colour of the day.
 const VIEWS = {
-  workout: { label: 'Entreno', icon: icon('dumbbell') },
-  routines: { label: 'Rutinas', icon: icon('list') },
-  history: { label: 'Historial', icon: icon('calendar') },
-  stats: { label: 'Estadísticas', icon: icon('chart') },
-  settings: { label: 'Ajustes', icon: icon('settings') },
+  workout: { label: 'Entreno', icon: icon('dumbbell'), tint: 'var(--day-from)' },
+  routines: { label: 'Rutinas', icon: icon('list'), tint: '#6b8fa8' },
+  history: { label: 'Historial', icon: icon('calendar'), tint: '#a0788a' },
+  stats: { label: 'Progreso', icon: icon('chart'), tint: '#ff8a5b' },
+  settings: { label: 'Ajustes', icon: icon('settings'), tint: 'var(--muted)' },
 };
 
 applyTheme();
 
-const drawerItem = (id: string, item: { label: string; icon: string }) => `
-  <button class="drawer-item" data-view="${id}">${item.icon}${item.label}</button>`;
+const drawerItem = (id: string, item: { label: string; icon: string; tint: string }) => `
+  <button class="drawer-item" data-view="${id}" style="--tint:${item.tint}"><span class="drawer-icon">${item.icon}</span>${item.label}</button>`;
 
 // Side menu with the views; «Ajustes» sits apart at the bottom. It lives outside #app so re-renders never cut its slide animation.
 const drawer = document.createElement('div');
@@ -54,7 +56,6 @@ drawer.inert = true;
 drawer.innerHTML = `
   <div class="drawer-backdrop" data-close></div>
   <nav class="drawer-panel" id="drawer-panel" role="dialog" aria-modal="true" aria-label="Secciones" tabindex="-1">
-    <p class="drawer-title">Gimnasio</p>
     ${Object.entries(VIEWS).filter(([id]) => id !== 'settings').map(([id, item]) => drawerItem(id, item)).join('')}
     <div class="drawer-foot">${drawerItem('settings', VIEWS.settings)}</div>
   </nav>`;
@@ -207,7 +208,7 @@ function applyDayColor(): void {
   root.setProperty('--day-on', paint.on);
   root.setProperty('--day-from', paint.from);
   root.setProperty('--day-to', paint.to);
-  themeMeta?.setAttribute('content', color);
+  themeMeta?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || color);
 }
 
 const RING_RADIUS = 32;
@@ -451,9 +452,9 @@ function render(animateEntry = false): void {
     <header class="top">
       <div class="top-inner">
         <div class="top-row">
-          <h1><button class="menu-btn" data-action="menu" aria-label="Abrir menú" aria-haspopup="dialog"
-                      aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}Gimnasio</button></h1>
-          <span class="view-name">${VIEWS[view].label}</span>
+          <button class="menu-btn" data-action="menu" aria-label="Abrir menú" aria-haspopup="dialog"
+                  aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}</button>
+          <h1 class="top-title">${VIEWS[view].label}</h1>
         </div>
         ${(view === 'workout' || view === 'stats') && days.length ? `<div class="days">${dayTabs}</div>` : ''}
       </div>
@@ -687,3 +688,10 @@ app.addEventListener('click', async (event) => {
 
 render();
 registerServiceWorker();
+
+// The opening screen (index.html) animates on its own; once it has faded, take it out of the page.
+const splash = document.getElementById('splash');
+if (splash) {
+  splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });
+  window.setTimeout(() => splash.remove(), 3500);
+}

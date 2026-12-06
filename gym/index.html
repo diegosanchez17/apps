@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#cd3b3b" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Gimnasio" />
     <title>Gimnasio</title>
@@ -17,8 +17,103 @@
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
       } catch {}
     </script>
+    <style>
+      /* Opening screen: the logo's barbell drops onto the red, bounces, and comes apart: the plates fly off to
+         each side, the bar tips over and falls, and the app shows through. All CSS, so it runs from the first
+         paint; main.ts only removes it at the end. The red is an SVG rect, not a CSS background: iOS Safari
+         tints its top bar with the background colour of fixed elements and would keep the red afterwards. */
+      #splash {
+        --s: min(64vw, 280px);
+        position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden;
+        animation: splash-out 420ms 2250ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+      }
+      #splash .splash-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #splash .splash-stage { position: absolute; left: 50%; top: 50%; width: var(--s); translate: -50% -50%; }
+      #splash .splash-bell { display: block; width: 100%; overflow: visible; transform-origin: 50% 66%; animation: bell-drop 950ms both; }
+      #splash .splash-shadow {
+        position: absolute; left: 14%; right: 14%; top: 72%; height: 7%; border-radius: 50%;
+        background: rgb(60 0 0 / 0.35); filter: blur(6px);
+        animation: shadow-land 950ms both, shadow-gone 400ms 1350ms ease-out forwards;
+      }
+      #splash svg * { transform-box: fill-box; transform-origin: center; }
+      /* Each plate: the outer group carries it sideways, the plate itself rises a little, tumbles and falls. */
+      #splash .fx { animation: var(--fx) 1100ms var(--d) cubic-bezier(0.2, 0.6, 0.4, 1) both; }
+      #splash .fy { animation: var(--fy) 1100ms var(--d) both; }
+      #splash .bar { animation: bar-fall 900ms 1450ms both; }
+
+      /* Falls under gravity, squashes on the floor, one small bounce, then rests long enough to read as a barbell. */
+      @keyframes bell-drop {
+        0% { transform: translateY(-85vh); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
+        60% { transform: translateY(0) scale(1.06, 0.9); animation-timing-function: cubic-bezier(0, 0.5, 0.5, 1); }
+        80% { transform: translateY(-6%) scale(0.98, 1.03); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
+        100% { transform: none; }
+      }
+      @keyframes shadow-land {
+        0% { transform: scale(0.25); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
+        60% { transform: scale(1.12); opacity: 1; }
+        80% { transform: scale(0.85); }
+        100% { transform: none; opacity: 1; }
+      }
+      @keyframes shadow-gone { to { opacity: 0; } }
+      @keyframes out-l1 { to { transform: translateX(-340px); } }
+      @keyframes out-l2 { to { transform: translateX(-210px); } }
+      @keyframes out-r1 { to { transform: translateX(360px); } }
+      @keyframes out-r2 { to { transform: translateX(190px); } }
+      @keyframes up-l1 {
+        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+        28% { transform: translateY(-120px) rotate(-70deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
+        100% { transform: translateY(1300px) rotate(-280deg); }
+      }
+      @keyframes up-l2 {
+        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+        24% { transform: translateY(-70px) rotate(-40deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
+        100% { transform: translateY(1300px) rotate(-170deg); }
+      }
+      @keyframes up-r1 {
+        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+        30% { transform: translateY(-140px) rotate(80deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
+        100% { transform: translateY(1300px) rotate(300deg); }
+      }
+      @keyframes up-r2 {
+        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+        22% { transform: translateY(-60px) rotate(35deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
+        100% { transform: translateY(1300px) rotate(150deg); }
+      }
+      /* Left bare, the bar rocks once and drops. */
+      @keyframes bar-fall {
+        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+        22% { transform: translateY(-36px) rotate(-5deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
+        100% { transform: translateY(1300px) rotate(18deg); }
+      }
+      @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+
+      /* Reduced motion: the barbell just sits there and the screen fades. */
+      @media (prefers-reduced-motion: reduce) {
+        #splash *, #splash .fx, #splash .fy, #splash .bar { animation: none !important; }
+        #splash { animation: splash-out 400ms 1200ms ease-out forwards !important; }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <svg class="splash-bg" viewBox="0 0 1 1" preserveAspectRatio="none"><rect width="1" height="1" fill="#cd3b3b" /></svg>
+      <div class="splash-stage">
+        <div class="splash-shadow"></div>
+        <!-- Same barbell as the icon (icon.svg), each piece on its own so it can come off. -->
+        <svg class="splash-bell" viewBox="0 0 512 512">
+          <g class="bar" fill="#ffffff">
+            <rect x="56" y="246" width="400" height="20" rx="10" opacity="0.7" />
+            <rect x="200" y="238" width="112" height="36" rx="10" />
+          </g>
+          <g fill="#ffffff">
+            <g class="fx" style="--fx: out-l1; --d: 1330ms"><rect class="fy" style="--fy: up-l1" x="96" y="186" width="44" height="140" rx="14" /></g>
+            <g class="fx" style="--fx: out-l2; --d: 1400ms"><rect class="fy" style="--fy: up-l2" x="148" y="156" width="52" height="200" rx="16" /></g>
+            <g class="fx" style="--fx: out-r2; --d: 1380ms"><rect class="fy" style="--fy: up-r2" x="312" y="156" width="52" height="200" rx="16" /></g>
+            <g class="fx" style="--fx: out-r1; --d: 1300ms"><rect class="fy" style="--fy: up-r1" x="372" y="186" width="44" height="140" rx="14" /></g>
+          </g>
+        </svg>
+      </div>
+    </div>
     <div id="app"></div>
     <script type="module" src="./main.ts"></script>
   </body>

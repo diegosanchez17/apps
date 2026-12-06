@@ -1,4 +1,4 @@
-// Estadísticas view: consistency, records, volume and how the working weight of each exercise has moved.
+// Progreso view: consistency, records, volume and how the working weight of each exercise has moved.
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { activeRoutine, exerciseName, findDay, type GymData, type RoutineDay, type Session, type SetLog } from './data';
