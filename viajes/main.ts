@@ -230,12 +230,12 @@ function hideSplash(): void {
   const splash = document.getElementById('splash');
   if (!splash) return;
   // Long enough to see the plane land, even when the data opens instantly.
-  const wait = Math.max(0, 650 - performance.now());
+  const wait = Math.max(0, 1100 - performance.now());
   window.setTimeout(() => {
     splash.classList.add('out');
     const remove = (): void => splash.remove();
     splash.addEventListener('animationend', (event) => { if (event.target === splash) remove(); });
-    window.setTimeout(remove, 1400);
+    window.setTimeout(remove, 2600);
   }, wait);
 }
 
