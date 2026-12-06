@@ -5,7 +5,7 @@ import Sortable from 'sortablejs';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import { showToast } from '../shared/toast';
-import { animate } from '../shared/motion';
+import { animate, navigate } from '../shared/motion';
 import { paintFor, paintStyle } from '../shared/color';
 import { formatRestLabel } from './progress';
 import { closeSheet, openSheet, saveEdit } from './sheet';
@@ -497,8 +497,11 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
   return true;
 }
 
+// The editor is a level below the list: it pushes in from the right and pops back out, as on iOS.
 function setScreen(ctx: RoutinesContext, next: RoutinesState): void {
-  resetRoutines(ctx.state, next);
-  ctx.rerender(true);
-  window.scrollTo(0, 0);
+  navigate(next.screen === 'edit' ? 'push' : 'pop', (animated) => {
+    resetRoutines(ctx.state, next);
+    ctx.rerender(!animated);
+    window.scrollTo(0, 0);
+  });
 }

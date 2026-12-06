@@ -1,7 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '../shared/base.css';
 import './gym.css';
-import { animate, pop } from '../shared/motion';
+import { animate, dragToDismiss, navigate, pop, type NavKind } from '../shared/motion';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
@@ -20,10 +20,11 @@ import {
   activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, hasProgress, migrate, nextDayId, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
+import { applyTheme, keepScreenOn, primeSound, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
 
 const store = createStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
-let view: 'workout' | 'history' | 'stats' | 'routines' = 'workout';
+let view: 'workout' | 'history' | 'stats' | 'routines' | 'settings' = 'workout';
 const routinesState: RoutinesState = { screen: 'list' };
 let selectedDayId: string | undefined = initialDayId();
 let restEndsAt = 0;
@@ -35,12 +36,18 @@ const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-colo
 
 const VIEWS = {
   workout: { label: 'Entreno', icon: icon('dumbbell') },
+  routines: { label: 'Rutinas', icon: icon('list') },
   history: { label: 'Historial', icon: icon('calendar') },
   stats: { label: 'Estadísticas', icon: icon('chart') },
-  routines: { label: 'Rutinas', icon: icon('list') },
+  settings: { label: 'Ajustes', icon: icon('settings') },
 };
 
-// Side menu with the three views. It lives outside #app so re-renders never cut its slide animation.
+applyTheme();
+
+const drawerItem = (id: string, item: { label: string; icon: string }) => `
+  <button class="drawer-item" data-view="${id}">${item.icon}${item.label}</button>`;
+
+// Side menu with the views; «Ajustes» sits apart at the bottom. It lives outside #app so re-renders never cut its slide animation.
 const drawer = document.createElement('div');
 drawer.className = 'drawer';
 drawer.inert = true;
@@ -48,10 +55,21 @@ drawer.innerHTML = `
   <div class="drawer-backdrop" data-close></div>
   <nav class="drawer-panel" id="drawer-panel" role="dialog" aria-modal="true" aria-label="Secciones" tabindex="-1">
     <p class="drawer-title">Gimnasio</p>
-    ${Object.entries(VIEWS).map(([id, item]) => `
-      <button class="drawer-item" data-view="${id}">${item.icon}${item.label}</button>`).join('')}
+    ${Object.entries(VIEWS).filter(([id]) => id !== 'settings').map(([id, item]) => drawerItem(id, item)).join('')}
+    <div class="drawer-foot">${drawerItem('settings', VIEWS.settings)}</div>
   </nav>`;
 document.body.appendChild(drawer);
+
+// Swipe the menu back to the left to close it, from the panel or the dimmed area beside it.
+dragToDismiss({
+  panel: drawer.querySelector<HTMLElement>('.drawer-panel')!,
+  handle: drawer,
+  backdrop: drawer.querySelector<HTMLElement>('.drawer-backdrop')!,
+  axis: 'x',
+  direction: -1,
+  isOpen: () => drawer.classList.contains('open'),
+  onDismiss: closeDrawer,
+});
 
 function updateDrawer(): void {
   drawer.querySelectorAll<HTMLElement>('[data-view]').forEach((item) => {
@@ -320,17 +338,7 @@ function renderHistory(): string {
     }).join('');
 
   return `
-    <div class="history">
-      <section class="card backup">
-        <h3>Copia de seguridad</h3>
-        <p>Tus datos se guardan solo en este móvil. Exporta de vez en cuando.</p>
-        <div class="backup-actions">
-          <button class="btn" data-action="export">${icon('download')} Exportar</button>
-          <button class="btn" data-action="import">${icon('upload')} Importar</button>
-        </div>
-      </section>
-      ${list}
-    </div>`;
+    <div class="history">${list}</div>`;
 }
 
 interface BottomState {
@@ -434,6 +442,7 @@ function render(animateEntry = false): void {
   const content = {
     workout: renderWorkout, history: renderHistory, stats: renderStats,
     routines: () => renderRoutines(routinesState, data),
+    settings: () => renderSettings(data),
   }[view]();
   updateDrawer();
 
@@ -446,17 +455,27 @@ function render(animateEntry = false): void {
                       aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}Gimnasio</button></h1>
           <span class="view-name">${VIEWS[view].label}</span>
         </div>
-        ${view !== 'history' && view !== 'routines' && days.length ? `<div class="days">${dayTabs}</div>` : ''}
+        ${(view === 'workout' || view === 'stats') && days.length ? `<div class="days">${dayTabs}</div>` : ''}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
-    ${view === 'routines' ? '' : `<footer class="bottom" id="bottom">
+    ${view === 'routines' || view === 'settings' ? '' : `<footer class="bottom" id="bottom">
       <div class="bar"><div id="bar-fill"></div></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
   bottomMode = '';
   refreshBottom();
   mountRoutines(view === 'routines' ? app : null, routinesContext());
+  void keepScreenOn(view === 'workout');
+}
+
+// Moves to another screen with an iOS-style transition; without View Transitions it falls back to the entry animation.
+function go(kind: NavKind, change: () => void, scrollTop = true): void {
+  navigate(kind, (animated) => {
+    change();
+    render(!animated);
+    if (scrollTop) window.scrollTo(0, 0);
+  });
 }
 
 function routinesContext(): RoutinesContext {
@@ -472,7 +491,7 @@ function startRest(seconds: number): void {
     refreshBottom();
     if (Date.now() >= restEndsAt) {
       clearInterval(restTimer);
-      navigator.vibrate?.([200, 100, 200]);
+      restFinished();
     }
   }, 1000);
 }
@@ -517,7 +536,10 @@ function toggleSet(button: HTMLElement): void {
   }
 
   updateRing();
-  if (log.done) startRest(exercise.restSeconds);
+  if (log.done) {
+    primeSound();
+    startRest(exercise.restSeconds);
+  }
   else refreshBottom();
 }
 
@@ -533,12 +555,12 @@ function finishWorkout(): void {
     ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(),
   }];
   delete data.drafts[draftKey(routineId, day.id)];
-  selectedDayId = nextDayId(data);
-  view = 'history';
   stopRest();
-  persist();
-  render(true);
-  window.scrollTo(0, 0);
+  go('fade', () => {
+    selectedDayId = nextDayId(data);
+    view = 'history';
+    persist();
+  });
   showToast('Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}`, { color: day.color });
 
   const records = findRecords(data).filter((record) => record.sessionId === draft.id);
@@ -556,6 +578,33 @@ function scrubChart(event: PointerEvent): void {
 }
 app.addEventListener('pointerdown', scrubChart);
 app.addEventListener('pointermove', scrubChart);
+
+app.addEventListener('change', (event) => {
+  const select = event.target as HTMLSelectElement;
+  if (select.dataset.setting !== 'theme') return;
+  settings.theme = select.value as GymSettings['theme'];
+  saveSettings();
+  applyTheme();
+});
+
+function toggleSetting(button: HTMLElement): void {
+  const key = button.dataset.setting as 'vibrate' | 'sound' | 'keepAwake';
+  settings[key] = !settings[key];
+  saveSettings();
+  button.setAttribute('aria-checked', String(settings[key]));
+  if (key === 'vibrate' && settings.vibrate) navigator.vibrate?.(40);
+  if (key === 'sound' && settings.sound) primeSound();
+}
+
+function wipeData(): void {
+  if (!confirm('¿Borrar todos los entrenos, rutinas y ejercicios de este móvil? No se puede deshacer. Si quieres conservarlos, exporta antes una copia.')) return;
+  data = migrate({});
+  selectedDayId = initialDayId();
+  stopRest();
+  persist();
+  render(true);
+  showToast('Datos borrados', 'La app vuelve a empezar de cero');
+}
 
 app.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement;
@@ -575,10 +624,10 @@ app.addEventListener('toggle', (event) => {
 
 function goWorkout(): void {
   // The active routine changed: resume or suggest a day of the new routine, not the old selection.
-  selectedDayId = initialDayId();
-  view = 'workout';
-  render(true);
-  window.scrollTo(0, 0);
+  go('fade', () => {
+    selectedDayId = initialDayId();
+    view = 'workout';
+  });
 }
 
 app.addEventListener('click', async (event) => {
@@ -588,21 +637,25 @@ app.addEventListener('click', async (event) => {
   if (view === 'routines' && handleRoutinesClick(target, routinesContext())) return;
 
   if (target.dataset.action === 'edit-routine') {
-    resetRoutines(routinesState, { screen: 'edit', routineId: activeRoutine(data).id });
-    view = 'routines';
-    render(true);
-    window.scrollTo(0, 0);
+    go('push', () => {
+      resetRoutines(routinesState, { screen: 'edit', routineId: activeRoutine(data).id });
+      view = 'routines';
+    });
   } else if (target.dataset.action === 'menu') {
     openDrawer();
   } else if (target.dataset.action === 'train-next') {
-    selectedDayId = nextDayId(data) ?? selectedDayId;
-    view = 'workout';
-    render(true);
-    window.scrollTo(0, 0);
+    go('fade', () => {
+      selectedDayId = nextDayId(data) ?? selectedDayId;
+      view = 'workout';
+    });
   } else if (target.dataset.day) {
     if (target.dataset.day === selectedDayId) return;
-    selectedDayId = target.dataset.day;
-    render(true);
+    // Days are siblings: the new one slides in from the side of its tab.
+    const days = activeRoutine(data).days;
+    const from = days.findIndex((day) => day.id === selectedDayId);
+    const to = days.findIndex((day) => day.id === target.dataset.day);
+    const dayId = target.dataset.day;
+    go(to > from ? 'next' : 'prev', () => { selectedDayId = dayId; }, false);
   } else if (target.dataset.check) {
     toggleSet(target);
   } else if (target.dataset.action === 'rest-add') {
@@ -613,6 +666,10 @@ app.addEventListener('click', async (event) => {
     stopRest();
   } else if (target.dataset.action === 'finish') {
     finishWorkout();
+  } else if (target.dataset.setting) {
+    toggleSetting(target);
+  } else if (target.dataset.action === 'wipe') {
+    wipeData();
   } else if (target.dataset.action === 'export') {
     store.exportJson(data);
   } else if (target.dataset.action === 'import') {

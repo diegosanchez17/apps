@@ -5,7 +5,7 @@
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import { showToast } from '../shared/toast';
-import { animate, pop } from '../shared/motion';
+import { animate, EASE_IOS, pop } from '../shared/motion';
 import { paintFor } from '../shared/color';
 import { formatRestLabel } from './progress';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
@@ -191,8 +191,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     body.innerHTML = view.kind === 'picker' ? pickerHtml() : view.kind === 'rename' ? renameHtml(view.id) : fieldsHtml(ex!);
     body.classList.toggle('is-picker', view.kind === 'picker');
     if (direction) {
-      const x = direction === 'forward' ? 16 : -16;
-      animate(body, [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: 200 });
+      const x = direction === 'forward' ? 40 : -40;
+      animate(body, [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: EASE_IOS });
     }
   }
 

@@ -1,6 +1,6 @@
 // Generic bottom sheet of the routine editor (day sheet, exercise sheet) and its autosave feedback.
 
-import { animate } from '../shared/motion';
+import { animate, dragToDismiss } from '../shared/motion';
 
 export interface SheetOptions {
   // Attaches the sheet's own listeners; the body element is new on every open.
@@ -27,6 +27,20 @@ function ensureSheet(): HTMLElement {
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></div>`;
   sheet.addEventListener('click', (event) => {
     if ((event.target as HTMLElement).closest('[data-sheet-close]')) closeSheet();
+  });
+  // Pull the sheet down by its grabber or title bar to dismiss it, like an iOS sheet.
+  dragToDismiss({
+    panel: sheet.querySelector<HTMLElement>('.sheet-panel')!,
+    handle: sheet.querySelector<HTMLElement>('.sheet-panel')!,
+    backdrop: sheet.querySelector<HTMLElement>('.sheet-backdrop')!,
+    axis: 'y',
+    direction: 1,
+    isOpen: isSheetOpen,
+    onDismiss: () => { closeSheet(); },
+    canStart: (event) => {
+      const target = event.target as HTMLElement;
+      return !!target.closest('.sheet-grab, .sheet-head') && !target.closest('input, textarea, select');
+    },
   });
   document.body.appendChild(sheet);
   return sheet;

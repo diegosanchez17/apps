@@ -10,6 +10,13 @@
     <link rel="manifest" href="/gym/manifest.webmanifest?v=3" />
     <link rel="icon" href="/gym/icon.svg?v=3" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/gym/apple-touch-icon.png?v=3" />
+    <script>
+      // Forced theme from «Ajustes», applied before the first paint so it never flashes the other one.
+      try {
+        const theme = JSON.parse(localStorage.getItem('apps:gym-settings') || '{}').theme;
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="app"></div>
