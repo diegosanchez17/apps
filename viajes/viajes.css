@@ -83,7 +83,7 @@
 
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
-.budget-head b, .stat b, .chip .count, .day-count, .money, .stat-lines dd { font-variant-numeric: tabular-nums lining-nums; }
+.budget-head b, .stat b, .chip .count, .day-count, .money, .board dd { font-variant-numeric: tabular-nums lining-nums; }
 ::selection { background: var(--done-soft); color: var(--text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -123,7 +123,9 @@ textarea { font: inherit; color: inherit; }
   position: sticky;
   top: 0;
   z-index: 20;
-  display: flex;
+  /* Equal sides keep the title centred whether one or two buttons sit on the left. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 8px;
   max-width: 720px;
@@ -133,8 +135,10 @@ textarea { font: inherit; color: inherit; }
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
+.topbar-side { display: flex; align-items: center; gap: 2px; min-height: 44px; }
+.topbar-actions { justify-content: flex-end; }
 .topbar-title {
-  flex: 1;
+  min-width: 0;
   margin: 0;
   font-family: var(--serif);
   font-size: 15px;
@@ -187,29 +191,14 @@ textarea { font: inherit; color: inherit; }
 /* Items follow the panel in, one after another, like an iOS list settling. */
 .drawer-layer.open .drawer-links a { animation: drawer-item-in 520ms var(--ease-ios) both; animation-delay: calc(60ms + var(--i, 0) * 28ms); }
 @keyframes drawer-item-in { from { opacity: 0; transform: translateX(-18px); } }
-/* Same voice as the place names: wide, heavy capitals, over a beige bar like the section headers. */
-.drawer-title {
-  margin: 8px 0 22px;
-  padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  background: var(--sand-2);
-  font-family: var(--display);
-  font-stretch: 125%;
-  font-weight: 850;
-  font-size: 20px;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  text-align: center;
-  color: var(--accent);
-}
-.drawer-links { display: flex; flex-direction: column; gap: 4px; }
+.drawer-links { display: flex; flex-direction: column; gap: 4px; margin-top: 28px; }
 .drawer a {
   display: flex;
   align-items: center;
   gap: 14px;
   min-height: 54px;
-  padding: 0 14px 0 6px;
-  border-radius: 999px;
+  padding: 0 18px 0 7px;
+  border-radius: 18px;
   font-size: 16px;
   font-weight: 600;
   color: var(--text);
@@ -217,20 +206,24 @@ textarea { font: inherit; color: inherit; }
   outline-offset: -2px;
   transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
 }
-/* Each icon sits in a beige circle, like the stop numbers. */
+/* Each section has its own colour: a soft tile with the icon in that colour; the open section fills it. */
 .drawer a .icon {
-  width: 42px;
-  height: 42px;
-  padding: 11px;
-  border-radius: 50%;
-  background: var(--sand-2);
-  color: var(--accent);
-  transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--tint, var(--accent)) 16%, transparent);
+  color: var(--tint, var(--accent));
+  stroke-width: 2.1;
+  transition: background 200ms var(--ease-out), color 200ms var(--ease-out), transform 460ms var(--spring);
 }
 .drawer a:active { background: var(--surface); }
+.drawer a:active .icon { transform: scale(0.92); }
 @media (hover: hover) { .drawer a:not([aria-current='page']):hover { background: var(--surface); } }
-.drawer a[aria-current='page'] { background: var(--accent); color: var(--accent-text); }
-.drawer a[aria-current='page'] .icon { background: var(--bg); color: var(--accent); }
+.drawer a[aria-current='page'] { background: color-mix(in srgb, var(--tint, var(--accent)) 14%, transparent); color: var(--text); }
+.drawer a[aria-current='page'] .icon { background: var(--tint, var(--accent)); color: var(--bg); }
+/* A small dot at the end marks where you are. */
+.drawer a[aria-current='page']::after { content: ''; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--tint, var(--accent)); }
 .drawer-settings { margin-top: auto; }
 body.drawer-open { overflow: hidden; }
 
@@ -243,8 +236,43 @@ body.drawer-open { overflow: hidden; }
 }
 
 /* ——— Mi Mundo ——— */
-/* Map and legend share one soft panel, like the numbers below. */
-.map-panel { position: relative; margin-top: 16px; padding: 10px 10px 14px; border-radius: var(--radius); background: var(--surface); }
+/* Heading: a small kicker, a huge count in the visited pink, the unit and «y contando» beside it. */
+.world-hero { margin: 14px 0 4px; }
+.world-kicker {
+  margin: 0;
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.world-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; margin: 2px 0 0; line-height: 0.9; }
+.world-num {
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: clamp(56px, 18vw, 96px);
+  letter-spacing: -0.04em;
+  color: var(--done);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.world-unit {
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: clamp(24px, 7.4vw, 38px);
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+/* «y contando» to the right of the unit, on the same line. */
+.world-side { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.world-counting { font-size: 15px; font-weight: 500; font-style: italic; letter-spacing: 0; line-height: 1.1; color: var(--muted); }
+
+/* The map sits in one soft panel, like the numbers below. */
+.map-panel { position: relative; margin-top: 16px; padding: 10px; border-radius: var(--radius); background: var(--surface); }
 /* Over the map's top-right corner: a magnifier that opens into a field towards the left, and the full-screen button. */
 .map-tools { position: absolute; top: 18px; right: 18px; left: 18px; z-index: 6; display: flex; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
 .map-tools > * { pointer-events: auto; }
@@ -328,43 +356,107 @@ body.map-full-open { overflow: hidden; }
 .map-legend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; margin: 8px 8px 0; font-size: 11px; font-weight: 500; color: var(--muted); }
 .map-legend i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; vertical-align: 0.5px; }
 
-/* One bold pink ring with the share of the world, and the counts read off to its right. */
+/* The world dial with the share of the world, and the counts read off to its right. */
 /* The numbers get their own soft panel, well apart from the map above and the trips below. */
-.world-stats { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); align-items: center; gap: 16px; margin-top: 30px; padding: 22px 18px; border-radius: var(--radius); background: var(--surface); }
-.ring { margin: 0; }
-.ring circle { stroke-linecap: round; }
-.ring-chart { position: relative; width: 100%; max-width: 210px; }
-.ring svg { display: block; width: 100%; }
-.ring circle[data-arc] { transition: stroke-dasharray 1100ms var(--ease-out); }
-.ring figcaption {
+.world-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 16px; margin-top: 30px; padding: 22px 18px; border-radius: var(--radius); background: var(--surface); }
+/* The world dial: one tick per country round a clock face, the share in the middle (see worldDial). */
+.dial { margin: 0; }
+.dial-chart { position: relative; width: 100%; max-width: 220px; margin: 0 auto; padding: 6%; container-type: inline-size; }
+.dial svg { display: block; width: 100%; overflow: visible; }
+.dial-tick { stroke-linecap: round; stroke-width: 0.75; }
+.dial-tick.seen { stroke: var(--done); stroke-width: 1.2; }
+.dial-tick.next { stroke: var(--next); stroke-width: 1.1; }
+.dial-tick.rest { stroke: var(--sand-3); opacity: 0.7; }
+.dial-plane { fill: var(--text); transform-origin: 50px 50px; transform: rotate(var(--to)); }
+.dial-plane path { stroke: var(--surface); stroke-width: 2.5; paint-order: stroke; stroke-linejoin: round; }
+/* Text stays inside the shortest ticks (radius 35 of 50): about 60% of the width. */
+.dial figcaption {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 0 18%;
+  gap: 1.5cqi;
   text-align: center;
-  font-size: clamp(12px, 3.6vw, 16px);
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--accent);
 }
-.ring b { font-size: clamp(34px, 11vw, 52px); font-weight: 400; color: var(--text); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
-.stat-lines { display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.stat-lines div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 2px solid var(--c); }
-.stat-lines dt {
+.dial b {
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: 18cqi;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.dial b small { font-size: 0.5em; font-weight: 750; margin-left: 0.04em; vertical-align: 0.62em; color: var(--done); }
+.dial figcaption > span:not(.sr-only) {
   font-family: var(--display);
   font-stretch: 125%;
   font-weight: 800;
-  font-size: clamp(9.5px, 2.7vw, 13px);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+  font-size: 5.2cqi;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* First visit: the plane flies round and the ticks light up behind it. */
+.dial.first .dial-tick.seen, .dial.first .dial-tick.next { animation: dial-tick 420ms var(--ease-out) both; animation-delay: calc(var(--d) * 1ms); }
+.dial.first .dial-plane { animation: dial-fly var(--t) cubic-bezier(0.3, 0.1, 0.25, 1) both; }
+.dial.first figcaption { animation: dial-rise 700ms 300ms var(--ease-out) both; }
+@keyframes dial-tick { from { stroke: var(--sand-3); opacity: 0.7; } }
+@keyframes dial-fly { from { transform: rotate(0deg); opacity: 0; } 8% { opacity: 1; } }
+@keyframes dial-rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .dial.first .dial-tick, .dial.first .dial-plane, .dial.first figcaption { animation: none; }
+}
+html[data-motion='reduce'] .dial.first :is(.dial-tick, .dial-plane, figcaption) { animation: none; }
+/* Departures board (see departureBoard): label and light on the left, split-flap digits on the right. */
+.board { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.board > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.board > div + div { padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--muted) 35%, transparent); }
+.board dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: clamp(10px, 2.9vw, 13px);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text);
 }
-.stat-lines dd { margin: 0; font-family: var(--display); font-stretch: 125%; font-weight: 850; font-size: clamp(24px, 7vw, 34px); line-height: 1; color: var(--c); }
+.board dt i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+.board dd { display: flex; gap: 3px; margin: 0; perspective: 200px; }
+.flap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(22px, 6.6vw, 30px);
+  height: clamp(30px, 9vw, 40px);
+  border-radius: 6px;
+  background: linear-gradient(var(--sand-2) 50%, color-mix(in srgb, var(--sand-2) 82%, var(--text)) 50%);
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: clamp(18px, 5.4vw, 25px);
+  line-height: 1;
+  color: var(--c);
+  font-variant-numeric: tabular-nums lining-nums;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.18);
+}
+/* The split across the middle of each tile. */
+.flap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--surface); opacity: 0.9; }
+.board.first .flap { animation: flap-in 520ms var(--ease-out) both; animation-delay: var(--d); transform-origin: 50% 50%; }
+@keyframes flap-in {
+  0% { transform: rotateX(90deg); opacity: 0; }
+  60% { transform: rotateX(-14deg); opacity: 1; }
+  100% { transform: rotateX(0); }
+}
+@media (prefers-reduced-motion: reduce) { .board.first .flap { animation: none; } }
+html[data-motion='reduce'] .board.first .flap { animation: none; }
 
 .section-next { margin-top: 48px; }
 .section-next .section-head { margin-bottom: 16px; }

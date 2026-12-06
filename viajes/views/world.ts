@@ -1,6 +1,6 @@
 // Mi Mundo: the map of where I've been and want to go, with the numbers and what's next.
 import { icon } from '../../shared/icons';
-import { countryInfo, searchCountries, worldShare } from '../data/countries';
+import { WORLD_COUNTRIES, countryInfo, searchCountries, worldShare } from '../data/countries';
 import { formatRange, todayIso } from '../data/dates';
 import * as repo from '../data/repo';
 import type { CountryStatus, Trip } from '../data/types';
@@ -28,26 +28,61 @@ export function worldStats(): { countries: number; upcoming: number; share: numb
   };
 }
 
-let ringsDrawn = false;
+let dialDrawn = false;
+const PLANE = 'M20.5 15.5l-7-4.5V5.5a1.5 1.5 0 0 0-3 0V11l-7 4.5V17l7-2v4l-2 1.5V22l3.5-1 3.5 1v-1.5l-2-1.5v-4l7 2z';
 
-/** A donut made of coloured arcs over a sand track, with a number in the middle. */
-function ring(parts: { value: number; color: string }[], total: number, center: string, label: string): string {
-  const r = 40;
-  const length = 2 * Math.PI * r;
-  let offset = 0;
-  const arcs = parts.map(({ value, color }) => {
-    const size = total > 0 ? (Math.max(0, value) / total) * length : 0;
-    const dash = `${size.toFixed(2)} ${(length - size).toFixed(2)}`;
-    const arc = size > 0 ? `<circle data-arc="${dash}" r="${r}" cx="50" cy="50" fill="none" style="stroke:${color}" stroke-width="9"
-      stroke-dasharray="${ringsDrawn ? dash : `0 ${length.toFixed(2)}`}" stroke-dashoffset="${(-offset).toFixed(2)}" />` : '';
-    offset += size;
-    return arc;
+/**
+ * The world as a dial of 195 ticks, one per country: long pink ones for those visited, orange for the next
+ * ones, short sand for the rest. The first time, the ticks light up one after another behind a small plane
+ * flying round the dial. The plane circles just outside; the share of the world sits in the middle, well inside the ticks.
+ */
+function worldDial(visited: number, upcoming: number, share: number): string {
+  const total = WORLD_COUNTRIES;
+  const seen = Math.min(visited, total);
+  const next = Math.min(upcoming, total - seen);
+  const sweep = 1300; // ms for the plane to fly over the visited ticks.
+  const ticks = Array.from({ length: total }, (_, i) => {
+    const kind = i < seen ? 'seen' : i < seen + next ? 'next' : 'rest';
+    const inner = kind === 'seen' ? 35 : kind === 'next' ? 38.5 : 42;
+    const angle = (i / total) * 360;
+    const delay = kind === 'seen' ? Math.round((i / Math.max(1, seen)) * sweep) : kind === 'next' ? sweep + (i - seen) * 12 : 0;
+    return `<line class="dial-tick ${kind}" x1="50" y1="${50 - inner}" x2="50" y2="3" transform="rotate(${angle.toFixed(2)} 50 50)" style="--d:${delay}"/>`;
   }).join('');
-  return `<figure class="ring">
-    <div class="ring-chart"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-90 50 50)">
-      <circle r="${r}" cx="50" cy="50" fill="none" style="stroke:var(--sand-2)" stroke-width="9" />${arcs}</g></svg>
-    <figcaption><b>${center}</b><span class="sr-only">${label}</span></figcaption></div>
+  const end = (seen / total) * 360;
+  const plane = seen ? `<g class="dial-plane" style="--to:${end.toFixed(2)}deg;--t:${sweep}ms">
+      <g transform="translate(50 -1.5) rotate(90) translate(-4.8 -4.8) scale(0.4)"><path d="${PLANE}"/></g></g>` : '';
+  return `<figure class="dial ${dialDrawn ? '' : 'first'}">
+    <div class="dial-chart">
+      <svg viewBox="0 0 100 100" aria-hidden="true">${ticks}${plane}</svg>
+      <figcaption><b>${share}<small>%</small></b><span>del mundo</span>
+        <span class="sr-only">${seen} de ${total} países visitados</span></figcaption>
+    </div>
   </figure>`;
+}
+
+/**
+ * The counts as an airport departures board: a short label with its colour light, and the number on
+ * split-flap tiles (always two) that flip into place the first time the screen opens.
+ */
+function departureBoard(rows: { label: string; value: number; color: string }[]): string {
+  return `<dl class="board ${dialDrawn ? '' : 'first'}">${rows.map(({ label, value, color }, row) => {
+    const digits = String(Math.min(99, Math.max(0, value))).padStart(2, '0').split('');
+    return `<div style="--c:${color}">
+      <dt><i aria-hidden="true"></i>${esc(label)}</dt>
+      <dd aria-label="${value}">${digits.map((digit, i) => `<span class="flap" aria-hidden="true" style="--d:${(row * 2 + i) * 90 + 250}ms">${digit}</span>`).join('')}</dd>
+    </div>`;
+  }).join('')}</dl>`;
+}
+
+/** The heading: a big count of countries; before the first one, an invitation instead. */
+function worldHeading(count: number): string {
+  if (!count) {
+    return `<header class="world-hero"><p class="world-kicker">Tu mapa</p><h1 class="world-count"><span class="world-unit">empieza aquí</span></h1></header>`;
+  }
+  return `<header class="world-hero">
+    <p class="world-kicker">Has estado en</p>
+    <h1 class="world-count"><span class="world-num">${count}</span><span class="world-side"><span class="world-unit">${count === 1 ? 'país' : 'países'}</span><span class="world-counting">y contando</span></span></h1>
+  </header>`;
 }
 
 /** Upcoming trip: the name above the photo, all of it framed in the upcoming colour. */
@@ -80,7 +115,7 @@ export function renderWorld(root: HTMLElement): () => void {
   root.innerHTML = `
     ${topbar('')}
     <div class="page">
-      <h1 class="page-title">${stats.countries ? `${stats.countries} ${stats.countries === 1 ? 'país' : 'países'} y contando` : 'Tu mapa empieza aquí'}</h1>
+      ${worldHeading(stats.countries)}
       <div class="map-panel">
         <div class="map-tools">
           <form class="map-search" role="search">
@@ -93,18 +128,14 @@ export function renderWorld(root: HTMLElement): () => void {
           <button type="button" class="icon-btn map-full-btn" data-map-full aria-pressed="false" aria-label="Ver el mapa a pantalla completa">${icon('expand')}</button>
         </div>
         <div class="world-map" aria-label="Mapa de países visitados y próximos"></div>
-        <div class="map-legend">
-          <span><i style="background:${VISITED_COLOR}"></i>Visitados</span>
-          <span><i style="background:${UPCOMING_COLOR}"></i>Próximos</span>
-        </div>
       </div>
       <div class="world-stats">
-        ${ring([{ value: stats.share, color: VISITED_COLOR }], 100, `${stats.share}%`, 'del mundo visto')}
-        <dl class="stat-lines">
-          <div style="--c:${VISITED_COLOR}"><dt>${stats.countries === 1 ? 'País visitado' : 'Países visitados'}</dt><dd>${stats.countries}</dd></div>
-          <div style="--c:${UPCOMING_COLOR}"><dt>${stats.upcoming === 1 ? 'País próximo' : 'Países próximos'}</dt><dd>${stats.upcoming}</dd></div>
-          <div style="--c:var(--text)"><dt>${stats.trips === 1 ? 'Viaje en total' : 'Viajes en total'}</dt><dd>${stats.trips}</dd></div>
-        </dl>
+        ${worldDial(stats.countries, stats.upcoming, stats.share)}
+        ${departureBoard([
+          { label: 'Visitados', value: stats.countries, color: VISITED_COLOR },
+          { label: 'Próximos', value: stats.upcoming, color: UPCOMING_COLOR },
+          { label: 'Viajes', value: stats.trips, color: 'var(--text)' },
+        ])}
       </div>
 
       <section class="section section-next">
@@ -116,13 +147,7 @@ export function renderWorld(root: HTMLElement): () => void {
     </div>`;
 
   on(root, '[data-new-trip]', () => openTripForm());
-  if (!ringsDrawn) {
-    ringsDrawn = true;
-    // Two frames so the empty arcs are painted before they grow.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      root.querySelectorAll<SVGCircleElement>('circle[data-arc]').forEach((arc) => arc.setAttribute('stroke-dasharray', arc.dataset.arc!));
-    }));
-  }
+  dialDrawn = true;
   const carousel = root.querySelector<HTMLElement>('.carousel');
   if (carousel) stagger(carousel, 'world');
   const worldMap = mountWorldMap(root.querySelector<HTMLElement>('.world-map')!, (code) => repo.countryStatus(code), openCountrySheet);

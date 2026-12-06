@@ -84,6 +84,7 @@ export function openDocument(doc: TripDocument): void {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
     actions: [
+      { label: 'Borrar', danger: true, quiet: true, onClick: () => deleteDocument(doc) },
       { label: 'Editar', onClick: () => openDocumentForm(doc) },
       {
         label: canShare ? 'Compartir' : 'Descargar',
@@ -102,12 +103,17 @@ export function openDocument(doc: TripDocument): void {
   if (zoomable) unzoom = pinchZoom(sheet.body, zoomable, { onSettle: (scale) => pdf?.sharpen(scale) });
 }
 
-/** Rename, change category or delete. Changes save as you go. */
+/** Asks, then deletes. Returns true when deleted. */
+async function deleteDocument(doc: TripDocument): Promise<boolean> {
+  if (!(await confirmDelete(`«${doc.name}»`))) return false;
+  await repo.remove('documents', doc.id);
+  showToast('Documento borrado', doc.name, { icon: icon('trash') });
+  return true;
+}
+
+/** Rename or change category; deleting is in the viewer, next to Editar and Compartir. */
 export function openDocumentForm(doc: TripDocument): void {
-  const footer = document.createElement('div');
-  footer.className = 'form-footer';
-  footer.innerHTML = `<button type="button" class="btn btn-ghost btn-block danger-text">${icon('trash')} Borrar documento</button>`;
-  const sheet = openFormSheet({
+  openFormSheet({
     title: 'Documento',
     fields: [
       { key: 'name', label: 'Nombre', type: 'text', required: true },
@@ -119,12 +125,5 @@ export function openDocumentForm(doc: TripDocument): void {
       if (key === 'name' && !name) return false;
       return repo.update('documents', doc.id, key === 'name' ? { name } : { category: value as DocumentCategory });
     },
-    extra: footer,
-  });
-  footer.querySelector('button')!.addEventListener('click', async () => {
-    if (!(await confirmDelete(`«${doc.name}»`))) return;
-    await repo.remove('documents', doc.id);
-    sheet.close();
-    showToast('Documento borrado', doc.name, { icon: icon('trash') });
   });
 }

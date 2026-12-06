@@ -31,13 +31,86 @@ export function parseRoute(hash: string): Route {
   return { name: 'world' };
 }
 
+function toHash(path: string): string {
+  return path.startsWith('#') ? path : `#${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export function navigate(path: string): void {
-  const hash = `#${path.startsWith('/') ? path : `/${path}`}`;
+  const hash = toHash(path);
   if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
   else location.hash = hash;
 }
 
-export function onRoute(fn: (route: Route) => void): void {
-  window.addEventListener('hashchange', () => fn(parseRoute(location.hash)));
-  fn(parseRoute(location.hash));
+// History bookkeeping, so «back» in the app and the system's swipe back do the same thing.
+// Each entry is tagged with its position and the hash of the entry before it.
+interface EntryState { idx: number; prev?: string }
+const entry = (): EntryState | null => {
+  const state = history.state as Partial<EntryState> | null;
+  return typeof state?.idx === 'number' ? (state as EntryState) : null;
+};
+let index = 0;
+let lastHash = '';
+let goingBack = false;
+// A move through history (back/forward) that the browser has already animated, like the iPhone's edge swipe.
+let browserAnimated = false;
+
+/** How the route was reached. */
+export interface RouteInfo {
+  /** The browser already drew a transition (a swipe back or forward): the app must not draw another. */
+  browserAnimated: boolean;
+}
+
+/**
+ * The app's back arrow: steps back through history when the previous screen is where it leads, exactly like
+ * the system's swipe back; otherwise (opened from a link, after a reload) goes there.
+ */
+export function goBack(path: string): void {
+  const hash = toHash(path);
+  if (entry()?.prev === hash) {
+    goingBack = true;
+    history.back();
+  } else {
+    navigate(path);
+  }
+}
+
+export function onRoute(fn: (route: Route, info: RouteInfo) => void): void {
+  lastHash = location.hash;
+  const tagged = entry();
+  if (tagged) index = tagged.idx;
+  else history.replaceState({ idx: 0 } satisfies EntryState, '', location.href);
+
+  window.addEventListener('popstate', (event) => {
+    if (!entry()) return; // A new entry (a link), not a move through history.
+    // Safari and Chrome say whether they animated it; where they cannot say, a move the app did not start is
+    // taken as the swipe (the only way back in the installed app besides the arrow).
+    const said = (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition;
+    browserAnimated = !goingBack && (said ?? true);
+    goingBack = false;
+  });
+
+  window.addEventListener('hashchange', () => {
+    const tag = entry();
+    if (!tag) {
+      index += 1;
+      history.replaceState({ idx: index, prev: lastHash } satisfies EntryState, '', location.href);
+    } else {
+      index = tag.idx;
+    }
+    lastHash = location.hash;
+    const info = { browserAnimated };
+    browserAnimated = false;
+    goingBack = false;
+    fn(parseRoute(location.hash), info);
+  });
+
+  // Back arrows are links (they work without script and show where they go), but step back through history.
+  document.addEventListener('click', (event) => {
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-back]');
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    goBack(link.getAttribute('href')!);
+  });
+
+  fn(parseRoute(location.hash), { browserAnimated: false });
 }

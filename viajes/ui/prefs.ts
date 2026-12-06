@@ -1,4 +1,4 @@
-// Device preferences: theme, reduced motion and the currency new trips start with.
+// Device preferences: theme and the currency new trips start with.
 // They live in this browser only (not in backups) and are applied to <html> as data attributes.
 // index.html repeats the theme part inline so the first paint already has the right colours.
 import { createStore } from '../../shared/storage';
@@ -7,11 +7,10 @@ export type Theme = 'system' | 'light' | 'dark';
 
 export interface Prefs {
   theme: Theme;
-  reduceMotion: boolean;
   currency: string;
 }
 
-const DEFAULTS: Prefs = { theme: 'system', reduceMotion: false, currency: 'EUR' };
+const DEFAULTS: Prefs = { theme: 'system', currency: 'EUR' };
 // Same key the inline script in index.html reads: apps:viajes-prefs.
 const store = createStore<Partial<Prefs>>('viajes-prefs', {});
 let prefs: Prefs = { ...DEFAULTS, ...store.load() };
@@ -39,7 +38,7 @@ export function applyPrefs(): void {
   const theme = resolvedTheme();
   const changed = root.dataset.theme !== theme;
   root.dataset.theme = theme;
-  root.dataset.motion = prefs.reduceMotion ? 'reduce' : 'auto';
+  delete root.dataset.motion; // Motion follows the phone's own «Reduce motion» setting.
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
     meta.content = theme === 'dark' ? '#141213' : '#ffffff';
     meta.removeAttribute('media');

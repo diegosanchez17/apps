@@ -7,7 +7,6 @@ import type { Tables } from '../data/types';
 import { getPrefs, setPref, type Theme } from '../ui/prefs';
 import { confirmDelete } from '../ui/sheet';
 import { CURRENCIES } from '../ui/tripform';
-import pkg from '../../package.json';
 import { esc, on, topbar } from './common';
 
 function megabytes(bytes: number): string {
@@ -70,8 +69,6 @@ export function renderSettings(root: HTMLElement): void {
         <div class="panel settings-list">
           <label class="row">${icon('moon')}<span class="row-main"><strong>Tema</strong><small>O el del móvil</small></span>
             <select class="input row-select" data-pref="theme" aria-label="Tema">${options(THEMES, prefs.theme)}</select></label>
-          <label class="row toggle-row">${icon('sparkle')}<span class="row-main"><strong>Reducir animaciones</strong><small>Transiciones al instante</small></span>
-            <span class="toggle"><input type="checkbox" data-pref="reduceMotion"${prefs.reduceMotion ? ' checked' : ''} /><span class="toggle-track"></span></span></label>
         </div>
       </section>
 
@@ -99,13 +96,6 @@ export function renderSettings(root: HTMLElement): void {
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head"><h2>Acerca de</h2></div>
-        <div class="panel settings-list">
-          <div class="row">${icon('shield')}<span class="row-main"><strong>Privacidad</strong><small>Sin cuentas ni servidores: nada sale de tu dispositivo salvo las copias que exportes</small></span></div>
-          <div class="row">${icon('plane')}<span class="row-main"><strong>Mis Viajes</strong><small>Versión ${esc(pkg.version)}</small></span></div>
-        </div>
-      </section>
     </div>`;
 
   void navigator.storage?.estimate?.().then(({ usage, quota }) => {
@@ -115,7 +105,6 @@ export function renderSettings(root: HTMLElement): void {
 
   root.querySelector<HTMLSelectElement>('[data-pref="theme"]')!.addEventListener('change', (e) => setPref('theme', (e.target as HTMLSelectElement).value as Theme));
   root.querySelector<HTMLSelectElement>('[data-pref="currency"]')!.addEventListener('change', (e) => setPref('currency', (e.target as HTMLSelectElement).value));
-  root.querySelector<HTMLInputElement>('[data-pref="reduceMotion"]')!.addEventListener('change', (e) => setPref('reduceMotion', (e.target as HTMLInputElement).checked));
 
   on(root, '[data-export]', async () => {
     const blob = await exportBackup(repo.state() as Tables);

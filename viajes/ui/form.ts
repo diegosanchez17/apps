@@ -1,4 +1,4 @@
-// Declarative form fields. Edit forms save on every change (text after a short pause); create forms collect values.
+// Declarative form fields. Forms collect the values; create forms save on «Crear», edit forms on «Guardar».
 import { icon } from '../../shared/icons';
 import { escapeHtml } from '../../shared/html';
 import { COUNTRIES, countryInfo, fold, searchCountries } from '../data/countries';
@@ -45,8 +45,6 @@ export type Values = Record<string, unknown>;
 /** Return false (or a promise of false) when the change could not be applied, so the field can undo it. */
 type OnChange = (key: string, value: unknown) => unknown;
 
-const TEXT_DELAY = 400;
-
 function fieldId(key: string): string {
   return `f-${key}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -76,11 +74,8 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
   const value = values[field.key];
   const label = `<label class="field-label" for="${id}">${escapeHtml(field.label)}${field.required ? ' <span aria-hidden="true">*</span>' : ''}</label>`;
   const hint = field.hint ? `<p class="field-hint">${escapeHtml(field.hint)}</p>` : '';
-  let timer = 0;
-  const later = (fn: () => void): void => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(fn, TEXT_DELAY);
-  };
+  // Every form only collects values until «Crear» or «Guardar», so typing can report each keystroke.
+  const later = (fn: () => void): void => fn();
 
   switch (field.type) {
     case 'text':
@@ -98,7 +93,6 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
       // Dates and times report once, on change: their input event fires mid-edit on some browsers.
       if (typed) input.addEventListener('input', () => later(() => onChange(field.key, read())));
       input.addEventListener('change', () => {
-        window.clearTimeout(timer);
         onChange(field.key, read());
       });
       if (field.dates) {
@@ -132,7 +126,6 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
         later(() => onChange(field.key, area.value));
       });
       area.addEventListener('change', () => {
-        window.clearTimeout(timer);
         onChange(field.key, area.value);
       });
       break;
@@ -308,8 +301,13 @@ export interface FormSheetOptions {
   values: Values;
   /** Create mode: called with all values on «Crear»; return false to keep the sheet open. */
   onCreate?: (values: Values) => Promise<void | boolean> | void | boolean;
-  /** Edit mode: called on every change, saved right away. */
+  /**
+   * Edit mode: called on «Guardar» once for each field that changed, in the order they were changed. Closing the
+   * sheet any other way keeps nothing. Return false, or leave a message with formError, to keep the sheet open.
+   */
   onChange?: OnChange;
+  /** Edit mode, instead of onChange: gets every changed field at once (for fields that depend on each other). */
+  onSave?: (changes: Values) => unknown;
   extra?: HTMLElement;
   createLabel?: string;
 }
@@ -320,10 +318,13 @@ export function openFormSheet(options: FormSheetOptions): Sheet {
   const error = document.createElement('p');
   error.className = 'form-error';
   error.setAttribute('role', 'alert');
+  // Edits wait here until «Guardar».
+  const changes = new Map<string, unknown>();
   body.appendChild(formFields(options.fields, values, (key, value) => {
     values[key] = value;
     error.textContent = '';
-    return options.onChange?.(key, value);
+    changes.delete(key); // Keeps the order of the latest change.
+    changes.set(key, value);
   }));
   if (options.extra) body.appendChild(options.extra);
   body.appendChild(error);
@@ -348,7 +349,35 @@ export function openFormSheet(options: FormSheetOptions): Sheet {
           },
         },
       ]
-      : [{ label: 'Listo', primary: true, onClick: () => undefined }],
+      : [
+        { label: 'Cancelar', onClick: () => undefined },
+        {
+          label: 'Guardar', primary: true, onClick: async () => {
+            // A text field still focused reports its last keystrokes on blur.
+            if (document.activeElement instanceof HTMLElement && body.contains(document.activeElement)) document.activeElement.blur();
+            const missing = options.fields.find((f) => f.required && changes.has(f.key) && !String(values[f.key] ?? '').trim()
+              && !(Array.isArray(values[f.key]) && (values[f.key] as unknown[]).length));
+            if (missing) {
+              error.textContent = `Falta «${missing.label}».`;
+              return false;
+            }
+            if (options.onSave) {
+              const all = Object.fromEntries(changes);
+              if (!changes.size) return true;
+              const result = await options.onSave(all);
+              if (result === false || error.textContent) return false;
+              changes.clear();
+              return true;
+            }
+            for (const [key, value] of [...changes]) {
+              const result = await options.onChange?.(key, value);
+              if (result === false || error.textContent) return false;
+              changes.delete(key);
+            }
+            return true;
+          },
+        },
+      ],
   });
 }
 

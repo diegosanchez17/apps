@@ -28,12 +28,13 @@ import { renderWorld } from './views/world';
 type Cleanup = (() => void) | void;
 type ViewRenderer = (root: HTMLElement, route: Route) => Cleanup;
 
-const TABS: { route: RouteName; path: string; label: string; icon: IconName }[] = [
-  { route: 'world', path: '#/', label: 'Mundo', icon: 'globe' },
-  { route: 'trips', path: '#/viajes', label: 'Viajes', icon: 'suitcase' },
-  { route: 'diary', path: '#/diario', label: 'Diario', icon: 'book' },
-  { route: 'wishlist', path: '#/wishlist', label: 'Wishlist', icon: 'heart' },
-  { route: 'search', path: '#/buscar', label: 'Buscar', icon: 'search' },
+// Each section keeps a colour in the side menu: the map's pink and orange, then the app's own tones.
+const TABS: { route: RouteName; path: string; label: string; icon: IconName; tint: string }[] = [
+  { route: 'world', path: '#/', label: 'Mundo', icon: 'globe', tint: 'var(--done)' },
+  { route: 'trips', path: '#/viajes', label: 'Viajes', icon: 'plane', tint: 'var(--next)' },
+  { route: 'diary', path: '#/diario', label: 'Diario', icon: 'book', tint: 'var(--accent)' },
+  { route: 'wishlist', path: '#/wishlist', label: 'Wishlist', icon: 'heart', tint: '#e5576f' },
+  { route: 'search', path: '#/buscar', label: 'Buscar', icon: 'search', tint: 'var(--muted)' },
 ];
 
 // Which drawer entry stays highlighted on detail screens.
@@ -66,11 +67,10 @@ app.innerHTML = `
   <div class="drawer-layer">
     <div class="drawer-backdrop" data-drawer-close></div>
     <nav class="drawer" id="drawer" aria-label="Secciones">
-      <p class="drawer-title">Mis Viajes</p>
       <div class="drawer-links">
-        ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
+        ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i};--tint:${tab.tint}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
       </div>
-      <a class="drawer-settings" href="#/ajustes" data-tab="settings">${icon('settings')}<span>Ajustes</span></a>
+      <a class="drawer-settings" href="#/ajustes" data-tab="settings" style="--tint:var(--muted)">${icon('settings')}<span>Ajustes</span></a>
     </nav>
   </div>`;
 const viewRoot = app.querySelector<HTMLElement>('#view')!;
@@ -252,7 +252,7 @@ async function start(): Promise<void> {
   }
   // Ask the browser to keep this data even when space runs low.
   navigator.storage?.persist?.().catch(() => undefined);
-  onRoute((route) => {
+  onRoute((route, info) => {
     const previous = current;
     const sameScreen = previous && previous.name === route.name && previous.id === route.id;
     if (previous && !sameScreen) scrollOf.set(screenKey(previous), window.scrollY);
@@ -265,8 +265,9 @@ async function start(): Promise<void> {
     };
     // First screen, a tab inside the same screen, or a section picked in the side menu (which is sliding away
     // on its own): no screen transition, at most the gentle entry.
-    if (!previous || sameScreen || document.body.classList.contains('drawer-open')) {
-      show(!sameScreen);
+    // A swipe back (or forward) that the browser has already slid across: just show the screen, or it would slide twice.
+    if (!previous || sameScreen || info.browserAnimated || document.body.classList.contains('drawer-open')) {
+      show(!sameScreen && !info.browserAnimated);
       return;
     }
     // iOS-style push/pop/fade through view transitions; without them, the entry animation instead.

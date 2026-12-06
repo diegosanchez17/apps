@@ -133,40 +133,37 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
     fields: fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode], tripCenter(tripId, dest.id), tripRange(tripId, dest.id)),
     values: current,
     extra: remove,
-    onChange: async (key, value) => {
+    onSave: async (changes) => {
       const error = sheet.body.querySelector('.form-error')!;
-      current[key] = value;
-      if (key === 'startDate' || key === 'endDate') {
-        const problem = datesError(current.startDate, current.endDate);
-        error.textContent = problem ?? '';
-        if (problem) return;
-        const fresh = repo.get('destinations', dest.id)!;
-        const ok = await changeDates(dest.id, String(current.startDate ?? ''), String(current.endDate ?? ''));
-        if (!ok) {
-          // Cancelled: put the inputs back to the saved dates.
-          current.startDate = fresh.startDate;
-          current.endDate = fresh.endDate;
-          sheet.body.querySelectorAll<HTMLInputElement>('input[type=date]').forEach((input, i) => {
-            input.value = (i === 0 ? fresh.startDate : fresh.endDate) ?? '';
-          });
-        }
-        return;
-      }
-      if (key === 'location') {
-        const where = value as LocationValue;
-        await repo.update('destinations', dest.id, { lat: where.lat, lng: where.lng });
-        return;
-      }
-      if (key === 'coverPhotoId') {
-        const blob = value instanceof Blob ? value : null;
-        return replaceEntityPhoto('destinations', dest.id, 'coverPhotoId', blob ? () => savePhoto('destination', dest.id, blob) : null);
-      }
-      if (key === 'name' && !String(value).trim()) {
+      const next = { ...current, ...changes };
+      if ('name' in changes && !String(changes.name).trim()) {
         error.textContent = 'El destino necesita un nombre.';
-        return;
+        return false;
       }
-      if (key === 'countryCode' && value) await repo.ensureCountry(String(value), countryInfo(String(value)));
-      await repo.update('destinations', dest.id, { [key]: value } as Partial<Destination>);
+      const problem = datesError(next.startDate, next.endDate);
+      if (problem) {
+        error.textContent = problem;
+        return false;
+      }
+      const { startDate, endDate, location, coverPhotoId, ...rest } = changes;
+      if ('startDate' in changes || 'endDate' in changes) {
+        // Asks first if days with content would fall outside the new dates; cancelling keeps the sheet open.
+        if (!(await changeDates(dest.id, String(next.startDate ?? ''), String(next.endDate ?? '')))) return false;
+        current.startDate = startDate ?? current.startDate;
+        current.endDate = endDate ?? current.endDate;
+      }
+      if ('coverPhotoId' in changes) {
+        const blob = coverPhotoId instanceof Blob ? coverPhotoId : null;
+        if (!(await replaceEntityPhoto('destinations', dest.id, 'coverPhotoId', blob ? () => savePhoto('destination', dest.id, blob) : null))) return false;
+      }
+      const patch: Partial<Destination> = { ...(rest as Partial<Destination>) };
+      if (location) {
+        const where = location as LocationValue;
+        patch.lat = where.lat;
+        patch.lng = where.lng;
+      }
+      if (patch.countryCode) await repo.ensureCountry(patch.countryCode, countryInfo(patch.countryCode));
+      if (Object.keys(patch).length) await repo.update('destinations', dest.id, patch);
     },
   });
   remove.addEventListener('click', () => void deleteDestination(dest, () => sheet.close()));

@@ -131,12 +131,14 @@ export function emptyState(name: IconName, text: string, action?: { label: strin
 
 export function topbar(title: string, options: { back?: string; actions?: string; onPhoto?: boolean } = {}): string {
   const cls = options.onPhoto ? 'icon-btn on-photo' : 'icon-btn';
+  // The side menu is on every screen; deeper screens add the back arrow before it.
   return `<header class="topbar ${options.onPhoto ? 'topbar-photo' : ''}">
-    ${options.back
-      ? `<a class="${cls}" href="${options.back}" aria-label="Volver">${icon('back')}</a>`
-      : `<button type="button" class="${cls}" data-drawer aria-controls="drawer" aria-label="Abrir menú">${icon('menu')}</button>`}
+    <div class="topbar-side">
+      ${options.back ? `<a class="${cls}" href="${options.back}" data-back aria-label="Volver">${icon('back')}</a>` : ''}
+      <button type="button" class="${cls}" data-drawer aria-controls="drawer" aria-label="Abrir menú">${icon('menu')}</button>
+    </div>
     <p class="topbar-title">${esc(title)}</p>
-    ${options.actions ?? '<span style="width:44px"></span>'}
+    <div class="topbar-side topbar-actions">${options.actions ?? ''}</div>
   </header>`;
 }
 

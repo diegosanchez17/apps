@@ -18,7 +18,7 @@ function fields(): Field[] {
     { key: 'status', label: 'Estado', type: 'segmented', options: STATUS_OPTIONS },
     { key: 'startDate', label: 'Desde', type: 'date', half: true, dates: (v) => ({ max: day(v.endDate), open: day(v.endDate) }) },
     {
-      key: 'endDate', label: 'Hasta', type: 'date', half: true, hint: 'Opcional: si lo dejas vacío se calculan con los destinos.',
+      key: 'endDate', label: 'Hasta', type: 'date', half: true,
       dates: (v) => ({ min: day(v.startDate), open: day(v.startDate) }),
     },
     { key: 'budget', label: 'Presupuesto', type: 'number', half: true, placeholder: '0' },
@@ -71,18 +71,21 @@ export function openTripForm(trip?: Trip): void {
     title: 'Editar viaje',
     fields: fields(),
     values: current,
-    onChange: async (key, value) => {
-      current[key] = value;
-      const error = datesError(current.startDate, current.endDate);
-      sheet.body.querySelector('.form-error')!.textContent = error ?? '';
-      if (error && (key === 'startDate' || key === 'endDate')) return;
-      if (key === 'coverPhotoId') {
-        const blob = value instanceof Blob ? value : null;
-        return replaceEntityPhoto('trips', trip.id, 'coverPhotoId', blob ? () => savePhoto('trip', trip.id, blob) : null);
+    onSave: async (changes) => {
+      const next = { ...current, ...changes };
+      const error = datesError(next.startDate, next.endDate);
+      if (error) {
+        sheet.body.querySelector('.form-error')!.textContent = error;
+        return false;
       }
-      if (key === 'title' && !String(value).trim()) return;
-      if (key === 'countryCodes') await ensureCountries(value as string[]);
-      await repo.update('trips', trip.id, { [key]: value === '' ? undefined : value } as Partial<Trip>);
+      const { coverPhotoId, ...rest } = changes;
+      if ('coverPhotoId' in changes) {
+        const blob = coverPhotoId instanceof Blob ? coverPhotoId : null;
+        if (!(await replaceEntityPhoto('trips', trip.id, 'coverPhotoId', blob ? () => savePhoto('trip', trip.id, blob) : null))) return false;
+      }
+      if (rest.countryCodes) await ensureCountries(rest.countryCodes as string[]);
+      const patch = Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value === '' ? undefined : value]));
+      if (Object.keys(patch).length) await repo.update('trips', trip.id, patch as Partial<Trip>);
     },
   });
 }

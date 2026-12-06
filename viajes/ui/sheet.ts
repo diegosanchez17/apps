@@ -7,6 +7,8 @@ export interface SheetAction {
   label: string;
   primary?: boolean;
   danger?: boolean;
+  /** Danger shown as red text, not a red button: for a delete that sits beside everyday actions. */
+  quiet?: boolean;
   /** Return false to keep the sheet open (for example, when validation fails). */
   onClick: () => void | boolean | Promise<void | boolean>;
 }
@@ -74,7 +76,7 @@ export function openSheet(options: SheetOptions): Sheet {
   options.actions?.forEach((action) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `btn ${action.primary ? 'btn-primary' : ''} ${action.danger ? 'btn-danger' : ''}`;
+    button.className = `btn ${action.primary ? 'btn-primary' : ''} ${action.danger ? (action.quiet ? 'btn-quiet-danger' : 'btn-danger') : ''}`;
     button.textContent = action.label;
     button.addEventListener('click', async () => {
       button.disabled = true;
