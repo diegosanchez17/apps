@@ -225,12 +225,27 @@ repo.onPersistError(() => {
   showToast('No se pudo guardar', 'Puede que el almacenamiento esté lleno.', { icon: icon('close'), color: '#d6422b' });
 });
 
+/** Opening screen (index.html): once the first screen is drawn, the plane zooms in and lets the app through. */
+function hideSplash(): void {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  // Long enough to see the plane land, even when the data opens instantly.
+  const wait = Math.max(0, 650 - performance.now());
+  window.setTimeout(() => {
+    splash.classList.add('out');
+    const remove = (): void => splash.remove();
+    splash.addEventListener('animationend', (event) => { if (event.target === splash) remove(); });
+    window.setTimeout(remove, 1400);
+  }, wait);
+}
+
 async function start(): Promise<void> {
   viewRoot.innerHTML = '<div class="page"><p class="muted" style="padding-top:40vh;text-align:center">Cargando…</p></div>';
   try {
     await repo.initRepo({ seedData: () => buildSeed(new Date()) });
   } catch (error) {
     console.error(error);
+    hideSplash();
     viewRoot.innerHTML = `<div class="page"><h1 class="page-title">No se pueden abrir tus datos</h1>
       <p class="muted">El navegador no permite guardar datos (¿modo privado?). Abre la app en una ventana normal.</p></div>`;
     return;
@@ -257,6 +272,7 @@ async function start(): Promise<void> {
     // iOS-style push/pop/fade through view transitions; without them, the entry animation instead.
     transition(navKind(previous, route), (animated) => show(!animated));
   });
+  hideSplash();
 }
 
 void start();
