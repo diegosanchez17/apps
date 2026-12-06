@@ -191,7 +191,9 @@
 
 /* ——— Chips, tabs, segmented ——— */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
+/* Scrolls sideways only: no vertical wobble or diagonal drag inside the strip. */
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x pan-y; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
+.chips.scroll > * { flex: none; }
 .chips.scroll::-webkit-scrollbar { display: none; }
 .chip {
   flex: none;
@@ -330,7 +332,6 @@ input[type='date'].input, input[type='time'].input { appearance: none; -webkit-a
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
   transition: transform 200ms var(--ease-out);
 }
-.toggle input:checked + .toggle-track { background: var(--accent); }
 .toggle input:checked + .toggle-track::after { transform: translateX(18px); }
 .toggle input:checked + .toggle-track { background: var(--done); }
 .toggle input:focus-visible + .toggle-track { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -427,6 +428,9 @@ body.sheet-open { overflow: hidden; }
 }
 .map-picker { height: min(60dvh, 520px); border-radius: var(--radius); overflow: hidden; margin-top: 8px; }
 body .leaflet-container { font-family: var(--font); background: var(--map-sea); }
+/* Positron is neutral grey: a touch of warmth brings it onto the sand palette; in dark mode, the same map at night. */
+.leaflet-gl-layer, .map-tiles { filter: sepia(0.22) saturate(1.15) brightness(1.02); }
+:root[data-theme='dark'] :is(.leaflet-gl-layer, .map-tiles) { filter: invert(1) hue-rotate(180deg) sepia(0.2) brightness(0.85) contrast(0.9); }
 /* Leaflet's own controls follow the theme. */
 body .leaflet-bar { border: 0; border-radius: 12px; overflow: hidden; }
 body .leaflet-bar a, body .leaflet-bar a:hover, body .leaflet-bar a:focus { background: var(--surface); color: var(--text); border-color: var(--border); }
@@ -473,7 +477,6 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 @keyframes fade-out { to { opacity: 0; } }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.map-tiles { filter: saturate(0.9) brightness(1.03); }
 
 .row-btn { width: 100%; border: 0; background: none; text-align: left; font-size: 16px; }
 .panel .row-btn + .row-btn { border-top: 1px solid var(--border); }
@@ -493,6 +496,23 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 }
 .settings-list .row-main strong { font-weight: 700; }
 .settings-list .row-main small { display: block; }
+.settings-list label.row { cursor: pointer; }
+.settings-list .row-main { flex: 1; min-width: 0; }
+/* Compact pill selects at the end of a row. */
+.settings-list .row-select {
+  flex: none;
+  width: auto;
+  min-height: 40px;
+  padding: 0 34px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--sand-2);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+}
+.settings-list .toggle-row .toggle { flex: none; min-height: 0; }
 .settings-list .danger-text > .icon { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
 .wish-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
 .wish-grid > .empty { grid-column: 1 / -1; }
@@ -502,3 +522,54 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 .photo-card.wish-card h3 { font-size: 15px; line-height: 1.1; }
 .wish-note { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .results { padding-bottom: 20px; }
+
+/* ——— iOS-like motion ———
+   Screens push in from the right and pop back; sections cross-fade; sheets rise on the iOS curve; things you
+   press give way and spring back. Off with reduced motion (system setting or Ajustes). */
+::view-transition-group(root) { animation-duration: 460ms; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 460ms; animation-timing-function: var(--ease-ios); }
+/* Push: the new screen slides over from the right, the old one drifts left and dims underneath. */
+[data-nav='push']::view-transition-old(root) { animation-name: vj-nav-back; }
+[data-nav='push']::view-transition-new(root) { animation-name: vj-nav-from-right; box-shadow: -12px 0 32px rgb(30 20 24 / 0.16); }
+/* Pop: the reverse, with the leaving screen on top. */
+[data-nav='pop']::view-transition-old(root) { animation-name: vj-nav-to-right; z-index: 1; box-shadow: -12px 0 32px rgb(30 20 24 / 0.16); }
+[data-nav='pop']::view-transition-new(root) { animation-name: vj-nav-from-back; }
+@keyframes vj-nav-from-right { from { transform: translateX(100%); } }
+@keyframes vj-nav-to-right { to { transform: translateX(100%); } }
+@keyframes vj-nav-back { to { transform: translateX(-28%); filter: brightness(0.86); } }
+@keyframes vj-nav-from-back { from { transform: translateX(-28%); filter: brightness(0.86); } }
+/* Another section: the old one fades out quickly, the new one rises a touch and settles. */
+[data-nav='fade']::view-transition-old(root) { animation: vj-fade-out 180ms var(--ease-out) both; }
+[data-nav='fade']::view-transition-new(root) { animation: vj-rise 440ms var(--ease-ios) both; }
+@keyframes vj-fade-out { to { opacity: 0; } }
+@keyframes vj-rise { from { opacity: 0; transform: translateY(12px) scale(0.99); } }
+
+/* Sheets: in on the iOS curve, out a little quicker; the dimming follows. */
+.sheet { animation: sheet-in 500ms var(--ease-ios); }
+.sheet-backdrop { animation: fade-in 400ms var(--ease-ios); }
+.sheet-layer.leaving .sheet { animation: sheet-out 300ms var(--ease-ios) forwards; }
+.sheet-layer.leaving .sheet-backdrop { animation: fade-out 300ms var(--ease-ios) forwards; }
+/* Menu rows settle in one after another. */
+.menu-list > * { animation: vj-row-in 420ms var(--ease-ios) both; }
+.menu-list > :nth-child(2) { animation-delay: 30ms; }
+.menu-list > :nth-child(3) { animation-delay: 60ms; }
+.menu-list > :nth-child(4) { animation-delay: 90ms; }
+.menu-list > :nth-child(n + 5) { animation-delay: 120ms; }
+@keyframes vj-row-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Press: give way fast, spring back slowly when released. */
+button, .btn, .chip { transition: transform 460ms var(--spring), background-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+button:active:not(:disabled), .btn:active, .chip:active { transform: scale(0.96); transition-duration: 90ms; }
+.photo-card, .next-card, .journal, .dest-card, .act-main, .row-btn, .settings-list label.row, .drawer a {
+  transition: transform 520ms var(--spring), background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+.photo-card:active, .next-card:active, .journal:active, .dest-card:active, .act-main:active { transform: scale(0.97); transition-duration: 120ms; }
+.row-btn:active, .settings-list label.row:active, .drawer a:active { transform: scale(0.985); transition-duration: 100ms; }
+/* Selected states glide instead of jumping. */
+.tab-pill.moving { transition: transform 460ms var(--ease-ios); }
+.segmented button { transition: transform 460ms var(--spring), background-color 260ms var(--ease-ios), color 260ms var(--ease-ios), border-color 260ms var(--ease-ios); }
+.toggle-track, .toggle-track::after { transition-duration: 360ms; transition-timing-function: var(--ease-ios); }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

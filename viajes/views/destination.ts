@@ -1,15 +1,12 @@
 // Destination page: header plus three tabs — Mi Itinerario, Checklist and the map.
 import { icon } from '../../shared/icons';
-import { showToast } from '../../shared/toast';
 import { countryInfo } from '../data/countries';
 import { dayCount, formatRange } from '../data/dates';
 import * as repo from '../data/repo';
 import { DESTINATION_KINDS, type Destination } from '../data/types';
 import { openDestinationForm } from '../ui/destform';
-import { pickAndSavePhoto } from '../ui/photos';
 import './destination.css';
-import { navigate, type DestinationTab } from '../ui/router';
-import { confirmDelete } from '../ui/sheet';
+import type { DestinationTab } from '../ui/router';
 import { cover, emptyState, esc, on, openMenu, topbar } from './common';
 import { renderDestinationMap } from './destmap';
 import { renderGuide } from './guide';
@@ -36,27 +33,8 @@ function slidePill(pill: HTMLElement, index: number): void {
 }
 
 function destinationMenu(dest: Destination): void {
-  openMenu(dest.name, [
-    { label: 'Editar destino', icon: 'edit', run: () => openDestinationForm(dest.tripId, dest) },
-    {
-      label: 'Cambiar foto', icon: 'image', run: async () => {
-        const old = dest.coverPhotoId;
-        const photo = await pickAndSavePhoto('destination', dest.id);
-        if (!photo) return;
-        await repo.update('destinations', dest.id, { coverPhotoId: photo.id });
-        if (old) await repo.remove('photos', old);
-      },
-    },
-    { label: 'Ver el viaje', icon: 'suitcase', run: () => navigate(`/viaje/${dest.tripId}`) },
-    {
-      label: 'Borrar destino', icon: 'trash', danger: true, run: async () => {
-        if (!(await confirmDelete(`«${dest.name}»`, repo.cascadeCount('destinations', dest.id)))) return;
-        await repo.remove('destinations', dest.id);
-        navigate(`/viaje/${dest.tripId}`);
-        showToast('Destino borrado', dest.name, { icon: icon('trash') });
-      },
-    },
-  ]);
+  // Photo and delete live in the edit sheet; the trip is one tap away with the back arrow.
+  openMenu(dest.name, [{ label: 'Editar destino', icon: 'edit', run: () => openDestinationForm(dest.tripId, dest) }]);
 }
 
 export function renderDestination(root: HTMLElement, id: string, tab: DestinationTab): (() => void) | void {

@@ -79,6 +79,8 @@ function worldShapes(): Promise<WorldShapes> {
 export interface WorldMap {
   /** Back to the whole world in view. */
   fitWorld: () => void;
+  /** Flies to a country (ISO alpha-2); false if the map has no shape for it. */
+  focus: (code: string) => boolean;
   destroy: () => void;
 }
 
@@ -101,6 +103,8 @@ export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => Count
 
   let alive = true;
   let restyle = (): void => undefined;
+  // Where each country is, filled once the shapes load: its outline, or the dot of a tiny one.
+  const places = new Map<string, L.LatLngBounds>();
   void worldShapes().then(({ countries, dots }) => {
     if (!alive) return;
     const style = (f?: Country): L.PathOptions => ({ color: token('--map-line'), weight: 0.6, fillColor: fill(f), fillOpacity: 1 });
@@ -108,9 +112,12 @@ export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => Count
       style,
       onEachFeature: (f, shape) => {
         const code = codeOf(f);
-        if (code) shape.on('click', () => onPick(code));
+        if (!code) return;
+        shape.on('click', () => onPick(code));
+        places.set(code, (shape as L.Polygon).getBounds());
       },
     }).addTo(map);
+    dots.forEach(({ feature: f, at }) => places.set(codeOf(f), L.latLng(at).toBounds(400_000)));
     const markers = dots.map(({ feature: f, at }) => {
       const marked = statusOf(codeOf(f)) !== 'none';
       return L.circleMarker(at, {
@@ -128,17 +135,23 @@ export function mountWorldMap(el: HTMLElement, statusOf: (code: string) => Count
     };
   });
 
-  // Switching the phone between light and dark while the app is open repaints the map too.
-  const scheme = window.matchMedia('(prefers-color-scheme: dark)');
+  // Switching between light and dark (in Ajustes or on the phone) while the app is open repaints the map too.
   const onScheme = (): void => restyle();
-  scheme.addEventListener('change', onScheme);
+  window.addEventListener('themechange', onScheme);
   const resize = new ResizeObserver(() => map.invalidateSize());
   resize.observe(el);
+  const focus = (code: string): boolean => {
+    const bounds = places.get(code);
+    if (!bounds) return false;
+    map.flyToBounds(bounds, { padding: [24, 24], maxZoom: 5, duration: 0.8 });
+    return true;
+  };
   return {
     fitWorld,
+    focus,
     destroy: () => {
       alive = false;
-      scheme.removeEventListener('change', onScheme);
+      window.removeEventListener('themechange', onScheme);
       resize.disconnect();
       map.remove();
     },

@@ -6,9 +6,10 @@ import { openFormSheet, type Field } from './form';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { navigate } from './router';
+import { getPrefs } from './prefs';
 
 const STATUS_OPTIONS = (Object.keys(TRIP_STATUS) as TripStatus[]).map((value) => ({ value, label: TRIP_STATUS[value] }));
-const CURRENCIES = ['EUR', 'USD', 'GBP', 'THB', 'JPY', 'MXN', 'CHF'].map((value) => ({ value, label: value }));
+export const CURRENCIES = ['EUR', 'USD', 'GBP', 'THB', 'JPY', 'MXN', 'CHF'].map((value) => ({ value, label: value }));
 
 function fields(): Field[] {
   return [
@@ -36,7 +37,7 @@ export function openTripForm(trip?: Trip): void {
     const sheet = openFormSheet({
       title: 'Nuevo viaje',
       fields: fields(),
-      values: { status: 'planning', currency: 'EUR', countryCodes: [] },
+      values: { status: 'planning', currency: getPrefs().currency, countryCodes: [] },
       createLabel: 'Crear viaje',
       onCreate: async (values) => {
         const error = datesError(values.startDate, values.endDate);

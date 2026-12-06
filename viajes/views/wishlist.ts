@@ -12,6 +12,7 @@ import { savePhoto } from '../ui/photos';
 import { navigate } from '../ui/router';
 import { confirmDelete, openSheet } from '../ui/sheet';
 import { cover, emptyState, esc, on, topbar } from './common';
+import { getPrefs } from '../ui/prefs';
 
 let kindFilter: WishKind | 'all' = 'all';
 
@@ -68,7 +69,7 @@ async function makeTrip(item: WishItem): Promise<void> {
   const codes = item.countryCode ? [item.countryCode] : [];
   const trip = await repo.create('trips', {
     title: item.kind === 'pais' ? item.name : `Viaje a ${item.name}`, countryCodes: codes, status: 'planning',
-    currency: 'EUR', memories: '', rating: 0,
+    currency: getPrefs().currency, memories: '', rating: 0,
   });
   if ((item.kind === 'ciudad' || item.kind === 'isla') && item.countryCode) {
     await repo.create('destinations', { tripId: trip.id, countryCode: item.countryCode, name: item.name, kind: item.kind === 'isla' ? 'island' : 'city', status: 'planned' } as never);

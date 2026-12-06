@@ -7,10 +7,12 @@ import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
 import flagFontUrl from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2?url';
 import { icon, type IconName } from '../shared/icons';
 import { registerServiceWorker } from '../shared/pwa';
+import { applyPrefs } from './ui/prefs';
 import { showToast } from '../shared/toast';
 import * as repo from './data/repo';
 import { buildSeed } from './data/seed';
 import { onRoute, type Route, type RouteName } from './ui/router';
+import { navigate as transition, type NavKind } from '../shared/motion';
 import { renderCountry } from './views/country';
 import { renderDestination } from './views/destination';
 import { renderDiary } from './views/diary';
@@ -55,6 +57,7 @@ const VIEWS: Record<RouteName, ViewRenderer> = {
 // Windows has no flag emojis: load a small self-hosted flag font there (no third-party request).
 polyfillCountryFlagEmojis('Twemoji Country Flags', flagFontUrl);
 
+applyPrefs();
 const app = document.getElementById('app')!;
 app.innerHTML = `
   <main id="view"></main>
@@ -63,7 +66,7 @@ app.innerHTML = `
     <nav class="drawer" id="drawer" aria-label="Secciones">
       <p class="drawer-title">Mis Viajes</p>
       <div class="drawer-links">
-        ${TABS.map((tab) => `<a href="${tab.path}" data-tab="${tab.route}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
+        ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
       </div>
       <a class="drawer-settings" href="#/ajustes" data-tab="settings">${icon('settings')}<span>Ajustes</span></a>
     </nav>
@@ -135,6 +138,20 @@ function setupDrawer(): void {
   };
   drawer.addEventListener('pointerup', release);
   drawer.addEventListener('pointercancel', release);
+}
+
+// How deep each screen sits: going deeper pushes in from the right, coming back pops, sections cross-fade.
+const DEPTH: Record<RouteName, number> = {
+  world: 0, trips: 0, diary: 0, wishlist: 0, search: 0, settings: 0,
+  trip: 1, country: 1, destination: 2, documents: 2,
+};
+
+function navKind(from: Route, to: Route): NavKind {
+  const a = DEPTH[from.name];
+  const b = DEPTH[to.name];
+  if (b > a) return 'push';
+  if (b < a) return 'pop';
+  return 'fade';
 }
 
 let current: Route | null = null;
@@ -215,10 +232,21 @@ async function start(): Promise<void> {
   // Ask the browser to keep this data even when space runs low.
   navigator.storage?.persist?.().catch(() => undefined);
   onRoute((route) => {
-    const sameScreen = current && current.name === route.name && current.id === route.id;
-    current = route;
-    render(route, !sameScreen);
-    if (!sameScreen) window.scrollTo(0, 0);
+    const previous = current;
+    const sameScreen = previous && previous.name === route.name && previous.id === route.id;
+    const show = (enter: boolean): void => {
+      current = route;
+      render(route, enter);
+      if (!sameScreen) window.scrollTo(0, 0);
+    };
+    // First screen, a tab inside the same screen, or a section picked in the side menu (which is sliding away
+    // on its own): no screen transition, at most the gentle entry.
+    if (!previous || sameScreen || document.body.classList.contains('drawer-open')) {
+      show(!sameScreen);
+      return;
+    }
+    // iOS-style push/pop/fade through view transitions; without them, the entry animation instead.
+    transition(navKind(previous, route), (animated) => show(!animated));
   });
 }
 

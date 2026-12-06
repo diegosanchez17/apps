@@ -1,6 +1,6 @@
 // Mi Mundo: the map of where I've been and want to go, with the numbers and what's next.
 import { icon } from '../../shared/icons';
-import { countryInfo, worldShare } from '../data/countries';
+import { countryInfo, searchCountries, worldShare } from '../data/countries';
 import { formatRange, todayIso } from '../data/dates';
 import * as repo from '../data/repo';
 import type { CountryStatus, Trip } from '../data/types';
@@ -82,8 +82,16 @@ export function renderWorld(root: HTMLElement): () => void {
     <div class="page">
       <h1 class="page-title">${stats.countries ? `${stats.countries} ${stats.countries === 1 ? 'país' : 'países'} y contando` : 'Tu mapa empieza aquí'}</h1>
       <div class="map-panel">
+        <div class="map-tools">
+          <form class="map-search" role="search">
+            ${icon('search')}
+            <input type="search" placeholder="Buscar un país" aria-label="Buscar un país en el mapa" autocomplete="off" enterkeyhint="search"
+              role="combobox" aria-expanded="false" aria-controls="map-search-results">
+            <ul class="map-search-results" id="map-search-results" role="listbox" hidden></ul>
+          </form>
+          <button type="button" class="icon-btn map-full-btn" data-map-full aria-pressed="false" aria-label="Ver el mapa a pantalla completa">${icon('expand')}</button>
+        </div>
         <div class="world-map" aria-label="Mapa de países visitados y próximos"></div>
-        <button type="button" class="icon-btn map-full-btn" data-map-full aria-pressed="false" aria-label="Ver el mapa a pantalla completa">${icon('expand')}</button>
         <div class="map-legend">
           <span><i style="background:${VISITED_COLOR}"></i>Visitados</span>
           <span><i style="background:${UPCOMING_COLOR}"></i>Próximos</span>
@@ -118,6 +126,7 @@ export function renderWorld(root: HTMLElement): () => void {
   if (carousel) stagger(carousel, 'world');
   const worldMap = mountWorldMap(root.querySelector<HTMLElement>('.world-map')!, (code) => repo.countryStatus(code), openCountrySheet);
   const unfull = setupFullMap(root.querySelector<HTMLElement>('.map-panel')!, worldMap);
+  setupMapSearch(root.querySelector<HTMLFormElement>('.map-search')!, worldMap);
   return () => {
     unfull();
     worldMap.destroy();
@@ -145,6 +154,65 @@ function setupFullMap(panel: HTMLElement, worldMap: WorldMap): () => void {
     document.removeEventListener('keydown', onKey);
     document.body.classList.remove('map-full-open');
   };
+}
+
+const STATUS_COLOR: Record<CountryStatus, string> = { visited: VISITED_COLOR, wished: UPCOMING_COLOR, none: 'var(--sand-3)' };
+
+/** Type a country, pick it: the map flies there and its sheet opens to mark it. */
+function setupMapSearch(form: HTMLFormElement, worldMap: WorldMap): void {
+  const input = form.querySelector('input')!;
+  const list = form.querySelector<HTMLUListElement>('.map-search-results')!;
+  let found: string[] = [];
+  let active = 0;
+  const paint = (): void => {
+    list.hidden = !found.length;
+    input.setAttribute('aria-expanded', String(!list.hidden));
+    list.innerHTML = found.map((code, i) => {
+      const info = countryInfo(code);
+      const status = repo.countryStatus(code);
+      return `<li role="option" id="map-opt-${i}" aria-selected="${i === active}" data-code="${code}">
+        <span class="map-opt-flag">${info.flag}</span><span class="map-opt-name">${esc(info.name)}</span>
+        <i style="background:${STATUS_COLOR[status]}" title="${STATUS_LABEL[status]}"></i></li>`;
+    }).join('');
+    if (found.length) input.setAttribute('aria-activedescendant', `map-opt-${active}`);
+    else input.removeAttribute('aria-activedescendant');
+  };
+  const close = (): void => { found = []; paint(); };
+  const pick = (code: string): void => {
+    input.value = '';
+    close();
+    input.blur();
+    worldMap.focus(code);
+    openCountrySheet(code);
+  };
+  input.addEventListener('input', () => {
+    found = input.value.trim() ? searchCountries(input.value).slice(0, 6).map((c) => c.code) : [];
+    active = 0;
+    paint();
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!found.length) return;
+      event.preventDefault();
+      active = (active + (event.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length;
+      paint();
+    } else if (event.key === 'Escape') {
+      input.value = '';
+      close();
+    }
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (found[active]) pick(found[active]);
+  });
+  // pointerdown so the pick lands before the input's blur closes the list.
+  list.addEventListener('pointerdown', (event) => {
+    const option = (event.target as HTMLElement).closest<HTMLElement>('[data-code]');
+    if (!option) return;
+    event.preventDefault();
+    pick(option.dataset.code!);
+  });
+  input.addEventListener('blur', () => window.setTimeout(close, 120));
 }
 
 const STATUS_LABEL: Record<CountryStatus, string> = { visited: 'Visitado', wished: 'Próximo', none: 'Sin marcar' };

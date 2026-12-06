@@ -15,6 +15,7 @@ const PIN = '#f0356f';
 
 export function locationField(
   label: string, value: unknown, center: Coords | undefined, onChange: (value: LocationValue) => void,
+  placeholder = 'Busca el sitio, p. ej. «Freedom Beach»',
 ): HTMLElement {
   const wrap = document.createElement('div');
   const current = (value ?? {}) as LocationValue;
@@ -22,7 +23,7 @@ export function locationField(
   wrap.innerHTML = `
     <span class="field-label">${escapeHtml(label)}</span>
     <form class="loc-search" role="search">
-      <input class="input" type="search" placeholder="Busca el sitio, p. ej. «Freedom Beach»" aria-label="Buscar el sitio en el mapa" enterkeyhint="search">
+      <input class="input" type="search" placeholder="${escapeHtml(placeholder)}" aria-label="Buscar el sitio en el mapa" enterkeyhint="search">
       <button type="submit" class="btn">${icon('search')}<span class="sr-only">Buscar</span></button>
     </form>
     <ul class="loc-results" aria-live="polite"></ul>

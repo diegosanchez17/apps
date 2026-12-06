@@ -2,17 +2,20 @@
 import { countryInfo } from '../data/countries';
 import { dayCount } from '../data/dates';
 import * as repo from '../data/repo';
-import { DESTINATION_KINDS, type Destination, type DestinationKind } from '../data/types';
-import { openFormSheet, type CoordsValue, type Field } from './form';
+import type { Destination } from '../data/types';
+import { icon } from '../../shared/icons';
+import { showToast } from '../../shared/toast';
+import { openFormSheet, type Field } from './form';
+import type { LocationValue } from './locationfield';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { navigate } from './router';
-import { confirmChoice } from './sheet';
+import { confirmChoice, confirmDelete } from './sheet';
 
-function fields(countryCodes: string[]): Field[] {
+// Same shape as «Nuevo lugar»: no type or status to fill in, and the location is the search with the map right there.
+function fields(countryCodes: string[], center?: { lat: number; lng: number }): Field[] {
   const list: Field[] = [
     { key: 'name', label: 'Nombre', type: 'text', placeholder: 'Koh Tao', required: true },
-    { key: 'kind', label: 'Tipo', type: 'segmented', options: (Object.keys(DESTINATION_KINDS) as DestinationKind[]).map((value) => ({ value, label: DESTINATION_KINDS[value] })) },
   ];
   list.push(countryCodes.length === 1
     ? { key: 'countryCode', label: 'País', type: 'select', options: countryCodes.map((code) => ({ value: code, label: `${countryInfo(code).flag} ${countryInfo(code).name}` })) }
@@ -20,8 +23,7 @@ function fields(countryCodes: string[]): Field[] {
   list.push(
     { key: 'startDate', label: 'Llegada', type: 'date', half: true },
     { key: 'endDate', label: 'Salida', type: 'date', half: true, hint: 'Se crea un día del itinerario por cada fecha.' },
-    { key: 'status', label: 'Estado', type: 'segmented', options: [{ value: 'planned', label: 'Por visitar' }, { value: 'visited', label: 'Visitado' }] },
-    { key: 'coords', label: 'Ubicación', type: 'coords', hint: 'Centra el mapa del destino.' },
+    { key: 'location', label: 'Ubicación', type: 'location', center, placeholder: 'Busca la ciudad o la isla' },
     { key: 'coverPhotoId', label: 'Foto', type: 'photo' },
   );
   return list;
@@ -68,8 +70,8 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
   if (!dest) {
     const sheet = openFormSheet({
       title: 'Añadir destino',
-      fields: fields(codes),
-      values: { kind: 'city', status: trip?.status === 'done' ? 'visited' : 'planned', countryCode: codes[0] ?? '' },
+      fields: fields(codes, tripCenter(tripId)),
+      values: { countryCode: codes[0] ?? '' },
       createLabel: 'Añadir',
       onCreate: async (values) => {
         const error = datesError(values.startDate, values.endDate);
@@ -80,10 +82,10 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
         const code = String(values.countryCode);
         await repo.ensureCountry(code, countryInfo(code));
         if (trip && !trip.countryCodes.includes(code)) await repo.update('trips', tripId, { countryCodes: [...trip.countryCodes, code] });
-        const coords = values.coords as CoordsValue | undefined;
+        const where = (values.location ?? {}) as LocationValue;
         const created = await repo.create('destinations', {
-          tripId, name: String(values.name).trim(), kind: values.kind as DestinationKind, countryCode: code,
-          status: values.status as Destination['status'], lat: coords?.lat, lng: coords?.lng,
+          tripId, name: String(values.name).trim(), kind: 'city', countryCode: code,
+          status: trip?.status === 'done' ? 'visited' : 'planned', lat: where.lat, lng: where.lng,
         } as never);
         if (values.startDate && values.endDate) await repo.applyDates(created.id, String(values.startDate), String(values.endDate), false);
         if (values.coverPhotoId instanceof Blob) {
@@ -96,11 +98,17 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
     return;
   }
 
-  const current: Record<string, unknown> = { ...dest, coords: { url: '', lat: dest.lat, lng: dest.lng } };
+  const current: Record<string, unknown> = { ...dest, location: { lat: dest.lat, lng: dest.lng } };
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'btn btn-ghost btn-block danger-text';
+  remove.style.marginTop = '16px';
+  remove.innerHTML = `${icon('trash')} Borrar destino`;
   const sheet = openFormSheet({
     title: 'Editar destino',
-    fields: fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode]),
+    fields: fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode], tripCenter(tripId, dest.id)),
     values: current,
+    extra: remove,
     onChange: async (key, value) => {
       const error = sheet.body.querySelector('.form-error')!;
       current[key] = value;
@@ -120,9 +128,9 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
         }
         return;
       }
-      if (key === 'coords') {
-        const coords = value as CoordsValue;
-        await repo.update('destinations', dest.id, { lat: coords.lat, lng: coords.lng });
+      if (key === 'location') {
+        const where = value as LocationValue;
+        await repo.update('destinations', dest.id, { lat: where.lat, lng: where.lng });
         return;
       }
       if (key === 'coverPhotoId') {
@@ -136,5 +144,17 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
       if (key === 'countryCode' && value) await repo.ensureCountry(String(value), countryInfo(String(value)));
       await repo.update('destinations', dest.id, { [key]: value } as Partial<Destination>);
     },
+  });  remove.addEventListener('click', async () => {
+    if (!(await confirmDelete(`«${dest.name}»`, repo.cascadeCount('destinations', dest.id)))) return;
+    sheet.close();
+    await repo.remove('destinations', dest.id);
+    navigate(`/viaje/${dest.tripId}`);
+    showToast('Destino borrado', dest.name, { icon: icon('trash') });
   });
+}
+
+/** Where the location map opens with nothing chosen yet: another destination of the same trip, if any has a place. */
+function tripCenter(tripId: string, except?: string): { lat: number; lng: number } | undefined {
+  const other = repo.state().destinations.find((d) => d.tripId === tripId && d.id !== except && d.lat !== undefined && d.lng !== undefined);
+  return other ? { lat: other.lat!, lng: other.lng! } : undefined;
 }

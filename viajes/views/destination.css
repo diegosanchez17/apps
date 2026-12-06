@@ -42,7 +42,7 @@
   background: var(--accent);
   transform: translateX(calc(var(--tab, 0) * (100% + 5px)));
 }
-.tab-pill.moving { transition: transform 280ms var(--ease-out); }
+.tab-pill.moving { transition: transform 460ms var(--ease-ios); }
 .dest-content { padding-bottom: 80px; }
 .itin-toolbar { display: flex; justify-content: flex-end; margin: 18px 0 18px; }
 .tabs-small { display: inline-grid; }
@@ -91,9 +91,9 @@
 .day-head strong { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-count { min-width: 22px; padding: 2px 7px; border-radius: 999px; background: var(--sand-2); color: var(--accent-strong); font-size: 12px; font-weight: 650; text-align: center; }
 .day-count:empty { display: none; }
-.day-chevron { color: var(--accent); transition: transform 220ms var(--ease-out); }
+.day-chevron { color: var(--accent); transition: transform 380ms var(--ease-ios); }
 .day[open] .day-chevron { transform: rotate(90deg); }
-.day[open] .day-body { animation: day-open 260ms var(--ease-out); }
+.day[open] .day-body { animation: day-open 420ms var(--ease-ios); }
 @keyframes day-open { from { opacity: 0; transform: translateY(-4px); } }
 .day-body { padding: 0 0 26px 62px; }
 .day-fields { padding: 0 0 10px; }

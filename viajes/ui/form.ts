@@ -183,7 +183,7 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
       break;
     }
     case 'location':
-      wrap.appendChild(locationField(field.label, value, field.center, (next) => void onChange(field.key, next)));
+      wrap.appendChild(locationField(field.label, value, field.center, (next) => void onChange(field.key, next), field.placeholder));
       break;
     case 'coords': {
       const current = (value ?? { url: '' }) as CoordsValue;
