@@ -1,6 +1,6 @@
 // Diario: past trips as a journal, and the diary sections of each trip (photos, spending, memories, rating).
 import { icon } from '../../shared/icons';
-import { formatRange, yearOf } from '../data/dates';
+import { formatRange, todayIso, yearOf } from '../data/dates';
 import * as repo from '../data/repo';
 import type { Expense, Trip } from '../data/types';
 import { openFormSheet, type Field } from '../ui/form';
@@ -14,12 +14,17 @@ export function spent(tripId: string): number {
   return repo.state().expenses.filter((e) => e.tripId === tripId).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 }
 
-function expenseFields(): Field[] {
+function expenseFields(trip: Trip): Field[] {
   return [
     { key: 'concept', label: 'Concepto', type: 'text', required: true, placeholder: 'Vuelos' },
     { key: 'amount', label: 'Importe', type: 'number', required: true, half: true },
     { key: 'category', label: 'Categoría', type: 'select', half: true, options: EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c })) },
-    { key: 'date', label: 'Fecha', type: 'date' },
+    { key: 'date', label: 'Fecha', type: 'date', dates: () => {
+      // Opens on the trip unless it is happening now.
+      const today = todayIso();
+      const during = (!trip.startDate || today >= trip.startDate) && (!trip.endDate || today <= trip.endDate);
+      return { min: trip.startDate, max: trip.endDate, open: during ? undefined : trip.startDate };
+    } },
   ];
 }
 
@@ -27,7 +32,7 @@ function openExpenseForm(trip: Trip, expense?: Expense): void {
   if (!expense) {
     openFormSheet({
       title: 'Nuevo gasto',
-      fields: expenseFields(),
+      fields: expenseFields(trip),
       values: { category: 'Otros' },
       createLabel: 'Añadir',
       onCreate: async (values) => {
@@ -46,7 +51,7 @@ function openExpenseForm(trip: Trip, expense?: Expense): void {
   remove.innerHTML = `${icon('trash')} Borrar gasto`;
   const sheet = openFormSheet({
     title: 'Editar gasto',
-    fields: expenseFields(),
+    fields: expenseFields(trip),
     values: { ...expense },
     extra: remove,
     onChange: (key, value) => {

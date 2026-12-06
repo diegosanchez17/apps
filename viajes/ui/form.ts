@@ -25,7 +25,14 @@ export interface Field {
   center?: Coords;
   /** Two fields side by side on wide enough screens. */
   half?: boolean;
+  /**
+   * Date fields: the days that make sense (for example, the trip's) and the day to open on. An empty date takes
+   * that day when tapped, so the picker opens on the right month instead of today.
+   */
+  dates?: (values: Values) => DateHint;
 }
+
+export interface DateHint { min?: string; max?: string; open?: string }
 
 /** Value of a coords field. */
 export interface CoordsValue {
@@ -34,7 +41,7 @@ export interface CoordsValue {
   lng?: number;
 }
 
-type Values = Record<string, unknown>;
+export type Values = Record<string, unknown>;
 /** Return false (or a promise of false) when the change could not be applied, so the field can undo it. */
 type OnChange = (key: string, value: unknown) => unknown;
 
@@ -94,6 +101,21 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
         window.clearTimeout(timer);
         onChange(field.key, read());
       });
+      if (field.dates) {
+        const hint = (fill: boolean): void => {
+          const { min, max, open } = field.dates!(values);
+          input.min = min ?? '';
+          input.max = max ?? '';
+          if (fill && !input.value && open) {
+            input.value = open;
+            onChange(field.key, open);
+          }
+        };
+        hint(false);
+        input.addEventListener('focus', () => hint(false));
+        // Before the picker opens (a tap, not a Tab key going past).
+        input.addEventListener('pointerdown', () => hint(true));
+      }
       break;
     }
     case 'textarea': {

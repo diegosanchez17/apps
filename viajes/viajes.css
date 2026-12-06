@@ -440,9 +440,6 @@ body.map-full-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .country-hero.is-wide { animation: none; background-position: 0 0, 50% 50%; } }
 html[data-motion='reduce'] .country-hero.is-wide { animation: none; background-position: 0 0, 50% 50%; }
-/* The licence asks for credit: at the end of the page, off the picture. */
-.photo-credit { margin: 32px 0 8px; text-align: center; font-size: 11.5px; color: var(--muted); }
-.photo-credit a { color: inherit; }
 .hero-trip .badge { margin-top: auto; padding: 6px 20px; font-size: 15px; font-weight: 500; }
 .hero-trip .hero-country { font-size: 14px; font-weight: 600; text-shadow: 0 1px 10px rgb(0 0 0 / 0.3); }
 .hero-trip .hero-facts { display: flex; flex-direction: column; gap: 2px; margin-top: auto; font-size: clamp(15px, 4.6vw, 20px); line-height: 1.15; text-shadow: 0 1px 12px rgb(0 0 0 / 0.3); }

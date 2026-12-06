@@ -9,7 +9,8 @@ import { DOCUMENT_CATEGORIES, type DocumentCategory, type TripDocument } from '.
 import { downloadBlob } from '../data/backup';
 import { openFormSheet } from './form';
 import { confirmDelete, openSheet } from './sheet';
-import { mountPdf } from './pdfview';
+import { mountPdf, type PdfView } from './pdfview';
+import { pinchZoom } from './zoom';
 
 const MAX_MB = 25;
 const CATEGORY_OPTIONS = (Object.keys(DOCUMENT_CATEGORIES) as DocumentCategory[])
@@ -71,13 +72,15 @@ export function openDocument(doc: TripDocument): void {
       : `<p class="muted">Este archivo no se puede previsualizar. Compártelo o descárgalo para abrirlo.</p>`;
   const file = new File([doc.blob], fileName(doc), { type: doc.blob.type });
   const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
-  let unmountPdf = (): void => undefined;
+  let pdf: PdfView | null = null;
+  let unzoom = (): void => undefined;
   const sheet = openSheet({
     title: doc.name,
     body: `<div class="doc-preview">${preview}</div>`,
     tall: true,
     onClose: () => {
-      unmountPdf();
+      pdf?.stop();
+      unzoom();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
     actions: [
@@ -94,7 +97,9 @@ export function openDocument(doc: TripDocument): void {
     ],
   });
   const pdfHost = sheet.body.querySelector<HTMLElement>('.pdf-view');
-  if (pdfHost) unmountPdf = mountPdf(pdfHost, doc.blob);
+  if (pdfHost) pdf = mountPdf(pdfHost, doc.blob);
+  const zoomable = pdfHost ?? sheet.body.querySelector<HTMLElement>('.doc-image');
+  if (zoomable) unzoom = pinchZoom(sheet.body, zoomable, { onSettle: (scale) => pdf?.sharpen(scale) });
 }
 
 /** Rename, change category or delete. Changes save as you go. */

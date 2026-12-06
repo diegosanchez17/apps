@@ -217,6 +217,11 @@
 }
 .chip[aria-pressed='true'], .chip-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .chip button { border: 0; background: none; color: inherit; padding: 0; display: grid; place-items: center; font-size: 14px; }
+/* Removable tag: the cross is the whole right end of the tag, above the tag's own touch area (which covered it). */
+.chip:has(> button[data-remove]) { padding-right: 4px; }
+.chip > button[data-remove] { position: relative; z-index: 1; width: 32px; height: 36px; margin: -6px 0 -6px -4px; border-radius: 999px; }
+.chip > button[data-remove]::after { content: ''; position: absolute; inset: -4px -4px; }
+.country-chips:not(:empty) { margin-bottom: 10px; }
 .chip .count { opacity: 0.6; font-size: 12px; }
 
 .tabs {

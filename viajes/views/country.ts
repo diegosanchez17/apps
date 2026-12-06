@@ -20,7 +20,7 @@ export function renderCountry(root: HTMLElement, code: string): void {
   const dests = state.destinations.filter((dest) => dest.countryCode === code)
     .sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999'));
   const wishes = state.wishItems.filter((item) => item.countryCode === code);
-  // Your own photo if you chose one; otherwise a travel photo of the country from Wikimedia Commons, credited.
+  // Your own photo if you chose one; otherwise a travel photo of the country from Wikimedia Commons.
   // A wide banner (7:1) fills the height and slowly pans across, so the whole panorama is seen.
   const own = repo.photoUrl(country?.coverPhotoId);
   const photo = own ? undefined : countryPhoto(code);
@@ -51,7 +51,6 @@ export function renderCountry(root: HTMLElement, code: string): void {
         </a>`).join('')}</div></section>` : ''}
       ${wishes.length ? `<section class="section"><div class="section-head"><h2>En mi wishlist</h2><a href="#/wishlist">Ver</a></div><div class="panel">${wishes.map((item) => `
         <div class="row"><span class="thumb">${icon(WISH_KINDS[item.kind].icon)}</span><span class="row-main"><strong>${esc(item.name)}</strong><small>${esc(item.notes)}</small></span></div>`).join('')}</div></section>` : ''}
-      ${photo ? `<p class="photo-credit">Foto de portada: <a href="${esc(photo.page)}" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a></p>` : ''}
     </div>`;
 
   on(root, '[data-status]', async (button) => {

@@ -240,3 +240,8 @@
 .dest-map { height: min(62vh, 520px); margin-top: 14px; border-radius: var(--radius); overflow: hidden; }
 .map-note { margin-top: 8px; }
 .map-note:empty { display: none; }
+/* Zoomed in: the content grows past the sheet and the sheet scrolls both ways (see ui/zoom.ts). */
+.zoom-box { touch-action: pan-x pan-y; overflow: auto; }
+.doc-preview.zoomed { display: block; }
+.doc-image.zoomed { max-width: none; max-height: none; margin: 0 auto; }
+.pdf-view.zoomed { max-width: none; }

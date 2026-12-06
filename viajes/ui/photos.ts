@@ -7,14 +7,29 @@ import type { EntityType, Photo } from '../data/types';
 const MAX_SIDE = 1600;
 const QUALITY = 0.82;
 
+let picker: HTMLInputElement | null = null;
+
+/**
+ * Opens the photo picker. The input is put in the page while the picker is open: iOS Safari can throw away an
+ * input that is not in the page before the photo comes back, and then nothing happens until you try again.
+ */
 export function choosePhotos(multiple = false): Promise<File[]> {
+  picker?.remove(); // Left behind by a picker closed without choosing (iOS has no cancel event).
   return new Promise((resolve) => {
     const input = document.createElement('input');
+    picker = input;
     input.type = 'file';
     input.accept = 'image/*';
     input.multiple = multiple;
-    input.addEventListener('change', () => resolve([...(input.files ?? [])]));
-    input.addEventListener('cancel', () => resolve([]));
+    input.hidden = true;
+    const done = (files: File[]): void => {
+      input.remove();
+      if (picker === input) picker = null;
+      resolve(files);
+    };
+    input.addEventListener('change', () => done([...(input.files ?? [])]));
+    input.addEventListener('cancel', () => done([]));
+    document.body.appendChild(input);
     input.click();
   });
 }

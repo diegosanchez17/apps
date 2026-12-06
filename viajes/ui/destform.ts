@@ -13,7 +13,7 @@ import { navigate } from './router';
 import { confirmChoice, confirmDelete } from './sheet';
 
 // Same shape as «Nuevo lugar»: no type or status to fill in, and the location is the search with the map right there.
-function fields(countryCodes: string[], center?: { lat: number; lng: number }): Field[] {
+function fields(countryCodes: string[], center?: { lat: number; lng: number }, range: TripRange = {}): Field[] {
   const list: Field[] = [
     { key: 'name', label: 'Nombre', type: 'text', placeholder: 'Koh Tao', required: true },
   ];
@@ -21,12 +21,36 @@ function fields(countryCodes: string[], center?: { lat: number; lng: number }): 
     ? { key: 'countryCode', label: 'País', type: 'select', options: countryCodes.map((code) => ({ value: code, label: `${countryInfo(code).flag} ${countryInfo(code).name}` })) }
     : { key: 'countryCode', label: 'País', type: 'country', countries: countryCodes.length ? countryCodes : undefined, required: true });
   list.push(
-    { key: 'startDate', label: 'Llegada', type: 'date', half: true },
-    { key: 'endDate', label: 'Salida', type: 'date', half: true, hint: 'Se crea un día del itinerario por cada fecha.' },
+    {
+      key: 'startDate', label: 'Llegada', type: 'date', half: true,
+      dates: (v) => ({ min: range.start, max: day(v.endDate) ?? range.end, open: day(v.endDate) ?? range.next ?? range.start }),
+    },
+    {
+      key: 'endDate', label: 'Salida', type: 'date', half: true, hint: 'Se crea un día del itinerario por cada fecha.',
+      dates: (v) => ({ min: day(v.startDate) ?? range.start, max: range.end, open: day(v.startDate) ?? range.next ?? range.start }),
+    },
     { key: 'location', label: 'Ubicación', type: 'location', center, placeholder: 'Busca la ciudad o la isla' },
     { key: 'coverPhotoId', label: 'Foto', type: 'photo' },
   );
   return list;
+}
+
+const day = (value: unknown): string | undefined => (value ? String(value) : undefined);
+
+/** The trip's dates, and where the next stop probably starts: the day the latest other destination ends. */
+interface TripRange { start?: string; end?: string; next?: string }
+
+function tripRange(tripId: string, except?: string): TripRange {
+  const trip = repo.get('trips', tripId);
+  const ends = repo.state().destinations
+    .filter((d) => d.tripId === tripId && d.id !== except && d.endDate)
+    .map((d) => d.endDate!)
+    .sort();
+  const start = trip?.startDate;
+  const end = trip?.endDate && (!start || trip.endDate >= start) ? trip.endDate : undefined;
+  const last = ends.at(-1);
+  const next = last && (!end || last <= end) && (!start || last >= start) ? last : undefined;
+  return { start, end, next };
 }
 
 function datesError(start?: unknown, end?: unknown): string | null {
@@ -70,7 +94,7 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
   if (!dest) {
     const sheet = openFormSheet({
       title: 'Añadir destino',
-      fields: fields(codes, tripCenter(tripId)),
+      fields: fields(codes, tripCenter(tripId), tripRange(tripId)),
       values: { countryCode: codes[0] ?? '' },
       createLabel: 'Añadir',
       onCreate: async (values) => {
@@ -106,7 +130,7 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
   remove.innerHTML = `${icon('trash')} Borrar destino`;
   const sheet = openFormSheet({
     title: 'Editar destino',
-    fields: fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode], tripCenter(tripId, dest.id)),
+    fields: fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode], tripCenter(tripId, dest.id), tripRange(tripId, dest.id)),
     values: current,
     extra: remove,
     onChange: async (key, value) => {

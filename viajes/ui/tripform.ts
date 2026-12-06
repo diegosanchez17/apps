@@ -16,13 +16,18 @@ function fields(): Field[] {
     { key: 'title', label: 'Título', type: 'text', placeholder: 'Islas de Tailandia', required: true },
     { key: 'countryCodes', label: 'Países', type: 'countries', required: true },
     { key: 'status', label: 'Estado', type: 'segmented', options: STATUS_OPTIONS },
-    { key: 'startDate', label: 'Desde', type: 'date', half: true },
-    { key: 'endDate', label: 'Hasta', type: 'date', half: true, hint: 'Opcional: si lo dejas vacío se calculan con los destinos.' },
+    { key: 'startDate', label: 'Desde', type: 'date', half: true, dates: (v) => ({ max: day(v.endDate), open: day(v.endDate) }) },
+    {
+      key: 'endDate', label: 'Hasta', type: 'date', half: true, hint: 'Opcional: si lo dejas vacío se calculan con los destinos.',
+      dates: (v) => ({ min: day(v.startDate), open: day(v.startDate) }),
+    },
     { key: 'budget', label: 'Presupuesto', type: 'number', half: true, placeholder: '0' },
     { key: 'currency', label: 'Moneda', type: 'select', options: CURRENCIES, half: true },
     { key: 'coverPhotoId', label: 'Foto de portada', type: 'photo' },
   ];
 }
+
+const day = (value: unknown): string | undefined => (value ? String(value) : undefined);
 
 function datesError(start?: unknown, end?: unknown): string | null {
   return start && end && String(end) < String(start) ? 'La fecha de fin no puede ser anterior a la de inicio.' : null;
