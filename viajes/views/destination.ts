@@ -4,7 +4,7 @@ import { countryInfo } from '../data/countries';
 import { dayCount, formatRange } from '../data/dates';
 import * as repo from '../data/repo';
 import { DESTINATION_KINDS, type Destination } from '../data/types';
-import { openDestinationForm } from '../ui/destform';
+import { deleteDestination, openDestinationForm } from '../ui/destform';
 import './destination.css';
 import type { DestinationTab } from '../ui/router';
 import { cover, emptyState, esc, on, openMenu, topbar } from './common';
@@ -33,8 +33,11 @@ function slidePill(pill: HTMLElement, index: number): void {
 }
 
 function destinationMenu(dest: Destination): void {
-  // Photo and delete live in the edit sheet; the trip is one tap away with the back arrow.
-  openMenu(dest.name, [{ label: 'Editar destino', icon: 'edit', run: () => openDestinationForm(dest.tripId, dest) }]);
+  // The photo is changed in the edit sheet; the trip is one tap away with the back arrow.
+  openMenu(dest.name, [
+    { label: 'Editar destino', icon: 'edit', run: () => openDestinationForm(dest.tripId, dest) },
+    { label: 'Borrar destino', icon: 'trash', danger: true, run: () => void deleteDestination(dest) },
+  ]);
 }
 
 export function renderDestination(root: HTMLElement, id: string, tab: DestinationTab): (() => void) | void {

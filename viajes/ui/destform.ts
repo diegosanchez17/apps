@@ -144,13 +144,17 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
       if (key === 'countryCode' && value) await repo.ensureCountry(String(value), countryInfo(String(value)));
       await repo.update('destinations', dest.id, { [key]: value } as Partial<Destination>);
     },
-  });  remove.addEventListener('click', async () => {
-    if (!(await confirmDelete(`«${dest.name}»`, repo.cascadeCount('destinations', dest.id)))) return;
-    sheet.close();
-    await repo.remove('destinations', dest.id);
-    navigate(`/viaje/${dest.tripId}`);
-    showToast('Destino borrado', dest.name, { icon: icon('trash') });
   });
+  remove.addEventListener('click', () => void deleteDestination(dest, () => sheet.close()));
+}
+
+/** Asks, then deletes the destination with its days and places and goes back to the trip. */
+export async function deleteDestination(dest: Destination, beforeRemove?: () => void): Promise<void> {
+  if (!(await confirmDelete(`«${dest.name}»`, repo.cascadeCount('destinations', dest.id)))) return;
+  beforeRemove?.();
+  await repo.remove('destinations', dest.id);
+  navigate(`/viaje/${dest.tripId}`);
+  showToast('Destino borrado', dest.name, { icon: icon('trash') });
 }
 
 /** Where the location map opens with nothing chosen yet: another destination of the same trip, if any has a place. */
