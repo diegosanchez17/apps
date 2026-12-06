@@ -233,6 +233,9 @@ function hideSplash(): void {
   const wait = Math.max(0, 1100 - performance.now());
   window.setTimeout(() => {
     splash.classList.add('out');
+    // The top bar and page colours go back to the theme as the plane opens.
+    document.documentElement.classList.remove('splashing');
+    applyPrefs();
     const remove = (): void => splash.remove();
     splash.addEventListener('animationend', (event) => { if (event.target === splash) remove(); });
     window.setTimeout(remove, 2600);
