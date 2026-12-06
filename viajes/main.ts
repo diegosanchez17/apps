@@ -233,35 +233,10 @@ function hideSplash(): void {
   const wait = Math.max(0, 1100 - performance.now());
   window.setTimeout(() => {
     splash.classList.add('out');
-    // The top bar and page colours go back to the theme as the plane opens.
-    document.documentElement.classList.remove('splashing');
-    applyPrefs();
-    let done = false;
-    const remove = (): void => {
-      if (done) return;
-      done = true;
-      splash.remove();
-      retintTopBar();
-    };
+    const remove = (): void => splash.remove();
     splash.addEventListener('animationend', (event) => { if (event.target === splash) remove(); });
     window.setTimeout(remove, 2600);
   }, wait);
-}
-
-/**
- * iOS reads the colour of its top bar from the page when it loads and again when the page scrolls, not when the
- * strip behind it changes, so the splash's blue stayed. A fresh strip in the theme colour and a one-pixel scroll
- * there and back make it look again.
- */
-function retintTopBar(): void {
-  const tint = document.getElementById('top-tint');
-  tint?.replaceWith(tint.cloneNode());
-  requestAnimationFrame(() => {
-    const y = window.scrollY;
-    if (document.documentElement.scrollHeight <= window.innerHeight + 1) return;
-    window.scrollTo(0, y === 0 ? 1 : y - 1);
-    requestAnimationFrame(() => window.scrollTo(0, y));
-  });
 }
 
 async function start(): Promise<void> {

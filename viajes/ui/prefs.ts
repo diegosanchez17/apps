@@ -40,8 +40,7 @@ export function applyPrefs(): void {
   const changed = root.dataset.theme !== theme;
   root.dataset.theme = theme;
   root.dataset.motion = prefs.reduceMotion ? 'reduce' : 'auto';
-  // The opening screen keeps the top bar blue until it starts to open (main.ts calls this again then).
-  if (!root.classList.contains('splashing')) document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
     meta.content = theme === 'dark' ? '#141213' : '#ffffff';
     meta.removeAttribute('media');
   });
