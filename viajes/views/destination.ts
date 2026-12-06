@@ -7,7 +7,7 @@ import { DESTINATION_KINDS, type Destination } from '../data/types';
 import { deleteDestination, openDestinationForm } from '../ui/destform';
 import './destination.css';
 import { type DestinationTab } from '../ui/router';
-import { cover, emptyState, esc, fitTitle, on, openMenu, topbar } from './common';
+import { cover, emptyState, esc, fitTitleLines, on, openMenu, topbar } from './common';
 import { renderDestinationMap } from './destmap';
 import { renderItinerary } from './itinerary';
 
@@ -78,13 +78,8 @@ export function renderDestination(root: HTMLElement, id: string, tab: Destinatio
   on(root, '[data-menu]', () => destinationMenu(dest));
   slidePill(root.querySelector<HTMLElement>('.tab-pill')!, TABS.findIndex((t) => t.id === tab));
   const content = root.querySelector<HTMLElement>('.dest-content')!;
-  // The frosted panel hugs its text, so the name may take the hero's width minus the panel's padding.
-  const glass = root.querySelector<HTMLElement>('.hero-glass')!;
-  const inner = root.querySelector<HTMLElement>('.hero-inner')!;
-  const unfit = fitTitle(glass.querySelector('h1')!, root.querySelector<HTMLElement>('.hero')!, () => {
-    const pad = (el: HTMLElement): number => parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight);
-    return inner.clientWidth - pad(inner) - pad(glass);
-  });
+  // The whole name, on two lines if it needs them.
+  const unfit = fitTitleLines(root.querySelector<HTMLElement>('.hero-glass h1')!, 2, root.querySelector<HTMLElement>('.hero')!);
   const stop = tab === 'mapa' ? renderDestinationMap(content, dest) : renderItinerary(content, dest);
   return () => {
     unfit();

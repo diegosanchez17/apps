@@ -10,7 +10,7 @@ import { navigate } from '../ui/router';
 import { confirmDelete } from '../ui/sheet';
 import { openTripForm } from '../ui/tripform';
 import { baseMap, L, settle } from '../ui/leaflet';
-import { cover, countryNames, destinationCard, emptyState, esc, fitTitle, flags, on, openMenu, statusBadge, topbar, tripDates } from './common';
+import { cover, countryNames, destinationCard, emptyState, esc, fitTitle, fitTitleLines, flags, on, openMenu, statusBadge, topbar, tripDates } from './common';
 import { renderTripDiary } from './diary';
 import { bindTripChecklist, tripChecklistSection } from './guide';
 
@@ -103,7 +103,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
     </div>`;
 
   const unfitTitle = fitTitle(root.querySelector<HTMLElement>('.hero-trip h1')!);
-  const unfitCards = [...root.querySelectorAll<HTMLElement>('.dest-card h3')].map((h3) => fitTitle(h3));
+  const unfitCards = [...root.querySelectorAll<HTMLElement>('.dest-card h3')].map((h3) => fitTitleLines(h3));
   renderTripDiary(root.querySelector<HTMLElement>('.trip-diary')!, trip);
   const routeEl = root.querySelector<HTMLElement>('.route-map');
   const unmountRoute = routeEl ? mountRouteMap(routeEl, dests, root.querySelector<HTMLElement>('.route-note')!) : () => undefined;

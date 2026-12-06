@@ -5,7 +5,7 @@ import * as repo from '../data/repo';
 import type { Trip, TripStatus } from '../data/types';
 import { openTripForm } from '../ui/tripform';
 import { todayIso } from '../data/dates';
-import { countryNames, emptyState, on, stagger, topbar, tripCard, tripDates, tripDestinations } from './common';
+import { countryNames, emptyState, fitTitleLines, on, stagger, topbar, tripCard, tripDates, tripDestinations } from './common';
 
 let filter: TripStatus | 'all' = 'all';
 let query = '';
@@ -24,6 +24,14 @@ function byDate(a: Trip, b: Trip): number {
   return db.localeCompare(da);
 }
 
+/** Soonest first, for upcoming trips; undated ones at the end. */
+function bySoonest(a: Trip, b: Trip): number {
+  const da = tripDates(a).start ?? '';
+  const db = tripDates(b).start ?? '';
+  if (!da || !db) return da ? -1 : db ? 1 : a.createdAt.localeCompare(b.createdAt);
+  return da.localeCompare(db);
+}
+
 /** The upcoming trip that starts soonest (dated ones first). */
 function nextTrip(list: Trip[]): Trip | undefined {
   const today = todayIso();
@@ -34,7 +42,7 @@ function nextTrip(list: Trip[]): Trip | undefined {
     .sort((a, b) => (a.start ?? '9999').localeCompare(b.start ?? '9999'))[0]?.trip;
 }
 
-export function renderTrips(root: HTMLElement): void {
+export function renderTrips(root: HTMLElement): () => void {
   const all = [...repo.state().trips].sort(byDate);
   const counts: Record<TripStatus | 'all', number> = { all: all.length, done: 0, planning: 0 };
   all.forEach((trip) => counts[trip.status]++);
@@ -59,17 +67,24 @@ export function renderTrips(root: HTMLElement): void {
   const grid = root.querySelector<HTMLElement>('.trips-grid')!;
   input.value = query;
 
+  // Long words shrink the title instead of being split across lines.
+  let unfit: (() => void)[] = [];
   const paint = (): void => {
+    unfit.forEach((stop) => stop());
+    unfit = [];
     const q = fold(query);
     const list = all.filter((trip) => (filter === 'all' || trip.status === filter) && matches(trip, q));
-    // The closest upcoming trip leads, big; everything else sits in a compact grid below.
-    const next = filter !== 'done' && !q ? nextTrip(list) : undefined;
+    if (filter === 'planning') list.sort(bySoonest);
+    // Under «Todos», the closest upcoming trip leads, big, above the rest. «Próximos» and «Realizados» are
+    // plain lists of their own trips.
+    const next = filter === 'all' && !q ? nextTrip(list) : undefined;
     const rest = list.filter((trip) => trip !== next);
     if (list.length) {
       grid.innerHTML = (next ? tripCard(next, false, true) : '')
         + (next && rest.length ? '<p class="grid-label">Todos tus viajes</p>' : '')
         + rest.map((trip) => tripCard(trip, true)).join('');
       stagger(grid, 'trips');
+      unfit = [...grid.querySelectorAll<HTMLElement>('.photo-card h3')].map((h3) => fitTitleLines(h3, 5));
     }
     else if (!all.length) grid.innerHTML = emptyState('compass', 'Aún no hay viajes. Empieza por el primero.', { label: 'Nuevo viaje', attr: 'data-new' });
     else grid.innerHTML = `<p class="muted">Ningún viaje coincide${query ? ` con «${query.replace(/[<>&]/g, '')}»` : ''}.</p>`;
@@ -86,4 +101,5 @@ export function renderTrips(root: HTMLElement): void {
     paint();
   });
   on(root, '[data-new]', () => openTripForm());
+  return () => unfit.forEach((stop) => stop());
 }

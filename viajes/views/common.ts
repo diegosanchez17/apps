@@ -82,16 +82,44 @@ export function destinationCard(dest: Destination, order?: number): string {
  * `room` gives the width it may take when that is not simply its own box (a title in a panel that hugs its content).
  */
 export function fitTitle(title: HTMLElement, watch: HTMLElement = title.parentElement!, room?: () => number): () => void {
-  const fit = (): void => {
+  return observeFit(watch, () => {
     title.style.fontSize = '';
     const max = parseFloat(getComputedStyle(title).fontSize);
     const width = room ? room() : title.clientWidth;
     // Never below 16px: a name too long even for that ends in an ellipsis (CSS text-overflow) instead.
     if (title.scrollWidth > width) title.style.fontSize = `${Math.max(16, Math.floor(max * (width / title.scrollWidth) * 10) / 10)}px`;
-  };
+  });
+}
+
+/**
+ * Lets a title wrap onto up to `lines` lines, between words only (the CSS turns hyphens off), shrinking it
+ * when it would need more lines or one word is wider than the box. Never below 16px.
+ */
+export function fitTitleLines(title: HTMLElement, lines = 2, watch: HTMLElement = title.parentElement!): () => void {
+  return observeFit(watch, () => {
+    title.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(title).fontSize);
+    const tooBig = (): boolean => {
+      const lineHeight = parseFloat(getComputedStyle(title).lineHeight) || size * 1.1;
+      return title.scrollWidth > title.clientWidth + 1 || title.clientHeight > lineHeight * lines + 2;
+    };
+    while (size > 16 && tooBig()) {
+      size = Math.max(16, size - 1);
+      title.style.fontSize = `${size}px`;
+    }
+  });
+}
+
+function observeFit(watch: HTMLElement, fit: () => void): () => void {
   fit();
   void document.fonts.ready.then(fit);
-  const resize = new ResizeObserver(fit);
+  // Width changes only: shrinking the font changes the height, which must not fit again.
+  let width = watch.clientWidth;
+  const resize = new ResizeObserver(() => {
+    if (watch.clientWidth === width) return;
+    width = watch.clientWidth;
+    fit();
+  });
   resize.observe(watch);
   return () => resize.disconnect();
 }

@@ -14,8 +14,8 @@
   text-align: center;
   text-shadow: 0 1px 10px rgb(0 0 0 / 0.25);
 }
-/* One line, shrunk to fit by fitTitle(), like the trip name. */
-.hero-glass h1 { max-width: 100%; margin: 2px 0 4px; font-size: clamp(28px, 9vw, 46px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; hyphens: manual; }
+/* Whole name, up to two lines broken between words (no hyphens), shrunk by fitTitleLines() if needed. */
+.hero-glass h1 { max-width: 100%; margin: 2px 0 4px; font-size: clamp(28px, 9vw, 46px); line-height: 1.05; text-wrap: balance; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .hero-glass p { font-size: 18px; font-weight: 300; line-height: 1.25; }
 .hero-kind { font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; }
 .hero-glass .hero-sub { font-size: 15px; font-weight: 400; }

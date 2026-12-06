@@ -1,9 +1,11 @@
 // A country: its status, the trips and destinations there, and what's on the wishlist for it.
 import { icon } from '../../shared/icons';
 import { countryInfo } from '../data/countries';
+import { countryPhoto } from '../data/countryphotos';
 import { formatRange } from '../data/dates';
 import * as repo from '../data/repo';
 import { WISH_KINDS, type CountryStatus } from '../data/types';
+import { coverColor, coverStyle, FADE } from '../ui/cover';
 import { pickAndSavePhoto } from '../ui/photos';
 import { cover, emptyState, esc, on, topbar, tripCard } from './common';
 
@@ -18,10 +20,17 @@ export function renderCountry(root: HTMLElement, code: string): void {
   const dests = state.destinations.filter((dest) => dest.countryCode === code)
     .sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999'));
   const wishes = state.wishItems.filter((item) => item.countryCode === code);
+  // Your own photo if you chose one; otherwise a travel photo of the country from Wikimedia Commons, credited.
+  // A wide banner (7:1) fills the height and slowly pans across, so the whole panorama is seen.
+  const own = repo.photoUrl(country?.coverPhotoId);
+  const photo = own ? undefined : countryPhoto(code);
+  const background = esc(photo?.wide
+    ? `${FADE}, url("${photo.url}") 0% 50% / auto 100% no-repeat, ${coverColor(code)}`
+    : coverStyle(code, own ?? photo?.url));
 
   root.innerHTML = `
     ${topbar(info.name, { back: '#/', onPhoto: true, actions: `<button class="icon-btn on-photo" data-photo aria-label="Cambiar foto">${icon('image')}</button>` })}
-    <header class="hero" style="background:${cover(code, country?.coverPhotoId)}">
+    <header class="hero country-hero${photo?.wide ? ' is-wide' : ''}" style="background:${background}">
       <div class="hero-inner">
         <span class="hero-flag">${info.flag}</span>
         <h1>${esc(info.name)}</h1>
@@ -42,6 +51,7 @@ export function renderCountry(root: HTMLElement, code: string): void {
         </a>`).join('')}</div></section>` : ''}
       ${wishes.length ? `<section class="section"><div class="section-head"><h2>En mi wishlist</h2><a href="#/wishlist">Ver</a></div><div class="panel">${wishes.map((item) => `
         <div class="row"><span class="thumb">${icon(WISH_KINDS[item.kind].icon)}</span><span class="row-main"><strong>${esc(item.name)}</strong><small>${esc(item.notes)}</small></span></div>`).join('')}</div></section>` : ''}
+      ${photo ? `<p class="photo-credit">Foto de portada: <a href="${esc(photo.page)}" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a></p>` : ''}
     </div>`;
 
   on(root, '[data-status]', async (button) => {

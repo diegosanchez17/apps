@@ -25,8 +25,10 @@ export function coverColor(seed: string): string {
 }
 
 /** CSS `background` value. `url` is an already resolved image URL (see repo.photoUrl). */
+/** The darkening at the bottom of every cover, so white text reads on any photo. */
+export const FADE = 'linear-gradient(180deg, rgb(20 18 15 / 0) 40%, rgb(20 18 15 / 0.55) 100%)';
+
 export function coverStyle(seed: string, url?: string): string {
-  const fade = 'linear-gradient(180deg, rgb(20 18 15 / 0) 40%, rgb(20 18 15 / 0.55) 100%)';
-  if (url) return `${fade}, url("${url}") center / cover no-repeat`;
-  return `${fade}, ${GRAIN} repeat, ${coverColor(seed)}`;
+  if (url) return `${FADE}, url("${url}") center / cover no-repeat`;
+  return `${FADE}, ${GRAIN} repeat, ${coverColor(seed)}`;
 }

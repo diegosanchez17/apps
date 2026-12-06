@@ -148,7 +148,7 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
   remove.addEventListener('click', () => void deleteDestination(dest, () => sheet.close()));
 }
 
-/** Asks, then deletes the destination with its days and places and goes back to the trip. */
+/** Asks, then deletes the destination with its days (its places stay in the trip's checklist) and goes back to the trip. */
 export async function deleteDestination(dest: Destination, beforeRemove?: () => void): Promise<void> {
   if (!(await confirmDelete(`«${dest.name}»`, repo.cascadeCount('destinations', dest.id)))) return;
   beforeRemove?.();

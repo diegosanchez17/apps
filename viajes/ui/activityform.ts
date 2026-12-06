@@ -3,13 +3,13 @@ import { icon } from '../../shared/icons';
 import { escapeHtml } from '../../shared/html';
 import { formatDay } from '../data/dates';
 import * as repo from '../data/repo';
-import { ACTIVITY_CATEGORIES, PLACE_CATEGORIES, type Activity, type ActivityCategory, type Day } from '../data/types';
+import { ACTIVITY_CATEGORIES, PLACE_CATEGORIES, type Activity, type ActivityCategory, type Day, type Place } from '../data/types';
 import type { Coords } from '../data/links';
 import { openFormSheet, type Field } from './form';
 import type { LocationValue } from './locationfield';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
-import { miniMap, openPlaceCard } from './placecard';
+import { miniMap, openPlaceCard, placeDaysLabel } from './placecard';
 import { confirmDelete, openSheet, pickOption } from './sheet';
 
 const CATEGORY_OPTIONS = (Object.keys(ACTIVITY_CATEGORIES) as ActivityCategory[])
@@ -52,7 +52,14 @@ export async function moveToDay(activity: Activity, destId: string): Promise<voi
 
 /** Choose between writing a new activity or taking one from the guide. */
 export function openAddActivity(dayId: string, destId: string): void {
-  const places = repo.state().places.filter((p) => p.destinationId === destId);
+  // The whole trip's checklist: places are saved without a destination and land here when added to a day.
+  // Those not in any day yet, or already in this destination, come first.
+  const tripId = repo.get('destinations', destId)?.tripId ?? '';
+  const here = (p: Place): boolean => {
+    const dests = repo.placeDestinations(p);
+    return !dests.length || dests.some((d) => d.id === destId);
+  };
+  const places = repo.tripPlaces(tripId).sort((a, b) => Number(here(b)) - Number(here(a)));
   if (!places.length) {
     openActivityForm(dayId);
     return;
@@ -69,9 +76,10 @@ export function openAddActivity(dayId: string, destId: string): void {
   });
   body.querySelector('[data-guide]')!.addEventListener('click', async () => {
     sheet.close();
-    const placeId = await pickOption('Mi checklist', places.sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) => ({
-      value: p.id, label: p.name, detail: PLACE_CATEGORIES[p.category].label,
-    })));
+    const placeId = await pickOption('Mi checklist', places.map((p) => {
+      const used = placeDaysLabel(p);
+      return { value: p.id, label: p.name, detail: [PLACE_CATEGORIES[p.category].label, used && `Ya en ${used}`].filter(Boolean).join(' · ') };
+    }));
     if (placeId) await repo.addPlaceToDay(placeId, dayId);
   });
 }

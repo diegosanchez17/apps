@@ -85,18 +85,23 @@
 @media (hover: hover) {
   .photo-card:hover { transform: translateY(-2px); }
 }
-.photo-card h3 { margin: 0; font-size: 24px; line-height: 1.05; overflow-wrap: break-word; hyphens: auto; text-shadow: 0 2px 14px rgb(0 0 0 / 0.3); }
+.photo-card h3 { margin: 0; font-size: 24px; line-height: 1.05; overflow-wrap: break-word; hyphens: none; text-wrap: balance; text-shadow: 0 2px 14px rgb(0 0 0 / 0.3); }
 .photo-card .meta { margin-top: 6px; font-size: 14px; opacity: 0.92; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .photo-card .badge { position: absolute; top: 14px; left: 14px; }
 .photo-card .corner { position: absolute; top: 14px; right: 14px; left: auto; }
 .photo-card.small { min-height: 180px; padding: 14px; border-radius: var(--radius); }
+/* The top badges (status, year) keep their own row: a long title makes the card taller instead of running under them. */
+.photo-card:not(.dest-card):has(> .badge) { padding-top: 54px; }
+.photo-card.small:not(.dest-card):has(> .badge) { padding-top: 48px; }
 .photo-card.small h3 { font-size: 18px; }
 
 .card-grid { display: grid; gap: 16px; }
 @media (min-width: 640px) { .card-grid { grid-template-columns: 1fr 1fr; } }
 .trips-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Here fitTitleLines() shrinks a title whose longest word does not fit, so words are never split. */
+.trips-grid .photo-card h3 { overflow-wrap: normal; }
 .trips-grid > .featured, .trips-grid > .empty, .trips-grid > p, .trips-grid > .grid-label { grid-column: 1 / -1; }
-.photo-card.featured { min-height: 340px; padding: 22px; }
+.photo-card.featured { min-height: 340px; padding: 22px; padding-top: 60px; }
 .photo-card.featured h3 { font-size: 32px; }
 .featured-kicker { margin: 0 0 4px; font-size: 14px; font-weight: 500; opacity: 0.9; }
 .grid-label { margin: 18px 0 0; font-size: 14px; font-weight: 500; color: var(--muted); }
