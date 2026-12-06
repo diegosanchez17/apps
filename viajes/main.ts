@@ -16,6 +16,7 @@ import { navigate as transition, type NavKind } from '../shared/motion';
 import { renderCountry } from './views/country';
 import { renderDestination } from './views/destination';
 import { renderDiary } from './views/diary';
+import { renderChecklist } from './views/guide';
 import { renderDocuments } from './views/documents';
 import { renderSearch } from './views/search';
 import { renderSettings } from './views/settings';
@@ -37,7 +38,7 @@ const TABS: { route: RouteName; path: string; label: string; icon: IconName }[] 
 
 // Which drawer entry stays highlighted on detail screens.
 const TAB_OF: Record<RouteName, RouteName> = {
-  world: 'world', country: 'world', trips: 'trips', trip: 'trips', documents: 'trips', destination: 'trips',
+  world: 'world', country: 'world', trips: 'trips', trip: 'trips', documents: 'trips', checklist: 'trips', destination: 'trips',
   diary: 'diary', wishlist: 'wishlist', search: 'search', settings: 'settings',
 };
 
@@ -46,6 +47,7 @@ const VIEWS: Record<RouteName, ViewRenderer> = {
   trips: (root) => renderTrips(root),
   trip: (root, route) => renderTrip(root, route.id!),
   documents: (root, route) => renderDocuments(root, route.id!),
+  checklist: (root, route) => renderChecklist(root, route.id!),
   country: (root, route) => renderCountry(root, route.id!),
   destination: (root, route) => renderDestination(root, route.id!, route.tab ?? 'itinerario'),
   diary: (root) => renderDiary(root),
@@ -143,7 +145,7 @@ function setupDrawer(): void {
 // How deep each screen sits: going deeper pushes in from the right, coming back pops, sections cross-fade.
 const DEPTH: Record<RouteName, number> = {
   world: 0, trips: 0, diary: 0, wishlist: 0, search: 0, settings: 0,
-  trip: 1, country: 1, destination: 2, documents: 2,
+  trip: 1, country: 1, destination: 2, documents: 2, checklist: 2,
 };
 
 function navKind(from: Route, to: Route): NavKind {

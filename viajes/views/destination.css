@@ -14,7 +14,8 @@
   text-align: center;
   text-shadow: 0 1px 10px rgb(0 0 0 / 0.25);
 }
-.hero-glass h1 { margin: 2px 0 4px; font-size: clamp(28px, 9vw, 46px); }
+/* One line, shrunk to fit by fitTitle(), like the trip name. */
+.hero-glass h1 { max-width: 100%; margin: 2px 0 4px; font-size: clamp(28px, 9vw, 46px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; hyphens: manual; }
 .hero-glass p { font-size: 18px; font-weight: 300; line-height: 1.25; }
 .hero-kind { font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; }
 .hero-glass .hero-sub { font-size: 15px; font-weight: 400; }
@@ -37,7 +38,7 @@
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc((100% - 20px) / 3);
+  width: calc((100% - 15px) / 2);
   border-radius: 14px;
   background: var(--accent);
   transform: translateX(calc(var(--tab, 0) * (100% + 5px)));
@@ -97,7 +98,7 @@
 @keyframes day-open { from { opacity: 0; transform: translateY(-4px); } }
 .day-body { padding: 0 0 26px 62px; }
 .day-fields { padding: 0 0 10px; }
-.day-notes { resize: none; color: var(--muted); font-size: 15px; overflow: hidden; }
+.day-notes { resize: none; color: var(--muted); font-size: 16px; overflow: hidden; }
 
 .acts { list-style: none; margin: 0; padding: 0; min-height: 12px; display: flex; flex-direction: column; gap: 16px; }
 .act { position: relative; display: flex; align-items: center; }
@@ -233,7 +234,6 @@
 }
 .doc-thumb { background-color: var(--sand); }
 .doc-preview { display: grid; place-items: center; min-height: 100%; }
-.doc-frame { width: 100%; height: calc(100dvh - 190px); border: 0; border-radius: var(--radius-sm); background: #fff; }
 .doc-image { display: block; max-width: 100%; max-height: calc(100dvh - 190px); border-radius: var(--radius-sm); object-fit: contain; }
 
 /* ——— Destination map ——— */

@@ -76,6 +76,26 @@ export function destinationCard(dest: Destination, order?: number): string {
     </a>`;
 }
 
+/**
+ * Keeps a title on one line: starts at its CSS size and shrinks it just enough to fit the width
+ * (the CSS sets `white-space: nowrap`). Re-fits when `watch` (the parent by default) changes size.
+ * `room` gives the width it may take when that is not simply its own box (a title in a panel that hugs its content).
+ */
+export function fitTitle(title: HTMLElement, watch: HTMLElement = title.parentElement!, room?: () => number): () => void {
+  const fit = (): void => {
+    title.style.fontSize = '';
+    const max = parseFloat(getComputedStyle(title).fontSize);
+    const width = room ? room() : title.clientWidth;
+    // Never below 16px: a name too long even for that ends in an ellipsis (CSS text-overflow) instead.
+    if (title.scrollWidth > width) title.style.fontSize = `${Math.max(16, Math.floor(max * (width / title.scrollWidth) * 10) / 10)}px`;
+  };
+  fit();
+  void document.fonts.ready.then(fit);
+  const resize = new ResizeObserver(fit);
+  resize.observe(watch);
+  return () => resize.disconnect();
+}
+
 export function emptyState(name: IconName, text: string, action?: { label: string; attr: string }): string {
   return `<div class="empty"><span class="empty-icon">${icon(name)}</span><p>${esc(text)}</p>
     ${action ? `<button class="btn btn-primary" ${action.attr}>${icon('plus')} ${esc(action.label)}</button>` : ''}</div>`;

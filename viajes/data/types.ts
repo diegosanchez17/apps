@@ -11,7 +11,7 @@ export type CountryStatus = 'visited' | 'wished' | 'none';
 export type TripStatus = 'done' | 'planning';
 export type DestinationKind = 'city' | 'island' | 'region';
 export type DestinationStatus = 'planned' | 'visited';
-export type PlaceCategory = 'playas' | 'restaurantes' | 'cafeterias' | 'actividades' | 'excursiones' | 'miradores' | 'naturaleza' | 'alojamiento' | 'otros';
+export type PlaceCategory = 'playas' | 'restaurantes' | 'cafeterias' | 'actividades' | 'excursiones' | 'miradores' | 'naturaleza' | 'pueblos' | 'alojamiento' | 'otros';
 export type PlaceStatus = 'pending' | 'visited' | 'none';
 export type ActivityCategory = 'playa' | 'restaurante' | 'excursion' | 'actividad' | 'transporte' | 'alojamiento' | 'otro';
 export type WishKind = 'pais' | 'ciudad' | 'isla' | 'lugar' | 'experiencia' | 'actividad';
@@ -184,6 +184,7 @@ export const PLACE_CATEGORIES: Record<PlaceCategory, CategoryInfo> = {
   excursiones: { label: 'Excursiones', icon: 'mountain', color: '#5f9e2f' },
   miradores: { label: 'Miradores', icon: 'sunrise', color: '#ff9a1f' },
   naturaleza: { label: 'Naturaleza', icon: 'leaf', color: '#16a36b' },
+  pueblos: { label: 'Pueblos y ciudades', icon: 'building', color: '#c2567f' },
   alojamiento: { label: 'Alojamiento', icon: 'bed', color: '#a855f7' },
   otros: { label: 'Otros', icon: 'pin', color: '#776d60' },
 };
@@ -201,7 +202,7 @@ export const ACTIVITY_CATEGORIES: Record<ActivityCategory, CategoryInfo> = {
 /** Place category → the activity category it becomes in the itinerary. */
 export const PLACE_TO_ACTIVITY: Record<PlaceCategory, ActivityCategory> = {
   playas: 'playa', restaurantes: 'restaurante', cafeterias: 'restaurante', actividades: 'actividad',
-  excursiones: 'excursion', miradores: 'excursion', naturaleza: 'excursion', alojamiento: 'alojamiento', otros: 'otro',
+  excursiones: 'excursion', miradores: 'excursion', naturaleza: 'excursion', pueblos: 'excursion', alojamiento: 'alojamiento', otros: 'otro',
 };
 
 export const DOCUMENT_CATEGORIES: Record<DocumentCategory, CategoryInfo> = {

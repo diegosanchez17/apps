@@ -27,6 +27,7 @@
     "i18n-iso-countries": "7.14.0",
     "leaflet": "1.9.4",
     "maplibre-gl": "6.19.0",
+    "pdfjs-dist": "6.5.438",
     "sortablejs": "1.15.7",
     "topojson-client": "3.1.0",
     "world-atlas": "2.0.2"

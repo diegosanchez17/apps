@@ -2,6 +2,7 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { icon, type IconName } from '../../shared/icons';
+import { loadMapLibre, supportsWebGL } from './maplibre';
 
 export { L };
 
@@ -16,25 +17,8 @@ const ATTRIBUTION = '<a href="https://openfreemap.org" target="_blank" rel="noop
 
 let vector: Promise<typeof import('@maplibre/maplibre-gl-leaflet')> | null = null;
 function loadVector(): Promise<typeof import('@maplibre/maplibre-gl-leaflet')> {
-  vector ??= Promise.all([
-    import('maplibre-gl/dist/maplibre-gl.css'),
-    import('maplibre-gl'),
-    // MapLibre's worker, bundled by Vite: its own relative lookup breaks once the library is bundled.
-    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
-    import('@maplibre/maplibre-gl-leaflet'),
-  ]).then(([, maplibre, worker, mod]) => {
-    maplibre.setWorkerUrl(worker.default);
-    return mod;
-  });
+  vector ??= loadMapLibre().then(() => import('@maplibre/maplibre-gl-leaflet'));
   return vector;
-}
-
-function supportsWebGL(): boolean {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
 }
 
 export function baseMap(el: HTMLElement, options: L.MapOptions = {}): L.Map {

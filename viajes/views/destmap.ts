@@ -30,7 +30,7 @@ export function renderDestinationMap(root: HTMLElement, dest: Destination): () =
   const note = root.querySelector<HTMLElement>('.map-note')!;
   const missing = places.length - located.length;
   if (!navigator.onLine) note.textContent = 'El mapa necesita conexión para mostrar el fondo.';
-  else if (!places.length) note.textContent = 'Añade lugares a tu checklist para verlos en el mapa.';
+  else if (!places.length) note.textContent = 'Añade lugares de este destino a la checklist del viaje para verlos aquí.';
   else if (missing) note.textContent = `${missing} lugar${missing === 1 ? '' : 'es'} sin ubicación: edítalos y búscalos en el mapa.`;
 
   const map = baseMap(root.querySelector<HTMLElement>('.dest-map')!);

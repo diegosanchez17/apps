@@ -1,4 +1,4 @@
-// Destination page: header plus three tabs — Mi Itinerario, Checklist and the map.
+// Destination page: header plus two tabs — Mi Itinerario and the map. The checklist lives in the trip.
 import { icon } from '../../shared/icons';
 import { countryInfo } from '../data/countries';
 import { dayCount, formatRange } from '../data/dates';
@@ -6,15 +6,13 @@ import * as repo from '../data/repo';
 import { DESTINATION_KINDS, type Destination } from '../data/types';
 import { deleteDestination, openDestinationForm } from '../ui/destform';
 import './destination.css';
-import type { DestinationTab } from '../ui/router';
-import { cover, emptyState, esc, on, openMenu, topbar } from './common';
+import { type DestinationTab } from '../ui/router';
+import { cover, emptyState, esc, fitTitle, on, openMenu, topbar } from './common';
 import { renderDestinationMap } from './destmap';
-import { renderGuide } from './guide';
 import { renderItinerary } from './itinerary';
 
 const TABS: { id: DestinationTab; label: string }[] = [
   { id: 'itinerario', label: 'Mi itinerario' },
-  { id: 'guia', label: 'Checklist' },
   { id: 'mapa', label: 'Mapa' },
 ];
 
@@ -46,6 +44,11 @@ export function renderDestination(root: HTMLElement, id: string, tab: Destinatio
     root.innerHTML = `${topbar('Destino', { back: '#/viajes' })}<div class="page">${emptyState('pin', 'Este destino ya no existe.')}</div>`;
     return;
   }
+  if (tab === 'guia') {
+    // Old link to the destination's checklist: the checklist is the trip's now.
+    location.replace(`#/viaje/${dest.tripId}/checklist`);
+    return;
+  }
   const trip = repo.get('trips', dest.tripId);
   const days = dayCount(dest.startDate, dest.endDate);
   const country = countryInfo(dest.countryCode);
@@ -75,7 +78,16 @@ export function renderDestination(root: HTMLElement, id: string, tab: Destinatio
   on(root, '[data-menu]', () => destinationMenu(dest));
   slidePill(root.querySelector<HTMLElement>('.tab-pill')!, TABS.findIndex((t) => t.id === tab));
   const content = root.querySelector<HTMLElement>('.dest-content')!;
-  if (tab === 'guia') return renderGuide(content, dest);
-  if (tab === 'mapa') return renderDestinationMap(content, dest);
-  return renderItinerary(content, dest);
+  // The frosted panel hugs its text, so the name may take the hero's width minus the panel's padding.
+  const glass = root.querySelector<HTMLElement>('.hero-glass')!;
+  const inner = root.querySelector<HTMLElement>('.hero-inner')!;
+  const unfit = fitTitle(glass.querySelector('h1')!, root.querySelector<HTMLElement>('.hero')!, () => {
+    const pad = (el: HTMLElement): number => parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight);
+    return inner.clientWidth - pad(inner) - pad(glass);
+  });
+  const stop = tab === 'mapa' ? renderDestinationMap(content, dest) : renderItinerary(content, dest);
+  return () => {
+    unfit();
+    if (typeof stop === 'function') stop();
+  };
 }

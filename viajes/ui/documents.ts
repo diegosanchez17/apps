@@ -9,6 +9,7 @@ import { DOCUMENT_CATEGORIES, type DocumentCategory, type TripDocument } from '.
 import { downloadBlob } from '../data/backup';
 import { openFormSheet } from './form';
 import { confirmDelete, openSheet } from './sheet';
+import { mountPdf } from './pdfview';
 
 const MAX_MB = 25;
 const CATEGORY_OPTIONS = (Object.keys(DOCUMENT_CATEGORIES) as DocumentCategory[])
@@ -66,15 +67,19 @@ export function openDocument(doc: TripDocument): void {
   const preview = kind === 'image'
     ? `<img class="doc-image" src="${url}" alt="${escapeHtml(doc.name)}">`
     : kind === 'pdf'
-      ? `<iframe class="doc-frame" src="${url}" title="${escapeHtml(doc.name)}"></iframe>`
+      ? '<div class="pdf-view"></div>'
       : `<p class="muted">Este archivo no se puede previsualizar. Compártelo o descárgalo para abrirlo.</p>`;
   const file = new File([doc.blob], fileName(doc), { type: doc.blob.type });
   const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
-  openSheet({
+  let unmountPdf = (): void => undefined;
+  const sheet = openSheet({
     title: doc.name,
     body: `<div class="doc-preview">${preview}</div>`,
     tall: true,
-    onClose: () => window.setTimeout(() => URL.revokeObjectURL(url), 1000),
+    onClose: () => {
+      unmountPdf();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
     actions: [
       { label: 'Editar', onClick: () => openDocumentForm(doc) },
       {
@@ -88,6 +93,8 @@ export function openDocument(doc: TripDocument): void {
       },
     ],
   });
+  const pdfHost = sheet.body.querySelector<HTMLElement>('.pdf-view');
+  if (pdfHost) unmountPdf = mountPdf(pdfHost, doc.blob);
 }
 
 /** Rename, change category or delete. Changes save as you go. */

@@ -10,8 +10,9 @@ import { navigate } from '../ui/router';
 import { confirmDelete } from '../ui/sheet';
 import { openTripForm } from '../ui/tripform';
 import { baseMap, L, settle } from '../ui/leaflet';
-import { cover, countryNames, destinationCard, emptyState, esc, flags, on, openMenu, statusBadge, topbar, tripDates } from './common';
+import { cover, countryNames, destinationCard, emptyState, esc, fitTitle, flags, on, openMenu, statusBadge, topbar, tripDates } from './common';
 import { renderTripDiary } from './diary';
+import { bindTripChecklist, tripChecklistSection } from './guide';
 
 let reordering = false;
 let reorderingTrip = '';
@@ -40,21 +41,6 @@ function mountRouteMap(el: HTMLElement, dests: Destination[], note: HTMLElement)
     resize.disconnect();
     map.remove();
   };
-}
-
-/** Keeps the trip name on one line: starts at the CSS size and shrinks it just enough to fit the width. */
-function fitTitle(title: HTMLElement): () => void {
-  const fit = (): void => {
-    title.style.fontSize = '';
-    const max = parseFloat(getComputedStyle(title).fontSize);
-    const width = title.clientWidth;
-    if (title.scrollWidth > width) title.style.fontSize = `${Math.floor(max * (width / title.scrollWidth) * 10) / 10}px`;
-  };
-  fit();
-  void document.fonts.ready.then(fit);
-  const resize = new ResizeObserver(fit);
-  resize.observe(title.parentElement!);
-  return () => resize.disconnect();
 }
 
 function tripMenu(trip: Trip): void {
@@ -109,17 +95,21 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
         <button class="btn btn-block add-dest" data-add-dest style="margin-top:14px">${icon('plus')} Añadir destino</button>
       </section>
 
+      ${tripChecklistSection(trip)}
+
       ${dests.length ? `<section class="section"><div class="section-head"><h2>Recorrido</h2></div><div class="route-map" aria-label="Mapa del recorrido"></div><p class="field-hint route-note"></p></section>` : ''}
 
       <div class="trip-diary"></div>
     </div>`;
 
   const unfitTitle = fitTitle(root.querySelector<HTMLElement>('.hero-trip h1')!);
+  const unfitCards = [...root.querySelectorAll<HTMLElement>('.dest-card h3')].map((h3) => fitTitle(h3));
   renderTripDiary(root.querySelector<HTMLElement>('.trip-diary')!, trip);
   const routeEl = root.querySelector<HTMLElement>('.route-map');
   const unmountRoute = routeEl ? mountRouteMap(routeEl, dests, root.querySelector<HTMLElement>('.route-note')!) : () => undefined;
 
   on(root, '[data-menu]', () => tripMenu(trip));
+  bindTripChecklist(root, trip);
   on(root, '[data-add-dest]', () => openDestinationForm(id));
   on(root, '[data-reorder]', () => {
     reordering = !reordering;
@@ -144,6 +134,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
     sortable?.destroy();
     unmountRoute();
     unfitTitle();
+    unfitCards.forEach((stop) => stop());
   };
 }
 

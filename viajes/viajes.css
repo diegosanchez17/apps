@@ -245,31 +245,39 @@ body.drawer-open { overflow: hidden; }
 /* ——— Mi Mundo ——— */
 /* Map and legend share one soft panel, like the numbers below. */
 .map-panel { position: relative; margin-top: 16px; padding: 10px 10px 14px; border-radius: var(--radius); background: var(--surface); }
-/* Country search and the full-screen button share a row above the map. */
-.map-tools { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.map-search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
-.map-search > .icon { position: absolute; left: 14px; color: var(--accent); font-size: 17px; pointer-events: none; }
+/* Over the map's top-right corner: a magnifier that opens into a field towards the left, and the full-screen button. */
+.map-tools { position: absolute; top: 18px; right: 18px; left: 18px; z-index: 6; display: flex; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
+.map-tools > * { pointer-events: auto; }
+.map-search { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 42px; height: 42px; border-radius: 999px; background: var(--bg); box-shadow: 0 4px 14px -6px rgb(60 40 48 / 0.35); transition: width 420ms var(--ease-ios); }
+.map-search.open { width: min(100%, 300px); }
+.map-search-btn { position: absolute; left: 0; top: 0; z-index: 1; width: 42px; height: 42px; font-size: 18px; color: var(--accent); background: transparent; }
+.map-search-btn:hover { background: transparent; }
 .map-search input {
   width: 100%;
-  min-height: 42px;
-  padding: 0 14px 0 40px;
+  height: 42px;
+  padding: 0 14px 0 42px;
   border: 0;
   border-radius: 999px;
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  /* 16px or iPhone zooms the page in when the field takes focus (and stays zoomed). */
+  font-size: 16px;
   outline: none;
-  transition: box-shadow 160ms var(--ease-out);
+  opacity: 0;
+  transition: opacity 200ms var(--ease-out);
 }
+.map-search.open input { opacity: 1; transition-delay: 120ms; }
+.map-search:not(.open) input { pointer-events: none; }
 .map-search input::placeholder { color: var(--muted); }
-.map-search input:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.map-search:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 4px 14px -6px rgb(60 40 48 / 0.35); }
 .map-search input::-webkit-search-cancel-button { display: none; }
 .map-search-results {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   right: 0;
+  min-width: 220px;
   margin: 0;
   padding: 6px;
   list-style: none;
@@ -293,6 +301,7 @@ body.drawer-open { overflow: hidden; }
   font-size: 18px;
   background: var(--bg);
   color: var(--accent);
+  box-shadow: 0 4px 14px -6px rgb(60 40 48 / 0.35);
 }
 .map-full-btn:hover { background: var(--bg); }
 .map-panel .leaflet-control-zoom { display: none; }
@@ -308,15 +317,16 @@ body.drawer-open { overflow: hidden; }
   border-radius: 0;
   animation: map-full-in 260ms var(--ease-out);
 }
-.map-panel.is-full .world-map.leaflet-container { flex: 1; height: auto; }
+.map-panel.is-full .world-map { flex: 1; height: auto; }
 .map-panel.is-full .leaflet-control-zoom { display: block; }
+.map-panel.is-full .map-tools { top: calc(env(safe-area-inset-top) + 18px); }
 body.map-full-open { overflow: hidden; }
 @keyframes map-full-in { from { opacity: 0; transform: scale(0.97); } }
-.world-map.leaflet-container { height: clamp(200px, 50vw, 360px); border-radius: var(--radius-sm); background: transparent; }
+.world-map { height: clamp(260px, 72vw, 380px); border-radius: var(--radius-sm); background: transparent; }
 .world-map path { cursor: pointer; transition: fill-opacity 160ms var(--ease-out); }
 .world-map path:hover { fill-opacity: 0.8; }
-.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 10px 8px 0; font-size: 12.5px; font-weight: 500; }
-.map-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: 0; }
+.map-legend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; margin: 8px 8px 0; font-size: 11px; font-weight: 500; color: var(--muted); }
+.map-legend i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; vertical-align: 0.5px; }
 
 /* One bold pink ring with the share of the world, and the counts read off to its right. */
 /* The numbers get their own soft panel, well apart from the map above and the trips below. */
@@ -420,7 +430,7 @@ body.map-full-open { overflow: hidden; }
 /* Trip: name across the top, status in the middle, the facts stacked at the bottom. */
 .hero-trip { align-items: stretch; min-height: min(56vh, 420px); padding: 64px 0 24px; text-align: center; }
 .hero-trip .hero-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-inline: 20px; }
-.hero-trip h1 { align-self: stretch; margin: 0; white-space: nowrap; overflow: hidden; overflow-wrap: normal; hyphens: manual; }
+.hero-trip h1 { align-self: stretch; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; hyphens: manual; }
 .hero-trip .badge { margin-top: auto; padding: 6px 20px; font-size: 15px; font-weight: 500; }
 .hero-trip .hero-country { font-size: 14px; font-weight: 600; text-shadow: 0 1px 10px rgb(0 0 0 / 0.3); }
 .hero-trip .hero-facts { display: flex; flex-direction: column; gap: 2px; margin-top: auto; font-size: clamp(15px, 4.6vw, 20px); line-height: 1.15; text-shadow: 0 1px 12px rgb(0 0 0 / 0.3); }
@@ -467,7 +477,8 @@ body.map-full-open { overflow: hidden; }
 .dest-list:not(.reordering) .dest-card:first-child::after { top: 40px; }
 .dest-list:not(.reordering) .dest-card:last-child::after { bottom: auto; height: 40px; }
 .dest-list .dest-card.photo-card { min-height: clamp(170px, 46vw, 230px); justify-content: flex-start; padding: 22px 18px 18px 80px; border-radius: var(--radius-xl); }
-.dest-list .dest-card h3 { font-size: clamp(22px, 7vw, 32px); line-height: 1; padding-top: 10px; padding-right: 76px; text-shadow: 0 2px 14px rgb(0 0 0 / 0.35); overflow-wrap: break-word; hyphens: auto; }
+/* The name starts below the days badge so they never collide, on one line shrunk to fit (fitTitle in trip.ts). */
+.dest-list .dest-card h3 { align-self: stretch; font-size: clamp(22px, 7vw, 32px); line-height: 1.1; padding-top: 36px; text-shadow: 0 2px 14px rgb(0 0 0 / 0.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; hyphens: manual; }
 .dest-list .dest-card .meta { font-weight: 500; text-shadow: 0 1px 8px rgb(0 0 0 / 0.4); }
 .dest-card .badge.order {
   top: 16px;
@@ -669,3 +680,36 @@ body.map-full-open { overflow: hidden; }
 .page .empty .empty-icon { border-radius: 50%; background: var(--sand-2); color: var(--accent); }
 
 textarea.memories { margin-top: 10px; min-height: 110px; }
+
+/* The globe: fades in once drawn; zoom buttons only full screen; buttons in the app's style. */
+.world-map .maplibregl-canvas { opacity: 0; transition: opacity 700ms var(--ease-ios); outline: none; }
+.world-map.globe-ready .maplibregl-canvas { opacity: 1; }
+.map-panel:not(.is-full) .world-map .maplibregl-ctrl-group { display: none; }
+.world-map .maplibregl-ctrl-group { border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 0 4px 14px -6px rgb(60 40 48 / 0.35); }
+.world-map .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+:root[data-theme='dark'] .world-map .maplibregl-ctrl-icon { filter: invert(1); }
+/* Shading over the globe: a highlight up-left, the far side falling into shadow, and a soft drop shadow. */
+.globe-shade {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: var(--d, 0);
+  height: var(--d, 0);
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0) 42%),
+    radial-gradient(circle at 50% 50%, rgb(0 0 0 / 0) 58%, rgb(40 25 32 / 0.22) 100%);
+  box-shadow: 0 22px 44px -18px rgb(60 40 48 / 0.45);
+  transition: opacity 300ms var(--ease-out);
+}
+.globe-shade.off { opacity: 0; }
+:root[data-theme='dark'] .globe-shade {
+  background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 45%),
+    radial-gradient(circle at 50% 50%, rgb(0 0 0 / 0) 55%, rgb(0 0 0 / 0.45) 100%);
+  box-shadow: 0 0 60px -10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.world-map:not(.globe-ready) .globe-shade { opacity: 0; }
+.map-world-btn:not([hidden]) { animation: map-results-in 220ms var(--ease-ios); }
+.map-tools .map-world-btn[hidden] { display: none; }

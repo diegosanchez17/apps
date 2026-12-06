@@ -84,11 +84,12 @@ export function renderWorld(root: HTMLElement): () => void {
       <div class="map-panel">
         <div class="map-tools">
           <form class="map-search" role="search">
-            ${icon('search')}
+            <button type="button" class="icon-btn map-search-btn" data-map-search aria-expanded="false" aria-label="Buscar un país">${icon('search')}</button>
             <input type="search" placeholder="Buscar un país" aria-label="Buscar un país en el mapa" autocomplete="off" enterkeyhint="search"
               role="combobox" aria-expanded="false" aria-controls="map-search-results">
             <ul class="map-search-results" id="map-search-results" role="listbox" hidden></ul>
           </form>
+          <button type="button" class="icon-btn map-full-btn map-world-btn" data-map-world aria-label="Ver el mundo entero" hidden>${icon('globe')}</button>
           <button type="button" class="icon-btn map-full-btn" data-map-full aria-pressed="false" aria-label="Ver el mapa a pantalla completa">${icon('expand')}</button>
         </div>
         <div class="world-map" aria-label="Mapa de países visitados y próximos"></div>
@@ -127,6 +128,10 @@ export function renderWorld(root: HTMLElement): () => void {
   const worldMap = mountWorldMap(root.querySelector<HTMLElement>('.world-map')!, (code) => repo.countryStatus(code), openCountrySheet);
   const unfull = setupFullMap(root.querySelector<HTMLElement>('.map-panel')!, worldMap);
   setupMapSearch(root.querySelector<HTMLFormElement>('.map-search')!, worldMap);
+  // Zoomed into a country: a globe button brings the whole world back.
+  const worldBtn = root.querySelector<HTMLButtonElement>('[data-map-world]')!;
+  worldMap.onZoomed((zoomedIn) => { worldBtn.hidden = !zoomedIn; });
+  worldBtn.addEventListener('click', () => worldMap.fitWorld());
   return () => {
     unfull();
     worldMap.destroy();
@@ -143,7 +148,7 @@ function setupFullMap(panel: HTMLElement, worldMap: WorldMap): () => void {
     button.setAttribute('aria-label', full ? 'Salir de pantalla completa' : 'Ver el mapa a pantalla completa');
     button.innerHTML = icon(full ? 'close' : 'expand');
     // Leaflet notices the new size through its ResizeObserver; wait a frame so the world fits the new box.
-    if (!full) requestAnimationFrame(() => worldMap.fitWorld());
+    requestAnimationFrame(() => worldMap.fitWorld());
   };
   button.addEventListener('click', () => setFull(!panel.classList.contains('is-full')));
   const onKey = (event: KeyboardEvent): void => {
@@ -178,10 +183,25 @@ function setupMapSearch(form: HTMLFormElement, worldMap: WorldMap): void {
     else input.removeAttribute('aria-activedescendant');
   };
   const close = (): void => { found = []; paint(); };
+  // A magnifier button that opens into the field towards the left; empty and unfocused, it folds back.
+  const toggle = form.querySelector<HTMLButtonElement>('[data-map-search]')!;
+  const setOpen = (open: boolean): void => {
+    form.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    input.tabIndex = open ? 0 : -1;
+    if (open) input.focus({ preventScroll: true });
+  };
+  input.tabIndex = -1;
+  toggle.addEventListener('click', () => {
+    if (!form.classList.contains('open')) setOpen(true);
+    else if (!input.value) setOpen(false);
+    else input.focus();
+  });
   const pick = (code: string): void => {
     input.value = '';
     close();
     input.blur();
+    setOpen(false);
     worldMap.focus(code);
     openCountrySheet(code);
   };
@@ -199,6 +219,8 @@ function setupMapSearch(form: HTMLFormElement, worldMap: WorldMap): void {
     } else if (event.key === 'Escape') {
       input.value = '';
       close();
+      setOpen(false);
+      toggle.focus();
     }
   });
   form.addEventListener('submit', (event) => {
@@ -212,7 +234,10 @@ function setupMapSearch(form: HTMLFormElement, worldMap: WorldMap): void {
     event.preventDefault();
     pick(option.dataset.code!);
   });
-  input.addEventListener('blur', () => window.setTimeout(close, 120));
+  input.addEventListener('blur', () => window.setTimeout(() => {
+    close();
+    if (!input.value && document.activeElement !== toggle) setOpen(false);
+  }, 120));
 }
 
 const STATUS_LABEL: Record<CountryStatus, string> = { visited: 'Visitado', wished: 'Próximo', none: 'Sin marcar' };
