@@ -13,8 +13,11 @@
     <script>
       // Forced theme from «Ajustes», applied before the first paint so it never flashes the other one.
       try {
+        // Shop themes only apply while the backup says you own them (settings.ts does the same check).
         const theme = JSON.parse(localStorage.getItem('apps:gym-settings') || '{}').theme;
-        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+        const bought = ['midnight', 'sand', 'forest', 'lavender', 'peach', 'carbon', 'abyss', 'vino', 'kawaii', 'trainer'].includes(theme)
+          && (JSON.parse(localStorage.getItem('apps:gym') || '{}').shop?.owned ?? []).includes(theme);
+        if (theme === 'light' || theme === 'dark' || bought) document.documentElement.dataset.theme = theme;
       } catch {}
     </script>
     <style>
@@ -92,6 +95,12 @@
         #splash *, #splash .fx, #splash .fy, #splash .bar { animation: none !important; }
         #splash { animation: splash-out 400ms 1200ms ease-out forwards !important; }
       }
+    </style>
+    <style>
+      /* Hello Kitty and Pokémon themes: the owner's characters scattered behind the content (public/gym/mascots/).
+         Inline so the relative URLs resolve from this page in dev and in the build. */
+      html:root[data-theme="kawaii"] body { background-image: url(mascots/hello-kitty-bg.png); background-size: 400px 520px; }
+      html:root[data-theme="trainer"] body { background-image: url(mascots/pokemon-bg.png); background-size: 400px 520px; }
     </style>
   </head>
   <body>

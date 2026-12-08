@@ -1,0 +1,106 @@
+// Coins and the «Tienda»: the catalog, the balance and buying. Pure: callers persist `data` afterwards.
+// Coins live on each saved session and purchases in `data.shop`, so both travel with a backup.
+
+import { DAY_COLORS, type GymData, type Session } from './data';
+import { GAME_IDS, type GameId } from './games/state';
+
+export type ShopKind = 'palette' | 'celebration' | 'theme';
+
+export interface ShopItem {
+  id: string;
+  kind: ShopKind;
+  name: string;
+  price: number;
+  // Palettes only: six day colours that join the colour picker in «Rutinas».
+  colors?: string[];
+}
+
+export const SHOP_ITEMS: readonly ShopItem[] = [
+  { id: 'pastel', kind: 'palette', name: 'Pastel', price: 10, colors: ['#f9a8d4', '#a5b4fc', '#86efac', '#fde68a', '#93c5fd', '#fdba74'] },
+  { id: 'tierra', kind: 'palette', name: 'Tierra', price: 10, colors: ['#a16207', '#b45309', '#78716c', '#65a30d', '#9a3412', '#ca8a04'] },
+  { id: 'oceano', kind: 'palette', name: 'Océano', price: 12, colors: ['#0891b2', '#0e7490', '#14b8a6', '#38bdf8', '#1d4ed8', '#0f766e'] },
+  { id: 'neon', kind: 'palette', name: 'Neón', price: 15, colors: ['#39ff14', '#ff073a', '#00f0ff', '#ff00e5', '#faff00', '#ff6600'] },
+  { id: 'caramelo', kind: 'palette', name: 'Caramelo', price: 10, colors: ['#f472b6', '#fb7185', '#c084fc', '#facc15', '#2dd4bf', '#f9a8d4'] },
+  { id: 'atardecer', kind: 'palette', name: 'Atardecer', price: 12, colors: ['#f43f5e', '#fb923c', '#fbbf24', '#e11d48', '#c2410c', '#a855f7'] },
+  { id: 'selva', kind: 'palette', name: 'Selva', price: 12, colors: ['#15803d', '#4d7c0f', '#059669', '#65a30d', '#166534', '#a3e635'] },
+  { id: 'retro', kind: 'palette', name: 'Retro', price: 15, colors: ['#e76f51', '#f4a261', '#e9c46a', '#2a9d8f', '#264653', '#d62828'] },
+  { id: 'confetti', kind: 'celebration', name: 'Confeti', price: 8 },
+  { id: 'hearts', kind: 'celebration', name: 'Corazones', price: 10 },
+  { id: 'stars', kind: 'celebration', name: 'Estrellas', price: 12 },
+  // Was «Lluvia dorada»; the id stays so earlier purchases keep working.
+  { id: 'gold', kind: 'celebration', name: 'Tesoro', price: 20 },
+  { id: 'bubbles', kind: 'celebration', name: 'Burbujas', price: 10 },
+  { id: 'snow', kind: 'celebration', name: 'Nieve', price: 12 },
+  { id: 'balloons', kind: 'celebration', name: 'Globos', price: 15 },
+  { id: 'dumbbells', kind: 'celebration', name: 'Lluvia de pesas', price: 18 },
+  { id: 'sand', kind: 'theme', name: 'Arena', price: 25 },
+  { id: 'forest', kind: 'theme', name: 'Bosque', price: 30 },
+  { id: 'midnight', kind: 'theme', name: 'Medianoche', price: 40 },
+  { id: 'lavender', kind: 'theme', name: 'Lavanda', price: 25 },
+  { id: 'peach', kind: 'theme', name: 'Melocotón', price: 25 },
+  { id: 'carbon', kind: 'theme', name: 'Carbón', price: 30 },
+  { id: 'abyss', kind: 'theme', name: 'Abismo', price: 35 },
+  { id: 'vino', kind: 'theme', name: 'Vino', price: 35 },
+  // Named by the user after what inspired them; colours only, no characters or logos from either brand.
+  { id: 'kawaii', kind: 'theme', name: 'Hello Kitty', price: 50 },
+  { id: 'trainer', kind: 'theme', name: 'Pokémon', price: 50 },
+];
+
+// One family as the shop shows it: cheapest first; equal prices keep catalogue order.
+export function shopFamily(kind: ShopKind): ShopItem[] {
+  return SHOP_ITEMS.filter((item) => item.kind === kind).sort((a, b) => a.price - b.price);
+}
+
+export const SHOP_IDS: ReadonlySet<string> = new Set(SHOP_ITEMS.map((item) => item.id));
+
+export const shopItem = (id: string): ShopItem | undefined => SHOP_ITEMS.find((item) => item.id === id);
+
+export const earned = (data: GymData): number => data.sessions.reduce((sum, session) => sum + (session.coins ?? 0), 0);
+
+const spent = (data: GymData): number => data.shop.owned.reduce((sum, id) => sum + (shopItem(id)?.price ?? 0), 0);
+
+// Deleting a workout takes its coins back; what was bought stays, so the balance shown stops at 0.
+export const balance = (data: GymData): number => Math.max(0, earned(data) - spent(data));
+
+export const owns = (data: GymData, id: string): boolean => data.shop.owned.includes(id);
+
+export function buy(data: GymData, id: string): boolean {
+  const item = shopItem(id);
+  if (!item || owns(data, id) || balance(data) < item.price) return false;
+  data.shop.owned = [...data.shop.owned, id];
+  return true;
+}
+
+// ---- Earning ----
+
+// A rest game finished (won or lost) while this workout's draft is open; each game counts once.
+export function recordGame(draft: Session | undefined, id: GameId): void {
+  if (!draft) return;
+  const games = draft.games ?? [];
+  if (!games.includes(id)) draft.games = [...games, id];
+}
+
+// One coin per workout; two when the four rest games were all finished during it.
+export const coinsFor = (draft: Session): 1 | 2 => (GAME_IDS.every((id) => draft.games?.includes(id)) ? 2 : 1);
+
+// ---- Using what you bought ----
+
+export interface Looks {
+  theme: string;
+  celebration: string;
+}
+
+const FREE_THEMES = ['system', 'light', 'dark'];
+
+// The phone's choices as they apply: anything not owned (say, after restoring an older backup) goes back to the default.
+export function effective(choice: Looks, data: GymData): Looks {
+  const ownsKind = (id: string, kind: ShopKind): boolean => owns(data, id) && shopItem(id)?.kind === kind;
+  return {
+    theme: FREE_THEMES.includes(choice.theme) || ownsKind(choice.theme, 'theme') ? choice.theme : 'system',
+    celebration: choice.celebration === 'fireworks' || ownsKind(choice.celebration, 'celebration') ? choice.celebration : 'fireworks',
+  };
+}
+
+// The day colour picker: the standard colours, then those of each palette you own.
+export const dayColors = (data: GymData): string[] =>
+  [...DAY_COLORS, ...SHOP_ITEMS.filter((item) => item.kind === 'palette' && owns(data, item.id)).flatMap((item) => item.colors!)];

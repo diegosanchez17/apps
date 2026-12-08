@@ -7,11 +7,12 @@ import { escapeHtml } from '../shared/html';
 import { showToast } from '../shared/toast';
 import { animate, navigate } from '../shared/motion';
 import { paintFor, paintStyle } from '../shared/color';
+import { dayColors } from './shop';
 import { formatRestLabel } from './progress';
 import { closeSheet, openSheet, saveEdit } from './sheet';
 import { openExerciseSheet } from './exercise-sheet';
 import {
-  activateRoutine, activeRoutine, addDay, createRoutine, DAY_COLORS, duplicateRoutine, exerciseName, FALLBACK_COLOR,
+  activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
   findDay, findRoutine, hasDraftProgress, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, updateDay,
   type GymData, type Routine, type RoutineDay,
 } from './data';
@@ -298,7 +299,8 @@ const activeTab = (): HTMLElement | null =>
 function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fresh = false): void {
   const day = findDay(ctx.data, routineId, dayId);
   if (!day) return;
-  const colors = DAY_COLORS.includes(day.color) ? DAY_COLORS : [...DAY_COLORS, day.color];
+  const palette = dayColors(ctx.data);
+  const colors = palette.includes(day.color) ? palette : [...palette, day.color];
   const chip = (color: string): string => {
     const checked = color === day.color;
     return `<button type="button" class="rt-color" role="radio" aria-checked="${checked}" tabindex="${checked ? 0 : -1}"

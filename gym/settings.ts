@@ -5,18 +5,23 @@ import { createStore } from '../shared/storage';
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import type { GymData } from './data';
+import { effective, owns, SHOP_ITEMS, type Looks, type ShopKind } from './shop';
 
-export type Theme = 'system' | 'light' | 'dark';
+export type Theme = 'system' | 'light' | 'dark' | 'midnight' | 'sand' | 'forest' | 'lavender' | 'peach' | 'carbon' | 'abyss' | 'vino' | 'kawaii' | 'trainer';
 
 export interface GymSettings {
   theme: Theme;
   vibrate: boolean;
   sound: boolean;
   keepAwake: boolean;
+  // Bought in «Tienda»; `effective` sends anything not owned back to the default.
+  celebration: string;
 }
 
-const DEFAULTS: GymSettings = { theme: 'system', vibrate: true, sound: false, keepAwake: true };
-const THEMES: Record<Theme, string> = { system: 'Como el móvil', light: 'Claro', dark: 'Oscuro' };
+const DEFAULTS: GymSettings = { theme: 'system', vibrate: true, sound: false, keepAwake: true, celebration: 'fireworks' };
+const THEMES: Record<Theme, string> = { system: 'Como el móvil', light: 'Claro', dark: 'Oscuro', midnight: 'Medianoche', sand: 'Arena', forest: 'Bosque',
+  lavender: 'Lavanda', peach: 'Melocotón', carbon: 'Carbón', abyss: 'Abismo', vino: 'Vino', kawaii: 'Hello Kitty', trainer: 'Pokémon',
+};
 
 // index.html reads this same key before the first paint, so a forced theme never flashes the other one.
 const store = createStore<Partial<GymSettings>>('gym-settings', {});
@@ -27,10 +32,14 @@ export function saveSettings(): void {
   store.save(settings);
 }
 
-export function applyTheme(): void {
+// What applies on this phone right now, given what the backup says you own.
+export const looks = (data: GymData): Looks => effective(settings, data);
+
+export function applyTheme(data: GymData): void {
   const root = document.documentElement;
-  if (settings.theme === 'system') delete root.dataset.theme;
-  else root.dataset.theme = settings.theme;
+  const { theme } = looks(data);
+  if (theme === 'system') delete root.dataset.theme;
+  else root.dataset.theme = theme;
 }
 
 const canVibrate = 'vibrate' in navigator;
@@ -108,14 +117,27 @@ function toggleRow(key: 'vibrate' | 'sound' | 'keepAwake', title: string, detail
     </button>`;
 }
 
+type Option = { value: string; label: string };
+
+// The default first, then what you own of that kind.
+const bought = (data: GymData, kind: ShopKind, free: string, freeLabel: string): Option[] =>
+  [{ value: free, label: freeLabel }, ...SHOP_ITEMS.filter((item) => item.kind === kind && owns(data, item.id)).map((item) => ({ value: item.id, label: item.name }))];
+
+function select(key: 'theme' | 'celebration', label: string, options: Option[], value: string): string {
+  const items = options.map((option) => `<option value="${option.value}" ${option.value === value ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('');
+  return `<span class="select"><select data-setting="${key}" aria-label="${label}">${items}</select>${icon('chevron')}</span>`;
+}
+
 function storageSize(): string {
   const bytes = (localStorage.getItem('apps:gym')?.length ?? 0) * 2;
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function renderSettings(data: GymData): string {
-  const options = (Object.entries(THEMES) as [Theme, string][])
-    .map(([value, label]) => `<option value="${value}" ${value === settings.theme ? 'selected' : ''}>${label}</option>`).join('');
+  const current = looks(data);
+  const themes = (Object.entries(THEMES) as [Theme, string][])
+    .filter(([value]) => ['system', 'light', 'dark'].includes(value) || owns(data, value))
+    .map(([value, label]) => ({ value, label }));
   const sessions = data.sessions.length;
   const routines = data.routines.filter((routine) => !routine.archived).length;
 
@@ -125,10 +147,12 @@ export function renderSettings(data: GymData): string {
         <h2 class="st-title" id="st-look">Apariencia</h2>
         <div class="st-group">
           <label class="pref">
-            <span class="pref-text"><b>Tema</b><span>Fondo claro u oscuro</span></span>
-            <span class="select">
-              <select data-setting="theme" aria-label="Tema">${options}</select>${icon('chevron')}
-            </span>
+            <span class="pref-text"><b>Tema</b><span>${themes.length > 3 ? 'Incluye los de la Tienda' : 'Fondo claro u oscuro'}</span></span>
+            ${select('theme', 'Tema', themes, current.theme)}
+          </label>
+          <label class="pref">
+            <span class="pref-text"><b>Celebración</b><span>Al terminar entrenos y juegos</span></span>
+            ${select('celebration', 'Celebración', bought(data, 'celebration', 'fireworks', 'Fuegos artificiales'), current.celebration)}
           </label>
         </div>
       </section>

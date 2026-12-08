@@ -304,6 +304,22 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .stat span { font-size: 12.5px; font-weight: 600; opacity: .9; }
 
 
+/* Swipe-to-delete: «Borrar» waits behind the card; the card slides left to uncover it. */
+.swipe { position: relative; border-radius: var(--radius); }
+.swipe-card { position: relative; touch-action: pan-y; transition: transform 420ms var(--ease-ios); }
+.swipe.is-open .swipe-card { transform: translateX(-96px); }
+.swipe-action {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 88px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 0; border-radius: var(--radius); background: #dc2626; color: #fff;
+  font-size: 12px; font-weight: 700;
+  opacity: 0; transition: opacity 200ms var(--ease-out);
+}
+.swipe-action .icon { width: 20px; height: 20px; }
+.swipe-action:active { transform: scale(.96); }
+.swipe.is-open .swipe-action, .swipe:has(.swipe-card[style*="translate"]) .swipe-action { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .swipe-card, .swipe-action { transition: none; } }
+
 .session-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .session h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .session h3 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; }
@@ -590,6 +606,13 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   transform: translateY(calc(100% + 40px)); transition: transform 340ms var(--ease-ios);
 }
 .sheet.open .sheet-panel { transform: none; transition-duration: 500ms; }
+/* In light mode the sheet is white like --surface-2, so its fields, steppers and chips would vanish:
+   inside the sheet they take the beige panel tone instead. Dark keeps its lighter --surface-2. */
+html:root .sheet-panel { --surface-2: var(--surface); }
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-theme="light"]) .sheet-panel { --surface-2: #2b2628; }
+}
+html:root[data-theme="dark"] .sheet-panel { --surface-2: #2b2628; }
 /* The grabber and title bar drag the sheet down; a wider invisible grab area makes it easy to catch. */
 .sheet-grab, .sheet-head { touch-action: none; }
 .sheet-grab { position: relative; cursor: grab; }
@@ -758,3 +781,155 @@ body .toast-region { z-index: 50; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .drawer.open .drawer-item { animation: none; }
 }
+
+/* Fireworks when a workout is saved: over everything, never in the way of a tap. */
+.celebrate { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 60; pointer-events: none; }
+
+/* «Jugar» opens the rest games: the one coloured button while resting. */
+.btn-play { background: var(--day-from); color: var(--day-on); }
+
+/* ---------- Tienda ---------- */
+
+:root { --gold: #d4a017; }
+.shop { --gold-soft: color-mix(in srgb, var(--gold) 16%, var(--surface)); display: grid; gap: 22px; margin-top: 10px; }
+
+.sh-wallet {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px;
+  padding: 18px 18px 16px; border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--gold-soft), var(--surface) 70%);
+}
+.sh-coin {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  background: var(--gold); color: #2b1d00;
+}
+.sh-coin .icon { width: 26px; height: 26px; }
+.sh-balance {
+  font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 40px; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.sh-balance-label { margin-left: 6px; font-weight: 700; color: var(--muted); }
+.sh-rule { grid-column: 1 / -1; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+
+.sh-note { margin: -4px 4px 2px; font-size: 13px; color: var(--muted); }
+.sh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sh-card {
+  display: grid; grid-template-rows: 76px auto auto; gap: 8px; padding: 12px;
+  border-radius: var(--radius); background: var(--surface);
+}
+.sh-card.is-owned { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent); }
+.sh-preview { display: grid; place-items: center; border-radius: 12px; background: var(--surface-2, var(--sand)); overflow: hidden; }
+.sh-name { margin: 0; font-size: 15px; font-weight: 700; }
+.sh-action { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+
+.sh-swatches { display: grid; grid-template-columns: repeat(3, 18px); gap: 6px; }
+.sh-swatches i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
+
+.sh-theme { display: grid; grid-template-columns: 1fr; gap: 5px; width: 100%; height: 100%; padding: 10px; background: var(--t-bg); }
+.sh-theme i { border-radius: 6px; background: var(--t-surface); }
+.sh-theme i:first-child { width: 55%; height: 8px; background: var(--t-text); opacity: .8; }
+
+.sh-try {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; height: 100%;
+  justify-content: center; border: 0; background: transparent; color: var(--text); font-size: 12px; font-weight: 700;
+}
+.sh-sample { display: block; width: 88px; height: 56px; }
+
+.sh-buy, .sh-use {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 10px; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.sh-buy:not(:disabled) { background: var(--gold); color: #2b1d00; }
+.sh-buy:disabled { opacity: 1; color: var(--muted); font-weight: 600; font-size: 13px; }
+.sh-buy .icon { width: 17px; height: 17px; }
+.sh-owned { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.sh-owned .icon { width: 16px; height: 16px; color: var(--gold); }
+
+.sh-confirm { margin: 4px 0 18px; color: var(--muted); }
+.sh-confirm-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.sh-confirm-actions .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sh-confirm-actions .btn-primary { background: var(--gold); color: #2b1d00; }
+
+/* ---------- Temas de la Tienda ----------
+   They come after every light/dark rule so they win over the phone's own scheme: Arena and Bosque stay light on
+   a dark phone, Medianoche stays dark on a light one. Each sets the whole token set those rules touch. */
+html:root[data-theme="sand"] {
+  --bg: #fbf5ea; --surface: #f1e6d2; --surface-2: #fffaf1; --sand: #e9dcc4; --sand-3: #cdbb9b;
+  --text: #2b2118; --muted: #6b5843; --border: #e3d5bc; --shadow: 0 10px 28px -14px rgb(90 60 20 / .35);
+}
+html:root[data-theme="forest"] {
+  --bg: #f3f8f2; --surface: #e3eee2; --surface-2: #fbfefa; --sand: #d9e7d7; --sand-3: #b3c9b0;
+  --text: #16261b; --muted: #4c6250; --border: #d3e2d1; --shadow: 0 10px 28px -14px rgb(20 60 30 / .3);
+}
+html:root[data-theme="lavender"] {
+  --bg: #f8f5fd; --surface: #ece5f8; --surface-2: #fdfbff; --sand: #e2d8f3; --sand-3: #c4b4e3;
+  --text: #221a33; --muted: #5d5075; --border: #ddd2f0; --shadow: 0 10px 28px -14px rgb(70 40 120 / .3);
+}
+html:root[data-theme="peach"] {
+  --bg: #fff6f0; --surface: #fbe5d8; --surface-2: #fffaf6; --sand: #f6d9c7; --sand-3: #e2b79c;
+  --text: #2e1d14; --muted: #71503c; --border: #f1d5c3; --shadow: 0 10px 28px -14px rgb(120 60 30 / .3);
+}
+html:root[data-theme="kawaii"] {
+  --bg: #fff2f8; --surface: #ffdcec; --surface-2: #fffafd; --sand: #ffd0e5; --sand-3: #f3a6c8;
+  --text: #3a1426; --muted: #7a3f5c; --border: #fbcadf; --shadow: 0 10px 28px -14px rgb(200 60 120 / .3);
+  --gold: #e8559a;
+}
+html:root:is([data-theme="sand"], [data-theme="forest"], [data-theme="lavender"], [data-theme="peach"], [data-theme="kawaii"]) {
+  --ok: #16a34a; --ink-shade: 45%; --ink-to: #000; --ink-amt: 45%; --chart-shade: 28%; --danger: #dc2626;
+  color-scheme: light;
+}
+html:root:is([data-theme="sand"], [data-theme="forest"], [data-theme="lavender"], [data-theme="peach"], [data-theme="kawaii"]) .sheet-panel { --surface-2: var(--surface); }
+
+html:root[data-theme="midnight"] {
+  --bg: #0b1020; --surface: #151b30; --surface-2: #1f2742; --sand: #1f2742; --sand-3: #3a4566;
+  --text: #e6e9f5; --muted: #a3acc7; --border: #232b45;
+}
+html:root[data-theme="carbon"] {
+  --bg: #000000; --surface: #121212; --surface-2: #1e1e1e; --sand: #1e1e1e; --sand-3: #3a3a3a;
+  --text: #f2f2f2; --muted: #a8a8a8; --border: #242424;
+}
+html:root[data-theme="abyss"] {
+  --bg: #04161a; --surface: #0b252b; --surface-2: #12333a; --sand: #12333a; --sand-3: #2a5560;
+  --text: #e3f4f4; --muted: #9cc2c4; --border: #15363d;
+}
+/* Vino: deep burgundy with a rosé text, dark. */
+html:root[data-theme="vino"] {
+  --bg: #1c0a10; --surface: #2e121b; --surface-2: #3d1a25; --sand: #3d1a25; --sand-3: #6a3445;
+  --text: #f7e6ea; --muted: #d0a9b3; --border: #43202b;
+}
+html:root[data-theme="trainer"] {
+  --bg: #0f1d45; --surface: #1b2e66; --surface-2: #243a7a; --sand: #243a7a; --sand-3: #3d5aa8;
+  --text: #f4f6ff; --muted: #b6c3ea; --border: #22367a; --gold: #ffcb05;
+}
+html:root[data-theme="trainer"] .top-title, html:root[data-theme="trainer"] .st-title { color: #ffcb05; }
+html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) {
+  --shadow: 0 12px 30px -14px rgb(0 0 0 / .75);
+  --ok: #22c55e; --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171;
+  color-scheme: dark;
+}
+html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) .sheet-panel { --surface-2: var(--sand); }
+
+/* ---------- Mascotas de los temas Hello Kitty (Mochi) y Pokémon (Chispa) ---------- */
+.mascots, .mascot, .mascot-img { display: none; }
+/* The owner's image for the active theme wins over the drawing while it loads fine. */
+html:root[data-theme="kawaii"] .mascot-img-kawaii, html:root[data-theme="trainer"] .mascot-img-trainer {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+}
+/* Cut-out figures: a soft drop shadow lifts them off the card. */
+.mascot-img { filter: drop-shadow(0 4px 6px rgb(0 0 0 / .18)); }
+html:root[data-theme="kawaii"] .mascots:has(.mascot-img-kawaii) .mascot-mochi,
+html:root[data-theme="trainer"] .mascots:has(.mascot-img-trainer) .mascot-chispa { display: none; }
+html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .mascots { display: block; }
+html:root[data-theme="kawaii"] .mascot-mochi, html:root[data-theme="trainer"] .mascot-chispa { display: block; width: 100%; height: 100%; }
+.sh-wallet { position: relative; }
+.sh-wallet .mascots { position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 84px; height: 84px; pointer-events: none; }
+.sh-wallet .mascots .mascot-chispa { width: 110px; margin-left: -18px; }
+html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding-right: 104px; }
+.games-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.games-head-row .mascots { width: 72px; height: 72px; margin: -12px 4px -6px 0; flex: none; }
+.games-head-row .mascots .mascot-chispa { width: 90px; margin-left: -18px; }
+/* A small idle bob, so they feel alive; still with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .mascot { animation: mascot-bob 2.6s var(--ease-out, ease-out) infinite alternate; transform-origin: 50% 100%; }
+}
+@keyframes mascot-bob { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-3px) scale(1.02, .98); } }
+/* The Hello Kitty and Pokémon backgrounds live in gym/index.html, so their image URLs resolve from the page. */

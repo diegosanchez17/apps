@@ -2,7 +2,13 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/montserrat';
 import '../shared/base.css';
 import './gym.css';
-import { animate, dragToDismiss, navigate, pop, type NavKind } from '../shared/motion';
+import { animate, dragToDismiss, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
+import { enableSwipeRows } from './swipe';
+import { celebrate, type CelebrationStyle } from './celebrate';
+import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
+import type { GameId } from './games/state';
+import { coinsFor, recordGame, shopItem } from './shop';
+import { openBuySheet, renderShop } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
@@ -21,11 +27,11 @@ import {
   activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, hasProgress, migrate, nextDayId, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
-import { applyTheme, keepScreenOn, primeSound, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
+import { applyTheme, keepScreenOn, looks, primeSound, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
 
 const store = createStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
-let view: 'workout' | 'history' | 'stats' | 'routines' | 'settings' = 'workout';
+let view: 'workout' | 'history' | 'stats' | 'routines' | 'shop' | 'settings' = 'workout';
 const routinesState: RoutinesState = { screen: 'list' };
 let selectedDayId: string | undefined = initialDayId();
 let restEndsAt = 0;
@@ -41,10 +47,11 @@ const VIEWS = {
   routines: { label: 'Rutinas', icon: icon('list'), tint: '#6b8fa8' },
   history: { label: 'Historial', icon: icon('calendar'), tint: '#a0788a' },
   stats: { label: 'Progreso', icon: icon('chart'), tint: '#ff8a5b' },
+  shop: { label: 'Tienda', icon: icon('coin'), tint: '#d4a017' },
   settings: { label: 'Ajustes', icon: icon('settings'), tint: 'var(--muted)' },
 };
 
-applyTheme();
+applyTheme(data);
 
 const drawerItem = (id: string, item: { label: string; icon: string; tint: string }) => `
   <button class="drawer-item" data-view="${id}" style="--tint:${item.tint}"><span class="drawer-icon">${item.icon}</span>${item.label}</button>`;
@@ -115,8 +122,10 @@ drawer.addEventListener('click', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  // One layer per press, topmost first: drawer, then bottom sheet, then the ⋯ menu of a routine.
-  if (drawer.classList.contains('open')) {
+  // One layer per press, topmost first: rest games, drawer, then bottom sheet, then the ⋯ menu of a routine.
+  if (isGamesOpen()) {
+    closeGames();
+  } else if (drawer.classList.contains('open')) {
     closeDrawer();
   } else if (closeSheet()) {
     // Closed.
@@ -328,14 +337,19 @@ function renderHistory(): string {
       const items = historyItems(data, session)
         .map((item) => `<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatSets(item.sets))}</span></li>`)
         .join('');
+      // Swiping the card to the left uncovers «Borrar» behind it.
       return `
-        <section class="card session" style="--c:${escapeHtml(day.color)}">
-          <div class="session-head">
-            <h3><i class="dot"></i>${escapeHtml(day.name)}</h3>
-            <span class="session-date">${formatDate(session.date)}</span>
-          </div>
-          <ul>${items}</ul>
-        </section>`;
+        <div class="swipe">
+          <button class="swipe-action" data-action="delete-session" data-id="${escapeHtml(session.id)}"
+                  aria-label="Borrar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('trash')}<span>Borrar</span></button>
+          <section class="card session swipe-card" style="--c:${escapeHtml(day.color)}">
+            <div class="session-head">
+              <h3><i class="dot"></i>${escapeHtml(day.name)}</h3>
+              <span class="session-date">${formatDate(session.date)}</span>
+            </div>
+            <ul>${items}</ul>
+          </section>
+        </div>`;
     }).join('');
 
   return `
@@ -343,7 +357,7 @@ function renderHistory(): string {
 }
 
 interface BottomState {
-  mode: 'history' | 'rest' | 'progress';
+  mode: 'history' | 'rest' | 'progress' | 'complete';
   percent: number;
   html: string;
   time?: string;
@@ -369,15 +383,18 @@ function bottomState(): BottomState {
       percent: (1 - rest / restTotal) * 100,
       time,
       html: `<div class="progress"><span class="rest-time">${time}</span><br>Descanso</div>
+             <button class="btn-ghost btn-play" data-action="games">Jugar</button>
              <button class="btn-ghost" data-action="rest-add">+15 s</button>
              <button class="btn-ghost" data-action="rest-skip">Saltar</button>`,
     };
   }
+  // «Terminar» only appears once every set is ticked, so a stray tap cannot close a half-done workout.
+  const complete = total > 0 && done === total;
   return {
-    mode: 'progress',
+    mode: complete ? 'complete' : 'progress',
     percent: total ? (done / total) * 100 : 0,
     html: `<div class="progress"><strong>${escapeHtml(currentDay()?.name ?? '')}</strong><span class="series-count">${done}/${total} series</span></div>
-           <button class="btn-finish" data-action="finish" ${done === 0 ? 'disabled' : ''}>Terminar</button>`,
+           ${complete ? '<button class="btn-finish" data-action="finish">Terminar</button>' : ''}`,
   };
 }
 
@@ -408,10 +425,10 @@ function refreshBottom(): void {
       time.textContent = state.time!;
       animate(time, [{ opacity: 0.35, transform: 'translateY(-5px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
     }
-  } else if (state.mode === 'progress') {
+  } else {
     const { done, total } = dayProgress();
-    inner.querySelector('.series-count')!.textContent = `${done}/${total} series`;
-    inner.querySelector<HTMLButtonElement>('[data-action="finish"]')!.disabled = done === 0;
+    const count = inner.querySelector('.series-count');
+    if (count) count.textContent = `${done}/${total} series`;
   }
 }
 
@@ -443,6 +460,7 @@ function render(animateEntry = false): void {
   const content = {
     workout: renderWorkout, history: renderHistory, stats: renderStats,
     routines: () => renderRoutines(routinesState, data),
+    shop: () => renderShop(data),
     settings: () => renderSettings(data),
   }[view]();
   updateDrawer();
@@ -460,7 +478,7 @@ function render(animateEntry = false): void {
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
-    ${view === 'routines' || view === 'settings' ? '' : `<footer class="bottom" id="bottom">
+    ${view === 'routines' || view === 'settings' || view === 'shop' ? '' : `<footer class="bottom" id="bottom">
       <div class="bar"><div id="bar-fill"></div></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
@@ -490,6 +508,7 @@ function startRest(seconds: number): void {
   refreshBottom();
   restTimer = window.setInterval(() => {
     refreshBottom();
+    refreshGamesHeader();
     if (Date.now() >= restEndsAt) {
       clearInterval(restTimer);
       restFinished();
@@ -501,7 +520,22 @@ function stopRest(): void {
   restEndsAt = 0;
   clearInterval(restTimer);
   refreshBottom();
+  refreshGamesHeader();
 }
+
+function addRest(): void {
+  restEndsAt += 15_000;
+  restTotal += 15;
+  refreshBottom();
+}
+
+// What the rest games see of the rest: the same countdown and buttons as the bottom bar.
+const restClock: RestClock = {
+  secondsLeft: () => Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000)),
+  totalSeconds: () => restTotal,
+  addFifteen: addRest,
+  skip: stopRest,
+};
 
 // Ticking a set only touches its row, its card, the ring and the bottom bar: no full re-render,
 // so the transitions run and the scroll position and focus stay where they are.
@@ -544,16 +578,41 @@ function toggleSet(button: HTMLElement): void {
   else refreshBottom();
 }
 
+// Rest games this workout already finished, or undefined with no workout open (then nothing locks).
+const gamesDone = (): GameId[] | undefined => {
+  const day = currentDay();
+  const draft = day && data.drafts[draftKey(activeRoutine(data).id, day.id)];
+  return draft ? draft.games ?? [] : undefined;
+};
+
+const celebrationStyle = (): CelebrationStyle => looks(data).celebration as CelebrationStyle;
+
+// «Probar» and «Escuchar» in «Tienda» play the item as it would really run.
+function tryItem(id: string): void {
+  const item = shopItem(id);
+  if (item?.kind === 'celebration') celebrate(activeRoutine(data).days.map((day) => day.color), { bursts: 3, style: id as CelebrationStyle });
+}
+
+// A finished rest game counts for the workout on screen, if one is open; it never opens a new one.
+function countGame(id: GameId): void {
+  const day = currentDay();
+  if (!day) return;
+  recordGame(data.drafts[draftKey(activeRoutine(data).id, day.id)], id);
+  persist();
+}
+
 function finishWorkout(): void {
   const day = currentDay();
   if (!day) return;
   const routineId = activeRoutine(data).id;
   const draft = ensureDraft(day);
-  const { done } = dayProgress();
+  const { done, total } = dayProgress();
+  if (done < total) return;
   const dayExercises = new Set(day.exercises.map((exercise) => exercise.exerciseId));
   const entries = Object.fromEntries(Object.entries(draft.entries).filter(([id]) => dayExercises.has(id)));
+  const coins = coinsFor(draft);
   data.sessions = [...data.sessions, {
-    ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(),
+    ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(), coins,
   }];
   delete data.drafts[draftKey(routineId, day.id)];
   stopRest();
@@ -562,7 +621,10 @@ function finishWorkout(): void {
     view = 'history';
     persist();
   });
-  showToast('Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}`, { color: day.color });
+  // A finished workout deserves fireworks: the day's colour leads, the rest of the routine joins in.
+  celebrate([day.color, day.color, ...activeRoutine(data).days.map((item) => item.color)], { style: celebrationStyle() });
+  if (settings.vibrate) navigator.vibrate?.([30, 60, 30, 60, 60]);
+  showToast(coins === 2 ? '¡Entreno y bloque completos!' : 'Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
 
   const records = findRecords(data).filter((record) => record.sessionId === draft.id);
   if (records.length) {
@@ -582,10 +644,13 @@ app.addEventListener('pointermove', scrubChart);
 
 app.addEventListener('change', (event) => {
   const select = event.target as HTMLSelectElement;
-  if (select.dataset.setting !== 'theme') return;
-  settings.theme = select.value as GymSettings['theme'];
+  const key = select.dataset.setting;
+  if (key === 'theme') settings.theme = select.value as GymSettings['theme'];
+  else if (key === 'celebration') settings.celebration = select.value;
+  else return;
   saveSettings();
-  applyTheme();
+  applyTheme(data);
+  applyDayColor();
 });
 
 function toggleSetting(button: HTMLElement): void {
@@ -597,9 +662,46 @@ function toggleSetting(button: HTMLElement): void {
   if (key === 'sound' && settings.sound) primeSound();
 }
 
+// Takes a session out of the history, with «Deshacer» in the toast to put it back where it was.
+function deleteSession(button: HTMLElement): void {
+  const index = data.sessions.findIndex((session) => session.id === button.dataset.id);
+  if (index < 0) return;
+  const [removed] = data.sessions.splice(index, 1);
+  selectedDayId = initialDayId();
+  persist();
+  const day = sessionDay(data, removed);
+  const row = button.closest<HTMLElement>('.swipe')!;
+  // The row folds away, then the list re-renders without it.
+  const height = row.offsetHeight;
+  row.style.overflow = 'hidden';
+  const done = (): void => render();
+  if (prefersReducedMotion()) done();
+  else {
+    row.animate(
+      [{ height: `${height}px`, opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '-12px' }],
+      { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' },
+    ).finished.then(done, done);
+  }
+  showToast('Entreno borrado', `${day.name} · ${formatDate(removed.date)}`, {
+    icon: icon('trash'),
+    color: day.color,
+    action: {
+      label: 'Deshacer',
+      onClick: () => {
+        if (data.sessions.some((session) => session.id === removed.id)) return;
+        data.sessions.splice(Math.min(index, data.sessions.length), 0, removed);
+        selectedDayId = initialDayId();
+        persist();
+        render();
+      },
+    },
+  });
+}
+
 function wipeData(): void {
   if (!confirm('¿Borrar todos los entrenos, rutinas y ejercicios de este móvil? No se puede deshacer. Si quieres conservarlos, exporta antes una copia.')) return;
   data = migrate({});
+  applyTheme(data);
   selectedDayId = initialDayId();
   stopRest();
   persist();
@@ -615,6 +717,22 @@ app.addEventListener('input', (event) => {
   if (!day) return;
   ensureDraft(day).entries[ex][Number(set)][field as 'weight' | 'reps'] = input.value;
   persist();
+});
+
+// Filling a set ticks it: once the field loses focus with reps written (and a weight, unless the
+// exercise had none last time), it counts as done and the rest timer starts, as if ✓ had been tapped.
+// It runs on «change», not while typing, so moving from kg to reps does not tick a half-filled set.
+app.addEventListener('change', (event) => {
+  const input = event.target as HTMLInputElement;
+  const { ex, set } = input.dataset;
+  if (!ex || set === undefined || !input.dataset.field) return;
+  const day = currentDay();
+  const log = day && ensureDraft(day).entries[ex]?.[Number(set)];
+  if (!log || log.done || !log.reps.trim()) return;
+  const lastWeight = lastSetsFor(ex)?.[Number(set)]?.weight;
+  if (!log.weight.trim() && lastWeight) return;
+  const button = input.closest('.set')?.querySelector<HTMLElement>('.set-check');
+  if (button) toggleSet(button);
 });
 
 // The archived routines <details> keeps its state across list re-renders.
@@ -644,6 +762,22 @@ app.addEventListener('click', async (event) => {
     });
   } else if (target.dataset.action === 'menu') {
     openDrawer();
+  } else if (target.dataset.action === 'shop-buy') {
+    openBuySheet(data, target.dataset.id!, (item) => {
+      persist();
+      // A choice kept from before (say, after restoring an older backup) applies again as soon as it is owned.
+      applyTheme(data);
+      render();
+      showToast('¡Es tuyo!', `${item.name} · ya puedes usarlo`, { icon: icon('coin') });
+    });
+  } else if (target.dataset.action === 'shop-try') {
+    tryItem(target.dataset.id!);
+  } else if (target.dataset.action === 'shop-use') {
+    const palette = shopItem(target.dataset.id!)?.kind === 'palette';
+    go('push', () => {
+      resetRoutines(routinesState);
+      view = palette ? 'routines' : 'settings';
+    });
   } else if (target.dataset.action === 'train-next') {
     go('fade', () => {
       selectedDayId = nextDayId(data) ?? selectedDayId;
@@ -660,11 +794,13 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.check) {
     toggleSet(target);
   } else if (target.dataset.action === 'rest-add') {
-    restEndsAt += 15_000;
-    restTotal += 15;
-    refreshBottom();
+    addRest();
+  } else if (target.dataset.action === 'games') {
+    openGames(restClock, { onFinished: countGame, style: celebrationStyle, completed: gamesDone });
   } else if (target.dataset.action === 'rest-skip') {
     stopRest();
+  } else if (target.dataset.action === 'delete-session') {
+    deleteSession(target);
   } else if (target.dataset.action === 'finish') {
     finishWorkout();
   } else if (target.dataset.setting) {
@@ -676,6 +812,7 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'import') {
     try {
       data = migrate(await store.importJson());
+      applyTheme(data);
       selectedDayId = initialDayId();
       persist();
       render(true);
@@ -686,6 +823,7 @@ app.addEventListener('click', async (event) => {
   }
 });
 
+enableSwipeRows(app, '.swipe', '.swipe-card');
 render();
 registerServiceWorker();
 

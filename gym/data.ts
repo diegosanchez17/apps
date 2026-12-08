@@ -2,6 +2,8 @@
 // Pure and DOM-free so it can be unit-tested; gym/routine.ts only holds the seed used to migrate.
 
 import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
+import { GAME_IDS, type GameId } from './games/state';
+import { SHOP_IDS } from './shop';
 
 export interface SetLog {
   weight: string;
@@ -18,6 +20,9 @@ export interface Session {
   day?: { name: string; color: string };
   entries: Record<string, SetLog[]>;
   demo?: boolean;
+  // Rest games finished while this workout was open, and the coins it earned once saved.
+  games?: GameId[];
+  coins?: 1 | 2;
 }
 
 export interface ExerciseDef {
@@ -60,6 +65,7 @@ export interface GymData {
   exercises: Record<string, ExerciseDef>;
   routines: Routine[];
   activeRoutineId: string;
+  shop: { owned: string[] };
 }
 
 export const draftKey = (routineId: string, dayId: string): string => `${routineId}:${dayId}`;
@@ -90,6 +96,7 @@ interface RawData {
   exercises?: Record<string, ExerciseDef>;
   routines?: Routine[];
   activeRoutineId?: string;
+  shop?: unknown;
 }
 
 const seedDay = (dayId: string | undefined) => SEED_ROUTINE.days.find((day) => day.id === dayId);
@@ -99,7 +106,20 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
   const day = raw.day ?? (routineId === SEED_ROUTINE.id && seedDay(dayId)
     ? { name: seedDay(dayId)!.name, color: seedDay(dayId)!.color }
     : undefined);
-  return { ...raw, id: raw.id ?? '', date: raw.date ?? '', routineId, dayId, entries: raw.entries ?? {}, ...(day && { day }) };
+  const { coins, games, ...rest } = raw;
+  const fixedGames = Array.isArray(games) ? GAME_IDS.filter((id) => games.includes(id)) : [];
+  return {
+    ...rest, id: raw.id ?? '', date: raw.date ?? '', routineId, dayId, entries: raw.entries ?? {}, ...(day && { day }),
+    ...(fixedGames.length > 0 && { games: fixedGames }),
+    ...((coins === 1 || coins === 2) && { coins }),
+  };
+}
+
+// Only known items, once each; anything else in a backup is dropped.
+function fixShop(raw: unknown): { owned: string[] } {
+  const owned = raw && typeof raw === 'object' ? (raw as { owned?: unknown }).owned : undefined;
+  if (!Array.isArray(owned)) return { owned: [] };
+  return { owned: [...new Set(owned.filter((id): id is string => typeof id === 'string' && SHOP_IDS.has(id)))] };
 }
 
 export function migrate(input: unknown): GymData {
@@ -135,7 +155,7 @@ export function migrate(input: unknown): GymData {
   const referenced = [...sessions, ...Object.values(drafts)].flatMap((session) => Object.keys(session.entries));
   for (const id of referenced) exercises[id] ??= { id, name: id };
 
-  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId };
+  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop) };
 }
 
 // ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----
