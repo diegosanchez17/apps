@@ -91,3 +91,30 @@ export function mountPdf(host: HTMLElement, blob: Blob): PdfView {
     sharpen,
   };
 }
+
+/** First page of a PDF as a small picture (`width` px wide), for lists. Null when it cannot be drawn. */
+export async function pdfThumbnail(blob: Blob, width: number): Promise<Blob | null> {
+  try {
+    const pdfjs = await import('pdfjs-dist');
+    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    const task = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+    try {
+      const pdf = await task.promise;
+      const page = await pdf.getPage(1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: width / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#fff'; // PDFs without a background are drawn on white, as on paper.
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, canvasContext: context, viewport }).promise;
+      return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+    } finally {
+      void task.destroy();
+    }
+  } catch {
+    return null;
+  }
+}

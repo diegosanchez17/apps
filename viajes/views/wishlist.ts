@@ -78,22 +78,23 @@ async function makeTrip(item: WishItem): Promise<void> {
   navigate(`/viaje/${trip.id}`);
 }
 
-function openWish(item: WishItem): void {
+/** Country and notes of a wish, at the top of its sheet. */
+function wishInfo(item: WishItem): string {
   const country = item.countryCode ? countryInfo(item.countryCode) : null;
+  return `${country ? `<p class="muted">${country.flag} ${esc(country.name)}</p>` : ''}
+    ${item.notes ? `<p style="white-space:pre-line">${esc(item.notes)}</p>` : ''}`;
+}
+
+function openWish(item: WishItem): void {
+  const current = (): WishItem => repo.get('wishItems', item.id) ?? item;
   const body = document.createElement('div');
   body.innerHTML = `
-    ${country ? `<p class="muted">${country.flag} ${esc(country.name)}</p>` : ''}
-    ${item.notes ? `<p style="white-space:pre-line">${esc(item.notes)}</p>` : ''}
-    ${item.links.length ? `<div class="link-row">${item.links.map((link) => {
-      let host = link;
-      try { host = new URL(link).hostname.replace(/^www\./, ''); } catch { /* keep text */ }
-      return `<a class="btn btn-small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${icon('link')} ${esc(host)}</a>`;
-    }).join('')}</div>` : ''}
+    <div class="wish-info">${wishInfo(item)}</div>
     <h3 style="margin:18px 0 10px">Más fotos</h3>
     ${galleryHtml(item.id)}
 `;
   let off = (): void => undefined;
-  openSheet({
+  const sheet = openSheet({
     title: item.name,
     hero: coverStyle(item.id, repo.photoUrl(wishCover(item))),
     onHeroPhoto: async (hero) => {
@@ -106,18 +107,27 @@ function openWish(item: WishItem): void {
     actions: [
       {
         label: 'Borrar', danger: true, quiet: true, onClick: async () => {
-          if (!(await confirmDelete(`«${item.name}»`, repo.cascadeCount('wishItems', item.id)))) return false;
+          if (!(await confirmDelete(`«${current().name}»`, repo.cascadeCount('wishItems', item.id)))) return false;
           await repo.remove('wishItems', item.id);
         },
       },
-      { label: 'Editar', onClick: () => openWishForm(item) },
+      {
+        label: 'Editar', onClick: () => {
+          openWishForm(current());
+          return false; // The wish stays open under the form.
+        },
+      },
       { label: 'Cerrar', primary: true, onClick: () => undefined },
-      { label: 'Convertir en viaje', icon: icon('suitcase'), wide: true, onClick: () => void makeTrip(item) },
+      { label: 'Convertir en viaje', icon: icon('suitcase'), wide: true, onClick: () => void makeTrip(current()) },
     ],
   });
   bindGallery(body, 'wishItem', item.id);
-  // New photos arrive through the repo; refresh the gallery in place.
+  // Edits and new photos arrive through the repo; refresh the sheet in place.
   off = repo.subscribe(() => {
+    const fresh = repo.get('wishItems', item.id);
+    if (!fresh) return;
+    sheet.el.querySelector('.sheet-head h2')!.textContent = fresh.name;
+    body.querySelector('.wish-info')!.innerHTML = wishInfo(fresh);
     const gallery = body.querySelector('.gallery');
     if (gallery) gallery.outerHTML = galleryHtml(item.id);
   });
@@ -126,24 +136,28 @@ function openWish(item: WishItem): void {
 export function renderWishlist(root: HTMLElement): void {
   const items = [...repo.state().wishItems].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const list = items;
-  // Large: one wish per row. Small (the default): two per row.
-  const small = isSmallView('wishlist-size', true);
 
-  root.innerHTML = `
-    ${topbar('', { actions: list.length ? zoomButton(small) : undefined })}
-    <div class="page">
-      <h1 class="page-title">Algún día…</h1>
-      <div class="wish-grid ${small ? '' : 'is-large'}">
-        ${list.length ? list.map((item) => {
-          const country = item.countryCode ? countryInfo(item.countryCode) : null;
-          return `<button type="button" class="photo-card ${small ? 'small' : ''} wish-card" data-wish="${item.id}" style="background:${cover(item.id, wishCover(item))}">
-            <h3>${esc(item.name)}</h3>
-            <div class="meta">${country ? `<span>${country.flag} ${esc(country.name)}</span>` : ''}${item.notes ? `<span class="wish-note">${esc(item.notes)}</span>` : ''}</div>
-          </button>`;
-        }).join('') : emptyState('sparkle', 'Apunta aquí los sitios y experiencias con los que sueñas.', { label: 'Añadir deseo', attr: 'data-new' })}
+  // Large: one wish per row. Small (the default): two per row. Switching redraws the page, not the handlers:
+  // they are delegated on `root` and bound once below.
+  const draw = (): void => {
+    const small = isSmallView('wishlist-size', true);
+    root.innerHTML = `
+      ${topbar('', { actions: list.length ? zoomButton(small) : undefined })}
+      <div class="page">
+        <h1 class="page-title">Algún día…</h1>
+        <div class="wish-grid ${small ? '' : 'is-large'}">
+          ${list.length ? list.map((item) => {
+            const country = item.countryCode ? countryInfo(item.countryCode) : null;
+            return `<button type="button" class="photo-card ${small ? 'small' : ''} wish-card" data-wish="${item.id}" style="background:${cover(item.id, wishCover(item))}">
+              <h3>${esc(item.name)}</h3>
+              <div class="meta">${country ? `<span>${country.flag} ${esc(country.name)}</span>` : ''}${item.notes ? `<span class="wish-note">${esc(item.notes)}</span>` : ''}</div>
+            </button>`;
+          }).join('') : emptyState('sparkle', 'Apunta aquí los sitios y experiencias con los que sueñas.', { label: 'Añadir deseo', attr: 'data-new' })}
+        </div>
       </div>
-    </div>
-    <button class="fab" data-new>${icon('plus')} Nuevo deseo</button>`;
+      <button class="fab" data-new>${icon('plus')} Nuevo deseo</button>`;
+  };
+  draw();
 
   on(root, '[data-wish]', (button) => {
     const item = repo.get('wishItems', button.dataset.wish);
@@ -151,7 +165,7 @@ export function renderWishlist(root: HTMLElement): void {
   });
   on(root, '[data-new]', () => openWishForm());
   on(root, '[data-zoom]', () => {
-    setSmallView('wishlist-size', !small);
-    transition('fade', () => renderWishlist(root));
+    setSmallView('wishlist-size', !isSmallView('wishlist-size', true));
+    transition('fade', draw);
   });
 }

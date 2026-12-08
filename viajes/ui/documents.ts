@@ -11,24 +11,20 @@ import { openFormSheet } from './form';
 import { confirmDelete, openSheet } from './sheet';
 import { mountPdf, type PdfView } from './pdfview';
 import { pinchZoom } from './zoom';
+import { chooseFiles } from './photos';
 
 const MAX_MB = 25;
 const CATEGORY_OPTIONS = (Object.keys(DOCUMENT_CATEGORIES) as DocumentCategory[])
   .map((value) => ({ value, label: DOCUMENT_CATEGORIES[value].label }));
 
-function chooseFile(): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'application/pdf,image/*';
-    input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
-    input.addEventListener('cancel', () => resolve(null));
-    input.click();
-  });
+async function chooseFile(): Promise<File | null> {
+  const [file] = await chooseFiles('application/pdf,image/*');
+  return file ?? null;
 }
 
 /** Picks a file, suggests a name and category from it, and saves it to the trip. */
-export async function importDocument(tripId: string): Promise<void> {
+/** `category`, when the import starts from one, is preselected instead of the guess from the file name. */
+export async function importDocument(tripId: string, category?: DocumentCategory): Promise<void> {
   const file = await chooseFile();
   if (!file) return;
   if (file.size > MAX_MB * 1024 * 1024) {
@@ -41,7 +37,7 @@ export async function importDocument(tripId: string): Promise<void> {
       { key: 'name', label: 'Nombre', type: 'text', required: true },
       { key: 'category', label: 'Categoría', type: 'select', options: CATEGORY_OPTIONS },
     ],
-    values: { name: baseName(file.name), category: guessCategory(file.name) },
+    values: { name: baseName(file.name), category: category ?? guessCategory(file.name) },
     createLabel: 'Guardar',
     onCreate: async (values) => {
       const category = values.category as DocumentCategory;

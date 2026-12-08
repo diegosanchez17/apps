@@ -15,12 +15,17 @@ let picker: HTMLInputElement | null = null;
  * input that is not in the page before the photo comes back, and then nothing happens until you try again.
  */
 export function choosePhotos(multiple = false): Promise<File[]> {
+  return chooseFiles('image/*', multiple);
+}
+
+/** Opens the file picker for `accept` (see choosePhotos for why the input goes in the page). */
+export function chooseFiles(accept: string, multiple = false): Promise<File[]> {
   picker?.remove(); // Left behind by a picker closed without choosing (iOS has no cancel event).
   return new Promise((resolve) => {
     const input = document.createElement('input');
     picker = input;
     input.type = 'file';
-    input.accept = 'image/*';
+    input.accept = accept;
     input.multiple = multiple;
     input.hidden = true;
     const done = (files: File[]): void => {

@@ -171,60 +171,348 @@ textarea { font: inherit; color: inherit; }
 /* Side menu. */
 .drawer-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
 .drawer-layer.open { pointer-events: auto; }
-.drawer-backdrop { position: absolute; inset: 0; background: rgb(18 17 16 / 0.36); opacity: 0; transition: opacity 380ms var(--ease-ios); }
+.drawer-backdrop { position: absolute; inset: 0; background: rgb(6 10 20 / 0.45); opacity: 0; transition: opacity 260ms var(--ease-out); }
 .drawer-layer.open .drawer-backdrop { opacity: 1; }
+/* The menu: a panel hanging from the top-left corner, the cabin wall in the app's own colours, with the window set
+   into it. It opens as a circle from the menu button. */
 .drawer {
+  --ox: 32px;
+  --oy: calc(env(safe-area-inset-top) + 30px);
+  --ease-window: cubic-bezier(0.16, 1, 0.3, 1);
   position: absolute;
-  inset: 0 auto 0 0;
-  width: min(80vw, 300px);
+  top: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 18px) 12px calc(env(safe-area-inset-bottom) + 14px);
-  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
-  background: var(--bg);
-  box-shadow: 12px 0 40px -20px rgb(60 40 48 / 0.35);
-  transform: translateX(calc(-100% - 40px));
-  transition: transform 460ms var(--ease-ios);
+  align-items: flex-start;
+  width: min(292px, 80vw);
+  padding: calc(var(--oy) + 34px) 16px 16px;
+  border-radius: 0 0 32px 0;
+  background: var(--surface);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+  color: #fff;
+  clip-path: circle(0 at var(--ox) var(--oy));
+  transition: clip-path 340ms cubic-bezier(0.7, 0, 0.84, 0), transform 300ms var(--ease-ios);
   touch-action: pan-y;
 }
-.drawer-layer.open .drawer { transform: none; }
-/* Items follow the panel in, one after another, like an iOS list settling. */
-.drawer-layer.open .drawer-links a { animation: drawer-item-in 520ms var(--ease-ios) both; animation-delay: calc(60ms + var(--i, 0) * 28ms); }
-@keyframes drawer-item-in { from { opacity: 0; transform: translateX(-18px); } }
-.drawer-links { display: flex; flex-direction: column; gap: 4px; margin-top: 28px; }
-.drawer a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 54px;
-  padding: 0 18px 0 7px;
-  border-radius: 18px;
-  font-size: 16px;
-  font-weight: 600;
+.drawer-layer.open .drawer { clip-path: circle(160% at var(--ox) var(--oy)); transition: clip-path 650ms var(--ease-window), transform 300ms var(--ease-ios); }
+.drawer-close {
+  position: absolute;
+  /* Always in the corner, even when the menu button sits after a back button. */
+  left: 10px;
+  top: calc(var(--oy) - 22px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
   color: var(--text);
-  text-decoration: none;
-  outline-offset: -2px;
-  transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
+  font-size: 20px;
+  cursor: pointer;
 }
-/* Each section has its own colour: a soft tile with the icon in that colour; the open section fills it. */
-.drawer a .icon {
-  width: 40px;
-  height: 40px;
+/* The window: a moulded frame in the wall's tone, a recess, then the glass. */
+.drawer-window {
+  position: relative;
+  width: 100%;
+  height: min(430px, calc(100dvh - var(--oy) - 150px));
   padding: 10px;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--tint, var(--accent)) 16%, transparent);
-  color: var(--tint, var(--accent));
-  stroke-width: 2.1;
-  transition: background 200ms var(--ease-out), color 200ms var(--ease-out), transform 460ms var(--spring);
+  border-radius: 46% / 30%;
+  background: linear-gradient(165deg, var(--surface-2), var(--sand));
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.14), inset 0 -3px 8px rgb(0 0 0 / 0.16);
 }
-.drawer a:active { background: var(--surface); }
-.drawer a:active .icon { transform: scale(0.92); }
-@media (hover: hover) { .drawer a:not([aria-current='page']):hover { background: var(--surface); } }
-.drawer a[aria-current='page'] { background: color-mix(in srgb, var(--tint, var(--accent)) 14%, transparent); color: var(--text); }
-.drawer a[aria-current='page'] .icon { background: var(--tint, var(--accent)); color: var(--bg); }
-/* A small dot at the end marks where you are. */
-.drawer a[aria-current='page']::after { content: ''; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--tint, var(--accent)); }
-.drawer-settings { margin-top: auto; }
+.drawer-window::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: inherit;
+  background: var(--sand-2);
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.28);
+}
+.drawer-pane {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 45% / 29%;
+  background: #4a2a5a;
+  isolation: isolate;
+}
+/* The sky out of the window follows the hour: each one only sets the colours, the pieces are the same. */
+.drawer {
+  /* Sunset: a touch of violet on top, then rose, tangerine and gold. */
+  --sky: linear-gradient(180deg, #4b2c6b 0%, #8a3d72 12%, #cf5468 25%, #ee6c4c 38%, #f7843c 50%, #fd9a3e 62%, #ffb24d 74%, #ffcb6b 85%, #ffe2a0 93%, #fff1c9 98%);
+  --stars: 0.7;
+  --sun-core: #fffbe8;
+  --sun-rim: #ffe7a8;
+  --sun-glow: rgb(255 190 100 / 0.55);
+  --sun-haze: rgb(255 120 80 / 0.35);
+  --sun-size: 74px;
+  --sun-x: 50%;
+  --sun-y: 11%;
+  --streak: rgb(255 190 140 / 0.8);
+  --streak-hi: rgb(255 226 180 / 0.9);
+  --cloud-a: #ffc79a;
+  --cloud-b: #ffd6a8;
+  --cloud-c: #fbb48e;
+  --cloud-base: #e0826a;
+  --cloud-deep: #b85f62;
+  --glass-tint: rgb(60 10 20 / 0.4);
+  --word-shadow: rgb(90 30 40 / 0.35);
+}
+/* Dawn: lavender over peach and pink, the sun just up through the mist. */
+.drawer[data-sky='dawn'] {
+  --sky: linear-gradient(180deg, #3d4a8a 0%, #6d6aa8 16%, #a886b8 32%, #dc9fb6 48%, #f4b5a8 62%, #fbcaa8 76%, #ffe0c0 88%, #fff2e0 97%);
+  --stars: 0.25;
+  --sun-core: #fff8ec;
+  --sun-rim: #ffe2c4;
+  --sun-glow: rgb(255 200 170 / 0.55);
+  --sun-haze: rgb(255 160 170 / 0.3);
+  --sun-size: 64px;
+  --sun-y: 13%;
+  --streak: rgb(255 205 200 / 0.7);
+  --streak-hi: rgb(255 235 225 / 0.85);
+  --cloud-a: #f6d6e2;
+  --cloud-b: #fde6dc;
+  --cloud-c: #e8cbe0;
+  --cloud-base: #c9a6c8;
+  --cloud-deep: #9d84b0;
+  --glass-tint: rgb(40 30 80 / 0.35);
+  --word-shadow: rgb(50 40 100 / 0.4);
+}
+/* Day: clear blue, a small bright sun up high, white cotton clouds below. */
+.drawer[data-sky='day'] {
+  --sky: linear-gradient(180deg, #1c6fc0 0%, #2f88d6 20%, #4ea3e4 42%, #7cc0ee 64%, #b2dcf6 84%, #e4f4fd 97%);
+  --stars: 0;
+  --sun-core: #ffffff;
+  --sun-rim: #fffbe0;
+  --sun-glow: rgb(255 255 230 / 0.75);
+  --sun-haze: rgb(255 255 255 / 0.3);
+  --sun-size: 40px;
+  --sun-x: 74%;
+  --sun-y: 17%;
+  --streak: rgb(255 255 255 / 0.75);
+  --streak-hi: rgb(255 255 255 / 0.95);
+  --cloud-a: #ffffff;
+  --cloud-b: #f6fbff;
+  --cloud-c: #ffffff;
+  --cloud-base: #dcebf6;
+  --cloud-deep: #b9d3e8;
+  --glass-tint: rgb(10 40 80 / 0.3);
+  --word-shadow: rgb(10 50 110 / 0.45);
+}
+/* Night: deep navy full of stars, a crescent moon, the clouds below lit by it. */
+.drawer[data-sky='night'] {
+  --sky: linear-gradient(180deg, #050820 0%, #0a1033 22%, #121b4a 46%, #1c2860 70%, #2a3874 88%, #37478a 98%);
+  --stars: 1;
+  --sun-core: #fdfaf0;
+  --sun-rim: #f2eedf;
+  --sun-glow: rgb(210 225 255 / 0.3);
+  --sun-haze: rgb(150 170 255 / 0.12);
+  --sun-size: 38px;
+  --sun-x: 70%;
+  --sun-y: 19%;
+  --streak: rgb(150 165 220 / 0.35);
+  --streak-hi: rgb(190 200 240 / 0.45);
+  --cloud-a: #6e7cb0;
+  --cloud-b: #7f8cbd;
+  --cloud-c: #6474a8;
+  --cloud-base: #34427a;
+  --cloud-deep: #243062;
+  --glass-tint: rgb(0 0 20 / 0.5);
+  --word-shadow: rgb(0 0 20 / 0.5);
+}
+.drawer-sky { position: absolute; inset: 0; z-index: -1; background: var(--sky); }
+.drawer-sky i { position: absolute; display: block; }
+.drawer-stars {
+  inset: 0 0 35%;
+  opacity: var(--stars);
+  background:
+    radial-gradient(1px 1px at 22% 9%, #fff, transparent),
+    radial-gradient(1px 1px at 64% 6%, rgb(255 255 255 / 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 78% 15%, #fff, transparent),
+    radial-gradient(1px 1px at 40% 17%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1px 1px at 12% 24%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 88% 30%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 33% 36%, rgb(255 255 255 / 0.8), transparent),
+    radial-gradient(1px 1px at 55% 44%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1px 1px at 8% 52%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1px 1px at 70% 56%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1.5px 1.5px at 92% 66%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1px 1px at 46% 72%, rgb(255 255 255 / 0.5), transparent);
+}
+/* At night the stars twinkle, a few at a time. */
+.drawer[data-sky='night'] .drawer-stars { animation: drawer-twinkle 3.2s ease-in-out infinite alternate; }
+@keyframes drawer-twinkle { 50% { opacity: 0.7; } }
+/* The sun (or the moon), with its haze. */
+.drawer-sun {
+  left: var(--sun-x);
+  bottom: var(--sun-y);
+  width: var(--sun-size);
+  height: var(--sun-size);
+  margin-left: calc(var(--sun-size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--sun-core) 0 52%, var(--sun-rim) 60%, transparent 72%);
+  box-shadow: 0 0 40px 18px var(--sun-glow), 0 0 120px 60px var(--sun-haze);
+  animation: drawer-sun 6s ease-in-out infinite alternate;
+}
+@keyframes drawer-sun { to { scale: 1.06; } }
+/* The moon is a crescent: the sky's own colour covers part of it. */
+.drawer[data-sky='night'] .drawer-sun {
+  background: var(--sun-core);
+  box-shadow: inset -11px 3px 0 0 #121b4a, 0 0 26px 6px var(--sun-glow), 0 0 80px 30px var(--sun-haze);
+  rotate: -25deg;
+  animation: none;
+}
+/* Thin clouds drifting by. */
+.drawer-streak {
+  left: -30%;
+  width: 90%;
+  height: 7px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, var(--streak) 30%, var(--streak-hi) 55%, transparent);
+  filter: blur(2px);
+  animation: drawer-drift 26s linear infinite;
+}
+.drawer-streak:nth-of-type(3) { top: 58%; animation-delay: -4s; }
+.drawer-streak:nth-of-type(4) { top: 66%; width: 70%; height: 5px; opacity: 0.7; animation-duration: 34s; animation-delay: -20s; }
+.drawer-streak:nth-of-type(5) { top: 50%; width: 55%; height: 4px; opacity: 0.45; animation-duration: 40s; animation-delay: -12s; }
+@keyframes drawer-drift { from { translate: 0 0; } to { translate: 160% 0; } }
+/* The sea of clouds under the plane. */
+.drawer-cloudsea {
+  left: -10%;
+  right: -10%;
+  bottom: -2%;
+  height: 20%;
+  background:
+    radial-gradient(40% 70% at 12% 70%, var(--cloud-a) 0 30%, transparent 70%),
+    radial-gradient(35% 60% at 46% 80%, var(--cloud-b) 0 30%, transparent 70%),
+    radial-gradient(40% 70% at 82% 70%, var(--cloud-c) 0 30%, transparent 70%),
+    linear-gradient(180deg, transparent, var(--cloud-base) 60%, var(--cloud-deep));
+  filter: blur(6px);
+}
+/* The glass: a soft reflection across it, and the little breather hole every aeroplane window has. */
+.drawer-glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(118deg, transparent 18%, rgb(255 255 255 / 0.1) 26%, rgb(255 255 255 / 0.03) 34%, transparent 40%);
+  box-shadow: inset 0 0 22px var(--glass-tint);
+}
+.drawer-glass::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: rgb(30 10 30 / 0.55);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
+}
+.drawer-menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  padding: 24% 20px 0;
+}
+.drawer-links { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.drawer-links a {
+  position: relative;
+  color: rgb(255 255 255 / 0.66);
+  text-decoration: none;
+  text-shadow: 0 2px 14px var(--word-shadow);
+  transition: color 200ms var(--ease-out);
+}
+.drawer-word {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.04em;
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: 22px;
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+/* Each word rises from behind its own line as the blind goes up. */
+.drawer-word > span { display: block; transform: translateY(108%); transition: transform 200ms var(--ease-out); }
+.drawer-layer.open .drawer-word > span { transform: none; transition: transform 700ms var(--ease-window); transition-delay: calc(420ms + var(--i, 0) * 50ms); }
+/* The current section in full white, with a small sun beside it. */
+.drawer-links a[aria-current='page'] { color: #fff; }
+.drawer-links a[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: -15px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #ffe3a0;
+  box-shadow: 0 0 10px 2px rgb(255 200 110 / 0.7);
+}
+.drawer-links a:active { color: #fff; }
+.drawer-links a:focus-visible { outline: 2px solid rgb(255 255 255 / 0.5); outline-offset: 3px; border-radius: 6px; }
+@media (hover: hover) { .drawer-links a:hover { color: #fff; } }
+/* Ajustes: just a gear in the panel's top corner, level with the cross. */
+.drawer-settings {
+  position: absolute;
+  right: 14px;
+  top: calc(var(--oy) - 22px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 21px;
+  transition: rotate 500ms var(--ease-window);
+}
+.drawer-settings:active { rotate: 60deg; }
+.drawer-settings[aria-current='page'] { background: var(--next); color: #fff; }
+/* The blind: ribbed plastic with a lip to pull it by, down when closed, going up as the menu opens. */
+.drawer-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, transparent calc(100% - 22px), var(--sand-2) calc(100% - 22px), var(--sand-3) 100%),
+    repeating-linear-gradient(180deg, var(--surface-2) 0 10px, var(--sand) 10px 11px);
+  box-shadow: 0 8px 14px rgb(0 0 0 / 0.3);
+  transition: transform 220ms var(--ease-out);
+}
+.drawer-shade::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  width: 58px;
+  height: 7px;
+  margin-left: -29px;
+  border-radius: 4px;
+  background: var(--sand-3);
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.3);
+}
+.drawer-layer.open .drawer-shade { transform: translateY(-104%); transition: transform 900ms cubic-bezier(0.65, 0, 0.35, 1) 240ms; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .drawer-layer.open .drawer { clip-path: none; opacity: 0; transition: opacity 200ms; }
+  .drawer-layer.open .drawer { opacity: 1; }
+  .drawer-shade { display: none; }
+  .drawer-sun, .drawer-streak, .drawer-stars { animation: none !important; }
+  .drawer-word > span, .drawer-layer.open .drawer-word > span { transform: none; transition: none; }
+}
+html[data-motion='reduce'] :is(.drawer, .drawer-layer.open .drawer) { clip-path: none; opacity: 0; transition: opacity 200ms; }
+html[data-motion='reduce'] .drawer-layer.open .drawer { opacity: 1; }
+html[data-motion='reduce'] .drawer-shade { display: none; }
+html[data-motion='reduce'] :is(.drawer-sun, .drawer-streak, .drawer-stars) { animation: none !important; }
+html[data-motion='reduce'] :is(.drawer-word > span, .drawer-layer.open .drawer-word > span) { transform: none; transition: none; }
 body.drawer-open { overflow: hidden; }
 
 .view-enter { animation: view-in 460ms var(--ease-ios); }
@@ -691,13 +979,41 @@ html[data-motion='reduce'] .country-hero.is-wide { animation: none; background-p
 }
 
 /* ——— Budget ——— */
-.budget-head { display: flex; justify-content: space-between; gap: 12px; }
-.budget-head b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
-.meter { height: 8px; margin: 12px 0 8px; border-radius: 999px; background: var(--sand); overflow: hidden; }
-.meter span { display: block; height: 100%; border-radius: inherit; background: var(--done); transition: width 400ms var(--ease-out); }
-.meter.over span { background: var(--danger); }
-.expense-list { margin-top: 8px; }
-.row.expense { width: 100%; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; }
+/* Budget: what was spent, big; the budget as a quiet button; a bar split by category; the rows below. */
+.budget-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.budget-spent small, .budget-cap small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
+.budget-spent b { display: block; margin-top: 2px; font-size: 34px; font-weight: 750; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+.budget-cap { padding: 6px 0 2px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.budget-cap span { display: inline-flex; align-items: center; gap: 5px; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums lining-nums; }
+.budget-cap .icon { color: var(--muted); font-size: 15px; }
+.budget-bar { display: flex; gap: 2px; height: 12px; margin: 14px 0 8px; overflow: hidden; border-radius: 999px; background: var(--sand); }
+.budget-bar i { flex: none; min-width: 4px; background: var(--c); transition: width 400ms var(--ease-out); }
+.budget-bar.over { box-shadow: 0 0 0 2px var(--danger); }
+.budget-note { margin: 0; color: var(--muted); font-size: 14px; }
+.budget-note b { color: var(--text); font-weight: 650; }
+.budget-note.over { color: var(--danger); font-weight: 600; }
+.budget-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 13.5px; color: var(--muted); }
+.budget-legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.budget-legend span::before { content: ''; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+.budget-legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+.expense-list { margin-top: 14px; border-top: 1px solid var(--border); }
+.expense {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.expense:last-child { border-bottom: 0; }
+.expense > b { font-weight: 650; font-variant-numeric: tabular-nums lining-nums; }
 
 /* ——— Journal: each year on a beige bar, each trip a framed photo card like the upcoming ones ——— */
 .year {
@@ -797,23 +1113,93 @@ html[data-motion='reduce'] .country-hero.is-wide { animation: none; background-p
 .results .thumb { border-radius: 50%; color: var(--accent); background-color: var(--sand-2); }
 .search-hint { margin-top: 22px; padding: 18px; border-radius: var(--radius); background: var(--surface); color: var(--muted); }
 
-/* ——— Documents: each category on a beige bar, files in rounded panels with round category icons ——— */
+/* ——— Documents: a wallet. Category headings as in the checklist; each file a ticket with a coloured stub. ——— */
 .page-sub { font-weight: 600; color: var(--accent); }
-.doc-group .section-head {
-  align-items: center;
-  min-height: 50px;
-  padding: 8px 10px 8px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--sand-2);
+.doc-group .section-head { align-items: center; }
+.doc-group .cat-head { font-size: 19px; }
+.doc-tickets { display: flex; flex-direction: column; gap: 10px; }
+.doc-ticket {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 72px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 200ms var(--ease-out);
 }
-.doc-group .cat-head { display: flex; align-items: center; gap: 10px; font-size: 19px; color: var(--accent); }
-.doc-group .cat-head .icon { color: var(--c); font-size: 20px; }
-.doc-group .section-head > .muted { min-width: 28px; padding: 3px 10px; border-radius: 999px; background: var(--bg); color: var(--accent-strong); font-size: 13px; font-weight: 700; text-align: center; }
-.doc-list.panel { padding: 6px 14px; border-radius: var(--radius); }
-.doc-list .row { gap: 14px; min-height: 64px; }
-.doc-list .row > .icon { color: var(--accent); }
-.doc-list .doc-icon { border-radius: 50%; }
-.doc-list .doc-icon.doc-thumb { border-radius: 14px; }
+.doc-ticket:active { transform: scale(0.98); }
+/* The stub: the category's colour, cut off from the rest by a perforation with a notch at each end. */
+.doc-stub {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 68px;
+  background: color-mix(in srgb, var(--c) 16%, var(--surface)) center / cover no-repeat;
+  color: var(--c);
+  font-size: 24px;
+}
+.doc-stub.has-thumb { background-color: var(--sand-2); }
+/* A PDF's first page: the top of the sheet, where the title and logos usually are. */
+.doc-stub.is-page { background-color: #fff; background-position: top center; animation: doc-thumb-in 260ms var(--ease-out); }
+@keyframes doc-thumb-in { from { opacity: 0; } }
+.doc-stub::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: -1px;
+  border-right: 2px dashed color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.doc-ticket::before, .doc-ticket::after {
+  content: '';
+  position: absolute;
+  left: 61px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg);
+  z-index: 1;
+}
+.doc-ticket::before { top: -7px; }
+.doc-ticket::after { bottom: -7px; }
+.doc-main { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; padding: 12px 6px 12px 18px; }
+.doc-main strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; }
+.doc-main small { color: var(--muted); font-size: 13px; }
+.doc-ticket > .icon { align-self: center; margin-right: 14px; color: var(--muted); }
+/* No documents yet: what can be kept, one tile per category, each opening the picker for it. */
+.doc-empty { margin-top: 22px; }
+.doc-empty > p { margin: 0 0 22px; color: var(--muted); line-height: 1.45; }
+.doc-empty h2 { margin: 0 0 12px; font-size: 18px; }
+.doc-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.doc-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 96px;
+  padding: 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 200ms var(--ease-out);
+}
+.doc-kind:active { transform: scale(0.97); }
+.doc-kind .cat-tile { width: 34px; height: 34px; border-radius: 10px; font-size: 19px; }
 .page .empty .empty-icon { border-radius: 50%; background: var(--sand-2); color: var(--accent); }
 
 textarea.memories { margin-top: 10px; min-height: 110px; }

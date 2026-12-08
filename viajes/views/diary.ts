@@ -1,7 +1,7 @@
 // Diario: past trips as a journal, and the diary sections of each trip (photos, spending, memories, rating).
-import { icon } from '../../shared/icons';
+import { icon, type IconName } from '../../shared/icons';
 import { navigate as transition } from '../../shared/motion';
-import { formatRange, todayIso, yearOf } from '../data/dates';
+import { dayCount, formatRange, formatShort, todayIso, yearOf } from '../data/dates';
 import * as repo from '../data/repo';
 import type { Expense, Trip } from '../data/types';
 import { openFormSheet, type Field } from '../ui/form';
@@ -64,29 +64,76 @@ function openExpenseForm(trip: Trip, expense?: Expense): void {
   });
 }
 
+/** Colour and glyph of each spending category, for its tile, its bar segment and its rows. */
+const EXPENSE_STYLE: Record<string, { icon: IconName; color: string }> = {
+  Transporte: { icon: 'plane', color: '#2f86d6' },
+  Alojamiento: { icon: 'bed', color: '#a855f7' },
+  Comida: { icon: 'utensils', color: '#f2583e' },
+  Actividades: { icon: 'ticket', color: '#e8a317' },
+  Compras: { icon: 'wallet', color: '#16a36b' },
+  Otros: { icon: 'coin', color: '#776d60' },
+};
+const expenseStyle = (category: string): { icon: IconName; color: string } => EXPENSE_STYLE[category] ?? EXPENSE_STYLE.Otros;
+
 function budgetHtml(trip: Trip): string {
-  const expenses = repo.state().expenses.filter((e) => e.tripId === trip.id).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+  const expenses = repo.state().expenses.filter((e) => e.tripId === trip.id)
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.createdAt.localeCompare(a.createdAt));
   const total = spent(trip.id);
   const budget = trip.budget ?? 0;
-  const ratio = budget ? total / budget : 0;
-  const byCategory = new Map<string, number>();
-  expenses.forEach((e) => byCategory.set(e.category || 'Otros', (byCategory.get(e.category || 'Otros') ?? 0) + (Number(e.amount) || 0)));
+  const over = budget > 0 && total > budget;
+  const left = budget - total;
+  const byCategory = [...expenses.reduce((map, e) => map.set(e.category || 'Otros', (map.get(e.category || 'Otros') ?? 0) + (Number(e.amount) || 0)), new Map<string, number>())]
+    .sort((a, b) => b[1] - a[1]);
+  // Before the trip, what is left per day of it.
+  const { start, end } = tripDates(trip);
+  const days = dayCount(start, end);
+  const perDay = budget && !over && days && trip.status !== 'done' ? left / days : 0;
+  // The bar is the budget (or what was spent, when over or without one); each category takes its share.
+  const scale = Math.max(budget, total) || 1;
+
   return `
     <div class="panel budget">
-      <div class="budget-head">
-        <div><small class="muted">Gastado</small><b>${money(total, trip.currency)}</b></div>
-        <div style="text-align:right"><small class="muted">Presupuesto</small><b>${budget ? money(budget, trip.currency) : '—'}</b></div>
+      <div class="budget-top">
+        <div class="budget-spent">
+          <small>${trip.status === 'done' ? 'Gastaste' : 'Llevas gastado'}</small>
+          <b>${money(total, trip.currency)}</b>
+        </div>
+        <button type="button" class="budget-cap" data-set-budget aria-label="${budget ? 'Cambiar el presupuesto' : 'Poner un presupuesto'}">
+          <small>Presupuesto</small>
+          <span>${budget ? money(budget, trip.currency) : 'Ponlo'} ${icon('edit')}</span>
+        </button>
       </div>
-      ${budget ? `<div class="meter ${ratio > 1 ? 'over' : ''}" role="meter" aria-valuemin="0" aria-valuemax="${budget}" aria-valuenow="${total}" aria-label="Gastado frente a presupuesto"><span style="width:${Math.min(100, ratio * 100)}%"></span></div>
-        <p class="field-hint">${ratio > 1 ? `Te has pasado ${money(total - budget, trip.currency)}` : `Quedan ${money(budget - total, trip.currency)}`}</p>` : '<p class="field-hint">Añade un presupuesto editando el viaje.</p>'}
-      ${byCategory.size ? `<div class="chips" style="margin-top:12px">${[...byCategory].map(([cat, sum]) => `<span class="chip">${esc(cat)} <span class="count">${money(sum, trip.currency)}</span></span>`).join('')}</div>` : ''}
-      <div class="expense-list">${expenses.map((e) => `
-        <button type="button" class="row expense" data-expense="${e.id}">
-          <span class="row-main"><strong>${esc(e.concept)}</strong><small>${esc(e.category)}${e.date ? ` · ${esc(formatRange(e.date))}` : ''}</small></span>
+      <div class="budget-bar ${over ? 'over' : ''}" ${budget ? `role="meter" aria-valuemin="0" aria-valuemax="${budget}" aria-valuenow="${total}" aria-label="Gastado frente a presupuesto"` : 'aria-hidden="true"'}>
+        ${byCategory.map(([cat, sum]) => `<i style="--c:${expenseStyle(cat).color};width:${(sum / scale) * 100}%"></i>`).join('')}
+      </div>
+      <p class="budget-note ${over ? 'over' : ''}">${budget
+        ? over
+          ? `Te has pasado ${money(-left, trip.currency)}`
+          : `Quedan <b>${money(left, trip.currency)}</b>${perDay ? ` · unos ${money(perDay, trip.currency)} al día` : ''}`
+        : total ? 'Sin presupuesto: pon uno para ver cuánto te queda.' : 'Apunta lo que gastas y, si quieres, un presupuesto.'}</p>
+      ${byCategory.length ? `<div class="budget-legend">${byCategory.map(([cat, sum]) => `
+        <span style="--c:${expenseStyle(cat).color}">${esc(cat)} <b>${money(sum, trip.currency)}</b></span>`).join('')}
+      </div>` : ''}
+      ${expenses.length ? `<div class="expense-list">${expenses.map((e) => `
+        <button type="button" class="expense" data-expense="${e.id}">
+          <i class="cat-dot" style="--c:${expenseStyle(e.category).color}"></i>
+          <span class="row-main"><strong>${esc(e.concept)}</strong><small>${esc(e.category)}${e.date ? ` · ${esc(formatShort(e.date))}` : ''}</small></span>
           <b>${money(e.amount, trip.currency)}</b>
-        </button>`).join('')}</div>
-      <button class="btn btn-block" data-add-expense style="margin-top:12px">${icon('plus')} Añadir gasto</button>
+        </button>`).join('')}</div>` : ''}
+      <button class="btn btn-block" data-add-expense style="margin-top:14px">${icon('plus')} Añadir gasto</button>
     </div>`;
+}
+
+function openBudgetForm(trip: Trip): void {
+  openFormSheet({
+    title: 'Presupuesto',
+    fields: [{ key: 'budget', label: `Para todo el viaje (${trip.currency})`, type: 'number', placeholder: '0' }],
+    values: { budget: trip.budget },
+    onChange: (_key, value) => {
+      const n = Number(value);
+      void repo.update('trips', trip.id, { budget: n > 0 ? n : undefined });
+    },
+  });
 }
 
 /** Sections appended to the trip page. Past trips get the whole diary; others, photos and budget. */
@@ -134,6 +181,7 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
   });
   bindTripDocuments(root, trip);
   on(root, '[data-add-expense]', () => openExpenseForm(trip));
+  on(root, '[data-set-budget]', () => openBudgetForm(trip));
   on(root, '[data-expense]', (row) => {
     const expense = repo.get('expenses', row.dataset.expense);
     if (expense) openExpenseForm(trip, expense);

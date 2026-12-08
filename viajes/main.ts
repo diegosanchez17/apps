@@ -67,16 +67,37 @@ app.innerHTML = `
   <div class="drawer-layer">
     <div class="drawer-backdrop" data-drawer-close></div>
     <nav class="drawer" id="drawer" aria-label="Secciones">
-      <div class="drawer-links">
-        ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i};--tint:${tab.tint}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
+      <div class="drawer-window">
+        <div class="drawer-pane">
+          <div class="drawer-sky" aria-hidden="true"><i class="drawer-stars"></i><i class="drawer-sun"></i><i class="drawer-streak"></i><i class="drawer-streak"></i><i class="drawer-streak"></i><i class="drawer-cloudsea"></i></div>
+          <div class="drawer-menu">
+            <div class="drawer-links">
+              ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i}"><span class="drawer-word"><span>${tab.label}</span></span></a>`).join('')}
+            </div>
+          </div>
+          <div class="drawer-glass" aria-hidden="true"></div>
+          <div class="drawer-shade" aria-hidden="true"></div>
+        </div>
       </div>
-      <a class="drawer-settings" href="#/ajustes" data-tab="settings" style="--tint:var(--muted)">${icon('settings')}<span>Ajustes</span></a>
+      <a class="drawer-settings" href="#/ajustes" data-tab="settings" aria-label="Ajustes">${icon('gear')}</a>
+      <button type="button" class="drawer-close" data-drawer-close aria-label="Cerrar el menú">${icon('close')}</button>
     </nav>
   </div>`;
 const viewRoot = app.querySelector<HTMLElement>('#view')!;
 setupDrawer();
 
-/** Side menu: opens from the menu button in the top bar, closes on a link, the backdrop, Escape or a swipe left. */
+/**
+ * Menu: a panel hanging from the top-left corner in the app's colours, with an aeroplane window in it whose blind goes up on the sky of the
+ * hour (dawn, day, sunset or night) over a sea of clouds, and the sections inside it. Closes on a link, the cross, outside it, Escape or a swipe left.
+ */
+/** The sky out of the menu's window, as it is outside at this hour. */
+function skyNow(hour = new Date().getHours()): 'dawn' | 'day' | 'sunset' | 'night' {
+  if (hour >= 6 && hour < 9) return 'dawn';
+  if (hour >= 9 && hour < 18) return 'day';
+  if (hour >= 18 && hour < 21) return 'sunset';
+  return 'night';
+}
+
 function setupDrawer(): void {
   const layer = app.querySelector<HTMLElement>('.drawer-layer')!;
   const drawer = layer.querySelector<HTMLElement>('.drawer')!;
@@ -84,6 +105,15 @@ function setupDrawer(): void {
   let opener: HTMLElement | null = null;
   const setOpen = (open: boolean): void => {
     if (layer.classList.contains('open') === open) return;
+    if (open) {
+      drawer.dataset.sky = skyNow();
+      // The circle grows from the button that opened it; the cross sits where that button was.
+      const rect = opener?.getBoundingClientRect();
+      if (rect) {
+        drawer.style.setProperty('--ox', `${rect.left + rect.width / 2}px`);
+        drawer.style.setProperty('--oy', `${rect.top + rect.height / 2}px`);
+      }
+    }
     layer.classList.toggle('open', open);
     drawer.inert = !open;
     document.body.classList.toggle('drawer-open', open);
@@ -104,6 +134,8 @@ function setupDrawer(): void {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setOpen(false);
   });
+  // Going back with the menu open (or any other way of changing screen) closes it too.
+  window.addEventListener('hashchange', () => setOpen(false));
 
   // Swipe left to close, following the finger.
   let startX = 0;

@@ -54,7 +54,7 @@ export function renderSettings(root: HTMLElement): void {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
   const prefs = getPrefs();
   root.innerHTML = `
-    ${topbar('Ajustes')}
+    ${topbar('')}
     <div class="page">
       <h1 class="page-title" style="margin-top:12px">Ajustes</h1>
       <div class="settings-info">

@@ -50,7 +50,7 @@ export function tripChecklistSection(trip: Trip): string {
             <span class="checklist-total"><strong>${total} lugar${total === 1 ? '' : 'es'}</strong>${icon('chevron')}</span>
             <span class="checklist-bar" aria-hidden="true">${byCategory.map(({ category, list }) => `<i style="--c:${PLACE_CATEGORIES[category].color};flex-grow:${list.length}"></i>`).join('')}</span>
             <span class="checklist-cats">${byCategory.map(({ category, list }) => `
-              <span class="checklist-cat">${catTile(category)}<span class="checklist-cat-name">${esc(PLACE_CATEGORIES[category].label)}</span><b>${list.length}</b></span>`).join('')}
+              <span class="checklist-cat"><i class="cat-dot" style="--c:${PLACE_CATEGORIES[category].color}"></i><span class="checklist-cat-name">${esc(PLACE_CATEGORIES[category].label)}</span><b>${list.length}</b></span>`).join('')}
             </span>
           </a>`
         : '<p class="field-hint doc-hint">Apunta playas, restaurantes, miradores o pueblos que no te quieres perder, y luego llévalos a un día.</p>'}
