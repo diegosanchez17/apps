@@ -53,9 +53,15 @@ function action(data: GymData, item: ShopItem): string {
     return `<span class="sh-owned">${icon('check')} Tuyo</span>
       <button type="button" class="btn sh-use" data-action="shop-use" data-id="${item.id}">Usar</button>`;
   }
-  const missing = item.price - balance(data);
-  if (missing > 0) return `<button type="button" class="btn sh-buy" disabled>Te faltan ${missing}</button>`;
-  return `<button type="button" class="btn sh-buy" data-action="shop-buy" data-id="${item.id}">${icon('coin')} ${item.price}</button>`;
+  const have = balance(data);
+  const missing = item.price - have;
+  // Not enough yet: reddish, with how far you are («3 / 10») filling the button from the left.
+  if (missing > 0) {
+    return `<button type="button" class="btn sh-buy is-short" disabled style="--have:${Math.round((have / item.price) * 100)}%"
+      aria-label="Te faltan ${coins(missing)}: tienes ${have} de ${item.price}">
+      <span>Te faltan ${missing}</span><small>${have} / ${item.price}</small></button>`;
+  }
+  return `<button type="button" class="btn sh-buy is-ready" data-action="shop-buy" data-id="${item.id}">${icon('coin')} Comprar · ${item.price}</button>`;
 }
 
 export function renderShop(data: GymData): string {

@@ -190,41 +190,47 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 /* ---------- Hero ---------- */
 
+/* Compact day header: name and focus, sets done in big figures, where you are and a thin progress bar. */
 .hero {
   position: relative; overflow: hidden; margin-top: 8px;
-  border-radius: var(--radius-xl); padding: 22px 22px 20px; color: var(--day-on);
+  border-radius: var(--radius-xl); padding: 16px 18px 16px; color: var(--day-on);
   background: var(--day-from);
 }
-.hero-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: relative; }
-.hero-row > div:first-child { min-width: 0; }
-.hero-focus { margin: 0 0 12px; font-size: 14px; font-weight: 600; opacity: .9; }
-.hero h2 { margin: 0 0 6px; font-family: var(--display); font-weight: 850; font-stretch: 125%; font-size: clamp(20px, 6.2vw, 30px); line-height: 1.04; letter-spacing: 0; text-transform: uppercase; }
-.hero-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.hero-chips span {
-  font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-  background: color-mix(in srgb, var(--day-on) 14%, transparent); backdrop-filter: blur(4px);
-}
-
-.ring { position: relative; width: 74px; height: 74px; flex: none; }
-.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 8; }
-.ring .track { stroke: color-mix(in srgb, var(--day-on) 22%, transparent); }
-.ring .value { stroke: var(--day-on); stroke-linecap: round; transition: stroke-dashoffset .5s var(--ease-out); }
-.ring-label {
-  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
-  font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 16px; line-height: 1;
-}
-.ring-label small { display: block; font-family: var(--font); font-size: 10px; font-weight: 600; opacity: .8; }
+.hero-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.hero-text { min-width: 0; }
+.hero h2 { margin: 0 0 3px; font-family: var(--display); font-weight: 850; font-stretch: 125%; font-size: clamp(19px, 5.6vw, 26px); line-height: 1.04; text-transform: uppercase; }
+.hero-focus { margin: 0; font-size: 13.5px; font-weight: 600; opacity: .88; }
+.hero-count { flex: none; font-family: var(--display); font-stretch: 125%; font-weight: 700; font-size: 15px; opacity: .9; font-variant-numeric: tabular-nums; }
+.hero-count b { font-size: 30px; font-weight: 850; line-height: 1; }
+.hero-meta { display: flex; justify-content: space-between; gap: 10px; margin: 14px 0 7px; font-size: 12.5px; font-weight: 700; }
+.hero-sets { opacity: .8; font-variant-numeric: tabular-nums; }
+.hero-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--day-on) 22%, transparent); overflow: hidden; }
+.hero-bar i { display: block; width: var(--pct); height: 100%; border-radius: inherit; background: var(--day-on); transition: width .5s var(--ease-out); }
 
 /* ---------- Exercises ---------- */
 
-.exercises { display: grid; gap: 14px; margin-top: 14px; }
+.exercises { display: grid; gap: 8px; margin-top: 12px; }
 
+/* One exercise open at a time: it alone gets the day's colour. The rest are single lines that open on tap. */
 .exercise {
-  padding: 18px; position: relative;
+  padding: 18px; position: relative; scroll-margin-top: calc(var(--top-h, 150px) + 10px);
   transition: border-color .3s var(--ease-out), background-color .3s var(--ease-out);
 }
-.exercise.complete { background: var(--day-soft); }
+.exercise.is-open {
+  margin: 6px 0; background: var(--day-softer);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day) 70%, transparent);
+}
+.exercise.is-folded {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px 10px 10px;
+  background: var(--surface); color: var(--text); text-align: left; box-shadow: none;
+  transition: transform 460ms var(--spring), background-color .2s var(--ease-out);
+}
+.exercise.is-folded:active { transform: scale(.98); }
+.exercise.is-folded .ex-num { width: 34px; height: 34px; border-radius: 11px; font-size: 13px; }
+.ex-fold-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-fold-count { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.exercise.is-folded.complete { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.exercise.is-folded.complete .ex-fold-name { color: var(--muted); font-weight: 600; }
 
 .ex-head { display: flex; gap: 12px; align-items: flex-start; }
 .ex-num {
@@ -233,6 +239,8 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 }
 .exercise.complete .ex-num { background: var(--day-from); color: var(--day-on); }
 .ex-title { flex: 1; min-width: 0; }
+.ex-title h3:focus { outline: none; }
+.ex-title h3:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; border-radius: 4px; }
 .ex-title h3 { margin: 1px 0 2px; font-size: 17px; font-weight: 700; line-height: 1.25; }
 .ex-title p { margin: 0; font-size: 13px; color: var(--muted); }
 .ex-target {
@@ -260,16 +268,16 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   transition: background-color .2s var(--ease-out), color .2s var(--ease-out);
 }
 .set input {
-  width: 100%; min-width: 0; text-align: center;
+  width: 100%; min-width: 0; height: 48px; text-align: center;
   background: var(--surface-2); border: 1.5px solid transparent; border-radius: 12px;
-  padding: 10px 4px; font-size: 17px; font-weight: 600;
+  padding: 0 4px; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums;
   transition: border-color .15s var(--ease-out), background-color .2s var(--ease-out);
 }
 /* Placeholders show last session's values, so they keep full --muted contrast; lighter weight tells them apart. */
 .set input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 .set input:focus { outline: none; border-color: var(--day); }
 .set-check {
-  height: 44px; border-radius: 12px; border: 0;
+  height: 48px; border-radius: 12px; border: 0;
   background: var(--surface-2); font-size: 18px; color: var(--muted);
   transition: transform 460ms var(--spring), background-color .2s var(--ease-out), box-shadow .2s var(--ease-out);
 }
@@ -279,6 +287,11 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .set.done .set-check {
   color: var(--day-on); background: var(--day-from);
 }
+/* The set to do now: a band in the day's colour and an outlined tick, so the thumb knows where to go. */
+.set.next { margin: 2px -8px; padding: 5px 8px; border-radius: 14px; background: var(--day-soft); }
+.set.next .set-num { background: var(--day-from); color: var(--day-on); }
+.set.next input { background: var(--surface); }
+.set.next .set-check { background: var(--surface); color: var(--day-ink); box-shadow: inset 0 0 0 2px var(--day-ink); }
 
 /* ---------- Bottom bar ---------- */
 
@@ -299,6 +312,23 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .progress { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
 .progress strong { display: block; font-size: 15px; color: var(--text); }
 .rest-time { font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 22px; color: var(--day-ink); line-height: 1; }
+
+/* Resting: the bar grows and takes the day's colour, with a big clock and a wide «Jugar». */
+.bottom.is-rest { background: color-mix(in srgb, var(--day) 16%, var(--bg)); box-shadow: var(--shadow), 0 0 0 1.5px color-mix(in srgb, var(--day) 55%, transparent); }
+.bottom.is-rest .bar { height: 6px; }
+.bottom.is-rest .bottom-inner { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 12px 12px; }
+.rest-main { display: flex; align-items: center; gap: 8px; }
+.rest-clock { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-left: 4px; }
+.bottom.is-rest .rest-time { font-size: 40px; font-weight: 850; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.rest-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rest-btn { min-height: 46px; padding: 0 14px; font-size: 14px; background: var(--surface); }
+.bottom .btn-play {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 0; border-radius: 16px;
+  font-size: 16px; font-weight: 800; transition: transform 460ms var(--spring);
+}
+.bottom .btn-play:active, .rest-btn:active { transform: scale(.97); }
+/* Room for the taller bar, so the last exercise is never hidden behind it. */
+.container:has(~ .bottom.is-rest) { padding-bottom: 200px; }
 .btn-ghost { border: 0; background: var(--surface); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 13px; }
 .btn-finish {
   border: 0; border-radius: 999px; padding: 12px 20px; font-weight: 700; color: var(--day-on);
@@ -421,7 +451,6 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   .days { gap: 6px; }
   .day-tab strong { font-size: 11px; letter-spacing: -.02em; }
   .hero h2 { font-size: 19px; }
-  .ring { width: 64px; height: 64px; }
 }
 
 /* ---------- Motion ---------- */
@@ -852,8 +881,17 @@ body .toast-region { z-index: 50; }
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 40px; padding: 0 10px; font-size: 14px; font-variant-numeric: tabular-nums;
 }
-.sh-buy:not(:disabled) { background: var(--gold); color: #2b1d00; }
-.sh-buy:disabled { opacity: 1; color: var(--muted); font-weight: 600; font-size: 13px; }
+/* Affordable: green. Not yet: reddish, filled from the left as far as your coins reach. */
+.sh-buy.is-ready { background: var(--ok); color: #fff; }
+.sh-buy.is-short {
+  --red: var(--danger);
+  flex-direction: column; gap: 0; line-height: 1.15; opacity: 1; font-size: 13px; font-weight: 700;
+  color: color-mix(in srgb, var(--red), var(--text) 25%);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--red) 26%, var(--surface)) var(--have), transparent var(--have)),
+    color-mix(in srgb, var(--red) 12%, var(--surface));
+}
+.sh-buy.is-short small { font-size: 11.5px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
 .sh-buy .icon { width: 17px; height: 17px; }
 .sh-owned { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .sh-owned .icon { width: 16px; height: 16px; color: var(--gold); }

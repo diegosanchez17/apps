@@ -5,6 +5,7 @@ import './gym.css';
 import { animate, dragToDismiss, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
 import { enableSwipeRows } from './swipe';
 import { celebrate, type CelebrationStyle } from './celebrate';
+import { nextPending, nextSet, openExercise } from './focus';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
 import type { GameId } from './games/state';
 import { coinsFor, recordGame, shopItem } from './shop';
@@ -34,6 +35,11 @@ let data: GymData = migrate(store.load());
 let view: 'workout' | 'history' | 'stats' | 'routines' | 'shop' | 'settings' = 'workout';
 const routinesState: RoutinesState = { screen: 'list' };
 let selectedDayId: string | undefined = initialDayId();
+// The exercise open in Entreno when it is not simply the first incomplete one: tapped by the user, or the next
+// pending after finishing one. Tied to its day, so changing day by any path drops it.
+let chosen: { dayId: string; exerciseId: string } | undefined;
+// A pending fold-and-advance after the open exercise is completed; cancelled when the day or view changes.
+let refocusTimer = 0;
 let restEndsAt = 0;
 let restTotal = 0;
 let restTimer = 0;
@@ -223,55 +229,60 @@ function applyDayColor(): void {
   themeMeta?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || color);
 }
 
-const RING_RADIUS = 32;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
-
-function ringOffset(done: number, total: number): number {
-  return RING_LENGTH * (1 - (total ? done / total : 0));
+// Where you are in the day: which exercise is open, as «Ejercicio 3 de 5».
+function heroStep(day: RoutineDay): string {
+  const open = openId(day);
+  if (!open) return 'Todo hecho';
+  return `Ejercicio ${day.exercises.findIndex((exercise) => exercise.exerciseId === open) + 1} de ${day.exercises.length}`;
 }
 
-function renderRing(done: number, total: number): string {
-  const radius = RING_RADIUS;
-  const length = RING_LENGTH;
-  const offset = ringOffset(done, total);
-  return `
-    <div class="ring" role="img" aria-label="${done} de ${total} series">
-      <svg viewBox="0 0 74 74">
-        <circle class="track" cx="37" cy="37" r="${radius}" />
-        <circle class="value" cx="37" cy="37" r="${radius}" stroke-dasharray="${length}" stroke-dashoffset="${offset}" />
-      </svg>
-      <div class="ring-label"><div>${done}/${total}<small>series</small></div></div>
-    </div>`;
+function openId(day: RoutineDay): string | undefined {
+  return openExercise(day.exercises.map((exercise) => exercise.exerciseId), ensureDraft(day).entries,
+    chosen?.dayId === day.id ? chosen.exerciseId : undefined);
 }
 
 function renderHero(day: RoutineDay): string {
   const { done, total } = dayProgress();
-  const isToday = day.id === nextDayId(data);
   return `
     <section class="hero" style="--i:0">
       <div class="hero-row">
-        <div>
+        <div class="hero-text">
           <h2>${escapeHtml(day.name)}</h2>
           <p class="hero-focus">${escapeHtml(day.focus)}</p>
-          <div class="hero-chips">
-            <span>${day.exercises.length} ejercicios</span>
-            ${isToday ? '<span>Toca hoy</span>' : ''}
-          </div>
         </div>
-        ${renderRing(done, total)}
+        <span class="hero-count" aria-hidden="true"><b>${done}</b>/${total}</span>
       </div>
+      <div class="hero-meta">
+        <span class="hero-step" aria-live="polite">${heroStep(day)}</span>
+        <span class="hero-sets">${done} de ${total} series</span>
+      </div>
+      <div class="hero-bar" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"
+           style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>
     </section>`;
 }
 
-function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous?: SetLog[]): string {
+function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous: SetLog[] | undefined, open: boolean): string {
   const name = exerciseName(data, exercise.exerciseId);
   const exId = escapeHtml(exercise.exerciseId);
   const complete = sets.every((set) => set.done);
+  const number = String(position + 1).padStart(2, '0');
+  // Folded: one line that opens on tap. Its sets stay in the draft; only the inputs are not drawn.
+  if (!open) {
+    const done = sets.filter((set) => set.done).length;
+    return `
+    <button type="button" class="card exercise is-folded ${complete ? 'complete' : ''}" style="--i:${position + 1}"
+            data-open="${exId}" aria-label="${escapeHtml(name)}, ${done} de ${sets.length} series. Abrir">
+      <span class="ex-num">${complete ? icon('check') : number}</span>
+      <span class="ex-fold-name">${escapeHtml(name)}</span>
+      <span class="ex-fold-count">${done}/${sets.length}</span>
+    </button>`;
+  }
+  const next = nextSet(sets);
   const rows = sets.map((set, index) => {
     const prev = previous?.[index];
     const label = `serie ${index + 1} de ${escapeHtml(name)}`;
     return `
-      <div class="set ${set.done ? 'done' : ''}">
+      <div class="set ${set.done ? 'done' : ''} ${index === next ? 'next' : ''}">
         <span class="set-num">${index + 1}</span>
         <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
                data-ex="${exId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
@@ -282,11 +293,11 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
   }).join('');
 
   return `
-    <section class="card exercise ${complete ? 'complete' : ''}" style="--i:${position + 1}">
+    <section class="card exercise is-open ${complete ? 'complete' : ''}" style="--i:${position + 1}" aria-current="step">
       <div class="ex-head">
-        <span class="ex-num" data-num="${String(position + 1).padStart(2, '0')}">${complete ? icon('check') : String(position + 1).padStart(2, '0')}</span>
+        <span class="ex-num" data-num="${number}">${complete ? icon('check') : number}</span>
         <div class="ex-title">
-          <h3>${escapeHtml(name)}</h3>
+          <h3 tabindex="-1">${escapeHtml(name)}</h3>
           <p>${escapeHtml(exercise.notes ?? '')}</p>
         </div>
         <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
@@ -301,6 +312,51 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
     </section>`;
 }
 
+function exercisesHtml(day: RoutineDay, draft: ReturnType<typeof ensureDraft>): string {
+  const open = openId(day);
+  return day.exercises
+    .map((exercise, position) => renderExercise(exercise, position, draft.entries[exercise.exerciseId], lastSetsFor(exercise.exerciseId), exercise.exerciseId === open))
+    .join('');
+}
+
+// Redraws the list after the open exercise changes and brings the open one into view. `byTap`: the user opened it,
+// so focus moves to its title (the tapped button is gone); an automatic advance leaves focus alone.
+function refocusExercises(byTap = false): void {
+  window.clearTimeout(refocusTimer);
+  const day = currentDay();
+  const list = app.querySelector<HTMLElement>('.exercises');
+  if (view !== 'workout' || !day || !list) return;
+  app.querySelector('main')?.classList.remove('enter');
+  list.innerHTML = exercisesHtml(day, ensureDraft(day));
+  updateRing();
+  const card = list.querySelector<HTMLElement>('.exercise.is-open');
+  if (!card) return;
+  const top = app.querySelector<HTMLElement>('.top');
+  if (top) document.documentElement.style.setProperty('--top-h', `${top.offsetHeight}px`);
+  const still = prefersReducedMotion();
+  card.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  if (byTap) card.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
+  if (!still) animate(card, [{ opacity: 0.4, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+
+// Folds the finished exercise a beat after its tick, so the tick is seen. Never while a field in the list is being
+// typed in: it waits for that field to lose focus, so the keyboard and the edit are not thrown away.
+function scheduleRefocus(dayId: string): void {
+  window.clearTimeout(refocusTimer);
+  refocusTimer = window.setTimeout(() => {
+    if (currentDay()?.id !== dayId) return;
+    const field = document.activeElement;
+    if (!(field instanceof HTMLInputElement && field.closest('.exercises'))) { refocusExercises(); return; }
+    field.addEventListener('blur', () => {
+      // The next field may already have focus; wait for the list to be left entirely.
+      window.setTimeout(() => {
+        if (document.activeElement instanceof HTMLInputElement && document.activeElement.closest('.exercises')) scheduleRefocus(dayId);
+        else if (currentDay()?.id === dayId) refocusExercises();
+      }, 0);
+    }, { once: true });
+  }, prefersReducedMotion() ? 0 : 450);
+}
+
 function renderWorkout(): string {
   const day = currentDay();
   const empty = `<div class="card empty">${icon('dumbbell')}Esta rutina aún no tiene ejercicios
@@ -310,11 +366,7 @@ function renderWorkout(): string {
   if (day.exercises.length === 0) return renderHero(day) + empty;
   return `
     ${renderHero(day)}
-    <div class="exercises">
-      ${day.exercises
-        .map((exercise, position) => renderExercise(exercise, position, draft.entries[exercise.exerciseId], lastSetsFor(exercise.exerciseId)))
-        .join('')}
-    </div>`;
+    <div class="exercises">${exercisesHtml(day, draft)}</div>`;
 }
 
 // «Resumen | Historial» under the title of «Progreso».
@@ -382,10 +434,13 @@ function bottomState(): BottomState {
       mode: 'rest',
       percent: (1 - rest / restTotal) * 100,
       time,
-      html: `<div class="progress"><span class="rest-time">${time}</span><br>Descanso</div>
-             <button class="btn-ghost btn-play" data-action="games">Jugar</button>
-             <button class="btn-ghost" data-action="rest-add">+15 s</button>
-             <button class="btn-ghost" data-action="rest-skip">Saltar</button>`,
+      // Resting is the moment to look at the bar: a big clock, its controls, and the games as a wide button.
+      html: `<div class="rest-main">
+               <div class="rest-clock"><span class="rest-time" role="timer" aria-label="Descanso">${time}</span><span class="rest-label">Descanso</span></div>
+               <button class="btn-ghost rest-btn" data-action="rest-add">+15 s</button>
+               <button class="btn-ghost rest-btn" data-action="rest-skip">Saltar</button>
+             </div>
+             <button class="btn-play" data-action="games">Jugar mientras descansas</button>`,
     };
   }
   // «Terminar» only appears once every set is ticked, so a stray tap cannot close a half-done workout.
@@ -412,8 +467,14 @@ function refreshBottom(): void {
 
   if (state.mode !== bottomMode) {
     const firstFill = bottomMode === '';
+    const startsRest = state.mode === 'rest' && !firstFill;
     bottomMode = state.mode;
+    footer.classList.toggle('is-rest', state.mode === 'rest');
     inner.innerHTML = state.html;
+    // The bar grows when a rest starts: a small spring so the eye catches it.
+    if (startsRest && !prefersReducedMotion()) {
+      animate(footer, [{ transform: 'translateY(14px) scale(.97)' }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    }
     if (!firstFill) animate(inner, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
     return;
   }
@@ -432,15 +493,20 @@ function refreshBottom(): void {
 }
 
 function updateRing(): void {
+  const day = currentDay();
   const { done, total } = dayProgress();
-  const value = app.querySelector<SVGCircleElement>('.ring .value');
-  const label = app.querySelector('.ring-label > div');
-  value?.setAttribute('stroke-dashoffset', String(ringOffset(done, total)));
-  app.querySelector('.ring')?.setAttribute('aria-label', `${done} de ${total} series`);
-  if (label) {
-    label.innerHTML = `${done}/${total}<small>series</small>`;
-    animate(label, [{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 260 });
+  const bar = app.querySelector<HTMLElement>('.hero-bar');
+  bar?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
+  bar?.setAttribute('aria-valuenow', String(done));
+  const count = app.querySelector('.hero-count');
+  if (count) {
+    count.innerHTML = `<b>${done}</b>/${total}`;
+    animate(count, [{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 260 });
   }
+  const sets = app.querySelector('.hero-sets');
+  if (sets) sets.textContent = `${done} de ${total} series`;
+  const step = app.querySelector('.hero-step');
+  if (step && day) step.textContent = heroStep(day);
 }
 
 function render(animateEntry = false): void {
@@ -562,7 +628,10 @@ function toggleSet(button: HTMLElement): void {
   if (log.done) pop(button);
 
   const card = button.closest('.exercise')!;
+  const next = nextSet(sets);
+  card.querySelectorAll('.set:not(.set-head)').forEach((setRow, i) => setRow.classList.toggle('next', i === next));
   const complete = sets.every((set) => set.done);
+  const finishedOpen = complete && log.done && card.classList.contains('is-open');
   if (card.classList.contains('complete') !== complete) {
     card.classList.toggle('complete', complete);
     const number = card.querySelector<HTMLElement>('.ex-num')!;
@@ -576,6 +645,13 @@ function toggleSet(button: HTMLElement): void {
     startRest(exercise.restSeconds);
   }
   else refreshBottom();
+  // The open exercise is complete: fold it and open the next one, after a beat so the tick is seen.
+  if (finishedOpen) {
+    const order = day.exercises.map((item) => item.exerciseId);
+    const next = nextPending(order, ensureDraft(day).entries, exercise.exerciseId);
+    chosen = next ? { dayId: day.id, exerciseId: next } : undefined;
+    scheduleRefocus(day.id);
+  }
 }
 
 // Rest games this workout already finished, or undefined with no workout open (then nothing locks).
@@ -615,6 +691,8 @@ function finishWorkout(): void {
     ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(), coins,
   }];
   delete data.drafts[draftKey(routineId, day.id)];
+  chosen = undefined;
+  window.clearTimeout(refocusTimer);
   stopRest();
   go('fade', () => {
     selectedDayId = nextDayId(data);
@@ -781,6 +859,10 @@ app.addEventListener('click', async (event) => {
       resetRoutines(routinesState);
       view = palette ? 'routines' : 'settings';
     });
+  } else if (target.dataset.open) {
+    const day = currentDay();
+    if (day) chosen = { dayId: day.id, exerciseId: target.dataset.open };
+    refocusExercises(true);
   } else if (target.dataset.day) {
     if (target.dataset.day === selectedDayId) return;
     // Days are siblings: the new one slides in from the side of its tab.
@@ -788,7 +870,7 @@ app.addEventListener('click', async (event) => {
     const from = days.findIndex((day) => day.id === selectedDayId);
     const to = days.findIndex((day) => day.id === target.dataset.day);
     const dayId = target.dataset.day;
-    go(to > from ? 'next' : 'prev', () => { selectedDayId = dayId; }, false);
+    go(to > from ? 'next' : 'prev', () => { selectedDayId = dayId; window.clearTimeout(refocusTimer); }, false);
   } else if (target.dataset.check) {
     toggleSet(target);
   } else if (target.dataset.action === 'rest-add') {
