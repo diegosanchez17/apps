@@ -9,6 +9,7 @@ import { openDestinationForm } from '../ui/destform';
 import { navigate } from '../ui/router';
 import { confirmDelete } from '../ui/sheet';
 import { openTripForm } from '../ui/tripform';
+import { changeEntityPhoto, photoCornerHtml } from '../ui/photos';
 import { baseMap, L, settle } from '../ui/leaflet';
 import { cover, countryNames, destinationCard, emptyState, esc, fitTitle, fitTitleLines, flags, on, openMenu, statusBadge, topbar, tripDates } from './common';
 import { renderTripDiary } from './diary';
@@ -78,6 +79,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
         <p class="hero-country">${flags(trip.countryCodes)} ${esc(countryNames(trip.countryCodes))}</p>
         <p class="hero-facts"><span>${esc(formatRange(start, end))}</span>${totalDays ? `<span>${totalDays} días</span>` : ''}<span>${dests.length} destino${dests.length === 1 ? '' : 's'}</span></p>
       </div>
+      ${photoCornerHtml()}
     </header>
     <div class="page">
       <section class="section section-dests">
@@ -109,6 +111,7 @@ export function renderTrip(root: HTMLElement, id: string): (() => void) | void {
   const unmountRoute = routeEl ? mountRouteMap(routeEl, dests, root.querySelector<HTMLElement>('.route-note')!) : () => undefined;
 
   on(root, '[data-menu]', () => tripMenu(trip));
+  on(root, '[data-change-photo]', () => void changeEntityPhoto('trips', trip.id, 'coverPhotoId', 'trip'));
   bindTripChecklist(root, trip);
   on(root, '[data-add-dest]', () => openDestinationForm(id));
   on(root, '[data-reorder]', () => {

@@ -6,7 +6,7 @@ import { formatRange } from '../data/dates';
 import * as repo from '../data/repo';
 import { WISH_KINDS, type CountryStatus } from '../data/types';
 import { coverColor, coverStyle, FADE } from '../ui/cover';
-import { pickAndSavePhoto } from '../ui/photos';
+import { photoCornerHtml, pickAndSavePhoto } from '../ui/photos';
 import { cover, emptyState, esc, on, topbar, tripCard } from './common';
 
 const STATUS_LABEL: Record<CountryStatus, string> = { visited: 'Visitado', wished: 'Próximo', none: 'Sin marcar' };
@@ -29,12 +29,13 @@ export function renderCountry(root: HTMLElement, code: string): void {
     : coverStyle(code, own ?? photo?.url));
 
   root.innerHTML = `
-    ${topbar(info.name, { back: '#/', onPhoto: true, actions: `<button class="icon-btn on-photo" data-photo aria-label="Cambiar foto">${icon('image')}</button>` })}
+    ${topbar(info.name, { back: '#/', onPhoto: true })}
     <header class="hero country-hero${photo?.wide ? ' is-wide' : ''}" style="background:${background}">
       <div class="hero-inner">
         <span class="hero-flag">${info.flag}</span>
         <h1>${esc(info.name)}</h1>
       </div>
+      ${photoCornerHtml()}
     </header>
     <div class="page">
       <div class="segmented" role="radiogroup" aria-label="Estado del país" style="margin-top:18px">
@@ -56,7 +57,7 @@ export function renderCountry(root: HTMLElement, code: string): void {
   on(root, '[data-status]', async (button) => {
     await repo.setCountryStatus(code, button.dataset.status as CountryStatus, info);
   });
-  on(root, '[data-photo]', async () => {
+  on(root, '[data-change-photo]', async () => {
     await repo.ensureCountry(code, info);
     const old = repo.get('countries', code)?.coverPhotoId;
     const photo = await pickAndSavePhoto('country', code);

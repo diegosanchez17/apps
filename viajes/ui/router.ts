@@ -41,6 +41,9 @@ export function navigate(path: string): void {
   else location.hash = hash;
 }
 
+/** The main lists of the side menu. */
+const SECTIONS = new Set<RouteName>(['world', 'trips', 'diary', 'wishlist', 'search', 'settings']);
+
 // History bookkeeping, so «back» in the app and the system's swipe back do the same thing.
 // Each entry is tagged with its position and the hash of the entry before it.
 interface EntryState { idx: number; prev?: string }
@@ -66,7 +69,10 @@ export interface RouteInfo {
  */
 export function goBack(path: string): void {
   const hash = toHash(path);
-  if (entry()?.prev === hash) {
+  const prev = entry()?.prev;
+  // A back arrow that leads to a section's main list (Mis viajes…) returns instead to wherever the screen was
+  // opened from, such as the diary, the search or a country.
+  if (prev !== undefined && (prev === hash || SECTIONS.has(parseRoute(hash).name))) {
     goingBack = true;
     history.back();
   } else {

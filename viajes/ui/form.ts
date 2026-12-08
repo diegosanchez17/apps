@@ -6,7 +6,7 @@ import { parseMapsCoords, type Coords } from '../data/links';
 import * as repo from '../data/repo';
 import { locationField } from './locationfield';
 import { choosePhotos } from './photos';
-import { openSheet, type Sheet } from './sheet';
+import { openSheet, type Sheet, type SheetAction } from './sheet';
 
 export type FieldType = 'text' | 'textarea' | 'date' | 'time' | 'number' | 'select' | 'segmented' | 'stars' | 'url'
   | 'country' | 'countries' | 'photo' | 'coords' | 'location' | 'toggle';
@@ -30,6 +30,11 @@ export interface Field {
    * that day when tapped, so the picker opens on the right month instead of today.
    */
   dates?: (values: Values) => DateHint;
+}
+
+/** Edit forms of things whose picture has its own corner button: the photo field is left out. */
+export function withoutPhoto(fields: Field[]): Field[] {
+  return fields.filter((f) => f.type !== 'photo');
 }
 
 export interface DateHint { min?: string; max?: string; open?: string }
@@ -63,7 +68,9 @@ function starsHtml(value: number): string {
 export function formFields(fields: Field[], values: Values, onChange: OnChange): HTMLElement {
   const form = document.createElement('div');
   form.className = 'form';
-  for (const field of fields) form.appendChild(renderField(field, values, onChange));
+  // The picture goes first, as the form's cover.
+  const ordered = [...fields.filter((f) => f.type === 'photo'), ...fields.filter((f) => f.type !== 'photo')];
+  for (const field of ordered) form.appendChild(renderField(field, values, onChange));
   return form;
 }
 
@@ -174,22 +181,28 @@ function renderField(field: Field, values: Values, onChange: OnChange): HTMLElem
       wrap.appendChild(countryField(field, value, onChange, id));
       break;
     case 'photo': {
+      // A cover box: the picture (or a soft placeholder) with small buttons in its corner.
       const paint = (current: unknown): void => {
         const url = photoPreview(current);
-        wrap.innerHTML = `<span class="field-label">${escapeHtml(field.label)}</span>
-          <div class="photo-field">
-            <div class="photo-thumb" style="${url ? `background-image:url('${url}')` : ''}">${url ? '' : icon('image')}</div>
-            <button type="button" class="btn" data-pick>${url ? 'Cambiar foto' : 'Añadir foto'}</button>
-            ${url ? '<button type="button" class="btn btn-ghost" data-clear>Quitar</button>' : ''}
+        wrap.innerHTML = `<div class="photo-box ${url ? 'has-photo' : ''}" style="${url ? `background-image:url('${url}')` : ''}" role="group" aria-label="${escapeHtml(field.label)}">
+            ${url ? '' : `<span class="photo-box-empty">${icon('image')}<span>${escapeHtml(field.label)}</span></span>`}
+            <span class="photo-corner">
+              ${url ? `<button type="button" class="photo-corner-btn" data-clear aria-label="Quitar foto">${icon('close')}</button>` : ''}
+              <button type="button" class="photo-corner-btn" data-pick aria-label="${url ? 'Cambiar foto' : 'Añadir foto'}">${icon('image')}</button>
+            </span>
           </div>`;
-        wrap.querySelector('[data-pick]')!.addEventListener('click', async () => {
+        const pick = async (): Promise<void> => {
           const [file] = await choosePhotos();
           if (!file) return;
           paint(file);
           // Not stored (storage full): show again the photo that is still saved.
           if ((await onChange(field.key, file)) === false) paint(current);
-        });
-        wrap.querySelector('[data-clear]')?.addEventListener('click', async () => {
+        };
+        wrap.querySelector('[data-pick]')!.addEventListener('click', (event) => { event.stopPropagation(); void pick(); });
+        // An empty box is one big button too.
+        if (!url) wrap.querySelector('.photo-box')!.addEventListener('click', () => void pick());
+        wrap.querySelector('[data-clear]')?.addEventListener('click', async (event) => {
+          event.stopPropagation();
           paint(undefined);
           if ((await onChange(field.key, null)) === false) paint(current);
         });
@@ -310,6 +323,8 @@ export interface FormSheetOptions {
   onSave?: (changes: Values) => unknown;
   extra?: HTMLElement;
   createLabel?: string;
+  /** Edit mode: more buttons before «Cancelar» and «Guardar» (for example, move to another day). */
+  actions?: SheetAction[];
 }
 
 export function openFormSheet(options: FormSheetOptions): Sheet {
@@ -350,6 +365,7 @@ export function openFormSheet(options: FormSheetOptions): Sheet {
         },
       ]
       : [
+        ...(options.actions ?? []),
         { label: 'Cancelar', onClick: () => undefined },
         {
           label: 'Guardar', primary: true, onClick: async () => {

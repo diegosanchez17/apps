@@ -18,7 +18,10 @@
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--bg)); border-color: transparent; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-.btn-quiet-danger { background: color-mix(in srgb, var(--danger) 12%, transparent); border-color: transparent; color: var(--danger); }
+/* The dark theme's lighter red is too pale under white text: buttons keep a deeper red. */
+:root[data-theme='dark'] .btn-danger { background: #e0452f; border-color: #e0452f; }
+/* A delete beside everyday buttons: same sand pill as them, red text. */
+.btn-quiet-danger { background: var(--sand); border-color: transparent; color: var(--danger); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn-small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
 .btn-block { width: 100%; }
@@ -305,17 +308,38 @@ input[type='date'].input, input[type='time'].input { appearance: none; -webkit-a
 }
 .input-inline:focus { background: var(--sand); }
 
-.photo-field { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.photo-thumb {
-  width: 72px;
-  height: 72px;
-  border-radius: 14px;
-  background: var(--sand) center / cover;
+/* Photo field: a cover box with small round buttons in the bottom-right corner (also used on heroes). */
+.photo-box {
+  position: relative;
   display: grid;
   place-items: center;
+  aspect-ratio: 16 / 7;
+  border-radius: var(--radius-sm);
+  background: var(--sand) center / cover;
   color: var(--muted);
-  font-size: 26px;
+  cursor: pointer;
 }
+.photo-box.has-photo { cursor: default; }
+.photo-box-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.photo-box-empty .icon { font-size: 24px; }
+.photo-corner { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; gap: 6px; }
+.photo-corner-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(20 16 18 / 0.42);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 15px;
+}
+/* Small to look at, normal to tap. */
+.photo-corner-btn::after { content: ''; position: absolute; inset: -7px; }
 .coords-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .country-results { display: flex; flex-direction: column; }
 .country-results:empty { display: none; }
@@ -383,7 +407,7 @@ input[type='date'].input, input[type='time'].input { appearance: none; -webkit-a
 /* The parts that drag the sheet take the gesture instead of scrolling the page. */
 .sheet-grabber, .sheet-hero, .sheet-head { touch-action: none; }
 .sheet-grabber { box-sizing: content-box; padding: 6px 40px; margin-top: 2px; background-clip: content-box; cursor: grab; }
-.sheet-hero { flex: none; height: 200px; margin-bottom: -6px; }
+.sheet-hero { position: relative; flex: none; height: 200px; margin-bottom: -6px; }
 .sheet-hero + .sheet-grabber { display: none; }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px 20px; flex: none; }
 .sheet-head h2 { flex: 1; margin: 0; font-size: 22px; line-height: 1.15; }
@@ -391,15 +415,21 @@ input[type='date'].input, input[type='time'].input { appearance: none; -webkit-a
 .sheet-actions {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
   padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
   background: var(--bg);
 }
-.sheet-actions .btn { flex: 1; max-width: 240px; }
+.sheet-actions .btn { flex: 1; max-width: 240px; padding-inline: 10px; white-space: nowrap; }
+.sheet-actions .btn-wide { flex-basis: 100%; max-width: none; order: 1; min-height: 50px; }
 body.sheet-open { overflow: hidden; }
 
 .pick-list { display: flex; flex-direction: column; }
+.pick-search { position: sticky; top: 0; z-index: 1; margin-bottom: 6px; padding-bottom: 8px; background: var(--bg); }
+.pick-search .input { min-height: 44px; background: var(--sand); }
+.pick-item[hidden] { display: none; }
+.pick-empty { padding: 18px 4px; text-align: center; }
 .pick-item {
   display: flex;
   align-items: center;
@@ -595,9 +625,24 @@ button:active:not(:disabled), .btn:active, .chip:active { transform: scale(0.96)
 .checklist-summary { display: block; padding: 16px 16px 14px; border-radius: var(--radius); background: var(--surface); color: inherit; text-decoration: none; }
 .checklist-total { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 17px; }
 .checklist-total .icon { color: var(--muted); }
-.checklist-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.checklist-cat { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--c) 12%, var(--bg)); font-size: 13px; font-weight: 600; }
-.checklist-cat .icon { color: var(--c); }
+.checklist-bar { display: flex; gap: 3px; height: 8px; margin-bottom: 14px; }
+.checklist-bar i { min-width: 6px; border-radius: 999px; background: var(--c); }
+.checklist-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.checklist-cat { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13.5px; font-weight: 580; }
+.checklist-cat-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .checklist-cat b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* A category glyph, white on a soft square of the category's colour. */
+.cat-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 82%, #fff), var(--c));
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.25), 0 2px 6px color-mix(in srgb, var(--c) 30%, transparent);
+  color: #fff;
+  font-size: 15px;
+}
 .checklist-summary { transition: transform 520ms var(--spring); }
 .checklist-summary:active { transform: scale(0.98); transition-duration: 120ms; }

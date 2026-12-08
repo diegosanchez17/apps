@@ -3,13 +3,13 @@ import Sortable from 'sortablejs';
 import { icon } from '../../shared/icons';
 import { formatDay, todayIso } from '../data/dates';
 import * as repo from '../data/repo';
-import { ACTIVITY_CATEGORIES, type Day, type Destination } from '../data/types';
+import type { Day, Destination } from '../data/types';
 import { openActivityForm, openAddActivity } from '../ui/activityform';
 import { changeDates, openDestinationForm } from '../ui/destform';
 import { openFormSheet } from '../ui/form';
 import { navigate } from '../ui/router';
 import { confirmDelete } from '../ui/sheet';
-import { esc, on, openMenu } from './common';
+import { cover, esc, on, openMenu } from './common';
 
 type Mode = 'days' | 'chrono';
 let mode: Mode = 'days';
@@ -21,22 +21,20 @@ function isOpen(day: Day, index: number): boolean {
   return index === 0 || day.date === todayIso();
 }
 
+// Each activity: a small picture (its photo, or a soft colour of its own), the name with its time on the right
+// when it has one, and the details below.
 function activityHtml(id: string, chrono = false): string {
   const a = repo.resolveActivity(repo.get('activities', id)!);
-  const cat = ACTIVITY_CATEGORIES[a.category];
-  const photo = repo.photoUrl(a.photoId);
   return `
     <li class="act ${a.place ? 'linked' : ''}" data-act="${a.id}">
       ${chrono ? '' : `<span class="grip" aria-label="Arrastrar para mover">${icon('grip')}</span>`}
       <button type="button" class="act-main" data-edit-act="${a.id}">
-        <span class="act-time">${a.time ? esc(a.time) : '—'}</span>
-        <span class="act-icon" style="--c:${cat.color}">${icon(cat.icon)}</span>
+        <span class="act-thumb" style="background:${cover(a.id, a.photoId)}"></span>
         <span class="act-text">
-          <strong>${esc(a.name || 'Sin nombre')}</strong>
+          <span class="act-title"><strong>${esc(a.name || 'Sin nombre')}</strong>${a.time ? `<span class="act-clock">${esc(a.time)}</span>` : ''}</span>
           <small>${[a.location, a.price].filter(Boolean).map(esc).join(' · ')}${a.place ? `${a.location || a.price ? ' · ' : ''}<span class="from-guide">${icon('book')} checklist</span>` : ''}</small>
           ${a.notes ? `<small class="act-notes">${esc(a.notes)}</small>` : ''}
         </span>
-        ${photo ? `<span class="act-photo" style="background-image:url('${photo}')"></span>` : ''}
       </button>
     </li>`;
 }

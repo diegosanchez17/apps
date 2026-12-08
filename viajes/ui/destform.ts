@@ -5,7 +5,7 @@ import * as repo from '../data/repo';
 import type { Destination } from '../data/types';
 import { icon } from '../../shared/icons';
 import { showToast } from '../../shared/toast';
-import { openFormSheet, type Field } from './form';
+import { openFormSheet, withoutPhoto, type Field } from './form';
 import type { LocationValue } from './locationfield';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
@@ -123,16 +123,11 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
   }
 
   const current: Record<string, unknown> = { ...dest, location: { lat: dest.lat, lng: dest.lng } };
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'btn btn-ghost btn-block danger-text';
-  remove.style.marginTop = '16px';
-  remove.innerHTML = `${icon('trash')} Borrar destino`;
   const sheet = openFormSheet({
     title: 'Editar destino',
-    fields: fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode], tripCenter(tripId, dest.id), tripRange(tripId, dest.id)),
+    fields: withoutPhoto(fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode], tripCenter(tripId, dest.id), tripRange(tripId, dest.id))),
     values: current,
-    extra: remove,
+    actions: [{ label: 'Borrar', danger: true, quiet: true, onClick: () => deleteDestination(dest) }],
     onSave: async (changes) => {
       const error = sheet.body.querySelector('.form-error')!;
       const next = { ...current, ...changes };
@@ -166,16 +161,15 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
       if (Object.keys(patch).length) await repo.update('destinations', dest.id, patch);
     },
   });
-  remove.addEventListener('click', () => void deleteDestination(dest, () => sheet.close()));
 }
 
 /** Asks, then deletes the destination with its days (its places stay in the trip's checklist) and goes back to the trip. */
-export async function deleteDestination(dest: Destination, beforeRemove?: () => void): Promise<void> {
-  if (!(await confirmDelete(`«${dest.name}»`, repo.cascadeCount('destinations', dest.id)))) return;
-  beforeRemove?.();
+export async function deleteDestination(dest: Destination): Promise<boolean> {
+  if (!(await confirmDelete(`«${dest.name}»`, repo.cascadeCount('destinations', dest.id)))) return false;
   await repo.remove('destinations', dest.id);
   navigate(`/viaje/${dest.tripId}`);
   showToast('Destino borrado', dest.name, { icon: icon('trash') });
+  return true;
 }
 
 /** Where the location map opens with nothing chosen yet: another destination of the same trip, if any has a place. */

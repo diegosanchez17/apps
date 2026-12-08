@@ -195,3 +195,28 @@ export function stagger(container: HTMLElement, key: string): void {
     child.classList.add('rise');
   });
 }
+
+// Large or small view of a list of photo cards (diary, trips, wishlist), like the zoom in a photo gallery.
+// Kept on this device between visits.
+const zoomKey = (list: string): string => `apps:viajes-${list}-zoom`;
+/** Whether the list shows small; `fallback` until the person picks a size. */
+export function isSmallView(list: string, fallback = false): boolean {
+  const stored = localStorage.getItem(zoomKey(list));
+  return stored ? stored === 'small' : fallback;
+}
+export function setSmallView(list: string, small: boolean): void {
+  localStorage.setItem(zoomKey(list), small ? 'small' : 'large');
+}
+
+/** The top-right button that switches between the two sizes. */
+export function zoomButton(small: boolean): string {
+  return `<button type="button" class="icon-btn" data-zoom aria-label="${small ? 'Ver en grande' : 'Ver en pequeño'}">${icon(small ? 'rows' : 'grid')}</button>`;
+}
+
+/** A small square cover with its title, for the small view. `attrs` makes it a link (href) or a button. */
+export function photoTile(attrs: string, background: string, title: string): string {
+  const tag = attrs.includes('href=') ? 'a' : 'button';
+  return `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="journal-tile" ${attrs} style="background:${background}" aria-label="${esc(title)}">
+    <span>${esc(title)}</span>
+  </${tag}>`;
+}

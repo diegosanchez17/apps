@@ -3,6 +3,7 @@ import { icon } from '../../shared/icons';
 import { showToast } from '../../shared/toast';
 import * as repo from '../data/repo';
 import type { EntityType, Photo } from '../data/types';
+import { replaceEntityPhoto, type PhotoKey, type PhotoTable } from '../data/photorefs';
 
 const MAX_SIDE = 1600;
 const QUALITY = 0.82;
@@ -79,4 +80,20 @@ export async function savePhoto(entityType: EntityType, entityId: string, file: 
 export async function pickAndSavePhoto(entityType: EntityType, entityId: string): Promise<Photo | null> {
   const [file] = await choosePhotos();
   return file ? savePhoto(entityType, entityId, file) : null;
+}
+
+/** The small "change photo" button shown in the corner of a cover (view heroes, sheet heroes). */
+export function photoCornerHtml(label = 'Cambiar foto'): string {
+  return `<span class="photo-corner"><button type="button" class="photo-corner-btn" data-change-photo aria-label="${label}" title="${label}">${icon('image')}</button></span>`;
+}
+
+/** Picks a photo and makes it the entity's cover, dropping the old one. Returns the new photo id, or null. */
+export async function changeEntityPhoto(
+  table: PhotoTable, id: string, key: PhotoKey, entityType: EntityType,
+): Promise<string | null> {
+  const [file] = await choosePhotos();
+  if (!file) return null;
+  let saved: Photo | null = null;
+  const ok = await replaceEntityPhoto(table, id, key, async () => (saved = await savePhoto(entityType, id, file)));
+  return ok && saved ? (saved as Photo).id : null;
 }

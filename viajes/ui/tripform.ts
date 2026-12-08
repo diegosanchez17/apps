@@ -2,7 +2,7 @@
 import { countryInfo } from '../data/countries';
 import * as repo from '../data/repo';
 import { TRIP_STATUS, type Trip, type TripStatus } from '../data/types';
-import { openFormSheet, type Field } from './form';
+import { openFormSheet, withoutPhoto, type Field } from './form';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { savePhoto } from './photos';
 import { navigate } from './router';
@@ -69,7 +69,7 @@ export function openTripForm(trip?: Trip): void {
   const current: Record<string, unknown> = { ...trip };
   const sheet = openFormSheet({
     title: 'Editar viaje',
-    fields: fields(),
+    fields: withoutPhoto(fields()),
     values: current,
     onSave: async (changes) => {
       const next = { ...current, ...changes };

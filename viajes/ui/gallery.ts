@@ -17,8 +17,8 @@ export function galleryHtml(entityId: string, limit?: number): string {
 
 /** Covers and place/activity photos live in their own field; the gallery shows the rest. */
 function isCover(photo: Photo): boolean {
-  const { trips, destinations, countries, places, activities } = repo.state();
-  return [...trips, ...destinations, ...countries].some((row) => row.coverPhotoId === photo.id)
+  const { trips, destinations, countries, places, activities, wishItems } = repo.state();
+  return [...trips, ...destinations, ...countries, ...wishItems].some((row) => row.coverPhotoId === photo.id)
     || [...places, ...activities].some((row) => row.photoId === photo.id);
 }
 

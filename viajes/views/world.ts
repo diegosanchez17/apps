@@ -80,8 +80,7 @@ function worldHeading(count: number): string {
     return `<header class="world-hero"><p class="world-kicker">Tu mapa</p><h1 class="world-count"><span class="world-unit">empieza aquí</span></h1></header>`;
   }
   return `<header class="world-hero">
-    <p class="world-kicker">Has estado en</p>
-    <h1 class="world-count"><span class="world-num">${count}</span><span class="world-side"><span class="world-unit">${count === 1 ? 'país' : 'países'}</span><span class="world-counting">y contando</span></span></h1>
+    <h1 class="world-count"><span class="world-num">${count}</span><span class="world-side"><span class="world-unit">${count === 1 ? 'país' : 'países'}</span><span class="world-counting">y sumando</span></span></h1>
   </header>`;
 }
 

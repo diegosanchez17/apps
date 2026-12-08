@@ -1,5 +1,7 @@
 /* ——— Destination page ——— */
 .hero-short { min-height: min(50vh, 380px); align-items: center; padding: 70px 0 54px; }
+/* The tabs overlap the bottom of the hero, so its photo button sits higher. */
+.hero-short .photo-corner { bottom: 42px; }
 /* Name, dates and stop on a frosted panel over the photo, as in the reference. */
 .hero-glass {
   display: inline-flex;
@@ -130,17 +132,15 @@
   background: var(--surface);
   text-align: left;
 }
-/* With a photo: the name on top and the photo as a wide pill below. */
-.act:has(.act-photo) .act-main { flex-wrap: wrap; row-gap: 8px; padding: 0; background: transparent; border-radius: 0; }
-.act:has(.act-photo) .act-photo { flex-basis: 100%; width: 100%; height: clamp(80px, 22vw, 112px); border-radius: 999px; }
-.act-time { flex: none; width: 46px; font-variant-numeric: tabular-nums; font-weight: 400; font-size: 15px; }
-.act-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--c); font-size: 17px; }
+.act-thumb { flex: none; width: 44px; height: 44px; border-radius: 13px; background-color: var(--sand-2); }
+.act-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.act-title strong { flex: 1; min-width: 0; }
+.act-clock { flex: none; font-size: 14px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 .act-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .act-text strong { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-text small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-notes { font-style: italic; }
 .from-guide { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-strong); font-weight: 600; }
-.act-photo { flex: none; width: 44px; height: 44px; border-radius: 12px; background: center / cover; }
 .act-more { width: 40px; height: 40px; font-size: 18px; color: var(--muted); }
 .drag-chosen .act-main { box-shadow: 0 12px 28px -10px rgb(60 40 48 / 0.4); background: var(--surface); }
 .day-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
@@ -187,8 +187,9 @@
 
 .place-card p { margin: 0 0 12px; line-height: 1.5; }
 .place-cat { display: flex; align-items: center; gap: 6px; font-weight: 650; color: var(--c); }
-.cat-head { display: flex; align-items: center; gap: 8px; }
-.cat-head .icon { color: var(--c); font-size: 20px; }
+.cat-head { display: flex; align-items: center; gap: 10px; }
+.cat-head .cat-tile { width: 30px; height: 30px; border-radius: 9px; font-size: 17px; }
+.cat-count { min-width: 26px; padding: 3px 9px; border-radius: 999px; background: var(--sand); color: var(--muted); font-size: 13px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
 .place-card .stars { margin-bottom: 10px; font-size: 18px; }
 .marks { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
 .marks .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }

@@ -42,7 +42,7 @@ const SCHEMA: Record<TableName, Record<string, Spec>> = {
   },
   expenses: { tripId: 'ref', concept: 'text', amount: 'num', category: 'text', date: 'date' },
   wishItems: {
-    kind: oneOf(Object.keys(WISH_KINDS), 'lugar'), name: 'text', countryCode: 'iso2', links: 'urls', notes: 'text', photoIds: 'refs',
+    kind: oneOf(Object.keys(WISH_KINDS), 'lugar'), name: 'text', countryCode: 'iso2', links: 'urls', notes: 'text', photoIds: 'refs', coverPhotoId: 'ref',
   },
   photos: {
     width: 'num', height: 'num', caption: 'text', entityId: 'ref', position: 'num',

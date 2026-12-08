@@ -2,8 +2,8 @@
 import type { Photo, Row } from './types';
 import * as repo from './repo';
 
-type PhotoTable = 'trips' | 'destinations' | 'places' | 'activities';
-type PhotoKey = 'coverPhotoId' | 'photoId';
+export type PhotoTable = 'trips' | 'destinations' | 'places' | 'activities' | 'wishItems';
+export type PhotoKey = 'coverPhotoId' | 'photoId';
 
 /**
  * Replaces (or, with `save` null, removes) the photo an entity points at.

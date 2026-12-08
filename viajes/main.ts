@@ -229,8 +229,12 @@ repo.onPersistError(() => {
 function hideSplash(): void {
   const splash = document.getElementById('splash');
   if (!splash) return;
-  // Long enough to see the plane land, even when the data opens instantly.
-  const wait = Math.max(0, 1100 - performance.now());
+  // At least one full lap of the plane, and then only at the end of a lap: the plane is out at the side of
+  // the globe, not crossing it, when everything fades.
+  const LAP = 1700;
+  const lap = splash.querySelector('.splash-plane')?.getAnimations()[0];
+  const now = typeof lap?.currentTime === 'number' ? lap.currentTime : performance.now();
+  const wait = Math.max(LAP, Math.ceil(now / LAP) * LAP) - now;
   window.setTimeout(() => {
     splash.classList.add('out');
     const remove = (): void => splash.remove();

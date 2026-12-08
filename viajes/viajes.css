@@ -390,7 +390,7 @@ body.map-full-open { overflow: hidden; }
   color: var(--text);
   font-variant-numeric: tabular-nums lining-nums;
 }
-.dial b small { font-size: 0.5em; font-weight: 750; margin-left: 0.04em; vertical-align: 0.62em; color: var(--done); }
+.dial b small { font-size: 0.5em; font-weight: 750; margin-left: 0.04em; vertical-align: 0.62em; color: inherit; }
 .dial figcaption > span:not(.sr-only) {
   font-family: var(--display);
   font-stretch: 125%;
@@ -669,6 +669,8 @@ html[data-motion='reduce'] .country-hero.is-wide { animation: none; background-p
 }
 .gallery-add .icon { font-size: 22px; }
 
+/* A sheet opened from the photo viewer (confirm delete) goes above it, not hidden behind. */
+.viewer ~ .sheet-layer { z-index: 130; }
 .viewer { position: fixed; inset: 0; z-index: 120; background: #0e0d0b; color: #fff; animation: fade-in 200ms var(--ease-out); }
 .viewer-track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .viewer-track::-webkit-scrollbar { display: none; }
@@ -743,8 +745,42 @@ html[data-motion='reduce'] .country-hero.is-wide { animation: none; background-p
 .journal-route { font-weight: 700; color: var(--accent); }
 .journal-quote { font-style: italic; font-size: 16px; line-height: 1.45; }
 .journal-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
-.journal-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
-.journal-photos span { aspect-ratio: 1; border-radius: 14px; background: var(--sand) center / cover; }
+/* Small zoom: three covers a row under each year, the title over a soft shade. */
+.year small { margin-left: 10px; font-size: 14px; font-weight: 700; opacity: 0.6; }
+.diary-small .year { min-height: 44px; margin-bottom: 12px; font-size: 18px; }
+.journal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 600px) { .journal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.journal-tile {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 1;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--sand-2);
+  color: #fff;
+  text-decoration: none;
+  transition: transform 200ms var(--ease-out);
+}
+.journal-tile::before { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / 0.5)); }
+.journal-tile span {
+  position: relative;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: 11px;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.journal-tile:active { transform: scale(0.96); }
+/* Large view of Mis viajes and the wishlist: one card per row. */
+.trips-grid.is-large, .wish-grid.is-large { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .trips-grid.is-large, .wish-grid.is-large { grid-template-columns: 1fr 1fr; } }
 
 /* ——— Wishlist ——— */
 .wish-card .badge { background: var(--sand-2); color: var(--text); font-weight: 600; }

@@ -9,6 +9,10 @@ export interface SheetAction {
   danger?: boolean;
   /** Danger shown as red text, not a red button: for a delete that sits beside everyday actions. */
   quiet?: boolean;
+  /** On its own full-width row under the others (a bigger, separate action). */
+  wide?: boolean;
+  /** Icon markup shown before the label. */
+  icon?: string;
   /** Return false to keep the sheet open (for example, when validation fails). */
   onClick: () => void | boolean | Promise<void | boolean>;
 }
@@ -21,6 +25,8 @@ export interface SheetOptions {
   tall?: boolean;
   /** Header image or gradient (CSS background) shown above the title. */
   hero?: string;
+  /** Shows a small "change photo" button in the hero's corner; gets the hero to repaint once changed. */
+  onHeroPhoto?: (hero: HTMLElement) => void;
   onClose?: () => void;
 }
 
@@ -39,7 +45,7 @@ export function openSheet(options: SheetOptions): Sheet {
   root.innerHTML = `
     <div class="sheet-backdrop" data-close></div>
     <section class="sheet ${options.tall ? 'sheet-tall' : ''}" role="dialog" aria-modal="true" aria-labelledby="sheet-title-${stack.length}" tabindex="-1">
-      ${options.hero ? `<div class="sheet-hero" style='background:${options.hero}'></div>` : ''}
+      ${options.hero ? `<div class="sheet-hero" style='background:${options.hero}'>${options.onHeroPhoto ? `<span class="photo-corner"><button type="button" class="photo-corner-btn" data-hero-photo aria-label="Cambiar foto" title="Cambiar foto">${icon('image')}</button></span>` : ''}</div>` : ''}
       <div class="sheet-grabber" aria-hidden="true"></div>
       <header class="sheet-head">
         <h2 id="sheet-title-${stack.length}">${escapeHtml(options.title)}</h2>
@@ -49,6 +55,8 @@ export function openSheet(options: SheetOptions): Sheet {
       ${options.actions?.length ? '<footer class="sheet-actions"></footer>' : ''}
     </section>`;
   const body = root.querySelector<HTMLElement>('.sheet-body')!;
+  const hero = root.querySelector<HTMLElement>('.sheet-hero');
+  root.querySelector('[data-hero-photo]')?.addEventListener('click', () => { if (hero) options.onHeroPhoto?.(hero); });
   if (typeof options.body === 'string') body.innerHTML = options.body;
   else body.appendChild(options.body);
 
@@ -76,8 +84,9 @@ export function openSheet(options: SheetOptions): Sheet {
   options.actions?.forEach((action) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `btn ${action.primary ? 'btn-primary' : ''} ${action.danger ? (action.quiet ? 'btn-quiet-danger' : 'btn-danger') : ''}`;
+    button.className = `btn ${action.primary ? 'btn-primary' : ''} ${action.danger ? (action.quiet ? 'btn-quiet-danger' : 'btn-danger') : ''} ${action.wide ? 'btn-wide' : ''}`;
     button.textContent = action.label;
+    if (action.icon) button.insertAdjacentHTML('afterbegin', action.icon);
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
@@ -219,13 +228,19 @@ export function confirmChoice(title: string, message: string, choices: { label: 
   });
 }
 
+/** Lists this long or longer get a search box on top. */
+const SEARCH_FROM = 4;
+
+const fold = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 export function pickOption<T>(title: string, options: { value: T; label: string; detail?: string }[]): Promise<T | null> {
   return new Promise((resolve) => {
     let answer: T | null = null;
+    const body = document.createElement('div');
     const list = document.createElement('div');
     list.className = 'pick-list';
     let sheet: Sheet | null = null;
-    options.forEach((option) => {
+    const items = options.map((option) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'pick-item';
@@ -237,7 +252,39 @@ export function pickOption<T>(title: string, options: { value: T; label: string;
         sheet?.close();
       });
       list.appendChild(button);
+      return { button, text: fold(`${option.label} ${option.detail ?? ''}`) };
     });
-    sheet = openSheet({ title, body: list, onClose: () => resolve(answer) });
+    if (options.length >= SEARCH_FROM) {
+      const search = document.createElement('div');
+      search.className = 'search pick-search';
+      search.innerHTML = `${icon('search')}<input class="input" type="search" placeholder="Buscar…" aria-label="Buscar en la lista" enterkeyhint="search">`;
+      const empty = document.createElement('p');
+      empty.className = 'muted pick-empty';
+      empty.hidden = true;
+      const input = search.querySelector('input')!;
+      input.addEventListener('input', () => {
+        // Keep the sheet's height while filtering, so it does not jump under the finger.
+        if (!body.style.minHeight) body.style.minHeight = `${body.offsetHeight}px`;
+        const words = fold(input.value).split(/\s+/).filter(Boolean);
+        let shown = 0;
+        for (const item of items) {
+          const match = words.every((w) => item.text.includes(w));
+          item.button.hidden = !match;
+          if (match) shown++;
+        }
+        empty.hidden = shown > 0;
+        empty.textContent = `Nada coincide con «${input.value.trim()}».`;
+      });
+      // Enter picks the only (or first) match.
+      input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        items.find((item) => !item.button.hidden)?.button.click();
+      });
+      body.append(search, list, empty);
+    } else {
+      body.appendChild(list);
+    }
+    sheet = openSheet({ title, body, onClose: () => resolve(answer) });
   });
 }

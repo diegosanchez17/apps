@@ -5,6 +5,7 @@ import { dayCount, formatRange } from '../data/dates';
 import * as repo from '../data/repo';
 import { DESTINATION_KINDS, type Destination } from '../data/types';
 import { deleteDestination, openDestinationForm } from '../ui/destform';
+import { changeEntityPhoto, photoCornerHtml } from '../ui/photos';
 import './destination.css';
 import { type DestinationTab } from '../ui/router';
 import { cover, emptyState, esc, fitTitleLines, on, openMenu, topbar } from './common';
@@ -66,6 +67,7 @@ export function renderDestination(root: HTMLElement, id: string, tab: Destinatio
           ${trip ? `<p class="hero-sub">${order + 1}.ª parada de <a href="#/viaje/${trip.id}">${esc(trip.title)}</a></p>` : ''}
         </div>
       </div>
+      ${photoCornerHtml()}
     </header>
     <div class="page">
       <nav class="tabs dest-tabs" aria-label="Secciones del destino">
@@ -76,6 +78,7 @@ export function renderDestination(root: HTMLElement, id: string, tab: Destinatio
     </div>`;
 
   on(root, '[data-menu]', () => destinationMenu(dest));
+  on(root, '[data-change-photo]', () => void changeEntityPhoto('destinations', dest.id, 'coverPhotoId', 'destination'));
   slidePill(root.querySelector<HTMLElement>('.tab-pill')!, TABS.findIndex((t) => t.id === tab));
   const content = root.querySelector<HTMLElement>('.dest-content')!;
   // The whole name, on two lines if it needs them.

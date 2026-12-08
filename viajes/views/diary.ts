@@ -1,11 +1,14 @@
 // Diario: past trips as a journal, and the diary sections of each trip (photos, spending, memories, rating).
 import { icon } from '../../shared/icons';
+import { navigate as transition } from '../../shared/motion';
 import { formatRange, todayIso, yearOf } from '../data/dates';
 import * as repo from '../data/repo';
 import type { Expense, Trip } from '../data/types';
 import { openFormSheet, type Field } from '../ui/form';
 import { confirmDelete } from '../ui/sheet';
-import { cover, emptyState, esc, flags, money, on, starsView, topbar, tripDates, tripDestinations } from './common';
+import {
+  cover, emptyState, esc, flags, isSmallView, money, on, photoTile, setSmallView, starsView, topbar, tripDates, tripDestinations, zoomButton,
+} from './common';
 import { bindTripDocuments, tripDocumentsSection } from './documents';
 
 const EXPENSE_CATEGORIES = ['Transporte', 'Alojamiento', 'Comida', 'Actividades', 'Compras', 'Otros'];
@@ -44,25 +47,20 @@ function openExpenseForm(trip: Trip, expense?: Expense): void {
     });
     return;
   }
-  const remove = document.createElement('button');
-  remove.className = 'btn btn-ghost btn-block';
-  remove.style.marginTop = '16px';
-  remove.style.color = 'var(--danger)';
-  remove.innerHTML = `${icon('trash')} Borrar gasto`;
-  const sheet = openFormSheet({
+  openFormSheet({
     title: 'Editar gasto',
     fields: expenseFields(trip),
     values: { ...expense },
-    extra: remove,
+    actions: [{
+      label: 'Borrar', danger: true, quiet: true, onClick: async () => {
+        if (!(await confirmDelete(`el gasto «${expense.concept}»`))) return false;
+        await repo.remove('expenses', expense.id);
+      },
+    }],
     onChange: (key, value) => {
       if (key === 'concept' && !String(value).trim()) return;
       void repo.update('expenses', expense.id, { [key]: key === 'amount' ? Number(value) || 0 : value || undefined } as Partial<Expense>);
     },
-  });
-  remove.addEventListener('click', async () => {
-    if (!(await confirmDelete(`el gasto «${expense.concept}»`))) return;
-    await repo.remove('expenses', expense.id);
-    sheet.close();
   });
 }
 
@@ -142,6 +140,25 @@ export function renderTripDiary(root: HTMLElement, trip: Trip): void {
   });
 }
 
+// Diary zoom: large cards with the memories, or small covers grouped by year.
+function journalCard(trip: Trip): string {
+  const dests = tripDestinations(trip.id);
+  const { start, end } = tripDates(trip);
+  return `<a class="journal" href="#/viaje/${trip.id}">
+    <div class="journal-cover" style="background:${cover(trip.id, trip.coverPhotoId)}">
+      <h3>${esc(trip.title)}</h3>
+    </div>
+    <div class="journal-body">
+      <p class="muted">${flags(trip.countryCodes)} ${esc(formatRange(start, end))}</p>
+      ${dests.length ? `<p class="journal-route">${dests.map((d) => esc(d.name)).join(' → ')}</p>` : ''}
+      ${trip.memories ? `<p class="journal-quote">«${esc(trip.memories.slice(0, 160))}${trip.memories.length > 160 ? '…' : ''}»</p>` : ''}
+      <div class="journal-foot">${starsView(trip.rating)}<span class="muted">${money(spent(trip.id), trip.currency)} gastados</span></div>
+    </div>
+  </a>`;
+}
+
+const journalTile = (trip: Trip): string => photoTile(`href="#/viaje/${trip.id}"`, cover(trip.id, trip.coverPhotoId), trip.title);
+
 export function renderDiary(root: HTMLElement): void {
   const trips = repo.state().trips.filter((t) => t.status === 'done')
     .sort((a, b) => (tripDates(b).start ?? '').localeCompare(tripDates(a).start ?? ''));
@@ -150,31 +167,22 @@ export function renderDiary(root: HTMLElement): void {
     const year = String(yearOf(tripDates(trip).start) ?? 'Sin fecha');
     byYear.set(year, [...(byYear.get(year) ?? []), trip]);
   });
+  const small = isSmallView('diary');
+  const toggle = trips.length ? zoomButton(small) : undefined;
 
   root.innerHTML = `
-    ${topbar('')}
+    ${topbar('', { actions: toggle })}
     <div class="page">
       <h1 class="page-title">Lo que ya viví</h1>
       ${trips.length ? [...byYear].map(([year, list]) => `
-        <section class="section">
-          <h2 class="year">${esc(year)}</h2>
-          ${list.map((trip) => {
-            const dests = tripDestinations(trip.id);
-            const photos = repo.ordered('photos', trip.id).slice(0, 4);
-            const { start, end } = tripDates(trip);
-            return `<a class="journal" href="#/viaje/${trip.id}">
-              <div class="journal-cover" style="background:${cover(trip.id, trip.coverPhotoId)}">
-                <h3>${esc(trip.title)}</h3>
-              </div>
-              <div class="journal-body">
-                <p class="muted">${flags(trip.countryCodes)} ${esc(formatRange(start, end))}</p>
-                ${dests.length ? `<p class="journal-route">${dests.map((d) => esc(d.name)).join(' → ')}</p>` : ''}
-                ${trip.memories ? `<p class="journal-quote">«${esc(trip.memories.slice(0, 160))}${trip.memories.length > 160 ? '…' : ''}»</p>` : ''}
-                <div class="journal-foot">${starsView(trip.rating)}<span class="muted">${money(spent(trip.id), trip.currency)} gastados</span></div>
-                ${photos.length ? `<div class="journal-photos">${photos.map((p) => `<span style="background-image:url('${repo.photoUrl(p.id)}')"></span>`).join('')}</div>` : ''}
-              </div>
-            </a>`;
-          }).join('')}
+        <section class="section ${small ? 'diary-small' : ''}">
+          <h2 class="year">${esc(year)}${small ? ` <small>${list.length}</small>` : ''}</h2>
+          ${small ? `<div class="journal-grid">${list.map(journalTile).join('')}</div>` : list.map(journalCard).join('')}
         </section>`).join('') : `<div style="margin-top:24px">${emptyState('book', 'Cuando marques un viaje como «Realizado» aparecerá aquí como diario.')}</div>`}
     </div>`;
+
+  root.querySelector('[data-zoom]')?.addEventListener('click', () => {
+    setSmallView('diary', !small);
+    transition('fade', () => renderDiary(root));
+  });
 }

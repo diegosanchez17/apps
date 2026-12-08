@@ -8,11 +8,9 @@ import { addToItinerary, openPlaceCard, openPlaceForm } from '../ui/placecard';
 import { cover, emptyState, esc, on, stagger, starsView, topbar } from './common';
 
 function placeCard(place: Place, days: string, destName: string): string {
-  const info = PLACE_CATEGORIES[place.category];
   return `
     <article class="place-tile" data-place="${place.id}">
       <button type="button" class="place-photo" data-open="${place.id}" style="background:${cover(place.id, place.photoId)}" aria-label="Ver ${esc(place.name)}">
-        <span class="badge">${icon(info.icon)} ${esc(info.label)}</span>
         ${days ? `<span class="badge corner" title="En el itinerario">${icon('calendar')} ${esc(days)}</span>` : ''}
       </button>
       <div class="place-info">
@@ -24,6 +22,12 @@ function placeCard(place: Place, days: string, destName: string): string {
         </div>
       </div>
     </article>`;
+}
+
+/** The category's glyph, white on a small tile of its colour. */
+function catTile(category: PlaceCategory): string {
+  const info = PLACE_CATEGORIES[category];
+  return `<span class="cat-tile" style="--c:${info.color}">${icon(info.icon)}</span>`;
 }
 
 function groups(places: Place[]): { category: PlaceCategory; list: Place[] }[] {
@@ -44,8 +48,9 @@ export function tripChecklistSection(trip: Trip): string {
       ${byCategory.length
         ? `<a class="checklist-summary" href="${href}">
             <span class="checklist-total"><strong>${total} lugar${total === 1 ? '' : 'es'}</strong>${icon('chevron')}</span>
+            <span class="checklist-bar" aria-hidden="true">${byCategory.map(({ category, list }) => `<i style="--c:${PLACE_CATEGORIES[category].color};flex-grow:${list.length}"></i>`).join('')}</span>
             <span class="checklist-cats">${byCategory.map(({ category, list }) => `
-              <span class="checklist-cat" style="--c:${PLACE_CATEGORIES[category].color}">${icon(PLACE_CATEGORIES[category].icon)} ${esc(PLACE_CATEGORIES[category].label)} <b>${list.length}</b></span>`).join('')}
+              <span class="checklist-cat">${catTile(category)}<span class="checklist-cat-name">${esc(PLACE_CATEGORIES[category].label)}</span><b>${list.length}</b></span>`).join('')}
             </span>
           </a>`
         : '<p class="field-hint doc-hint">Apunta playas, restaurantes, miradores o pueblos que no te quieres perder, y luego llévalos a un día.</p>'}
@@ -76,7 +81,7 @@ export function renderChecklist(root: HTMLElement, tripId: string): void {
       <p class="muted page-sub">${esc(trip.title)}</p>
       ${places.length ? groups(places).map(({ category, list }) => `
           <section class="section checklist-group">
-            <div class="section-head"><h2 class="cat-head" style="--c:${PLACE_CATEGORIES[category].color}">${icon(PLACE_CATEGORIES[category].icon)} ${esc(PLACE_CATEGORIES[category].label)}</h2><span class="muted">${list.length}</span></div>
+            <div class="section-head"><h2 class="cat-head">${catTile(category)} ${esc(PLACE_CATEGORIES[category].label)}</h2><span class="cat-count">${list.length}</span></div>
             <div class="place-grid">${list.map((p) => placeCard(p, daysOf(p), destOf(p))).join('')}</div>
           </section>`).join('')
         : `<div style="margin-top:24px">${emptyState('compass', 'Tu checklist está vacía. Apunta playas, restaurantes, miradores, pueblos, excursiones…', { label: 'Añadir lugar', attr: 'data-new-place' })}</div>`}

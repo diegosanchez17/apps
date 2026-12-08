@@ -116,6 +116,8 @@ export interface WishItem extends Base {
   links: string[];
   notes: string;
   photoIds: string[];
+  /** The card's picture, apart from the photos in its gallery. */
+  coverPhotoId?: string;
 }
 
 export interface Photo extends Base {

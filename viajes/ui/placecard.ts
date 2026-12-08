@@ -7,11 +7,11 @@ import type { Coords } from '../data/links';
 import * as repo from '../data/repo';
 import { PLACE_CATEGORIES, type Place, type PlaceCategory } from '../data/types';
 import { coverStyle } from './cover';
-import { openFormSheet, type Field } from './form';
+import { openFormSheet, withoutPhoto, type Field } from './form';
 import { baseMap, L, pinIcon, settle } from './leaflet';
 import type { LocationValue } from './locationfield';
 import { replaceEntityPhoto } from '../data/photorefs';
-import { savePhoto } from './photos';
+import { changeEntityPhoto, savePhoto } from './photos';
 import { confirmDelete, openSheet, pickOption } from './sheet';
 
 const CATEGORY_OPTIONS = (Object.keys(PLACE_CATEGORIES) as PlaceCategory[])
@@ -67,16 +67,11 @@ export function openPlaceForm(tripId: string, place?: Place, defaults: Partial<P
     });
     return;
   }
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'btn btn-ghost btn-block danger-text';
-  remove.style.marginTop = '16px';
-  remove.innerHTML = `${icon('trash')} Borrar lugar`;
-  const sheet = openFormSheet({
+  openFormSheet({
     title: 'Editar lugar',
-    fields: fields(tripCenter(tripId, place)),
+    fields: withoutPhoto(fields(tripCenter(tripId, place))),
     values: { ...place, location: { lat: place.lat, lng: place.lng } },
-    extra: remove,
+    actions: [{ label: 'Borrar', danger: true, quiet: true, onClick: () => deletePlace(place) }],
     onChange: async (key, value) => {
       if (key === 'photoId') {
         const blob = value instanceof Blob ? value : null;
@@ -85,9 +80,6 @@ export function openPlaceForm(tripId: string, place?: Place, defaults: Partial<P
       if (key === 'name' && !String(value).trim()) return;
       await repo.update('places', place.id, toPatch(key, value));
     },
-  });
-  remove.addEventListener('click', async () => {
-    if (await deletePlace(place)) sheet.close();
   });
 }
 
@@ -155,6 +147,10 @@ export function openPlaceCard(placeId: string): void {
   const sheet = openSheet({
     title: place.name,
     hero: coverStyle(place.id, repo.photoUrl(place.photoId)),
+    onHeroPhoto: async (hero) => {
+      const id = await changeEntityPhoto('places', place.id, 'photoId', 'place');
+      if (id) hero.style.background = coverStyle(place.id, repo.photoUrl(id));
+    },
     body,
     tall: true,
     onClose: () => unmount(),

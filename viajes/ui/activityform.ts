@@ -21,11 +21,9 @@ function ownFields(center?: Coords): Field[] {
     { key: 'category', label: 'Categoría', type: 'select', options: CATEGORY_OPTIONS, half: true },
     { key: 'time', label: 'Hora', type: 'time', half: true },
     { key: 'description', label: 'Descripción', type: 'textarea' },
-    { key: 'location', label: 'Zona', type: 'text', placeholder: 'Sairee, centro…' },
     { key: 'where', label: 'En el mapa', type: 'location', center },
     { key: 'price', label: 'Precio aprox.', type: 'text', half: true, placeholder: '20 €' },
     { key: 'url', label: 'Enlace', type: 'url', half: true, placeholder: 'https://' },
-    { key: 'notes', label: 'Notas', type: 'textarea' },
     { key: 'photoId', label: 'Foto', type: 'photo' },
   ];
 }
@@ -110,11 +108,6 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
   const day = repo.get('days', activity.dayId);
   const destId = day?.destinationId ?? '';
   const place = repo.get('places', activity.placeId);
-  const footer = document.createElement('div');
-  footer.className = 'form-footer';
-  footer.innerHTML = `
-    <button type="button" class="btn" data-move>${icon('move')} Mover a otro día</button>
-    <button type="button" class="btn btn-ghost danger-text" data-delete>${icon('trash')} Quitar del itinerario</button>`;
 
   let fields: Field[];
   let summary: HTMLButtonElement | null = null;
@@ -137,7 +130,17 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
     title: place ? place.name : 'Editar actividad',
     fields,
     values: { ...activity, where: { lat: activity.lat, lng: activity.lng } },
-    extra: footer,
+    // Unsaved edits stay behind, like «Cancelar»: moving is its own action.
+    actions: [
+      {
+        label: 'Quitar', danger: true, quiet: true, onClick: async () => {
+          const name = repo.resolveActivity(activity).name || 'esta actividad';
+          if (!(await confirmDelete(`«${name}» del itinerario`, undefined, 'Quitar'))) return false;
+          await repo.remove('activities', activity.id);
+        },
+      },
+      { label: 'Mover', onClick: () => void moveToDay(repo.get('activities', activity.id) ?? activity, destId) },
+    ],
     onChange: async (key, value) => {
       if (key === 'photoId') {
         const blob = value instanceof Blob ? value : null;
@@ -164,14 +167,4 @@ export function openActivityForm(dayId: string, activity?: Activity): void {
       unmount();
     }).observe(document.body, { childList: true, subtree: true });
   }
-  footer.querySelector('[data-move]')!.addEventListener('click', async () => {
-    sheet.close();
-    await moveToDay(repo.get('activities', activity.id) ?? activity, destId);
-  });
-  footer.querySelector('[data-delete]')!.addEventListener('click', async () => {
-    const name = repo.resolveActivity(activity).name || 'esta actividad';
-    if (!(await confirmDelete(`«${name}» del itinerario`, undefined, 'Quitar'))) return;
-    await repo.remove('activities', activity.id);
-    sheet.close();
-  });
 }
