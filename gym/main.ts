@@ -42,10 +42,10 @@ const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
 // Each section has its own tint in the side menu, as in Mis Viajes; Entreno takes the colour of the day.
+// «Progreso» holds two tabs, the summary (`stats`) and the list of workouts (`history`).
 const VIEWS = {
   workout: { label: 'Entreno', icon: icon('dumbbell'), tint: 'var(--day-from)' },
   routines: { label: 'Rutinas', icon: icon('list'), tint: '#6b8fa8' },
-  history: { label: 'Historial', icon: icon('calendar'), tint: '#a0788a' },
   stats: { label: 'Progreso', icon: icon('chart'), tint: '#ff8a5b' },
   shop: { label: 'Tienda', icon: icon('coin'), tint: '#d4a017' },
   settings: { label: 'Ajustes', icon: icon('settings'), tint: 'var(--muted)' },
@@ -79,9 +79,12 @@ dragToDismiss({
   onDismiss: closeDrawer,
 });
 
+// The side-menu entry the current view belongs to: History is a tab of «Progreso».
+const menuView = (): Exclude<typeof view, 'history'> => (view === 'history' ? 'stats' : view);
+
 function updateDrawer(): void {
   drawer.querySelectorAll<HTMLElement>('[data-view]').forEach((item) => {
-    if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
+    if (item.dataset.view === menuView()) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
 }
@@ -314,6 +317,13 @@ function renderWorkout(): string {
     </div>`;
 }
 
+// «Resumen | Historial» under the title of «Progreso».
+function progressTabs(): string {
+  const tab = (id: 'stats' | 'history', label: string): string =>
+    `<button type="button" class="seg-tab" role="tab" data-action="progress-tab" data-tab="${id}" aria-selected="${view === id}">${label}</button>`;
+  return `<div class="seg" role="tablist" aria-label="Progreso">${tab('stats', 'Resumen')}${tab('history', 'Historial')}</div>`;
+}
+
 function renderStats(): string {
   const streak = weekStreak(data.sessions);
   const days = activeRoutine(data).days;
@@ -357,23 +367,13 @@ function renderHistory(): string {
 }
 
 interface BottomState {
-  mode: 'history' | 'rest' | 'progress' | 'complete';
+  mode: 'rest' | 'progress' | 'complete';
   percent: number;
   html: string;
   time?: string;
 }
 
 function bottomState(): BottomState {
-  if (view !== 'workout') {
-    const next = findDay(data, activeRoutine(data).id, nextDayId(data) ?? '');
-    return {
-      mode: 'history',
-      percent: 0,
-      html: !next ? '' : `<div class="progress"><strong>Próximo: ${escapeHtml(next.name)}</strong>${escapeHtml(next.focus)}</div>
-             <button class="btn-finish" data-action="train-next">Entrenar</button>`,
-    };
-  }
-
   const { done, total } = dayProgress();
   const rest = Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000));
   if (rest > 0) {
@@ -408,7 +408,6 @@ function refreshBottom(): void {
   if (!footer || !inner || !fill) return;
 
   const state = bottomState();
-  footer.classList.toggle('no-bar', state.mode === 'history');
   fill.style.transform = `scaleX(${state.percent / 100})`;
 
   if (state.mode !== bottomMode) {
@@ -472,13 +471,14 @@ function render(animateEntry = false): void {
         <div class="top-row">
           <button class="menu-btn" data-action="menu" aria-label="Abrir menú" aria-haspopup="dialog"
                   aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}</button>
-          <h1 class="top-title">${VIEWS[view].label}</h1>
+          <h1 class="top-title">${VIEWS[menuView()].label}</h1>
         </div>
+        ${view === 'stats' || view === 'history' ? progressTabs() : ''}
         ${(view === 'workout' || view === 'stats') && days.length ? `<div class="days">${dayTabs}</div>` : ''}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
-    ${view === 'routines' || view === 'settings' || view === 'shop' ? '' : `<footer class="bottom" id="bottom">
+    ${view !== 'workout' ? '' : `<footer class="bottom" id="bottom">
       <div class="bar"><div id="bar-fill"></div></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
@@ -760,6 +760,9 @@ app.addEventListener('click', async (event) => {
       resetRoutines(routinesState, { screen: 'edit', routineId: activeRoutine(data).id });
       view = 'routines';
     });
+  } else if (target.dataset.action === 'progress-tab') {
+    const tab = target.dataset.tab === 'history' ? 'history' : 'stats';
+    if (tab !== view) { view = tab; render(); }
   } else if (target.dataset.action === 'menu') {
     openDrawer();
   } else if (target.dataset.action === 'shop-buy') {
@@ -777,11 +780,6 @@ app.addEventListener('click', async (event) => {
     go('push', () => {
       resetRoutines(routinesState);
       view = palette ? 'routines' : 'settings';
-    });
-  } else if (target.dataset.action === 'train-next') {
-    go('fade', () => {
-      selectedDayId = nextDayId(data) ?? selectedDayId;
-      view = 'workout';
     });
   } else if (target.dataset.day) {
     if (target.dataset.day === selectedDayId) return;

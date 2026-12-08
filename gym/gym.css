@@ -149,6 +149,21 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 /* ---------- Day selector ---------- */
 
+/* «Resumen | Historial» in Progreso: a sliding pill over two equal halves. */
+.seg {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; padding: 4px;
+  border-radius: 999px; background: var(--surface);
+}
+.seg::before {
+  content: ""; position: absolute; inset: 4px auto 4px 4px; width: calc(50% - 4px); border-radius: 999px;
+  background: var(--text); transition: translate 320ms var(--spring);
+}
+.seg:has(.seg-tab:last-child[aria-selected="true"])::before { translate: 100% 0; }
+.seg-tab {
+  position: relative; min-height: 38px; border: 0; border-radius: 999px; background: transparent;
+  font-size: 14px; font-weight: 700; color: var(--muted); transition: color 200ms var(--ease-out);
+}
+.seg-tab[aria-selected="true"] { color: var(--bg); }
 .days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
 .day-tab {
   --c: var(--muted);
@@ -280,7 +295,6 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   height: 100%; background: var(--day-from);
   transform-origin: left; transform: scaleX(0); transition: transform .5s var(--ease-out);
 }
-.bottom.no-bar .bar { display: none; }
 .bottom-inner { display: flex; gap: 10px; align-items: center; padding: 10px 10px 10px 16px; }
 .progress { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
 .progress strong { display: block; font-size: 15px; color: var(--text); }
