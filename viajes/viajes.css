@@ -217,7 +217,7 @@ textarea { font: inherit; color: inherit; }
 .drawer-links {
   position: absolute;
   left: 6.4%;
-  top: 33.9%;
+  top: 31.8%;
   width: 60.3%;
   display: flex;
   flex-direction: column;
@@ -292,8 +292,8 @@ textarea { font: inherit; color: inherit; }
   font-size: 5.6cqw;
   cursor: pointer;
 }
-.drawer-close { left: 15%; top: 17.2%; }
-.drawer-settings { left: 67%; top: 17.2%; }
+.drawer-close { left: 12.5%; top: 17.2%; }
+.drawer-settings { left: 70.5%; top: 17.2%; }
 .drawer-settings[aria-current='page'] { background: rgb(255 255 255 / 0.2); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -600,15 +600,11 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
 .hero-trip { align-items: stretch; min-height: min(56vh, 420px); padding: 64px 0 24px; text-align: center; }
 .hero-trip .hero-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-inline: 20px; }
 .hero-trip h1 { align-self: stretch; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; hyphens: manual; }
-/* Country: a lower hero than a trip's; wide banners pan slowly from one end to the other and back. */
+/* Country: a lower hero than a trip's; a wide banner stays still, showing its middle. */
 .country-hero { min-height: min(48vh, 340px); }
-.country-hero.is-wide { animation: pan-photo 48s ease-in-out infinite alternate; }
-@keyframes pan-photo {
-  from { background-position: 0 0, 0% 50%; }
-  to { background-position: 0 0, 100% 50%; }
-}
-@media (prefers-reduced-motion: reduce) { .country-hero.is-wide { animation: none; background-position: 0 0, 50% 50%; } }
-html[data-motion='reduce'] .country-hero.is-wide { animation: none; background-position: 0 0, 50% 50%; }
+/* Words never split: a long one makes the whole name smaller instead (fitTitle in views/country.ts). */
+.country-hero h1 { overflow-wrap: normal; hyphens: manual; text-wrap: balance; }
+.country-hero.is-wide { background-position: 0 0, 50% 50%; }
 .hero-trip .badge { margin-top: auto; padding: 6px 20px; font-size: 15px; font-weight: 500; }
 .hero-trip .hero-country { font-size: 14px; font-weight: 600; text-shadow: 0 1px 10px rgb(0 0 0 / 0.3); }
 .hero-trip .hero-facts { display: flex; flex-direction: column; gap: 2px; margin-top: auto; font-size: clamp(15px, 4.6vw, 20px); line-height: 1.15; text-shadow: 0 1px 12px rgb(0 0 0 / 0.3); }

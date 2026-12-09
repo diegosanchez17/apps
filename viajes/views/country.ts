@@ -21,7 +21,7 @@ export function renderCountry(root: HTMLElement, code: string): void {
     .sort((a, b) => (a.startDate ?? '9999').localeCompare(b.startDate ?? '9999'));
   const wishes = state.wishItems.filter((item) => item.countryCode === code);
   // Your own photo if you chose one; otherwise a travel photo of the country from Wikimedia Commons.
-  // A wide banner (7:1) fills the height and slowly pans across, so the whole panorama is seen.
+  // A wide banner (7:1) fills the height and shows its middle.
   const own = repo.photoUrl(country?.coverPhotoId);
   const photo = own ? undefined : countryPhoto(code);
   const background = esc(photo?.wide
@@ -53,6 +53,9 @@ export function renderCountry(root: HTMLElement, code: string): void {
       ${wishes.length ? `<section class="section"><div class="section-head"><h2>En mi wishlist</h2><a href="#/wishlist">Ver</a></div><div class="panel">${wishes.map((item) => `
         <div class="row"><span class="thumb">${icon(WISH_KINDS[item.kind].icon)}</span><span class="row-main"><strong>${esc(item.name)}</strong><small>${esc(item.notes)}</small></span></div>`).join('')}</div></section>` : ''}
     </div>`;
+  const title = root.querySelector<HTMLElement>('.country-hero h1');
+  requestAnimationFrame(() => fitTitle(title));
+  void document.fonts.ready.then(() => fitTitle(title));
 
   on(root, '[data-status]', async (button) => {
     await repo.setCountryStatus(code, button.dataset.status as CountryStatus, info);
@@ -65,4 +68,13 @@ export function renderCountry(root: HTMLElement, code: string): void {
     await repo.update('countries', code, { coverPhotoId: photo.id });
     if (old) await repo.remove('photos', old);
   });
+}
+
+/** Shrinks the name until its longest word fits on one line, so no word is split across two. */
+function fitTitle(title: HTMLElement | null): void {
+  if (!title?.isConnected) return;
+  title.style.fontSize = '';
+  if (title.scrollWidth <= title.clientWidth) return;
+  const size = parseFloat(getComputedStyle(title).fontSize);
+  title.style.fontSize = `${Math.floor(size * title.clientWidth / title.scrollWidth)}px`;
 }
