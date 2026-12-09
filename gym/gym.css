@@ -1070,6 +1070,8 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
 .ask p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
 .ask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: 14px; }
 .ask-actions .btn { min-height: 48px; border: 0; border-radius: 14px; font-weight: 700; font-size: 15px; }
-.ask-cancel { background: var(--surface-2); color: var(--text); }
-.ask-go { background: var(--danger); color: #fff; }
+/* «Cancelar» is a grey tint of the text colour, so it shows on the card in both themes (--surface-2 is the card's own
+   white in light mode). «Borrar» uses the deep red in both themes: dark mode's lighter --danger is too pale under white text. */
+.ask-cancel { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+.ask-go { background: #dc2626; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .ask[open], .ask[open]::backdrop { animation: none; } }
