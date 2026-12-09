@@ -8,7 +8,7 @@ import { showToast } from '../shared/toast';
 import { animate, EASE_IOS, pop } from '../shared/motion';
 import { paintFor } from '../shared/color';
 import { formatRestLabel } from './progress';
-import { askConfirm } from './confirm';
+import { askConfirm } from '../shared/confirm';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import {

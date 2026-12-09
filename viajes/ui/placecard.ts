@@ -71,7 +71,6 @@ export function openPlaceForm(tripId: string, place?: Place, defaults: Partial<P
     title: 'Editar lugar',
     fields: withoutPhoto(fields(tripCenter(tripId, place))),
     values: { ...place, location: { lat: place.lat, lng: place.lng } },
-    actions: [{ label: 'Borrar', danger: true, quiet: true, onClick: () => deletePlace(place) }],
     onChange: async (key, value) => {
       if (key === 'photoId') {
         const blob = value instanceof Blob ? value : null;
@@ -154,7 +153,9 @@ export function openPlaceCard(placeId: string): void {
     body,
     tall: true,
     onClose: () => unmount(),
+    // Delete sits on the card beside Editar, like documents and wishes: the edit form only edits.
     actions: [
+      { label: 'Borrar', danger: true, quiet: true, onClick: () => deletePlace(repo.get('places', place.id) ?? place) },
       { label: 'Editar', onClick: () => openPlaceForm(place.tripId, place) },
       { label: 'Añadir al itinerario', primary: true, onClick: () => addToItinerary(repo.get('places', place.id) ?? place) },
     ],

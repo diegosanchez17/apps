@@ -1,6 +1,7 @@
 // Bottom sheets: the one surface for forms, place cards, pickers and confirmations. They stack.
 import { icon } from '../../shared/icons';
 import { escapeHtml } from '../../shared/html';
+import { askChoice, askConfirm } from '../../shared/confirm';
 import { TABLE_LABELS, type TableName } from '../data/types';
 
 export interface SheetAction {
@@ -168,6 +169,8 @@ export function closeAllSheets(): void {
 }
 
 document.addEventListener('keydown', (event) => {
+  // Keys inside the confirmation dialog belong to it, not to the sheet underneath.
+  if ((event.target as Element | null)?.closest?.('dialog[open]')) return;
   if (event.key === 'Escape' && stack.length) {
     event.preventDefault();
     stack.at(-1)!.close();
@@ -199,32 +202,22 @@ export function describeCounts(counts: Partial<Record<TableName, number>> = {}):
   return `También se borrarán ${list}.`;
 }
 
-/** Asks before deleting; says exactly what goes with it. Resolves true only on explicit confirmation. */
+/** Asks before deleting; says exactly what goes with it. Resolves true only on explicit confirmation.
+    Uses the shared confirmation dialog, the same one the gym app shows. */
 export function confirmDelete(what: string, counts?: Partial<Record<TableName, number>>, verb = 'Borrar', note = ''): Promise<boolean> {
-  return new Promise((resolve) => {
-    let answered = false;
-    const detail = [note, describeCounts(counts)].filter(Boolean).join(' ');
-    openSheet({
-      title: `¿${verb} ${what}?`,
-      body: `<p class="muted">${escapeHtml(detail || 'Esta acción no se puede deshacer.')}${detail ? ' Esta acción no se puede deshacer.' : ''}</p>`,
-      actions: [
-        { label: 'Cancelar', onClick: () => undefined },
-        { label: verb, danger: true, onClick: () => { answered = true; resolve(true); } },
-      ],
-      onClose: () => { if (!answered) resolve(false); },
-    });
+  const detail = [note, describeCounts(counts)].filter(Boolean).join(' ');
+  return askConfirm({
+    title: `¿${verb} ${what}?`,
+    detail: detail ? `${detail} Esta acción no se puede deshacer.` : 'Esta acción no se puede deshacer.',
+    action: verb,
   });
 }
 
 export function confirmChoice(title: string, message: string, choices: { label: string; value: string; danger?: boolean; primary?: boolean }[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    let answer: string | null = null;
-    openSheet({
-      title,
-      body: `<p class="muted">${escapeHtml(message)}</p>`,
-      actions: choices.map((choice) => ({ ...choice, onClick: () => { answer = choice.value; } })),
-      onClose: () => resolve(answer),
-    });
+  const danger = choices.some((choice) => choice.danger);
+  return askChoice({
+    title, detail: message, danger, icon: danger ? 'trash' : 'calendar',
+    choices: choices.map(({ label, value, danger: red, primary }) => ({ label, value, tone: red ? 'danger' : primary ? 'primary' : 'cancel' })),
   });
 }
 

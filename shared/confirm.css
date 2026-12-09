@@ -1,0 +1,33 @@
+/* In-app confirmation (shared/confirm.ts). Rules are scoped under .ask so an app's own .btn never repaints them,
+   whatever order the build links the stylesheets in. Tokens fall back for apps that do not define them. */
+.ask {
+  width: min(340px, calc(100vw - 40px)); padding: 0; border: 0; border-radius: var(--radius-xl, 28px);
+  background: var(--card, var(--surface)); color: var(--text); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .5);
+}
+.ask::backdrop { background: rgb(0 0 0 / .45); backdrop-filter: blur(2px); }
+.ask[open] { animation: ask-in 260ms var(--spring, cubic-bezier(.2, .9, .3, 1.15)) both; }
+.ask[open]::backdrop { animation: ask-fade 200ms var(--ease-out) both; }
+@keyframes ask-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+@keyframes ask-fade { from { opacity: 0; } }
+.ask .ask-card { display: grid; justify-items: center; gap: 6px; padding: 22px 20px 18px; text-align: center; }
+/* The card takes the focus on opening, so no button shows a focus ring on a tap-only phone. */
+.ask .ask-card:focus { outline: none; }
+.ask .ask-icon {
+  display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 999px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ask .ask-icon.is-danger { color: var(--danger, #dc2626); background: color-mix(in srgb, var(--danger, #dc2626) 14%, transparent); }
+.ask .ask-icon .icon { width: 22px; height: 22px; }
+.ask h2 { margin: 0; font-family: var(--display, inherit); font-weight: 800; font-size: 19px; line-height: 1.2; text-wrap: balance; }
+.ask p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+.ask .ask-actions { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 14px; }
+.ask .ask-btn {
+  display: grid; place-items: center; min-height: 48px; padding: 0 8px; border: 0; border-radius: 14px;
+  font: inherit; font-weight: 700; font-size: 15px; white-space: nowrap;
+}
+/* «Cancelar» is a grey tint of the text colour, so it shows on the card in both themes. The delete uses the deep red
+   in both themes: a dark theme's lighter red is too pale under white text. */
+.ask .ask-cancel { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+.ask .ask-danger { background: #dc2626; color: #fff; }
+.ask .ask-primary { background: var(--accent); color: var(--accent-text, #fff); }
+@media (prefers-reduced-motion: reduce) { .ask[open], .ask[open]::backdrop { animation: none; } }

@@ -11,7 +11,7 @@ import { dayColors } from './shop';
 import { formatRestLabel } from './progress';
 import { openSheet, saveEdit } from './sheet';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
-import { askConfirm } from './confirm';
+import { askConfirm } from '../shared/confirm';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
   findDay, findRoutine, hasDraftProgress, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, updateDay, updateExercise, removeExercise, insertExercise,

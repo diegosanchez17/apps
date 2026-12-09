@@ -4,7 +4,7 @@ import '../shared/base.css';
 import './gym.css';
 import { animate, dragToDismiss, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
 import { enableSwipeRows } from './swipe';
-import { askConfirm } from './confirm';
+import { askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
 import { nextPending, nextSet, openExercise } from './focus';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';

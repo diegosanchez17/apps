@@ -127,7 +127,6 @@ export function openDestinationForm(tripId: string, dest?: Destination): void {
     title: 'Editar destino',
     fields: withoutPhoto(fields(codes.includes(dest.countryCode) ? codes : [...codes, dest.countryCode], tripCenter(tripId, dest.id), tripRange(tripId, dest.id))),
     values: current,
-    actions: [{ label: 'Borrar', danger: true, quiet: true, onClick: () => deleteDestination(dest) }],
     onSave: async (changes) => {
       const error = sheet.body.querySelector('.form-error')!;
       const next = { ...current, ...changes };
