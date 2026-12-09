@@ -7,11 +7,11 @@ import { newHidden } from './hidden';
 import { loadGames, type GamesState } from './state';
 
 describe('parejas', () => {
-  it('deals 8 pairs', () => {
+  it('deals 10 pairs', () => {
     const game = newPairs(createRng(1));
-    expect(game.cards).toHaveLength(16);
+    expect(game.cards).toHaveLength(20);
     const faces = [...new Set(game.cards)];
-    expect(faces).toHaveLength(8);
+    expect(faces).toHaveLength(10);
     for (const name of faces) {
       expect(PAIR_ICONS).toContain(name);
       expect(game.cards.filter((card) => card === name)).toHaveLength(2);

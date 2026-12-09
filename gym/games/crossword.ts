@@ -25,6 +25,8 @@ export interface CrosswordGame {
 }
 
 const MAX = 10;
+// «Pista» fills at most this many letters per crossword.
+export const CW_HINTS = 3;
 const key = (r: number, c: number): string => `${r},${c}`;
 const step = (dir: Direction): [number, number] => (dir === 'across' ? [0, 1] : [1, 0]);
 
@@ -116,9 +118,9 @@ function build(rng: Rng, target: number, entries: readonly Entry[]): Board {
   return board;
 }
 
-export function generateCrossword(rng: Rng, target = 7, pool: readonly Entry[] = CROSS_ENTRIES): CrosswordGame {
+export function generateCrossword(rng: Rng, target = 9, pool: readonly Entry[] = CROSS_ENTRIES): CrosswordGame {
   let board = build(rng, target, pool);
-  for (let attempt = 0; attempt < 30 && board.placed.length < 6; attempt++) {
+  for (let attempt = 0; attempt < 40 && board.placed.length < 8; attempt++) {
     const next = build(rng, target, pool);
     if (next.placed.length > board.placed.length) board = next;
   }

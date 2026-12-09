@@ -1,4 +1,4 @@
-// Sopa de letras: a 10×10 grid with 8 hidden words, read forwards only (→, ↓, ↘, ↗) so it stays friendly.
+// Sopa de letras: a 12×12 grid with 10 hidden words, in all eight directions (backwards too).
 
 import { isIndex, isLetters, pickN, randomInt, shuffle, type Rng } from './random';
 import { SEARCH_WORDS } from './words';
@@ -12,7 +12,9 @@ export interface WordSearchGame {
   found: number[];
 }
 
-const DIRECTIONS: readonly Cell[] = [[0, 1], [1, 0], [1, 1], [-1, 1]];
+export const WS_SIZE = 12;
+export const WS_WORDS = 10;
+const DIRECTIONS: readonly Cell[] = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
 // Filler letters weighted roughly like Spanish text, so the grid does not give words away.
 const FILLER = 'AAAAAEEEEEOOOOIIIUURRRSSSNNNLLLDDTTCCMMPPBGVFHJQZÑ';
 
@@ -32,7 +34,7 @@ function tryPlace(rng: Rng, grid: string[][], word: string): Cell[] | null {
   return null;
 }
 
-export function generateWordSearch(rng: Rng, size = 10, count = 8, pool: readonly string[] = SEARCH_WORDS): WordSearchGame {
+export function generateWordSearch(rng: Rng, size = WS_SIZE, count = WS_WORDS, pool: readonly string[] = SEARCH_WORDS): WordSearchGame {
   const grid: string[][] = Array.from({ length: size }, () => Array<string>(size).fill(''));
   const words: WordSearchGame['words'] = [];
   // Longer words first: they are the hardest to fit.

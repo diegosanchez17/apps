@@ -4,10 +4,12 @@ import '../shared/base.css';
 import './gym.css';
 import { animate, dragToDismiss, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
 import { enableSwipeRows } from './swipe';
+import { askConfirm } from './confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
 import { nextPending, nextSet, openExercise } from './focus';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
-import type { GameId } from './games/state';
+import { pickBlock, type GameId } from './games/state';
+import { createRng, randomSeed } from './games/random';
 import { coinsFor, recordGame, shopItem } from './shop';
 import { openBuySheet, renderShop } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
@@ -181,6 +183,12 @@ function ensureDraft(day: RoutineDay): Session {
   };
   // Make sure every exercise of the day has its rows, also for drafts saved before a routine change.
   syncDraft(draft, day);
+  // This workout's 6 rest games, also for drafts saved before blocks existed.
+  // Saved at once, so a reload keeps the same games.
+  if (!draft.block?.length) {
+    draft.block = pickBlock(createRng(randomSeed()), data.sessions.at(-1)?.block);
+    persist();
+  }
   return draft;
 }
 
@@ -661,6 +669,12 @@ const gamesDone = (): GameId[] | undefined => {
   return draft ? draft.games ?? [] : undefined;
 };
 
+// The 6 games of the open workout's block, picked when its draft started.
+const gamesBlock = (): GameId[] | undefined => {
+  const day = currentDay();
+  return day && data.drafts[draftKey(activeRoutine(data).id, day.id)] ? ensureDraft(day).block : undefined;
+};
+
 const celebrationStyle = (): CelebrationStyle => looks(data).celebration as CelebrationStyle;
 
 // «Probar» and «Escuchar» in «Tienda» play the item as it would really run.
@@ -741,9 +755,12 @@ function toggleSetting(button: HTMLElement): void {
 }
 
 // Takes a session out of the history, with «Deshacer» in the toast to put it back where it was.
-function deleteSession(button: HTMLElement): void {
-  const index = data.sessions.findIndex((session) => session.id === button.dataset.id);
-  if (index < 0) return;
+async function deleteSession(button: HTMLElement): Promise<void> {
+  const target = data.sessions.find((session) => session.id === button.dataset.id);
+  if (!target) return;
+  const ok = await askConfirm({ title: '¿Borrar este entreno?', detail: `${sessionDay(data, target).name} · ${formatDate(target.date)}`, action: 'Borrar' });
+  const index = data.sessions.indexOf(target);
+  if (!ok || index < 0 || !button.isConnected) return;
   const [removed] = data.sessions.splice(index, 1);
   selectedDayId = initialDayId();
   persist();
@@ -776,8 +793,12 @@ function deleteSession(button: HTMLElement): void {
   });
 }
 
-function wipeData(): void {
-  if (!confirm('¿Borrar todos los entrenos, rutinas y ejercicios de este móvil? No se puede deshacer. Si quieres conservarlos, exporta antes una copia.')) return;
+async function wipeData(): Promise<void> {
+  if (!await askConfirm({
+    title: '¿Borrar todos los datos?',
+    detail: 'Entrenos, rutinas y ejercicios de este móvil. No se puede deshacer: si quieres conservarlos, exporta antes una copia.',
+    action: 'Borrar todo',
+  })) return;
   data = migrate({});
   applyTheme(data);
   selectedDayId = initialDayId();
@@ -876,17 +897,17 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'rest-add') {
     addRest();
   } else if (target.dataset.action === 'games') {
-    openGames(restClock, { onFinished: countGame, style: celebrationStyle, completed: gamesDone });
+    openGames(restClock, { onFinished: countGame, style: celebrationStyle, completed: gamesDone, block: gamesBlock });
   } else if (target.dataset.action === 'rest-skip') {
     stopRest();
   } else if (target.dataset.action === 'delete-session') {
-    deleteSession(target);
+    void deleteSession(target);
   } else if (target.dataset.action === 'finish') {
     finishWorkout();
   } else if (target.dataset.setting) {
     toggleSetting(target);
   } else if (target.dataset.action === 'wipe') {
-    wipeData();
+    void wipeData();
   } else if (target.dataset.action === 'export') {
     store.exportJson(data);
   } else if (target.dataset.action === 'import') {

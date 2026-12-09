@@ -12,7 +12,7 @@ export interface HiddenGame {
 }
 
 export const WORD_LENGTH = 5;
-export const MAX_GUESSES = 6;
+export const MAX_GUESSES = 5;
 
 export function newHidden(rng: Rng, pool: readonly string[] = ANSWERS_5): HiddenGame {
   return { answer: pool[randomInt(rng, pool.length)], guesses: [], draft: '' };

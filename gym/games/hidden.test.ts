@@ -43,10 +43,10 @@ describe('palabra oculta', () => {
     expect(typeLetter(game, 'A').draft).toBe('');
   });
 
-  it('is lost after six misses', () => {
+  it('is lost after five misses', () => {
     let game: HiddenGame = { answer: 'PESAS', guesses: [], draft: '' };
-    for (let i = 0; i < 6; i++) game = submitGuess(typed(game, 'BARRA')).game;
-    expect(game.guesses).toHaveLength(6);
+    for (let i = 0; i < 5; i++) game = submitGuess(typed(game, 'BARRA')).game;
+    expect(game.guesses).toHaveLength(5);
     expect(hiddenStatus(game)).toBe('lost');
   });
 
@@ -62,7 +62,7 @@ describe('palabra oculta', () => {
 describe('palabra oculta progress', () => {
   it('shows the guesses used once the game is over', async () => {
     const { hiddenProgress } = await import('./views');
-    expect(hiddenProgress({ answer: 'PESAS', guesses: ['BARRA'], draft: '' })).toBe('2/6');
-    expect(hiddenProgress({ answer: 'PESAS', guesses: ['BARRA', 'PESAS'], draft: '' })).toBe('2/6');
+    expect(hiddenProgress({ answer: 'PESAS', guesses: ['BARRA'], draft: '' })).toBe('2/5');
+    expect(hiddenProgress({ answer: 'PESAS', guesses: ['BARRA', 'PESAS'], draft: '' })).toBe('2/5');
   });
 });

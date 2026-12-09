@@ -80,8 +80,9 @@ export function recordGame(draft: Session | undefined, id: GameId): void {
   if (!games.includes(id)) draft.games = [...games, id];
 }
 
-// One coin per workout; two when the four rest games were all finished during it.
-export const coinsFor = (draft: Session): 1 | 2 => (GAME_IDS.every((id) => draft.games?.includes(id)) ? 2 : 1);
+// One coin per workout; two when every game of its block was passed during it (all of them for an old draft with no block).
+export const coinsFor = (draft: Session): 1 | 2 =>
+  ((draft.block?.length ? draft.block : GAME_IDS).every((id) => draft.games?.includes(id)) ? 2 : 1);
 
 // ---- Using what you bought ----
 

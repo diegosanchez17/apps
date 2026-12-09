@@ -82,6 +82,7 @@ html.games-open { overflow: hidden; }
 }
 .games-chip .icon { width: 13px; height: 13px; }
 .games-chip.is-done { background: var(--gold, #d4a017); color: #2b1d00; }
+.games-chip.is-off { background: color-mix(in srgb, var(--text) 10%, var(--surface)); color: var(--muted); box-shadow: none; }
 
 /* Cards settle in one after another when the picker opens. */
 @media (prefers-reduced-motion: no-preference) {
@@ -90,15 +91,29 @@ html.games-open { overflow: hidden; }
 @keyframes games-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 
 /* End of a game. */
+/* End of a game: a neutral panel edged in the day's colour, so the filled button stands out in every theme. */
 .g-done {
   display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 18px; padding: 18px;
-  border-radius: var(--radius); background: var(--day-soft); text-align: center;
+  border-radius: var(--radius); background: var(--surface); text-align: center;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day) 55%, transparent);
 }
 .g-done strong { font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 20px; color: var(--day-ink); }
 .g-done span { font-size: 13px; color: var(--muted); }
-.g-done .g-again { margin-top: 10px; min-height: 44px; padding: 0 28px; }
+.g-done .g-again {
+  margin-top: 12px; min-height: 50px; padding: 0 32px; font-size: 16px; font-weight: 800;
+  background: var(--day-from); color: var(--day-on);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--day) 80%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--day-on) 12%, transparent);
+}
 .g-actions { display: flex; gap: 8px; margin-top: 10px; }
 .g-actions .btn-ghost { flex: 1; min-height: 44px; }
+.g-actions .btn-ghost:disabled { opacity: .4; cursor: default; }
+
+/* A game's board: a framed card ringed in the day's colour. Things that sit on it use --raised. */
+.games { --raised: color-mix(in srgb, var(--text) 7%, var(--surface)); }
+.g-board {
+  padding: 10px; border-radius: 22px; background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--day) 22%, transparent);
+}
 
 /* ---------- Keyboard ---------- */
 
@@ -118,31 +133,65 @@ html.games-open { overflow: hidden; }
 
 /* ---------- Sopa de letras ---------- */
 
+/* The board: the letters sit on a framed card with faint cell lines, like a printed puzzle. */
+.ws-frame {
+  width: min(100%, 520px, 64vh); margin: 0 auto; padding: 8px; border-radius: 22px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--day) 22%, transparent);
+}
 .ws-board { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
-.ws-grid { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+.ws-grid {
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr);
+  border-radius: 14px; overflow: hidden;
+  background:
+    linear-gradient(color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px) 0 0 / 100% calc(100% / var(--n)),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%;
+}
 .ws-cell {
   display: grid; place-items: center; aspect-ratio: 1;
-  font-family: var(--display); font-weight: 700; font-size: clamp(14px, 4.6vw, 20px); cursor: pointer;
+  font-family: var(--display); font-weight: 700; font-size: clamp(14px, 4.4vw, 20px); cursor: pointer;
+  color: color-mix(in srgb, var(--text) 88%, var(--surface)); transition: color 200ms var(--ease-out);
 }
+.ws-cell.is-lit { color: var(--day-ink); }
 .ws-marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ws-marks line { stroke-linecap: round; stroke-width: 7.6; }
-.ws-found { stroke: color-mix(in srgb, var(--day) 30%, transparent); }
+.ws-found { stroke: color-mix(in srgb, var(--day) 28%, transparent); }
 .ws-pick { stroke: color-mix(in srgb, var(--day) 45%, transparent); }
 .ws-pick.is-miss { stroke: color-mix(in srgb, var(--danger) 35%, transparent); }
-.ws-words { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 700; letter-spacing: .04em; }
-.ws-words li { transition: color 200ms var(--ease-out); }
-.ws-words .is-found { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--day); }
+/* The words to find: chips that fill with the day's colour and get a tick once found. */
+.ws-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ws-words li {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 11px; border-radius: 999px;
+  background: var(--surface); font-size: 12.5px; font-weight: 800; letter-spacing: .05em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+  transition: background-color 240ms var(--ease-out), color 240ms var(--ease-out);
+}
+.ws-words li .icon { width: 14px; height: 14px; margin-left: -3px; stroke-width: 3; }
+.ws-words .is-found { background: var(--day-soft); color: var(--day-ink); box-shadow: none; }
 
 /* ---------- Mini crucigrama ---------- */
 
-.cw-grid {
-  display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 3px;
-  width: min(100%, calc(var(--cols) * 44px)); margin: 0 auto;
+/* The crossword fills the screen height: header, then the grid in whatever room is left, then clue,
+   buttons and keyboard pinned below, so the keyboard never needs scrolling on a small phone. */
+.games:has(.games-game[data-game="crossword"]) { display: flex; flex-direction: column; }
+.games:has(.games-game[data-game="crossword"]) .games-head { flex: none; }
+.games-body:has(> .games-game[data-game="crossword"]) {
+  flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column;
 }
-.cw-void { aspect-ratio: 1; }
+.games-game[data-game="crossword"] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cw { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cw-board { flex: 1 1 0; min-height: 150px; container-type: size; display: grid; place-items: center; }
+.cw-grid {
+  /* Square cells as big as fit both the width and the height of the board, never above 44px. */
+  --cell: min(44px, calc((100cqw - 16px - (var(--cols) - 1) * 3px) / var(--cols)), calc((100cqh - 16px - (var(--rows) - 1) * 3px) / var(--rows)));
+  display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); gap: 3px;
+  padding: 8px; border-radius: 18px; background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--day) 22%, transparent);
+}
+.cw .g-done { flex: none; }
+.cw-void { display: block; }
 .cw-cell {
-  position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0;
-  border: 0; border-radius: 7px; background: var(--surface); color: var(--text);
+  position: relative; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 7px; background: var(--raised); color: var(--text);
   font-family: var(--display); font-weight: 800; font-size: clamp(14px, 4.4vw, 20px);
   transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
@@ -151,9 +200,15 @@ html.games-open { overflow: hidden; }
 .cw-cell.is-active { box-shadow: inset 0 0 0 2.5px var(--day); }
 .cw-cell.is-wrong { background: color-mix(in srgb, var(--danger) 22%, var(--surface)); color: var(--danger); }
 .cw-cell.is-revealed { color: var(--day-ink); }
-.cw-clue { display: flex; align-items: center; gap: 4px; margin-top: 14px; min-height: 64px; padding: 6px; border-radius: 16px; background: var(--surface); }
+.cw-clue {
+  display: flex; align-items: center; gap: 4px; margin-top: 14px; min-height: 64px; padding: 6px; border-radius: 16px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent);
+}
 .cw-clue p { flex: 1; margin: 0; font-size: 14.5px; line-height: 1.35; }
-.cw-clue b { color: var(--day-ink); margin-right: 4px; }
+.cw-dir {
+  display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
+  background: var(--day-soft); color: var(--day-ink); font-size: 12px; font-weight: 800;
+}
 .cw-len { color: var(--muted); font-size: 12.5px; }
 .cw-step { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--muted); }
 .cw-step .icon { width: 20px; height: 20px; }
@@ -161,18 +216,20 @@ html.games-open { overflow: hidden; }
 
 /* ---------- Palabra oculta ---------- */
 
-.hw-board { display: grid; gap: 6px; width: min(100%, 300px); margin: 0 auto; }
+.hw-frame { width: min(100%, 320px); margin: 0 auto; }
+.hw-board { display: grid; gap: 6px; }
 .hw-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .hw-tile {
   display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px;
-  background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--border);
-  font-family: var(--display); font-weight: 800; font-size: 24px;
+  background: var(--raised); font-family: var(--display); font-weight: 800; font-size: 24px;
 }
-.hw-tile.is-typed { box-shadow: inset 0 0 0 2px var(--muted); animation: hw-type 160ms var(--ease-out); }
+/* The row being written is outlined, so you always know where the next letter goes. */
+.hw-row.is-current .hw-tile { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day) 40%, transparent); }
+.hw-row.is-current .hw-tile.is-typed { box-shadow: inset 0 0 0 2px var(--text); animation: hw-type 160ms var(--ease-out); }
 .hw-tile.is-hit { background: var(--day-from); color: var(--day-on); box-shadow: none; }
 /* «En otro sitio» is told apart by shape (ring) as well as colour, so any day colour works. */
 .hw-tile.is-present { background: var(--day-soft); color: var(--day-ink); box-shadow: inset 0 0 0 3px var(--day); }
-.hw-tile.is-miss { background: var(--sand); color: var(--muted); box-shadow: none; }
+.hw-tile.is-miss { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 14%, transparent); }
 .hw-row.is-reveal .hw-tile { animation: hw-flip 460ms var(--ease-out) both; animation-delay: calc(var(--k) * 90ms); }
 .hw-row.is-shake { animation: hw-shake 280ms var(--ease-out); }
 .hw-msg { min-height: 1.4em; margin: 8px 0 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--danger); }
@@ -182,7 +239,8 @@ html.games-open { overflow: hidden; }
 
 /* ---------- Parejas ---------- */
 
-.pr-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100%, 400px); margin: 0 auto; }
+.pr-board { width: min(100%, 420px); margin: 0 auto; }
+.pr-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .pr-card { aspect-ratio: 1; padding: 0; border: 0; background: transparent; perspective: 600px; }
 .pr-inner {
   position: relative; display: block; width: 100%; height: 100%;
@@ -193,15 +251,20 @@ html.games-open { overflow: hidden; }
   position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14px;
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
+/* Card backs: the day's colour with fine diagonal stripes and a dumbbell, like a printed deck. */
 .pr-back {
+  color: color-mix(in srgb, var(--day-on) 55%, transparent);
   background:
-    radial-gradient(circle at center, color-mix(in srgb, var(--day-on) 30%, transparent) 0 3px, transparent 3.5px),
-    var(--day-from);
+    repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--day-on) 9%, transparent) 7px 9px),
+    linear-gradient(160deg, color-mix(in srgb, var(--day-from) 82%, #fff), var(--day-from));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--day-on) 16%, transparent);
 }
-.pr-front { transform: rotateY(180deg); background: var(--surface); color: var(--text); }
+.pr-back .icon { width: 40%; height: 40%; }
+.pr-front { transform: rotateY(180deg); background: var(--raised); color: var(--text); }
 .pr-front .icon { width: 46%; height: 46%; }
-.pr-card.is-matched .pr-front { background: var(--day-soft); color: var(--day-ink); }
+.pr-card.is-matched .pr-front { background: var(--day-soft); color: var(--day-ink); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--day) 45%, transparent); }
 .pr-moves { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pr-moves b { color: var(--text); font-weight: 800; font-size: 15px; }
 
 @media (prefers-reduced-motion: reduce) {
   .games, .games.open { transition: visibility 0s; }
@@ -209,7 +272,7 @@ html.games-open { overflow: hidden; }
   .hw-row.is-reveal .hw-tile, .hw-row.is-shake, .hw-tile.is-typed { animation: none; }
 }
 
-/* The block of four: progress over the picker, as four steps that fill in each game's colour. */
+/* The block: progress over the picker, one step per game that fills in the game's colour. */
 .games-block {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; padding: 12px 14px; border-radius: 16px;
   background: var(--surface); font-size: 13px; color: var(--muted);
@@ -218,11 +281,310 @@ html.games-open { overflow: hidden; }
 .games-block b { display: block; font-size: 14px; color: var(--text); }
 .games-block.is-done { background: color-mix(in srgb, var(--gold, #d4a017) 18%, var(--surface)); }
 .games-block .icon { flex: none; width: 22px; height: 22px; color: var(--gold, #d4a017); }
-.games-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; flex-basis: 100%; }
+.games-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; flex-basis: 100%; }
 .games-steps i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); transition: background 300ms; }
 .games-steps i.is-on { background: var(--g); }
 /* A finished game stays visible but quiet: faded picture, gold tick. */
 .games-card.is-done { cursor: default; opacity: 1; }
 .games-card.is-done:active { transform: none; }
 .games-card.is-done .games-art { filter: saturate(.35); opacity: .6; }
+.games-card.is-off .games-art { filter: grayscale(1); opacity: .45; }
+.games-card.is-off .games-card-text span { opacity: .7; }
 .games-card.is-done b { color: var(--muted); }
+
+/* Short phones (iPhone SE and the like): tighter spacing and keys so the crossword fits without scrolling. */
+@media (max-height: 720px) {
+  .games-head-row { min-height: 52px; padding-top: 4px; padding-bottom: 4px; }
+  .games-body { padding-top: 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .games-head-row { min-height: 48px; }
+  .games-top { margin-bottom: 6px; gap: 8px; }
+  /* Title and progress on one line: «Mini crucigrama · 0/9». */
+  .games-top > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .games-title { flex: none; font-size: 18px; white-space: nowrap; }
+  .games-progress { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .games-switch { min-height: 38px; padding: 0 12px; font-size: 12.5px; }
+  .cw-clue { margin-top: 6px; min-height: 48px; padding: 2px 4px; }
+  .cw-clue p { font-size: 13.5px; line-height: 1.3; }
+  .cw-step { width: 38px; height: 38px; }
+  .g-actions { margin-top: 6px; }
+  .g-actions .btn-ghost { min-height: 38px; }
+  .kb { gap: 5px; margin-top: 6px; }
+  .kb-key { height: 40px; }
+}
+
+/* ---------- Levanta la barra ---------- */
+
+.lf { display: grid; gap: 12px; padding-top: 4px; }
+.lf-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* Reps as plates: filled as they are lifted, the next one outlined. */
+.lf-plates { display: flex; align-items: center; gap: 4px; }
+.lf-plates i {
+  width: 7px; height: 20px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent);
+  transition: background-color 200ms var(--ease-out), transform 300ms var(--spring);
+}
+.lf-plates i.is-on { background: var(--day-from); }
+.lf-plates i.is-now { box-shadow: inset 0 0 0 2px var(--day-from); background: transparent; }
+.lf-lives { display: flex; gap: 2px; }
+.lf-lives svg { width: 22px; height: 22px; fill: color-mix(in srgb, var(--text) 12%, transparent); transition: fill 200ms var(--ease-out), transform 300ms var(--spring); }
+.lf-lives svg.is-on { fill: var(--danger); }
+/* The gauge: a half ring with the green zone; the needle turns with --p (0–1), set every frame. */
+.lf-meter {
+  position: relative; display: grid; justify-items: center; width: 100%; padding: 18px 14px 14px; border: 0; border-radius: 26px;
+  background: var(--surface); color: var(--text); touch-action: manipulation;
+  transition: background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+.lf-meter:disabled { opacity: 1; }
+.lf-meter svg { display: block; width: min(100%, 320px, 52vh); height: auto; overflow: visible; }
+.lf-track { fill: none; stroke: color-mix(in srgb, var(--text) 9%, transparent); stroke-width: 22; }
+.lf-zone { fill: none; stroke: var(--ok); stroke-width: 22; transition: stroke 160ms var(--ease-out); }
+.lf-tick { stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: 1.5; stroke-linecap: round; }
+.lf-tick.is-major { stroke: color-mix(in srgb, var(--text) 60%, transparent); stroke-width: 2.2; }
+.lf-mark {
+  --p: 0; transform: rotate(calc(var(--p) * 180deg - 90deg)); transform-origin: 120px 128px; transform-box: view-box;
+}
+.lf-mark path { fill: var(--text); stroke: var(--surface); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.lf-reps { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lf-reps b { margin-right: -8px; font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--text); }
+/* The barbell sits on the floor line in the gauge's middle and goes up on each rep. */
+.lf-floor { stroke: color-mix(in srgb, var(--text) 14%, transparent); stroke-width: 2; stroke-linecap: round; }
+.lf-barbell { transform-box: fill-box; transform-origin: 50% 100%; }
+.lf-steel { fill: color-mix(in srgb, var(--text) 55%, var(--surface)); }
+.lf-collar { fill: color-mix(in srgb, var(--text) 75%, var(--surface)); }
+.lf-plate { fill: var(--day-from); stroke: color-mix(in srgb, #000 22%, var(--day-from)); stroke-width: 1; }
+/* The arms: a plain silhouette from the theme's text colour. */
+.lf-arm { fill: color-mix(in srgb, var(--text) 62%, var(--surface)); }
+.lf-fist { fill: color-mix(in srgb, var(--text) 75%, var(--surface)); }
+.lf.is-hit .lf-barbell { animation: lf-lift 420ms var(--ease-out); }
+.lf.is-miss .lf-barbell { animation: lf-wobble 420ms var(--ease-out); }
+.lf.is-won .lf-barbell { transform: translateY(-30px); }
+@keyframes lf-lift { 40% { transform: translateY(-30px); } 60% { transform: translateY(-30px); } }
+@keyframes lf-wobble { 20% { transform: translateY(-10px) rotate(-8deg); } 55% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
+.lf.is-hit .lf-meter { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); box-shadow: inset 0 0 0 2px var(--ok); }
+.lf.is-hit .lf-mark path { fill: var(--ok); }
+.lf.is-miss .lf-meter { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); box-shadow: inset 0 0 0 2px var(--danger); animation: hw-shake 280ms var(--ease-out); }
+.lf.is-miss .lf-mark path { fill: var(--danger); }
+.lf-go {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 68px; border: 0; border-radius: 22px;
+  background: var(--day-from); color: var(--day-on); font-family: var(--display); font-weight: 800; font-size: 22px;
+  touch-action: manipulation; transition: transform 300ms var(--spring);
+}
+.lf-go:active { transform: scale(.97); }
+.lf-go .icon { width: 28px; height: 28px; }
+.lf-hint { margin: -4px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* ---------- Cuenta los discos ---------- */
+
+.pl { display: grid; gap: 12px; }
+/* The bar sits under a soft spotlight in the day's colour. */
+.g-board.pl-board { padding: 8px 4px 2px; background: radial-gradient(80% 75% at 50% 42%, color-mix(in srgb, var(--day) 11%, var(--surface)), var(--surface)); }
+.pl-bar { display: block; width: 100%; height: auto; }
+.pl-steel { fill: color-mix(in srgb, var(--muted) 70%, var(--surface)); }
+.pl-collar { fill: var(--muted); }
+.pl-plate { stroke: rgb(0 0 0 / .25); stroke-width: .8; }
+.pl-kg { font: 800 8px var(--font, sans-serif); text-anchor: middle; dominant-baseline: central; letter-spacing: -.02em; }
+.pl-grip { font: 700 9px var(--font, sans-serif); fill: var(--muted); text-anchor: middle; }
+.pl-ask { margin: 0; text-align: center; font-weight: 700; font-size: 15px; }
+.pl-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pl-opt {
+  min-height: 60px; border: 0; border-radius: 16px; background: var(--surface); color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+  font-family: var(--display); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums;
+  touch-action: manipulation; transition: transform 300ms var(--spring), background-color 160ms var(--ease-out);
+}
+.pl-opt:active:not(:disabled) { transform: scale(.96); }
+.pl-opt small { margin-left: 3px; font-family: var(--font); font-size: 13px; font-weight: 700; opacity: .6; }
+.pl-opt.is-right { background: var(--ok); color: #fff; box-shadow: none; }
+.pl-opt.is-wrong { background: var(--danger); color: #fff; box-shadow: none; animation: hw-shake 280ms var(--ease-out); }
+.pl-opt.is-off { opacity: .45; }
+.pl-dots { display: flex; justify-content: center; gap: 6px; margin: 0; }
+.pl-dots i { width: 10px; height: 10px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--border); }
+.pl-dots i.is-right { background: var(--ok); box-shadow: none; }
+.pl-dots i.is-wrong { background: var(--danger); box-shadow: none; }
+.games-art .lift-arrow { stroke: var(--g); stroke-width: 2.5; stroke-linecap: round; fill: none; }
+.games-art .lfa-track { fill: none; stroke: color-mix(in srgb, var(--text) 16%, transparent); stroke-width: 9; }
+.games-art .lfa-zone { fill: none; stroke: var(--g); stroke-width: 9; }
+.games-art .lfa-needle { stroke: var(--text); stroke-width: 3.5; stroke-linecap: round; }
+.games-art .lfa-steel { fill: color-mix(in srgb, var(--text) 55%, var(--surface)); }
+.games-art .lfa-plate { fill: var(--g); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lf.is-miss .lf-meter, .lf.is-hit .lf-barbell, .lf.is-miss .lf-barbell, .pl-opt.is-wrong { animation: none; }
+}
+
+/* ---------- Cronómetro ciego ---------- */
+
+.sw { display: grid; justify-items: center; gap: 10px; padding-top: 2px; }
+.sw > .lf-go, .sw > .lf-hint, .sw > .g-done { justify-self: stretch; }
+.sw-dial {
+  position: relative; display: grid; place-items: center; width: min(72vw, 270px, 40vh); aspect-ratio: 1;
+  margin-top: 10px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text);
+  touch-action: manipulation; transition: transform 300ms var(--spring);
+}
+.sw-dial:active:not(:disabled) { transform: scale(.98); }
+.sw-dial:disabled { opacity: 1; }
+.sw-dial > * { grid-area: 1 / 1; }
+.sw-crown {
+  position: absolute; top: -9px; left: 50%; width: 30px; height: 12px; margin-left: -15px; border-radius: 4px 4px 2px 2px;
+  background: color-mix(in srgb, var(--text) 30%, var(--surface));
+  transition: transform 140ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+.sw.is-running .sw-crown { transform: translateY(3px); background: var(--day-from); }
+.sw-svg { width: 100%; height: 100%; overflow: visible; }
+.sw-rim { fill: var(--surface); stroke: color-mix(in srgb, var(--text) 10%, transparent); stroke-width: 1.5; }
+.sw.is-running .sw-rim { stroke: var(--day-from); stroke-width: 2.5; }
+.sw-tick { stroke: color-mix(in srgb, var(--text) 22%, transparent); stroke-width: 1; stroke-linecap: round; }
+.sw-tick.is-major { stroke: color-mix(in srgb, var(--text) 55%, transparent); stroke-width: 2; }
+.sw-num { font: 700 11px var(--font, sans-serif); fill: var(--muted); text-anchor: middle; dominant-baseline: central; }
+.sw-num.is-target { fill: var(--ok); font-weight: 800; }
+.sw-zone { fill: none; stroke: var(--ok); stroke-width: 12; stroke-linecap: butt; opacity: .9; }
+.sw-gap { fill: none; stroke: var(--danger); stroke-width: 4; stroke-linecap: round; opacity: .85; }
+.sw-try.is-right { fill: var(--ok); }
+.sw-try.is-wrong { fill: var(--danger); }
+.sw-hand { transform: rotate(var(--a, 0deg)); transform-origin: 100px 100px; transition: opacity 450ms var(--ease-out); }
+.sw-hand line { stroke: var(--day-from); stroke-width: 3; stroke-linecap: round; }
+.sw-hand circle { fill: var(--day-from); stroke: var(--surface); stroke-width: 2.5; }
+.sw.is-right .sw-hand line, .sw.is-right .sw-hand circle { stroke: var(--ok); }
+.sw.is-right .sw-hand circle { fill: var(--ok); stroke: var(--surface); }
+.sw.is-wrong .sw-hand line { stroke: var(--danger); }
+.sw.is-wrong .sw-hand circle { fill: var(--danger); stroke: var(--surface); }
+.sw-read { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 4px; margin: 2px 0 0; }
+.sw-read > small { font-weight: 800; font-size: 18px; color: var(--muted); }
+.sw-time {
+  font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 44px; line-height: 1;
+  font-variant-numeric: tabular-nums; letter-spacing: -.02em; transition: filter 450ms var(--ease-out), opacity 450ms var(--ease-out);
+}
+.sw-sub { flex-basis: 100%; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sw.is-right .sw-sub { color: var(--ok); font-size: 14px; font-weight: 800; }
+.sw.is-wrong .sw-sub { color: var(--danger); font-size: 14px; font-weight: 800; }
+/* Blind: the hand fades away and the time blurs out. */
+.sw.is-blind .sw-hand { opacity: 0; }
+.sw.is-blind .sw-time { filter: blur(7px); opacity: .45; }
+.sw-tries { margin: 0; }
+.sw-go { width: 100%; }
+
+/* ---------- Más o menos ---------- */
+
+.hl { display: grid; gap: 12px; }
+.hl-board { display: grid; gap: 8px; padding: 14px; border-radius: 22px; background: var(--surface); }
+.hl-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name name" "set vol" "bar bar";
+  align-items: baseline; gap: 2px 10px; padding: 10px 12px 12px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.hl-row.is-next { background: color-mix(in srgb, var(--day-from) 12%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day-from) 55%, transparent); }
+.hl.is-open .hl-row.is-next { box-shadow: none; }
+.hl-name { grid-area: name; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hl-set { grid-area: set; font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.hl-set i { margin: 0 .18em; font-style: normal; font-weight: 600; color: var(--muted); }
+.hl-set small { margin-left: .2em; font-size: 14px; font-weight: 700; color: var(--muted); }
+.hl-vol { grid-area: vol; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.hl-row.is-next .hl-vol { color: var(--day-from); }
+.hl.is-open .hl-row.is-next .hl-vol { color: var(--text); }
+.hl-bar { grid-area: bar; height: 8px; margin-top: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
+.hl-bar span {
+  display: block; height: 100%; width: 100%; border-radius: inherit; background: color-mix(in srgb, var(--text) 45%, transparent);
+  transform: scaleX(var(--w)); transform-origin: left; transition: transform 520ms var(--ease-out);
+}
+.hl-row.is-next .hl-bar span { background: var(--day-from); }
+.hl-diff { margin: 2px 0 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hl-diff.is-up, .hl-diff.is-down { font-size: 16px; font-weight: 800; color: var(--text); }
+.hl-opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.hl-opt svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-height: 700px) {
+  .hl-row { padding: 8px 12px 10px; }
+  .hl-set { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-bar span, .sw-hand, .sw-time { transition: none; }
+}
+
+/* ---------- Secuencia ---------- */
+
+.sq { display: grid; gap: 12px; }
+/* Above the pad: what to do now, and one pip per step of the round that fills as you repeat it. */
+.sq-head { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 54px; }
+.sq-say {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  background: var(--surface); font-size: 13px; font-weight: 800; color: var(--text);
+}
+.sq.is-watching .sq-say { background: var(--day-soft); color: var(--day-ink); }
+.sq-say .icon { width: 15px; height: 15px; }
+.sq-pips { display: flex; gap: 5px; }
+.sq-pips i { width: 8px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 14%, transparent); transition: background-color 120ms var(--ease-out); }
+.sq-pips i.is-on { background: var(--day-from); }
+.sq-board { width: min(100%, 380px, 56vh); margin: 0 auto; }
+.sq-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sq-cell {
+  aspect-ratio: 1; display: grid; place-items: center; border: 0; border-radius: 20px; padding: 0;
+  background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--c); touch-action: manipulation;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 24%, transparent);
+  /* Colour switches at once: a memory game needs crisp flashes. */
+  transition: transform 160ms var(--ease-out);
+}
+.sq-cell .icon { width: 40%; height: 40%; }
+.sq-cell:disabled { opacity: 1; }
+.sq.is-watching .sq-cell:not(.is-lit) { filter: saturate(.6); }
+.sq-cell.is-lit { background: var(--c); color: #fff; transform: scale(1.05); box-shadow: 0 6px 18px color-mix(in srgb, var(--c) 45%, transparent); }
+.sq-cell.is-wrong { background: var(--danger); color: #fff; animation: hw-shake 280ms var(--ease-out); }
+.sq-cell:active:not(:disabled) { transform: scale(.95); }
+
+/* ---------- Anagrama ---------- */
+
+.an { display: grid; gap: 14px; padding-top: 4px; }
+.an-board { display: grid; gap: 12px; padding: 14px 10px 18px; }
+.an-label { margin: 0; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.an-no { color: var(--danger); }
+.an-slots, .an-tiles { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 46px)); justify-content: center; gap: 6px; }
+.an-slot, .an-tile {
+  aspect-ratio: 1 / 1.1; display: grid; place-items: center; border-radius: 12px;
+  font-family: var(--display); font-weight: 800; font-size: clamp(18px, 6vw, 24px);
+}
+/* Empty slots are wells with a line at the bottom; letters drop in as solid blocks. */
+.an-slot { background: var(--raised); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--text) 18%, transparent); }
+.an-slot.is-on { background: var(--day-from); color: var(--day-on); box-shadow: none; animation: hw-type 140ms var(--ease-out); }
+.an-slots.is-shake { animation: hw-shake 280ms var(--ease-out); }
+.an-slots.is-shake .an-slot.is-on { background: var(--danger); color: #fff; }
+.an-tile {
+  /* Letter tiles are keycaps: raised on a 3px edge, pressed flat when tapped. */
+  border: 0; padding: 0; margin-bottom: 3px; background: var(--surface); color: var(--text);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  touch-action: manipulation; transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out), opacity 120ms var(--ease-out);
+}
+.an-tile:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 color-mix(in srgb, var(--text) 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+.an-tile:disabled { opacity: .18; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.an-actions { display: flex; justify-content: center; gap: 8px; }
+.an-actions .btn-ghost { display: inline-flex; align-items: center; gap: 6px; }
+.an-actions .btn-ghost:disabled { opacity: .4; }
+.an-actions .icon { width: 18px; height: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sq-cell.is-wrong, .an-slots.is-shake, .an-slot.is-on { animation: none; }
+  .sq-cell.is-lit { transform: none; }
+}
+
+/* On narrow phones the title gives way to «Cambiar juego», and the progress drops under it instead of being cut to «…». */
+@media (max-height: 720px) {
+  .games-top > div { flex-wrap: wrap; row-gap: 0; }
+  .games-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 359px) {
+  .games-switch { padding: 0 10px; }
+  .kb-wide { flex-grow: 1.8; font-size: 11.5px; }
+  .games-top .games-title { font-size: 16px; }
+}
+@media (max-height: 600px) {
+  .kb-key { height: 36px; }
+}
+
+/* Phones on their side: the gauges and grids shrink to the height so the main button stays in view. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .lf { gap: 8px; }
+  .lf-meter { padding: 8px 14px 6px; }
+  .lf-meter svg { width: min(100%, 300px, 40vh); }
+  /* The stopwatch goes side by side: the dial on the left, the time and the button on the right. */
+  .sw { grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
+  .sw-dial { grid-row: 1 / span 3; width: min(240px, 56vh); margin-top: 0; }
+  .sw > .sw-read, .sw > .lf-go, .sw > .lf-hint, .sw > .g-done { grid-column: 2; }
+  .pr-board, .sq-board { width: min(100%, 50vh); }
+}

@@ -11,6 +11,8 @@ const used = (state: GamesState, id: GameId): string[] => {
     case 'crossword': return state.crossword!.words.map((w) => w.word);
     case 'hidden': return [state.hidden!.answer];
     case 'pairs': return [...new Set(state.pairs!.cards)];
+    case 'anagram': return state.anagram!.words.map((w) => w.word);
+    default: return [];
   }
 };
 
@@ -50,11 +52,11 @@ describe('variety: nothing repeats until the list is used up', () => {
     const rng = createRng(3);
     const seen = SEARCH_WORDS.slice(10);
     const state = startGame({ version: 1, seen: { wordsearch: seen } }, 'wordsearch', rng);
-    expect(state.wordsearch!.words).toHaveLength(8);
+    expect(state.wordsearch!.words).toHaveLength(10);
     expect(state.seen!.wordsearch).toEqual(used(state, 'wordsearch'));
 
     const pairs = startGame({ version: 1, seen: { pairs: PAIR_ICONS.slice(15) } }, 'pairs', rng);
-    expect(new Set(pairs.pairs!.cards).size).toBe(8);
+    expect(new Set(pairs.pairs!.cards).size).toBe(10);
     expect(pairs.pairs!.cards.filter((c) => PAIR_ICONS.slice(15).includes(c as never)).length).toBe(0);
   });
 
@@ -93,14 +95,61 @@ describe('variety: saved state', () => {
   });
 });
 
-describe('block of 4 per workout', () => {
+describe('block of 6 per workout', () => {
   it('locks only the games completed in this workout', async () => {
     const { isLocked, blockDone } = await import('./state');
     expect(isLocked('pairs', ['pairs'])).toBe(true);
     expect(isLocked('hidden', ['pairs'])).toBe(false);
     expect(isLocked('pairs', undefined)).toBe(false);
-    expect(blockDone(['pairs', 'hidden', 'crossword'])).toBe(false);
-    expect(blockDone(['pairs', 'hidden', 'crossword', 'wordsearch'])).toBe(true);
-    expect(blockDone(undefined)).toBe(false);
+    const block = ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift', 'plates'] as const;
+    expect(blockDone(block, ['pairs', 'hidden', 'crossword', 'wordsearch'])).toBe(false);
+    expect(blockDone(block, ['pairs', 'hidden', 'crossword', 'wordsearch', 'lift', 'plates', 'higher'])).toBe(true);
+    expect(blockDone(block, undefined)).toBe(false);
+  });
+
+  it('picks 6 different games, the ones left out last time first', async () => {
+    const { pickBlock, BLOCK_SIZE, GAME_IDS } = await import('./state');
+    for (let seed = 1; seed <= 30; seed++) {
+      const rng = createRng(seed);
+      const first = pickBlock(rng);
+      expect(first).toHaveLength(BLOCK_SIZE);
+      expect(new Set(first).size).toBe(BLOCK_SIZE);
+      expect(first).toEqual(GAME_IDS.filter((id) => first.includes(id)));
+      const second = pickBlock(rng, first);
+      // The 4 left out the first time all come in the second.
+      for (const id of GAME_IDS.filter((g) => !first.includes(g))) expect(second).toContain(id);
+    }
+  });
+});
+
+describe('only a passed game counts', () => {
+  it('needs the word guessed, the 10 reps and 6 of 8 bars', async () => {
+    const { isWon, startGame } = await import('./state');
+    const { tapLift, liftZone, LIFT_LIVES, LIFT_REPS } = await import('./lift');
+    const { pickTotal, totalOf, PLATES_PASS } = await import('./plates');
+    const rng = createRng(11);
+
+    let state = startGame({ version: 1 }, 'lift', rng);
+    let lift = state.lift!;
+    for (let i = 0; i < LIFT_LIVES; i++) lift = tapLift(lift, liftZone(lift).center > 0.5 ? 0.01 : 0.99);
+    expect(isWon({ ...state, lift }, 'lift')).toBe(false);
+    lift = state.lift!;
+    for (let i = 0; i < LIFT_REPS; i++) lift = tapLift(lift, liftZone(lift).center);
+    expect(isWon({ ...state, lift }, 'lift')).toBe(true);
+
+    state = startGame({ version: 1 }, 'plates', rng);
+    const answer = (wrong: number) => {
+      let plates = state.plates!;
+      plates.rounds.forEach((round, i) => {
+        const right = totalOf(round.side);
+        plates = pickTotal(plates, i < wrong ? round.options.find((kg) => kg !== right)! : right);
+      });
+      return plates;
+    };
+    expect(isWon({ ...state, plates: answer(8 - PLATES_PASS) }, 'plates')).toBe(true);
+    expect(isWon({ ...state, plates: answer(8 - PLATES_PASS + 1) }, 'plates')).toBe(false);
+
+    expect(isWon({ version: 1, hidden: { answer: 'PESAS', guesses: ['BARRA', 'BARRA', 'BARRA', 'BARRA', 'BARRA'], draft: '' } }, 'hidden')).toBe(false);
+    expect(isWon({ version: 1, hidden: { answer: 'PESAS', guesses: ['BARRA', 'PESAS'], draft: '' } }, 'hidden')).toBe(true);
   });
 });

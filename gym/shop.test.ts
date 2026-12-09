@@ -78,10 +78,14 @@ describe('migrate keeps the wallet safe', () => {
 });
 
 describe('earning', () => {
-  it('coinsFor gives 2 only with the 4 games', async () => {
+  it('coinsFor gives 2 only with every game of the block', async () => {
     const { coinsFor } = await import('./shop');
-    expect(coinsFor({ ...session(), games: ['wordsearch', 'crossword', 'hidden'] })).toBe(1);
-    expect(coinsFor({ ...session(), games: ['wordsearch', 'crossword', 'hidden', 'pairs'] })).toBe(2);
+    const block = ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift', 'plates'] as const;
+    expect(coinsFor({ ...session(), block: [...block], games: ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift'] })).toBe(1);
+    expect(coinsFor({ ...session(), block: [...block], games: [...block] })).toBe(2);
+    expect(coinsFor({ ...session(), games: ['wordsearch', 'crossword', 'hidden', 'pairs'] })).toBe(1);
+    // An old draft with no block needs all of them.
+    expect(coinsFor({ ...session(), games: ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift', 'plates'] })).toBe(1);
     expect(coinsFor(session())).toBe(1);
   });
 

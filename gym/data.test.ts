@@ -10,6 +10,14 @@ import {
 const set = { weight: '80', reps: '8', done: true };
 
 describe('gym data migration', () => {
+  it('keeps a workout block, dropping unknown games', () => {
+    const data = migrate({
+      version: 2, sessions: [], routines: [], activeRoutineId: 'rutina-03', exercises: {},
+      drafts: { x: { id: 'd', date: '', routineId: 'rutina-03', dayId: 'quads', entries: {}, block: ['higher', 'bogus', 'pairs'] } },
+    });
+    expect(Object.values(data.drafts)[0].block).toEqual(['pairs', 'higher']);
+  });
+
   it('migrates empty storage to seed', () => {
     const data = migrate({ sessions: [], drafts: {} });
     expect(data.version).toBe(2);

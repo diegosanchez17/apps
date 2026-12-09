@@ -5,6 +5,7 @@ import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { sample, type CelebrationStyle } from './celebrate';
 import type { GymData } from './data';
+import { BLOCK_SIZE } from './games/state';
 import { MASCOTS } from './mascots';
 import { closeSheet, openSheet } from './sheet';
 import { balance, buy, owns, shopFamily, shopItem, type ShopItem, type ShopKind } from './shop';
@@ -88,7 +89,7 @@ export function renderShop(data: GymData): string {
           <strong class="sh-balance">${total}</strong>
           <span class="sh-balance-label">${total === 1 ? 'moneda' : 'monedas'}</span>
         </div>
-        <p class="sh-rule">1 por entreno terminado · 2 si además juegas los 4 juegos</p>
+        <p class="sh-rule">1 por entreno terminado · 2 si además completas los ${BLOCK_SIZE} juegos del bloque</p>
         ${MASCOTS}
       </section>
       ${families}

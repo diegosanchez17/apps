@@ -9,11 +9,12 @@ import { animate, navigate } from '../shared/motion';
 import { paintFor, paintStyle } from '../shared/color';
 import { dayColors } from './shop';
 import { formatRestLabel } from './progress';
-import { closeSheet, openSheet, saveEdit } from './sheet';
-import { openExerciseSheet } from './exercise-sheet';
+import { openSheet, saveEdit } from './sheet';
+import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
+import { askConfirm } from './confirm';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
-  findDay, findRoutine, hasDraftProgress, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, updateDay,
+  findDay, findRoutine, hasDraftProgress, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, updateDay, updateExercise, removeExercise, insertExercise,
   type GymData, type Routine, type RoutineDay,
 } from './data';
 
@@ -33,6 +34,15 @@ let menuId: string | undefined;
 let archivedOpen = false;
 let tabsScroll = 0;
 let sortables: Sortable[] = [];
+// The exercise open for quick editing in the list (one at a time); dropped when the day changes.
+let openRow: { dayId: string; exerciseId: string } | undefined;
+
+// A rough length for the day: about 40 s per set plus the rest after each one but the last, rounded to 5 min.
+function dayMinutes(day: RoutineDay): number {
+  const seconds = day.exercises.reduce((sum, ex) => sum + ex.sets * 40 + Math.max(0, ex.sets - 1) * ex.restSeconds, 0)
+    + Math.max(0, day.exercises.length - 1) * 90;
+  return Math.max(5, Math.round(seconds / 300) * 5);
+}
 
 export function setArchivedOpen(open: boolean): void {
   archivedOpen = open;
@@ -98,7 +108,7 @@ function renderCard(data: GymData, routine: Routine, kind: 'active' | 'other' | 
     <section class="card routine ${kind === 'active' ? 'is-active' : ''}" style="--c:${escapeHtml(color)}">
       <div class="rt-head">
         <h3>${name}</h3>
-        ${kind === 'active' ? '<span class="rt-badge">Activa</span>' : ''}
+        ${kind === 'active' ? '<span class="rt-badge">Activa</span>' : kind === 'other' ? '<span class="rt-badge is-off">Inactiva</span>' : ''}
       </div>
       <p class="rt-meta">${summary(data, routine, kind === 'active')}</p>
       <div class="rt-dots" aria-hidden="true">${dots}</div>
@@ -148,13 +158,22 @@ function renderEdit(data: GymData, state: EditState): string {
       </div>`;
   }
   const day = selectedDay(routine, state);
+  const isActive = activeRoutine(data).id === routine.id;
+  const dayCount = `${routine.days.length} ${routine.days.length === 1 ? 'día' : 'días'}`;
+  // A slim bar to go back and see the autosave, then the name as the page title: tap it to rename.
   const head = `
-    <div class="rt-edit-head">
-      <button class="rt-back-btn" data-action="rt-back" aria-label="Volver a Rutinas">${icon('back')}</button>
-      <input class="rt-name" data-field="routine-name" value="${escapeHtml(routine.name)}" maxlength="60"
-             autocomplete="off" enterkeyhint="done" aria-label="Nombre de la rutina" />
+    <div class="rt-edit-bar">
+      <button class="rt-back-btn" data-action="rt-back" aria-label="Volver a Rutinas">${icon('back')}<span>Rutinas</span></button>
       <span class="rt-status" role="status">${icon('check')}Guardado</span>
-    </div>`;
+    </div>
+    <header class="rt-edit-title">
+      <p class="rt-eyebrow">${isActive ? '<span class="rt-badge">Activa</span>' : '<span class="rt-badge is-off">Inactiva</span>'}<span>Rutina · ${dayCount}</span></p>
+      <label class="rt-name-wrap">
+        <input class="rt-name" data-field="routine-name" value="${escapeHtml(routine.name)}" maxlength="60"
+               autocomplete="off" enterkeyhint="done" aria-label="Nombre de la rutina" />
+        <span class="rt-name-pen" aria-hidden="true">${icon('edit')}</span>
+      </label>
+    </header>`;
 
   if (!day) {
     return `
@@ -172,24 +191,64 @@ function renderEdit(data: GymData, state: EditState): string {
     return `
       <button class="day-tab ${active ? 'active' : ''}" style="${tabStyle(d.color, active)}" data-action="rt-day" data-day-id="${escapeHtml(d.id)}"
               ${active ? `aria-current="true" aria-label="Editar día ${escapeHtml(d.name)}"` : `aria-label="${escapeHtml(d.name)}"`}>
-        <strong>${label}</strong>${active ? icon('edit') : ''}
+        <strong>${label}</strong>
       </button>`;
   }).join('');
 
-  const rows = day.exercises.map((exercise, index) => `
-    <li class="rt-ex-row">
-      <span class="grip" aria-hidden="true">${icon('grip')}</span>
-      <button class="rt-ex" data-action="rt-exercise" data-index="${index}">
+  const paint = paintFor(day.color);
+  const rows = day.exercises.map((exercise, index) => {
+    const open = openRow?.dayId === day.id && openRow.exerciseId === exercise.exerciseId;
+    const name = escapeHtml(exerciseName(data, exercise.exerciseId));
+    const number = String(index + 1).padStart(2, '0');
+    const summary = `
+        <span class="rt-ex-num">${number}</span>
         <span class="rt-ex-text">
-          <b>${escapeHtml(exerciseName(data, exercise.exerciseId))}</b>
-          <span>${exercise.sets} × ${escapeHtml(exercise.reps)} · ${formatRestLabel(exercise.restSeconds)}</span>
+          <b>${name}</b>
+          <span class="rt-ex-tags"><i>${exercise.sets} × ${escapeHtml(exercise.reps)}</i><i>${icon('timer')}${formatRestLabel(exercise.restSeconds)}</i></span>
         </span>
-        ${icon('chevron')}
-      </button>
-    </li>`).join('');
+        ${icon('chevron')}`;
+    const rests = REST_CHOICES.includes(exercise.restSeconds) ? REST_CHOICES : [...REST_CHOICES, exercise.restSeconds].sort((x, y) => x - y);
+    // Open: the usual changes right here; «Más opciones» keeps the sheet for swapping, notes and removing.
+    const editor = !open ? '' : `
+      <div class="rt-quick" id="rt-quick-${index}">
+        <div class="rt-quick-row">
+          <span class="rt-quick-label" id="rt-sets-${index}">Series</span>
+          <div class="ex-stepper" role="group" aria-labelledby="rt-sets-${index}">
+            <button type="button" class="ex-step" data-action="rt-sets" data-index="${index}" data-step="-1" aria-label="Una serie menos" ${exercise.sets <= MIN_SETS ? 'disabled' : ''}>−</button>
+            <output class="ex-sets" aria-live="polite">${exercise.sets}</output>
+            <button type="button" class="ex-step" data-action="rt-sets" data-index="${index}" data-step="1" aria-label="Una serie más" ${exercise.sets >= MAX_SETS ? 'disabled' : ''}>+</button>
+          </div>
+        </div>
+        <label class="rt-quick-row">
+          <span class="rt-quick-label">Repeticiones</span>
+          <input class="rt-reps" data-rt-reps="${index}" value="${escapeHtml(exercise.reps)}" inputmode="text" maxlength="12"
+                 autocomplete="off" enterkeyhint="done" placeholder="8-12" />
+        </label>
+        <div class="rt-quick-col">
+          <span class="rt-quick-label" id="rt-rest-${index}">Descanso</span>
+          <div class="ex-chips" role="radiogroup" aria-labelledby="rt-rest-${index}">
+            ${rests.map((seconds) => `<button type="button" class="ex-chip" role="radio" aria-checked="${seconds === exercise.restSeconds}"
+              data-action="rt-rest" data-index="${index}" data-rest="${seconds}">${formatRestLabel(seconds)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="rt-quick-foot">
+          <button type="button" class="btn rt-more-options" data-action="rt-exercise" data-index="${index}">${icon('more')} Más opciones</button>
+          <button type="button" class="btn rt-ex-remove" data-action="rt-ex-remove" data-index="${index}" aria-label="Quitar ${name} del día" title="Quitar del día">${icon('trash')}</button>
+        </div>
+      </div>`;
+    return `
+    <li class="rt-ex-row ${open ? 'is-open' : ''}">
+      <div class="rt-ex-line">
+        <span class="grip" aria-hidden="true">${icon('grip')}</span>
+        <button class="rt-ex" data-action="rt-toggle" data-index="${index}" aria-expanded="${open}" ${open ? `aria-controls="rt-quick-${index}"` : ''}>${summary}</button>
+      </div>
+      ${editor}
+    </li>`;
+  }).join('');
 
   const count = day.exercises.length;
-  const meta = [day.focus, `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'}`].filter(Boolean).map(escapeHtml).join(' · ');
+  const sets = day.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+  const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series · ~${dayMinutes(day)} min` : 'Sin ejercicios todavía';
   return `
     <div class="routines rt-editor">
       ${head}
@@ -197,7 +256,19 @@ function renderEdit(data: GymData, state: EditState): string {
         ${tabs}
         <button class="day-tab rt-add-day" data-action="rt-add-day" aria-label="Añadir día">${icon('plus')}</button>
       </div>
-      <p class="rt-day-meta">${meta}</p>
+      <section class="rt-day-card" style="--rt-c:${paint.from};--rt-on:${paint.on}">
+        <div class="rt-day-top">
+          <div class="rt-day-text">
+            <h2>${escapeHtml(day.name)}</h2>
+            ${day.focus ? `<p>${escapeHtml(day.focus)}</p>` : ''}
+          </div>
+          <div class="rt-day-actions">
+            <button type="button" class="rt-day-edit" data-action="rt-day-edit" aria-label="Editar día" title="Editar día">${icon('edit')}</button>
+            <button type="button" class="rt-day-edit rt-day-remove" data-action="rt-day-remove" aria-label="Quitar día" title="Quitar día">${icon('trash')}</button>
+          </div>
+        </div>
+        <p class="rt-day-meta">${stats}</p>
+      </section>
       ${count ? `<ol class="rt-exercises" aria-label="Ejercicios de ${escapeHtml(day.name)}">${rows}</ol>` : ''}
       <button class="btn rt-new" data-action="rt-add-exercise">${icon('plus')} Añadir ejercicio</button>
     </div>`;
@@ -267,6 +338,19 @@ export function mountRoutines(root: HTMLElement | null, ctx: RoutinesContext): v
 
   const list = root.querySelector<HTMLElement>('.rt-exercises');
   const day = selectedDay(routine, state);
+  const reps = root.querySelector<HTMLInputElement>('[data-rt-reps]');
+  if (reps && day) {
+    reps.addEventListener('change', () => {
+      const index = Number(reps.dataset.rtReps);
+      const value = reps.value.trim();
+      const exercise = day.exercises[index];
+      if (!exercise) return;
+      if (!value || value === exercise.reps) { reps.value = exercise.reps; return; }
+      updateExercise(ctx.data, routine.id, day.id, index, { reps: value });
+      saveEdit(ctx);
+    });
+    reps.addEventListener('keydown', (event) => { if (event.key === 'Enter') reps.blur(); });
+  }
   if (list && day) {
     sortables.push(Sortable.create(list, {
       handle: '.grip',
@@ -294,6 +378,24 @@ const COLOR_NAMES: Record<string, string> = {
 
 const activeTab = (): HTMLElement | null =>
   document.querySelector<HTMLElement>('.rt-days .day-tab.active') ?? document.querySelector<HTMLElement>('[data-action="rt-add-day"]');
+
+// Asks first (today's logged sets for that day would be lost), then shows the routine's first day.
+async function removeDayAsk(ctx: RoutinesContext, routineId: string, dayId: string): Promise<void> {
+  const current = findDay(ctx.data, routineId, dayId);
+  if (!current) return;
+  const lost = hasDraftProgress(ctx.data, routineId, dayId) ? ' Tienes series apuntadas hoy en este día; se perderán.' : '';
+  if (!await askConfirm({ title: `¿Quitar el día «${current.name}»?`, detail: `Los entrenos ya guardados no se pierden.${lost}`, action: 'Quitar' })) return;
+  if (!findDay(ctx.data, routineId, dayId)) return;
+  removeDay(ctx.data, routineId, dayId);
+  const state = ctx.state;
+  if (state.screen === 'edit' && (state.dayId === dayId || !state.dayId)) {
+    state.dayId = findRoutine(ctx.data, routineId)?.days[0]?.id;
+  }
+  ctx.persist();
+  ctx.rerender();
+  activeTab()?.focus({ preventScroll: true });
+  showToast('Día quitado', current.name, { color: current.color });
+}
 
 // `fresh`: the day was just added, so its placeholder name comes selected, ready to be typed over.
 function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fresh = false): void {
@@ -330,8 +432,7 @@ function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fr
     <div class="field">
       <span id="rt-color-label">Color</span>
       <div class="rt-colors" role="radiogroup" aria-labelledby="rt-color-label">${colors.map(chip).join('')}</div>
-    </div>
-    <button type="button" class="btn rt-btn rt-danger sheet-remove" data-sheet-action="remove-day">${icon('trash')} Quitar día</button>`;
+    </div>`;
 
   const setColor = (body: HTMLElement, button: HTMLElement): void => {
     const color = button.dataset.color!;
@@ -388,21 +489,7 @@ function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fr
       body.addEventListener('click', (event) => {
         const target = event.target as HTMLElement;
         const color = target.closest<HTMLElement>('.rt-color');
-        if (color) { setColor(body, color); return; }
-        if (!target.closest('[data-sheet-action="remove-day"]')) return;
-        const current = findDay(ctx.data, routineId, dayId);
-        if (!current) return;
-        const lost = hasDraftProgress(ctx.data, routineId, dayId) ? ' Tienes series apuntadas hoy en este día; se perderán.' : '';
-        if (!confirm(`¿Quitar el día «${current.name}» de la rutina? Los entrenos ya guardados no se pierden.${lost}`)) return;
-        removeDay(ctx.data, routineId, dayId);
-        const state = ctx.state;
-        if (state.screen === 'edit' && (state.dayId === dayId || !state.dayId)) {
-          state.dayId = findRoutine(ctx.data, routineId)?.days[0]?.id;
-        }
-        ctx.persist();
-        ctx.rerender();
-        closeSheet();
-        showToast('Día quitado', current.name, { color: current.color });
+        if (color) setColor(body, color);
       });
     },
   });
@@ -410,6 +497,38 @@ function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fr
 }
 
 // ---------- Clicks ----------
+
+// Removes the exercise at `at`, keeps the focus in the list and offers «Deshacer».
+function removeExerciseAt(ctx: RoutinesContext, routineId: string, day: RoutineDay, at: number): void {
+    const removed = removeExercise(ctx.data, routineId, day.id, at);
+    const name = exerciseName(ctx.data, removed.exerciseId);
+    openRow = undefined;
+    saveEdit(ctx);
+    const rowAt = (index: number): HTMLElement | null => document.querySelector<HTMLElement>(`[data-action="rt-toggle"][data-index="${index}"]`);
+    (rowAt(Math.min(at, day.exercises.length - 1)) ?? document.querySelector<HTMLElement>('[data-action="rt-add-exercise"]'))?.focus({ preventScroll: true });
+    showToast('Ejercicio quitado', name, {
+      icon: icon('trash'),
+      color: day.color,
+      action: {
+        label: 'Deshacer',
+        onClick() {
+          const target = findDay(ctx.data, routineId, day.id);
+          if (!target) return;
+          try {
+            insertExercise(ctx.data, routineId, day.id, Math.min(at, target.exercises.length), removed);
+          } catch {
+            showToast('No se pudo deshacer', `«${name}» ya está otra vez en el día.`, { icon: icon('close'), color: '#d6422b' });
+            return;
+          }
+          saveEdit(ctx);
+          const current = ctx.state;
+          const shown = current.screen === 'edit' && current.routineId === routineId
+            && (current.dayId ?? findRoutine(ctx.data, routineId)?.days[0]?.id) === day.id;
+          if (shown) rowAt(Math.min(at, target.exercises.length - 1))?.focus({ preventScroll: true });
+        },
+      },
+    });
+}
 
 function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: EditState): boolean {
   const { action } = button.dataset;
@@ -425,10 +544,55 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
     state.dayId = dayId;
     // Only the day's content changes: a quick fade instead of replaying the editor's entry animation.
     ctx.rerender();
-    for (const element of document.querySelectorAll('.rt-day-meta, .rt-exercises, [data-action="rt-add-exercise"]')) {
+    for (const element of document.querySelectorAll('.rt-day-card, .rt-exercises, [data-action="rt-add-exercise"]')) {
       animate(element, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
     }
     document.querySelector<HTMLElement>(`[data-action="rt-day"][data-day-id="${CSS.escape(dayId)}"]`)?.focus({ preventScroll: true });
+  } else if (action === 'rt-ex-remove') {
+    const day = selectedDay(routine, state);
+    const asked = day?.exercises[Number(button.dataset.index)];
+    if (!day || !asked) return true;
+    void askConfirm({ title: `¿Quitar «${exerciseName(ctx.data, asked.exerciseId)}»?`, detail: `Sale de ${day.name}. Puedes deshacerlo justo después.`, action: 'Quitar' })
+      .then((ok) => {
+        // The list may have changed while asking: remove that very exercise, wherever it is now.
+        const now = ok ? day.exercises.indexOf(asked) : -1;
+        if (now >= 0) removeExerciseAt(ctx, routine.id, day, now);
+      });
+  } else if (action === 'rt-day-remove') {
+    const day = selectedDay(routine, state);
+    if (day) void removeDayAsk(ctx, routine.id, day.id);
+  } else if (action === 'rt-day-edit') {
+    const day = selectedDay(routine, state);
+    if (day) openDaySheet(ctx, routine.id, day.id);
+  } else if (action === 'rt-toggle' || action === 'rt-sets' || action === 'rt-rest') {
+    const day = selectedDay(routine, state);
+    const index = Number(button.dataset.index);
+    const exercise = day?.exercises[index];
+    if (!day || !exercise) return true;
+    if (action === 'rt-toggle') {
+      const closing = openRow?.dayId === day.id && openRow.exerciseId === exercise.exerciseId;
+      openRow = closing ? undefined : { dayId: day.id, exerciseId: exercise.exerciseId };
+      ctx.rerender();
+      const row = document.querySelectorAll<HTMLElement>('.rt-ex-row')[index];
+      row?.querySelector<HTMLElement>('.rt-ex')?.focus({ preventScroll: true });
+      const quick = row?.querySelector<HTMLElement>('.rt-quick');
+      if (quick) animate(quick, [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
+      return true;
+    }
+    if (action === 'rt-sets') {
+      const sets = Math.min(MAX_SETS, Math.max(MIN_SETS, exercise.sets + Number(button.dataset.step)));
+      if (sets === exercise.sets) return true;
+      updateExercise(ctx.data, routine.id, day.id, index, { sets });
+    } else {
+      const restSeconds = Number(button.dataset.rest);
+      if (restSeconds === exercise.restSeconds) return true;
+      updateExercise(ctx.data, routine.id, day.id, index, { restSeconds });
+    }
+    saveEdit(ctx);
+    // The list was redrawn: keep the focus on the same control.
+    const selector = action === 'rt-sets' ? `[data-action="rt-sets"][data-step="${button.dataset.step}"]` : `[data-action="rt-rest"][data-rest="${button.dataset.rest}"]`;
+    const again = document.querySelector<HTMLElement>(`.rt-ex-row.is-open ${selector}`);
+    (again && !(again as HTMLButtonElement).disabled ? again : document.querySelector<HTMLElement>('.rt-ex-row.is-open .ex-stepper button:not(:disabled)'))?.focus({ preventScroll: true });
   } else if (action === 'rt-add-day') {
     const day = addDay(ctx.data, routine.id);
     state.dayId = day.id;
@@ -487,12 +651,18 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
   } else if (action === 'rt-delete') {
     const unused = !data.sessions.some((s) => s.routineId === routine.id);
     const lost = unused && routineHasDraftProgress(data, routine.id) ? ' Tienes series apuntadas hoy en esta rutina; se perderán.' : '';
-    if (!confirm(`¿Borrar la rutina «${routine.name}»? Si tiene entrenos guardados se archivará y no los perderás.${lost}`)) return true;
-    const result = removeRoutine(data, routine.id);
-    menuId = undefined;
-    ctx.persist();
-    ctx.rerender();
-    showToast(result === 'archived' ? 'Rutina archivada' : 'Rutina borrada', routine.name);
+    void askConfirm({
+      title: `¿Borrar la rutina «${routine.name}»?`,
+      detail: `Si tiene entrenos guardados se archivará y no los perderás.${lost}`,
+      action: 'Borrar',
+    }).then((ok) => {
+      if (!ok || !findRoutine(data, routine.id)) return;
+      const result = removeRoutine(data, routine.id);
+      menuId = undefined;
+      ctx.persist();
+      ctx.rerender();
+      showToast(result === 'archived' ? 'Rutina archivada' : 'Rutina borrada', routine.name);
+    });
   } else {
     return false;
   }

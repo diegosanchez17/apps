@@ -8,24 +8,25 @@ import { showToast } from '../shared/toast';
 import { animate, EASE_IOS, pop } from '../shared/motion';
 import { paintFor } from '../shared/color';
 import { formatRestLabel } from './progress';
+import { askConfirm } from './confirm';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import {
-  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, findRoutine, hasDraftProgress, insertExercise, isExerciseInUse, normalizeName, removeExercise,
+  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, normalizeName,
   renameExercise, replaceExercise, setExerciseHidden, updateExercise,
   type ExerciseDef, type RoutineExercise,
 } from './data';
 
-const REST_CHOICES = [60, 90, 120, 150, 180];
-const MIN_SETS = 1;
-const MAX_SETS = 10;
+export const REST_CHOICES = [60, 90, 120, 150, 180];
+export const MIN_SETS = 1;
+export const MAX_SETS = 10;
 // Starting point for an exercise added from the picker; tweaked right after in the same sheet.
 const NEW_EXERCISE = { sets: 3, reps: '8-12', restSeconds: 90 };
 
 type View = { kind: 'fields' } | { kind: 'picker' } | { kind: 'rename'; id: string; back: 'fields' | 'picker' };
 
 const rowButton = (index: number): HTMLElement | null =>
-  document.querySelector<HTMLElement>(`[data-action="rt-exercise"][data-index="${index}"]`);
+  document.querySelector<HTMLElement>(`[data-action="rt-toggle"][data-index="${index}"]`);
 const addButton = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-action="rt-add-exercise"]');
 
 // `start` is the row index to edit, or undefined to add a new exercise.
@@ -37,7 +38,6 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   // positions under the open sheet, and edits must still land on the exercise it shows.
   let exerciseId = start === undefined ? undefined : opened.exercises[start].exerciseId;
   // Where focus goes on close once the row is gone (it was removed from the sheet).
-  let removedAt: number | undefined;
   let view: View = exerciseId === undefined ? { kind: 'picker' } : { kind: 'fields' };
   let query = '';
   // Rest chips of the row being edited: the fixed choices plus its own value when it is not one of them.
@@ -118,8 +118,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         <span>Nota <small>opcional</small></span>
         <input data-ex-field="notes" value="${escapeHtml(ex.notes ?? '')}" maxlength="80" autocomplete="off" enterkeyhint="done"
                placeholder="Agarre, tempo, máquina…" />
-      </label>
-      <button type="button" class="btn rt-btn rt-danger sheet-remove" data-ex-action="remove">${icon('trash')} Quitar del día</button>`;
+      </label>`;
   }
 
   function resultsHtml(): string {
@@ -223,7 +222,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
 
   // ---- Actions ----
 
-  function choose(chosen: string): void {
+  // `confirmed`: the person already agreed to lose today's sets for the exercise being replaced.
+  function choose(chosen: string, confirmed = false): void {
     if (!day()) return;
     try {
       if (exerciseId === undefined) {
@@ -232,8 +232,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         const at = target();
         if (at === undefined) return;
         // The draft keeps rows only for the day's exercises: replacing drops what was logged today for this one.
-        if (hasDraftProgress(data, routineId, dayId, exerciseId)
-          && !confirm('Tienes series apuntadas hoy en este ejercicio; se perderán. ¿Cambiar de ejercicio?')) return;
+        if (!confirmed && hasDraftProgress(data, routineId, dayId, exerciseId)) {
+          const from = exerciseId;
+          void askConfirm({ title: '¿Cambiar de ejercicio?', detail: 'Tienes series apuntadas hoy en este ejercicio; se perderán.', action: 'Cambiar' })
+            .then((ok) => { if (ok && body.isConnected && exerciseId === from) choose(chosen, true); });
+          return;
+        }
         replaceExercise(data, routineId, dayId, at, chosen);
       }
       exerciseId = chosen;
@@ -283,9 +287,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     if (ok) go({ kind: back }, 'back');
   }
 
-  function hide(id: string): void {
+  async function hide(id: string): Promise<void> {
     const def = data.exercises[id];
     if (!def || isExerciseInUse(data, id)) return;
+    if (!await askConfirm({ title: `¿Ocultar «${def.name}»?`, detail: 'Deja de salir en el catálogo. Puedes deshacerlo justo después.', action: 'Ocultar' })) return;
+    if (!body.isConnected || isExerciseInUse(data, id)) return;
     setExerciseHidden(data, id, true);
     saveEdit(ctx, false);
     refreshResults();
@@ -335,48 +341,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     saveEdit(ctx);
   }
 
-  function remove(): void {
-    const d = day();
-    const at = target();
-    if (at === undefined || !d) return;
-    removedAt = at;
-    exerciseId = undefined;
-    const removed = removeExercise(data, routineId, dayId, at);
-    const name = exerciseName(data, removed.exerciseId);
-    ctx.persist();
-    // Re-render first, so closing returns the focus to the row that took its place (or «Añadir ejercicio»).
-    ctx.rerender();
-    closeSheet();
-    showToast('Ejercicio quitado', name, {
-      icon: icon('trash'),
-      color: d.color,
-      action: {
-        label: 'Deshacer',
-        onClick() {
-          const target = day();
-          if (!target) return;
-          try {
-            insertExercise(data, routineId, dayId, Math.min(at, target.exercises.length), removed);
-          } catch {
-            showToast('No se pudo deshacer', `«${name}» ya está otra vez en el día.`, { icon: icon('close'), color: '#d6422b' });
-            return;
-          }
-          saveEdit(ctx);
-          // Only when the editor behind is showing this very day; otherwise the index belongs to another list.
-          const state = ctx.state;
-          const shown = state.screen === 'edit' && state.routineId === routineId
-            && (state.dayId ?? findRoutine(data, routineId)?.days[0]?.id) === dayId;
-          if (shown) rowButton(Math.min(at, target.exercises.length - 1))?.focus({ preventScroll: true });
-        },
-      },
-    });
-  }
-
   // ---- Sheet ----
 
   openSheet('', {
     returnFocus: () => {
-      const at = position() ?? removedAt;
+      const at = position();
       return (at === undefined ? null : rowButton(at)) ?? addButton();
     },
     initialFocus: () => body.querySelector<HTMLElement>(view.kind === 'picker' ? '[data-ex-search]' : '.ex-pick'),
@@ -418,9 +387,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         } else if (action === 'rename-save' && view.kind === 'rename') {
           rename(view.id, view.back);
         } else if (action === 'hide') {
-          hide(button!.dataset.id!);
-        } else if (action === 'remove') {
-          remove();
+          void hide(button!.dataset.id!);
         }
       });
 

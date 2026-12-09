@@ -6,15 +6,23 @@ import { animate, pop, prefersReducedMotion } from '../../shared/motion';
 import { icon } from '../../shared/icons';
 import { celebrate, type CelebrationStyle } from '../celebrate';
 import { MASCOTS } from '../mascots';
-import { isCrosswordDone, revealLetter, wordCells, wordsAt, wrongCells, type CrosswordGame } from './crossword';
+import { CW_HINTS, isCrosswordDone, revealLetter, wordCells, wordsAt, wrongCells, type CrosswordGame } from './crossword';
 import { deleteLetter, hiddenStatus, submitGuess, typeLetter, type HiddenGame } from './hidden';
 import { keyFromEvent } from './keyboard';
 import { flip, isPairsDone, PAIR_NAMES, type PairsGame } from './pairs';
+import { liftStatus, liftZone, markerAt, tapLift } from './lift';
+import { isPlatesDone, pickTotal } from './plates';
+import { stopAt, stopwatchStatus, swHit, SW_VISIBLE_MS } from './stopwatch';
+import { callHigher, isHigherDone, type HlCall } from './higher';
+import { roundOrder, sequenceStatus, tapSequence } from './sequence';
+import { anagramIndex, deleteAnagram, hasFreeTile, isAnagramDone, skipAnagram, submitAnagram, typeAnagram } from './anagram';
 import { createRng, randomSeed } from './random';
-import { blockDone, GAME_IDS, gamesStore, hasProgress, isLocked, loadGames, saveGames, startGame, type GameId, type GamesState } from './state';
+import { blockDone, GAME_IDS, gamesStore, hasProgress, isLocked, isWon, loadGames, saveGames, startGame, type GameId, type GamesState } from './state';
 import {
-  activeWord, crosswordProgress, GAME_INFO, GAME_LOOK, hiddenProgress, pairsProgress, renderCrossword, renderHidden, renderPairs,
-  renderWordSearch, wordSearchProgress, type CrosswordUi, type HiddenUi, type WordSearchUi,
+  activeWord, anagramProgress, crosswordProgress, GAME_INFO, GAME_LOOK, hiddenProgress, higherProgress, liftProgress, pairsProgress,
+  platesProgress, renderAnagram, renderCrossword, renderHidden, renderHigher, renderLift, renderPairs, renderPlates, renderSequence,
+  renderStopwatch, renderWordSearch, sequenceProgress, stopwatchProgress, swAngle, swSeconds, wordSearchProgress,
+  type AnagramUi, type CrosswordUi, type HiddenUi, type HigherUi, type PlatesUi, type SequenceUi, type StopwatchUi, type WordSearchUi,
 } from './views';
 import { findWord, isWordSearchDone, lineBetween, markFound, type Cell } from './wordsearch';
 
@@ -35,6 +43,25 @@ let headMode = '';
 let wsUi: WordSearchUi = {};
 let cwUi: CrosswordUi = { row: 0, col: 0, dir: 'across' };
 let hwUi: HiddenUi = {};
+let plUi: PlatesUi = {};
+let platesTimer = 0;
+// Levanta la barra: when the current sweep started, a short freeze after each tap, and the frame loop.
+let liftStart = 0;
+let liftPauseUntil = 0;
+let liftFlash: '' | 'hit' | 'miss' = '';
+let liftFrame = 0;
+let flashTimer = 0;
+// Cronómetro ciego: when the running try started, and its frame loop.
+let swUi: StopwatchUi = {};
+let swStart = 0;
+let swFrame = 0;
+let hlUi: HigherUi = {};
+let higherTimer = 0;
+// Secuencia: the playback's timers, all cleared together.
+let sqUi: SequenceUi = {};
+let sqTimers: number[] = [];
+let anUi: AnagramUi = {};
+let anagramTimer = 0;
 let pairsTimer = 0;
 let wrongTimer = 0;
 let finishTimer = 0;
@@ -45,6 +72,12 @@ const isDone: Record<GameId, (game: never) => boolean> = {
   crossword: isCrosswordDone as (game: never) => boolean,
   hidden: ((game: HiddenGame) => hiddenStatus(game) !== 'playing') as (game: never) => boolean,
   pairs: isPairsDone as (game: never) => boolean,
+  lift: ((game) => liftStatus(game) !== 'playing') as (game: never) => boolean,
+  plates: isPlatesDone as (game: never) => boolean,
+  stopwatch: ((game) => stopwatchStatus(game) !== 'playing') as (game: never) => boolean,
+  higher: isHigherDone as (game: never) => boolean,
+  sequence: ((game) => sequenceStatus(game) !== 'playing') as (game: never) => boolean,
+  anagram: isAnagramDone as (game: never) => boolean,
 };
 
 // A fresh game of `id` from content not shown yet (see startGame), with the memory updated.
@@ -100,6 +133,8 @@ export interface GamesOptions {
   style?: () => CelebrationStyle;
   // Games the open workout already finished: they lock until the next workout. Undefined: no workout, no block.
   completed?: () => readonly GameId[] | undefined;
+  // The games picked for the open workout's block; the picker shows only these while a workout is open.
+  block?: () => readonly GameId[] | undefined;
 }
 
 export function openGames(restClock: RestClock, options: GamesOptions = {}): void {
@@ -107,14 +142,14 @@ export function openGames(restClock: RestClock, options: GamesOptions = {}): voi
   reportFinished = options.onFinished;
   celebrationStyle = options.style;
   completedNow = options.completed ?? (() => undefined);
+  blockNow = options.block ?? (() => undefined);
   const root = ensureLayer();
   if (isGamesOpen()) return;
   const focused = document.activeElement;
   opener = focused instanceof HTMLElement && focused !== document.body ? focused : null;
   state = loadGames(gamesStore.load());
-  // A game this workout already finished stays closed: open on the picker instead of dealing a new one.
-  picking = !state.last || isLocked(state.last, completedNow());
-  if (!picking) prepare(state.last!);
+  // Always open on the picker: it shows the block, what is done and any game left half-played («Seguir partida»).
+  picking = true;
   headMode = '';
   refreshGamesHeader();
   renderBody();
@@ -131,6 +166,9 @@ function hide(): void {
   if (!layer || !isGamesOpen()) return;
   clearTimeout(pairsTimer);
   clearTimeout(finishTimer);
+  clearTimeout(platesTimer);
+  stopLift();
+  stopTimers();
   layer.classList.remove('open');
   layer.inert = true;
   document.getElementById('app')!.inert = false;
@@ -185,6 +223,13 @@ function prepare(id: GameId): void {
   if (!existing || isDone[id](existing as never)) newGame(id);
   wsUi = {};
   hwUi = {};
+  plUi = {};
+  liftFlash = '';
+  stopTimers();
+  swUi = {};
+  hlUi = {};
+  sqUi = {};
+  anUi = {};
   if (id === 'crossword') {
     const first = state.crossword!.words[0];
     cwUi = { row: first.row, col: first.col, dir: first.dir };
@@ -197,6 +242,12 @@ function progressOf(id: GameId): string {
     case 'crossword': return `${crosswordProgress(state.crossword!)} palabras`;
     case 'hidden': return `Intento ${hiddenProgress(state.hidden!)}`;
     case 'pairs': return `${pairsProgress(state.pairs!)} parejas`;
+    case 'lift': return liftProgress(state.lift!);
+    case 'plates': return platesProgress(state.plates!);
+    case 'stopwatch': return stopwatchProgress(state.stopwatch!);
+    case 'higher': return higherProgress(state.higher!);
+    case 'sequence': return sequenceProgress(state.sequence!);
+    case 'anagram': return anagramProgress(state.anagram!);
   }
 }
 
@@ -206,15 +257,24 @@ function renderGame(id: GameId): string {
     case 'crossword': return renderCrossword(state.crossword!, cwUi, isCrosswordDone(state.crossword!));
     case 'hidden': return renderHidden(state.hidden!, hwUi);
     case 'pairs': return renderPairs(state.pairs!);
+    case 'lift': return renderLift(state.lift!, liftFlash);
+    case 'plates': return renderPlates(state.plates!, plUi);
+    case 'stopwatch': return renderStopwatch(state.stopwatch!, swUi);
+    case 'higher': return renderHigher(state.higher!, hlUi);
+    case 'sequence': return renderSequence(state.sequence!, sqUi);
+    case 'anagram': return renderAnagram(state.anagram!, anUi);
   }
 }
 
 // In a workout's block a finished game is done for that workout: «Otra» becomes a way back to the other games.
 function gameHtml(id: GameId): string {
   const html = renderGame(id);
+  const game = state[id];
+  // Not passed: nothing is counted, so the way on is another try.
+  if (game && isDone[id](game as never) && !isWon(state, id)) return html.replace('data-g="again">Otra<', 'data-g="again">Reintentar<');
   const completed = completedNow();
   if (!completed) return html;
-  const label = blockDone([...completed, id]) ? 'Ver bloque' : 'Siguiente juego';
+  const label = blockDone(blockNow() ?? GAME_IDS, [...completed, id]) ? 'Ver bloque' : 'Siguiente juego';
   return html.replace('data-g="again">Otra<', `data-g="again">${label}<`);
 }
 
@@ -222,23 +282,29 @@ function renderBody(): void {
   const body = layer!.querySelector<HTMLElement>('.games-body')!;
   if (picking || !state.last) {
     const completed = completedNow();
-    const count = completed?.length ?? 0;
-    // The block of four as four steps, each in its game's colour once done.
-    const steps = !completed ? '' : `<span class="games-steps" aria-hidden="true">${GAME_IDS.map((id) =>
+    // In a workout, only its block's games; with none open, all of them to play freely.
+    const shown = (completed && blockNow()) || GAME_IDS;
+    const count = shown.filter((id) => completed?.includes(id)).length;
+    // The block as one step per game, each in its game's colour once done.
+    const steps = !completed ? '' : `<span class="games-steps" aria-hidden="true">${shown.map((id) =>
       `<i style="--g:${GAME_LOOK[id].color}" class="${completed.includes(id) ? 'is-on' : ''}"></i>`).join('')}</span>`;
-    const block = !completed ? '' : blockDone(completed)
+    const block = !completed ? '' : blockDone(shown, completed)
       ? `<div class="games-block is-done" role="status">${icon('trophy')}<span><b>¡Bloque completado!</b> 2 monedas al terminar el entreno</span>${steps}</div>`
-      : `<div class="games-block"><span><b>Bloque del entreno · ${count}/4</b> Completa los 4 para ganar 2 monedas</span>${steps}</div>`;
+      : `<div class="games-block"><span><b>Bloque del entreno · ${count}/${shown.length}</b> Los ${shown.length} de hoy, superados, dan 2 monedas</span>${steps}</div>`;
     body.innerHTML = `
       <div class="games-head-row"><h2 class="games-title" id="games-title">Juegos</h2>${MASCOTS}</div>
       ${block}
       <div class="games-pick">
-        ${GAME_IDS.map((id, index) => {
-          const locked = isLocked(id, completed);
+        ${[...shown, ...GAME_IDS.filter((id) => !shown.includes(id))].map((id, index) => {
+          const offToday = !shown.includes(id);
+          const done = isLocked(id, completed);
+          const locked = done || offToday;
           const saved = hasProgress(state, id);
-          const chip = locked ? `<span class="games-chip is-done">${icon('check')} Completado</span>`
+          // Today's games first; the rest show too, locked until a workout picks them.
+          const chip = offToday ? '<span class="games-chip is-off">Otro día</span>'
+            : done ? `<span class="games-chip is-done">${icon('check')} Completado</span>`
             : saved ? '<span class="games-chip">Seguir partida</span>' : '';
-          return `<button type="button" class="games-card ${locked ? 'is-done' : ''}" data-pick="${id}" ${locked ? 'disabled' : ''}
+          return `<button type="button" class="games-card ${locked ? 'is-done' : ''} ${offToday ? 'is-off' : ''}" data-pick="${id}" ${locked ? 'disabled' : ''}
             style="--g:${GAME_LOOK[id].color};--i:${index}">
             <span class="games-art">${GAME_LOOK[id].art}</span>
             <span class="games-card-text"><b>${GAME_INFO[id].name}</b><span>${GAME_INFO[id].blurb}</span></span>
@@ -255,6 +321,16 @@ function renderBody(): void {
       <button type="button" class="btn-ghost games-switch" data-g="switch">Cambiar juego</button>
     </div>
     <div class="games-game" data-game="${id}">${gameHtml(id)}</div>`;
+  if (id === 'lift') {
+    // Every time the game comes on screen the sweep starts again from the left.
+    liftStart = performance.now();
+    liftPauseUntil = 0;
+    startLift();
+  } else {
+    stopLift();
+  }
+  stopTimers();
+  if (id === 'sequence') sequencePlay();
 }
 
 // Re-renders only the game (and its progress line), keeping the header and the scroll as they are.
@@ -265,7 +341,7 @@ function renderCurrent(): void {
   // The re-render replaces the focused button; focus goes back to its twin (same key, cell or card), else the layer.
   const focused = document.activeElement as HTMLElement | null;
   const twin = focused && container.contains(focused)
-    ? (['key', 'cell', 'card', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
+    ? (['key', 'cell', 'card', 'sq', 'an', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
     : undefined;
   container.innerHTML = gameHtml(id);
   layer.querySelector('.games-progress')!.textContent = progressOf(id);
@@ -275,15 +351,31 @@ function renderCurrent(): void {
 let reportFinished: GamesOptions['onFinished'];
 let celebrationStyle: GamesOptions['style'];
 let completedNow: () => readonly GameId[] | undefined = () => undefined;
+let blockNow: () => readonly GameId[] | undefined = () => undefined;
+
+// Not playable now: already passed in this workout, or not one of today's games.
+const isClosed = (id: GameId): boolean => {
+  const completed = completedNow();
+  const block = completed && blockNow();
+  return isLocked(id, completed) || (!!block && !block.includes(id));
+};
 
 function finished(id: GameId, report = true): void {
-  if (report) reportFinished?.(id);
-  const lost = id === 'hidden' && !!state.hidden && hiddenStatus(state.hidden) === 'lost';
+  const lost = !isWon(state, id);
+  // Only a passed game counts for the block; a failed one can be tried again.
+  if (report && !lost) reportFinished?.(id);
   const day = getComputedStyle(document.documentElement).getPropertyValue('--day').trim() || '#ff8a5b';
   if (!lost) celebrate([day, day, '#ffb020', '#ff6b6b', '#4cc9f0'], { bursts: 3, style: celebrationStyle?.() });
   navigator.vibrate?.([30, 60, 30]);
   const message = layer?.querySelector<HTMLElement>('.g-done');
-  if (message) animate(message, [{ opacity: 0, transform: 'translateY(8px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 360 });
+  if (message) {
+    animate(message, [{ opacity: 0, transform: 'translateY(8px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 360 });
+    // On a small phone the panel lands under the board: bring «Siguiente juego» into view.
+    const box = message.getBoundingClientRect();
+    if (box.bottom > innerHeight - 8) {
+      message.scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }
   layer?.querySelector<HTMLElement>('.g-again')?.focus({ preventScroll: true });
 }
 
@@ -309,7 +401,7 @@ function onClick(event: MouseEvent): void {
   if (action === 'switch') { picking = true; renderBody(); return; }
   if (button.dataset.pick) {
     const id = button.dataset.pick as GameId;
-    if (isLocked(id, completedNow())) return;
+    if (isClosed(id)) return;
     state.last = id;
     picking = false;
     prepare(id);
@@ -322,7 +414,7 @@ function onClick(event: MouseEvent): void {
   if (!id) return;
   if (action === 'again') {
     // Within a workout a finished game does not deal again: back to the block.
-    if (isLocked(id, completedNow())) { picking = true; renderBody(); return; }
+    if (isClosed(id)) { picking = true; renderBody(); return; }
     newGame(id);
     prepare(id);
     persist();
@@ -332,10 +424,32 @@ function onClick(event: MouseEvent): void {
   if (id === 'crossword') crosswordClick(button, action);
   else if (id === 'hidden' && button.dataset.key) hiddenKey(button.dataset.key);
   else if (id === 'pairs' && button.dataset.card) pairsFlip(Number(button.dataset.card));
+  else if (id === 'lift' && action === 'lift') liftTap();
+  else if (id === 'plates' && button.dataset.kg) platesPick(Number(button.dataset.kg));
+  else if (id === 'stopwatch' && action === 'sw') swToggle();
+  else if (id === 'higher' && button.dataset.hl) higherCall(button.dataset.hl as HlCall);
+  else if (id === 'sequence' && button.dataset.sq) sequenceTap(Number(button.dataset.sq));
+  else if (id === 'anagram' && button.dataset.an) anagramTile(Number(button.dataset.an));
+  else if (id === 'anagram' && action === 'an-back') anagramBack();
+  else if (id === 'anagram' && action === 'an-skip') anagramSkip();
 }
 
 function onKeyDown(event: KeyboardEvent): void {
   const id = state.last;
+  if (!picking && (id === 'lift' || id === 'stopwatch') && (event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+    event.preventDefault();
+    if (id === 'lift') liftTap();
+    else swToggle();
+    return;
+  }
+  if (!picking && id === 'anagram') {
+    const key = keyFromEvent(event);
+    if (!key || key === 'ENTER') return;
+    event.preventDefault();
+    if (key === 'BACK') anagramBack();
+    else anagramType(key);
+    return;
+  }
   if (picking || (id !== 'hidden' && id !== 'crossword')) return;
   const target = event.target instanceof Element ? event.target : null;
   if (target?.closest('button') && (event.key === 'Enter' || event.key === ' ')) return;
@@ -478,6 +592,7 @@ function crosswordClick(button: HTMLElement, action?: string): void {
     return;
   }
   if (action === 'cw-reveal') {
+    if (game.revealed.length >= CW_HINTS) return;
     update('crossword', revealLetter(game, cwUi.row, cwUi.col));
     if (!isCrosswordDone(state.crossword!)) advance(1);
   }
@@ -550,7 +665,7 @@ function patchPairs(game: PairsGame): void {
     if (matched) card.setAttribute('aria-disabled', 'true');
   });
   const moves = layer!.querySelector('.pr-moves');
-  if (moves) moves.textContent = `${game.moves} ${game.moves === 1 ? 'jugada' : 'jugadas'}`;
+  if (moves) moves.innerHTML = `<b>${game.moves}</b> ${game.moves === 1 ? 'jugada' : 'jugadas'}`;
   layer!.querySelector('.games-progress')!.textContent = progressOf('pairs');
 }
 
@@ -582,4 +697,252 @@ function pairsFlip(index: number): void {
       if (state.pairs?.open.length === 2) setPairs({ ...state.pairs, open: [] });
     }, 900);
   }
+}
+
+// ---------- Levanta la barra: the marker moves with time; a tap reads where it is ----------
+
+function liftMarker(): HTMLElement | null {
+  return layer?.querySelector<HTMLElement>('.lf-mark') ?? null;
+}
+
+function liftPosition(now: number): number {
+  const game = state.lift!;
+  const elapsed = Math.max(0, now - Math.max(liftStart, liftPauseUntil)) / 1000;
+  return markerAt(elapsed, liftZone(game).speed);
+}
+
+function stopLift(): void {
+  cancelAnimationFrame(liftFrame);
+  liftFrame = 0;
+}
+
+// Runs while the lift game is on screen and still playing; stops by itself otherwise.
+function startLift(): void {
+  stopLift();
+  const tick = (now: number): void => {
+    const game = state.lift;
+    const marker = liftMarker();
+    if (!isGamesOpen() || picking || state.last !== 'lift' || !game || liftStatus(game) !== 'playing' || !marker) {
+      liftFrame = 0;
+      return;
+    }
+    // Frozen where it was tapped until the pause ends.
+    if (now >= liftPauseUntil) marker.style.setProperty('--p', String(liftPosition(now)));
+    liftFrame = requestAnimationFrame(tick);
+  };
+  liftFrame = requestAnimationFrame(tick);
+}
+
+function liftTap(): void {
+  const game = state.lift;
+  const now = performance.now();
+  if (!game || liftStatus(game) !== 'playing' || now < liftPauseUntil) return;
+  const position = liftPosition(now);
+  const next = tapLift(game, position);
+  liftFlash = next.reps > game.reps ? 'hit' : 'miss';
+  navigator.vibrate?.(liftFlash === 'hit' ? 20 : [40, 40, 40]);
+  // The marker freezes where it was tapped for a moment, then the next rep sweeps again from the left.
+  liftPauseUntil = now + 420;
+  liftStart = liftPauseUntil;
+  update('lift', next);
+  liftMarker()?.style.setProperty('--p', String(position));
+  clearTimeout(flashTimer);
+  flashTimer = window.setTimeout(() => {
+    liftFlash = '';
+    layer?.querySelector('.lf')?.classList.remove('is-hit', 'is-miss');
+  }, 420);
+  if (liftStatus(next) === 'playing') startLift();
+}
+
+// ---------- Cuenta los discos ----------
+
+function platesPick(kg: number): void {
+  const game = state.plates;
+  if (!game || plUi.showing !== undefined || isPlatesDone(game)) return;
+  const answered = game.picks.length;
+  const next = pickTotal(game, kg);
+  if (next === game) return;
+  const last = isPlatesDone(next);
+  // The answered bar stays on screen, marked, before the next one; the last one goes straight to the result.
+  plUi = last ? {} : { showing: answered };
+  update('plates', next);
+  if (last) return;
+  clearTimeout(platesTimer);
+  platesTimer = window.setTimeout(() => {
+    plUi = {};
+    if (state.last === 'plates' && !picking) {
+      renderCurrent();
+      layer?.querySelector<HTMLElement>('.pl-opt')?.focus({ preventScroll: true });
+    }
+  }, 900);
+}
+
+// ---------- Timers of the games below ----------
+
+function stopTimers(): void {
+  cancelAnimationFrame(swFrame);
+  swFrame = 0;
+  sqTimers.forEach((timer) => clearTimeout(timer));
+  sqTimers = [];
+  clearTimeout(higherTimer);
+  clearTimeout(anagramTimer);
+}
+
+// ---------- Cronómetro ciego ----------
+
+function swToggle(): void {
+  const game = state.stopwatch;
+  if (!game || stopwatchStatus(game) !== 'playing') return;
+  const now = performance.now();
+  if (!swUi.running) {
+    swUi = { running: true };
+    swStart = now;
+    renderCurrent();
+    swLoop();
+    return;
+  }
+  const ms = Math.min(now - swStart, 599_000);
+  cancelAnimationFrame(swFrame);
+  swFrame = 0;
+  swUi = {};
+  navigator.vibrate?.(swHit(game, ms) ? 20 : [40, 40, 40]);
+  update('stopwatch', stopAt(game, ms));
+}
+
+// Shows the running time for SW_VISIBLE_MS, then hides it; the try goes on until «Parar».
+function swLoop(): void {
+  const tick = (now: number): void => {
+    const time = layer?.querySelector<HTMLElement>('.sw-time');
+    const hand = layer?.querySelector<SVGGElement>('.sw-hand');
+    if (!swUi.running || !time || !hand || picking || state.last !== 'stopwatch' || !isGamesOpen()) { swFrame = 0; return; }
+    const ms = now - swStart;
+    if (ms < SW_VISIBLE_MS) {
+      time.textContent = swSeconds(ms);
+      hand.style.setProperty('--a', `${swAngle(ms)}deg`);
+    } else if (time.textContent !== '?,??') {
+      // Blind from here: the hand fades where it was and the time blurs out.
+      time.textContent = '?,??';
+      layer!.querySelector('.sw')?.classList.add('is-blind');
+    }
+    swFrame = requestAnimationFrame(tick);
+  };
+  swFrame = requestAnimationFrame(tick);
+}
+
+// ---------- Más o menos ----------
+
+function higherCall(call: HlCall): void {
+  const game = state.higher;
+  if (!game || hlUi.showing !== undefined || isHigherDone(game)) return;
+  const answered = game.calls.length;
+  const next = callHigher(game, call);
+  if (next === game) return;
+  const last = isHigherDone(next);
+  // The pair just answered stays a moment with both totals; the last one goes straight to the result.
+  hlUi = last ? {} : { showing: answered };
+  update('higher', next);
+  if (last) return;
+  clearTimeout(higherTimer);
+  higherTimer = window.setTimeout(() => {
+    hlUi = {};
+    if (state.last === 'higher' && !picking) {
+      renderCurrent();
+      layer?.querySelector<HTMLElement>('.hl-opt')?.focus({ preventScroll: true });
+    }
+  }, 1300);
+}
+
+// ---------- Secuencia ----------
+
+const lightCell = (cell: number, on: boolean, kind = 'is-lit'): void => {
+  layer?.querySelector(`[data-sq="${cell}"]`)?.classList.toggle(kind, on);
+};
+
+// Plays the round's order back (each icon lights up in turn), then hands over to the player.
+function sequencePlay(): void {
+  const game = state.sequence;
+  if (!game || sequenceStatus(game) !== 'playing') return;
+  // Coming back to a half-tapped round: it plays again from the start.
+  if (game.input.length) { state.sequence = { ...game, input: [] }; persist(); }
+  sqUi = { watching: true };
+  renderCurrent();
+  const order = roundOrder(state.sequence!);
+  const step = 650;
+  const lit = 430;
+  const lead = 650;
+  order.forEach((cell, i) => {
+    sqTimers.push(window.setTimeout(() => lightCell(cell, true), lead + i * step));
+    sqTimers.push(window.setTimeout(() => lightCell(cell, false), lead + i * step + lit));
+  });
+  sqTimers.push(window.setTimeout(() => {
+    sqUi = {};
+    if (state.last === 'sequence' && !picking) renderCurrent();
+  }, lead + order.length * step));
+}
+
+function sequenceTap(cell: number): void {
+  const game = state.sequence;
+  if (!game || sqUi.watching || sequenceStatus(game) !== 'playing') return;
+  const expected = game.order[game.input.length];
+  const next = tapSequence(game, cell);
+  const cleared = next.level > game.level && sequenceStatus(next) === 'playing';
+  if (cleared) sqUi = { watching: true };
+  navigator.vibrate?.(next.failed ? [40, 40, 40] : 15);
+  update('sequence', next);
+  if (next.failed) {
+    lightCell(cell, true, 'is-wrong');
+    lightCell(expected, true, 'is-lit');
+    return;
+  }
+  lightCell(cell, true);
+  sqTimers.push(window.setTimeout(() => lightCell(cell, false), 220));
+  if (cleared) sqTimers.push(window.setTimeout(sequencePlay, 700));
+}
+
+// ---------- Anagrama ----------
+
+function anagramType(letter: string): void {
+  const game = state.anagram;
+  if (!game || isAnagramDone(game) || anUi.error) return;
+  const { word, shuffled } = game.words[anagramIndex(game)];
+  if (!hasFreeTile(shuffled, game.draft, letter)) return;
+  const typed = typeAnagram(game, letter);
+  if (typed.draft.length < word.length) { update('anagram', typed); return; }
+  // Every tile placed: checked at once. Wrong shakes, then the tiles go back.
+  const result = submitAnagram(typed);
+  if (result.error) {
+    anUi = { error: true };
+    navigator.vibrate?.([40, 40, 40]);
+    update('anagram', typed);
+    clearTimeout(anagramTimer);
+    anagramTimer = window.setTimeout(() => {
+      anUi = {};
+      const now = state.anagram;
+      if (now && state.last === 'anagram' && !picking) update('anagram', { ...now, draft: '' });
+    }, 700);
+    return;
+  }
+  navigator.vibrate?.(20);
+  update('anagram', result.game);
+}
+
+function anagramTile(index: number): void {
+  const game = state.anagram;
+  if (!game || isAnagramDone(game)) return;
+  const letter = game.words[anagramIndex(game)].shuffled[index];
+  if (letter) anagramType(letter);
+}
+
+function anagramBack(): void {
+  const game = state.anagram;
+  if (!game || anUi.error) return;
+  update('anagram', deleteAnagram(game));
+}
+
+function anagramSkip(): void {
+  const game = state.anagram;
+  if (!game || isAnagramDone(game)) return;
+  clearTimeout(anagramTimer);
+  anUi = {};
+  update('anagram', skipAnagram(game));
 }

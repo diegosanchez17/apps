@@ -18,7 +18,7 @@ html:root {
   /* Chart marks: day colour darkened just enough to keep 3:1 against the card in light mode. */
   --chart-shade: 28%;
   --chart: color-mix(in srgb, var(--day), #000 var(--chart-shade));
-  --danger: #dc2626;
+  --danger: #dc2626; --ok: #16a34a;
   --font: "Archivo Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --display: "Archivo Variable", system-ui, sans-serif;
   /* iOS motion: the sheet/navigation curve, and a spring with a slight overshoot for things that land. */
@@ -71,9 +71,9 @@ button:active:not(:disabled) { transition-duration: 90ms; transition-timing-func
 /* On dark surfaces coloured text gets lighter instead, so red stays above 4.5:1 too.
    Same tokens twice: once when following the phone, once when «Ajustes» forces dark. */
 @media (prefers-color-scheme: dark) {
-  html:root:not([data-theme="light"]) { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; }
+  html:root:not([data-theme="light"]) { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; }
 }
-html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; }
+html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; }
 
 body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
@@ -209,7 +209,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 /* ---------- Exercises ---------- */
 
-.exercises { display: grid; gap: 8px; margin-top: 12px; }
+.exercises { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
 
 /* One exercise open at a time: it alone gets the day's colour. The rest are single lines that open on tap. */
 .exercise {
@@ -258,7 +258,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 }
 
 .set {
-  display: grid; grid-template-columns: 30px 1fr 1fr 46px; gap: 8px;
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 46px; gap: 8px;
   align-items: center; padding: 3px 0;
 }
 .set-head { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 0 2px; text-align: center; }
@@ -476,13 +476,16 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 /* ---------- Rutinas ---------- */
 
 .routines { display: grid; gap: 12px; margin-top: 10px; }
-.routine.is-active { box-shadow: inset 0 0 0 2px var(--c); }
+.routine.is-active { box-shadow: inset 0 0 0 2px var(--ok); }
 .rt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rt-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .rt-badge {
   flex: none; padding: 2px 8px; border-radius: 999px;
-  background: var(--day-soft); color: var(--day-ink); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  /* Fixed colours, never the day's: green when it is the routine in use, red when it is not. */
+  --badge: var(--ok); background: color-mix(in srgb, var(--badge) 16%, transparent); color: color-mix(in srgb, var(--badge) 75%, var(--text));
 }
+.rt-badge.is-off { --badge: var(--danger); }
 .rt-meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .rt-dots { display: flex; gap: 6px; margin-top: 10px; }
 .rt-dots .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
@@ -576,19 +579,34 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 /* minmax(0, …) lets long names ellipsize instead of widening the column. */
 .rt-editor { gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.rt-edit-head { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.rt-edit-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 -2px -10px; }
 .rt-back-btn {
-  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
-  border: 0; border-radius: 12px; background: transparent;
+  flex: none; display: inline-flex; align-items: center; gap: 2px; height: 40px; padding: 0 10px 0 4px;
+  border: 0; border-radius: 12px; background: transparent; font-size: 15px; font-weight: 700; color: var(--muted);
 }
 .rt-back-btn .icon { width: 22px; height: 22px; }
+.rt-back-btn:active { transform: scale(.97); }
+.rt-edit-title { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.rt-eyebrow {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+.rt-eyebrow .rt-badge { margin: 0; }
+.rt-name-wrap { position: relative; display: flex; align-items: center; cursor: text; }
+.rt-name-pen {
+  position: absolute; right: 2px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px;
+  color: var(--muted); background: var(--surface); pointer-events: none; transition: opacity 160ms var(--ease-out);
+}
+.rt-name-pen .icon { width: 16px; height: 16px; }
+.rt-name-wrap:focus-within .rt-name-pen { opacity: 0; }
 .rt-name {
-  flex: 1; min-width: 0; min-height: 44px; padding: 0 8px;
-  border: 0; border-bottom: 1.5px dashed var(--border); border-radius: 0; background: transparent;
-  font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 20px;
+  flex: 1; width: 100%; min-width: 0; min-height: 52px; padding: 0 44px 2px 0; margin: 0;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--text);
+  font-family: var(--display); font-weight: 850; font-stretch: 118%; font-size: clamp(26px, 8vw, 34px); line-height: 1.05; letter-spacing: -.01em;
+  text-overflow: ellipsis;
   transition: border-color 160ms var(--ease-out);
 }
-.rt-name:focus { outline: none; border-bottom-style: solid; border-color: var(--day); }
+.rt-name:focus { outline: none; border-color: var(--day); }
 .rt-status { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .rt-status .icon { width: 16px; height: 16px; }
 
@@ -606,13 +624,59 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .rt-days .day-tab .icon { width: 15px; height: 15px; opacity: .85; }
 .rt-days .rt-add-day { border-style: dashed; color: var(--muted); min-width: 52px; padding: 0 12px; }
 .rt-add-day .icon { width: 20px; height: 20px; }
-.rt-day-meta { margin: -8px 0 0; font-size: 13px; color: var(--muted); min-height: 1.4em; }
-
-.rt-exercises { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.rt-ex-row {
-  display: flex; align-items: center;
-  background: var(--surface); border-radius: 20px;
+/* The selected day as a card in its own colour, like the header in Entreno. */
+.rt-day-card { border-radius: var(--radius-xl); padding: 16px 16px 14px 18px; background: var(--rt-c); color: var(--rt-on); }
+.rt-day-top { display: flex; align-items: flex-start; gap: 10px; }
+.rt-day-text { flex: 1; min-width: 0; }
+.rt-day-text h2 { margin: 0 0 3px; font-family: var(--display); font-weight: 850; font-stretch: 125%; font-size: clamp(18px, 5.4vw, 24px); line-height: 1.05; text-transform: uppercase; }
+.rt-day-text p { margin: 0; font-size: 13.5px; font-weight: 600; opacity: .88; }
+.rt-day-edit {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 999px;
+  font-size: 13px; font-weight: 700; color: inherit; background: color-mix(in srgb, var(--rt-on) 16%, transparent);
+  transition: transform 460ms var(--spring);
 }
+.rt-day-edit:active { transform: scale(.96); }
+.rt-day-actions { flex: none; display: flex; gap: 6px; }
+.rt-day-actions .rt-day-edit { justify-content: center; width: 40px; height: 40px; min-height: 0; padding: 0; }
+.rt-day-actions .icon { width: 18px; height: 18px; }
+.rt-day-remove { background: var(--surface) !important; color: var(--danger) !important; }
+.rt-day-edit .icon { width: 15px; height: 15px; }
+.rt-day-meta { margin: 12px 0 0; font-size: 12.5px; font-weight: 700; opacity: .85; font-variant-numeric: tabular-nums; }
+
+.rt-exercises { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rt-ex-row { background: var(--surface); border-radius: 20px; transition: box-shadow .2s var(--ease-out), background-color .2s var(--ease-out); }
+.rt-ex-line { display: flex; align-items: center; }
+.rt-ex-row.is-open { background: var(--day-softer); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day) 65%, transparent); }
+.rt-ex-num {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 13px; color: var(--day-ink); background: var(--day-soft);
+}
+.rt-ex-tags { display: flex !important; flex-wrap: wrap; gap: 5px; margin-top: 5px !important; }
+.rt-ex-tags i {
+  display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 12px; font-weight: 700;
+  padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
+}
+.rt-ex-tags .icon { width: 12px; height: 12px; }
+.rt-ex-row.is-open .rt-ex > .icon { transform: rotate(90deg); }
+.rt-ex > .icon { transition: transform .25s var(--ease-out); }
+
+/* Quick edit inside the open row: sets, reps and rest without opening the sheet. */
+.rt-quick { display: grid; gap: 12px; padding: 4px 14px 14px; }
+.rt-quick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rt-quick-col { display: grid; gap: 8px; }
+.rt-quick-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rt-quick .ex-step { background: var(--surface); }
+.rt-quick .ex-chip { background: var(--surface); font-size: 13px; }
+.rt-reps {
+  width: 120px; height: 48px; text-align: center; border: 1.5px solid transparent; border-radius: 12px;
+  background: var(--surface); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.rt-reps:focus { outline: none; border-color: var(--day); }
+.rt-quick-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rt-ex-remove { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; background: var(--surface); color: var(--danger); }
+.rt-ex-remove .icon { width: 18px; height: 18px; }
+.rt-more-options { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px; border: 0; background: var(--surface); font-size: 14px; }
+.rt-more-options .icon { width: 18px; height: 18px; }
 .grip {
   flex: none; display: grid; place-items: center; width: 40px; height: 56px;
   color: var(--muted); cursor: grab; touch-action: none;
@@ -628,7 +692,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .rt-ex > .icon { width: 18px; height: 18px; color: var(--muted); }
 .drag-ghost { opacity: .35; }
 .drag-chosen { box-shadow: 0 12px 28px -10px rgb(0 0 0 / .35); }
-.enter .rt-exercises, .enter .rt-day-meta { animation: enter 320ms var(--ease-out) both; }
+.enter .rt-exercises, .enter .rt-day-card { animation: enter 320ms var(--ease-out) both; }
 
 /* ---------- Bottom sheet ---------- */
 
@@ -985,3 +1049,27 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
 }
 @keyframes mascot-bob { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-3px) scale(1.02, .98); } }
 /* The Hello Kitty and Pokémon backgrounds live in gym/index.html, so their image URLs resolve from the page. */
+
+/* In-app confirmation for destructive actions (gym/confirm.ts). */
+.ask {
+  width: min(340px, calc(100vw - 40px)); padding: 0; border: 0; border-radius: var(--radius-xl);
+  background: var(--card, var(--surface)); color: var(--text); box-shadow: 0 24px 60px -20px rgb(0 0 0 / .5);
+}
+.ask::backdrop { background: rgb(0 0 0 / .45); backdrop-filter: blur(2px); }
+.ask[open] { animation: ask-in 260ms var(--spring) both; }
+.ask[open]::backdrop { animation: ask-fade 200ms var(--ease-out) both; }
+@keyframes ask-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+@keyframes ask-fade { from { opacity: 0; } }
+.ask-card { display: grid; justify-items: center; gap: 6px; padding: 22px 20px 18px; text-align: center; }
+.ask-icon {
+  display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 999px;
+  color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.ask-icon .icon { width: 22px; height: 22px; }
+.ask h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 19px; line-height: 1.2; }
+.ask p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.ask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: 14px; }
+.ask-actions .btn { min-height: 48px; border: 0; border-radius: 14px; font-weight: 700; font-size: 15px; }
+.ask-cancel { background: var(--surface-2); color: var(--text); }
+.ask-go { background: var(--danger); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ask[open], .ask[open]::backdrop { animation: none; } }

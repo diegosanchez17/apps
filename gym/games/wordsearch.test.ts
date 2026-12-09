@@ -6,7 +6,7 @@ describe('word search', () => {
   it('places every word in the grid along a straight line', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const game = generateWordSearch(createRng(seed));
-      expect(game.words).toHaveLength(8);
+      expect(game.words).toHaveLength(10);
       for (const { word, cells } of game.words) {
         expect(cells.map(([r, c]) => game.grid[r][c]).join('')).toBe(word);
         expect(lineBetween(cells[0], cells.at(-1)!)).toEqual(cells);
@@ -16,9 +16,9 @@ describe('word search', () => {
 
   it('grid is full of letters', () => {
     const game = generateWordSearch(createRng(3));
-    expect(game.size).toBe(10);
-    expect(game.grid).toHaveLength(10);
-    game.grid.forEach((row) => expect(row).toMatch(/^[A-ZÑ]{10}$/));
+    expect(game.size).toBe(12);
+    expect(game.grid).toHaveLength(12);
+    game.grid.forEach((row) => expect(row).toMatch(/^[A-ZÑ]{12}$/));
     expect(isWordSearchGame(game)).toBe(true);
   });
 
@@ -43,9 +43,9 @@ describe('word search', () => {
 
   it('is done only with all words found', () => {
     let game = generateWordSearch(createRng(9));
-    for (let i = 0; i < 7; i++) game = markFound(game, i);
+    for (let i = 0; i < 9; i++) game = markFound(game, i);
     expect(isWordSearchDone(game)).toBe(false);
-    game = markFound(game, 7);
+    game = markFound(game, 9);
     expect(isWordSearchDone(game)).toBe(true);
   });
 });

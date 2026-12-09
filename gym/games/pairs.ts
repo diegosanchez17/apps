@@ -23,9 +23,9 @@ export const PAIR_NAMES: Record<string, string> = {
   glove: 'guante', target: 'diana', star: 'estrella', mountain: 'montaña', waves: 'olas', coffee: 'café',
 };
 
-export const PAIRS_PER_GAME = 8;
+export const PAIRS_PER_GAME = 10;
 
-// 8 icons from the pool, each twice, shuffled.
+// PAIRS_PER_GAME icons from the pool, each twice, shuffled.
 export function newPairs(rng: Rng, pool: readonly string[] = PAIR_ICONS): PairsGame {
   const icons = pickN(rng, pool, PAIRS_PER_GAME);
   return { cards: shuffle(rng, [...icons, ...icons]), matched: [], open: [], moves: 0 };

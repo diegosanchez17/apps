@@ -23,6 +23,8 @@ export interface Session {
   // Rest games finished while this workout was open, and the coins it earned once saved.
   games?: GameId[];
   coins?: 1 | 2;
+  // The rest games picked for this workout (see pickBlock); passing them all earns the second coin.
+  block?: GameId[];
 }
 
 export interface ExerciseDef {
@@ -106,11 +108,13 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
   const day = raw.day ?? (routineId === SEED_ROUTINE.id && seedDay(dayId)
     ? { name: seedDay(dayId)!.name, color: seedDay(dayId)!.color }
     : undefined);
-  const { coins, games, ...rest } = raw;
+  const { coins, games, block, ...rest } = raw;
   const fixedGames = Array.isArray(games) ? GAME_IDS.filter((id) => games.includes(id)) : [];
+  const fixedBlock = Array.isArray(block) ? GAME_IDS.filter((id) => block.includes(id)) : [];
   return {
     ...rest, id: raw.id ?? '', date: raw.date ?? '', routineId, dayId, entries: raw.entries ?? {}, ...(day && { day }),
     ...(fixedGames.length > 0 && { games: fixedGames }),
+    ...(fixedBlock.length > 0 && { block: fixedBlock }),
     ...((coins === 1 || coins === 2) && { coins }),
   };
 }
