@@ -1061,6 +1061,8 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
 @keyframes ask-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
 @keyframes ask-fade { from { opacity: 0; } }
 .ask-card { display: grid; justify-items: center; gap: 6px; padding: 22px 20px 18px; text-align: center; }
+/* The card takes the focus on opening, so no button shows a focus ring on a tap-only phone. */
+.ask-card:focus { outline: none; }
 .ask-icon {
   display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 999px;
   color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent);

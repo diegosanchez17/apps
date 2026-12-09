@@ -1,4 +1,7 @@
 /* Shared look for every app. Each app may override the --accent token. */
+/* Everything here sits in the «base» layer, so any rule of an app's own stylesheet wins over it whatever order the
+   build links the files in (production put this file after gym.css, and its .btn repainted the app's buttons). */
+@layer base {
 :root {
   --bg: #f4f4f5;
   --surface: #ffffff;
@@ -102,4 +105,5 @@ button:active:not(:disabled) { transform: var(--press); }
   border-color: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
+}
 }

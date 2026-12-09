@@ -28,12 +28,12 @@ export function askConfirm({ title, detail, action }: ConfirmOptions): Promise<b
   const box = ensureDialog();
   if (box.open) box.close('cancel');
   box.innerHTML = `
-    <form method="dialog" class="ask-card">
+    <form method="dialog" class="ask-card" tabindex="-1" autofocus>
       <span class="ask-icon" aria-hidden="true">${icon('trash')}</span>
       <h2 id="ask-title">${escapeHtml(title)}</h2>
       ${detail ? `<p id="ask-detail">${escapeHtml(detail)}</p>` : ''}
       <div class="ask-actions">
-        <button type="submit" class="btn ask-cancel" value="cancel" autofocus>Cancelar</button>
+        <button type="submit" class="btn ask-cancel" value="cancel">Cancelar</button>
         <button type="submit" class="btn ask-go" value="ok">${escapeHtml(action)}</button>
       </div>
     </form>`;
