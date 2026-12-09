@@ -30,7 +30,7 @@ type ViewRenderer = (root: HTMLElement, route: Route) => Cleanup;
 
 // Each section keeps a colour in the side menu: the map's pink and orange, then the app's own tones.
 const TABS: { route: RouteName; path: string; label: string; icon: IconName; tint: string }[] = [
-  { route: 'world', path: '#/', label: 'Mundo', icon: 'globe', tint: 'var(--done)' },
+  { route: 'world', path: '#/', label: 'Mi mundo', icon: 'globe', tint: 'var(--done)' },
   { route: 'trips', path: '#/viajes', label: 'Viajes', icon: 'plane', tint: 'var(--next)' },
   { route: 'diary', path: '#/diario', label: 'Diario', icon: 'book', tint: 'var(--accent)' },
   { route: 'wishlist', path: '#/wishlist', label: 'Wishlist', icon: 'heart', tint: '#e5576f' },
@@ -67,28 +67,22 @@ app.innerHTML = `
   <div class="drawer-layer">
     <div class="drawer-backdrop" data-drawer-close></div>
     <nav class="drawer" id="drawer" aria-label="Secciones">
-      <div class="drawer-window">
-        <div class="drawer-pane">
-          <div class="drawer-sky" aria-hidden="true"><i class="drawer-stars"></i><i class="drawer-sun"></i><i class="drawer-streak"></i><i class="drawer-streak"></i><i class="drawer-streak"></i><i class="drawer-cloudsea"></i></div>
-          <div class="drawer-menu">
-            <div class="drawer-links">
-              ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i}"><span class="drawer-word"><span>${tab.label}</span></span></a>`).join('')}
-            </div>
-          </div>
-          <div class="drawer-glass" aria-hidden="true"></div>
-          <div class="drawer-shade" aria-hidden="true"></div>
+      <div class="drawer-stage">
+        <button type="button" class="drawer-close" data-drawer-close aria-label="Cerrar el menú">${icon('close')}</button>
+        <a class="drawer-settings" href="#/ajustes" data-tab="settings" aria-label="Ajustes">${icon('gear')}</a>
+        <div class="drawer-links">
+          ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
         </div>
+        <div class="drawer-ornament" aria-hidden="true"><i></i>${icon('sparkle')}<i></i></div>
       </div>
-      <a class="drawer-settings" href="#/ajustes" data-tab="settings" aria-label="Ajustes">${icon('gear')}</a>
-      <button type="button" class="drawer-close" data-drawer-close aria-label="Cerrar el menú">${icon('close')}</button>
     </nav>
   </div>`;
 const viewRoot = app.querySelector<HTMLElement>('#view')!;
 setupDrawer();
 
 /**
- * Menu: a panel hanging from the top-left corner in the app's colours, with an aeroplane window in it whose blind goes up on the sky of the
- * hour (dawn, day, sunset or night) over a sea of clouds, and the sections inside it. Closes on a link, the cross, outside it, Escape or a swipe left.
+ * Menu: an aeroplane window in the cabin wall, sliding in from the left edge, the Earth outside as it is at this hour
+ * (dawn, day, sunset or night) and the sections on the glass. Closes on a link, the cross, outside it, Escape or a swipe left.
  */
 /** The sky out of the menu's window, as it is outside at this hour. */
 function skyNow(hour = new Date().getHours()): 'dawn' | 'day' | 'sunset' | 'night' {
@@ -105,15 +99,7 @@ function setupDrawer(): void {
   let opener: HTMLElement | null = null;
   const setOpen = (open: boolean): void => {
     if (layer.classList.contains('open') === open) return;
-    if (open) {
-      drawer.dataset.sky = skyNow();
-      // The circle grows from the button that opened it; the cross sits where that button was.
-      const rect = opener?.getBoundingClientRect();
-      if (rect) {
-        drawer.style.setProperty('--ox', `${rect.left + rect.width / 2}px`);
-        drawer.style.setProperty('--oy', `${rect.top + rect.height / 2}px`);
-      }
-    }
+    if (open) drawer.dataset.sky = skyNow();
     layer.classList.toggle('open', open);
     drawer.inert = !open;
     document.body.classList.toggle('drawer-open', open);

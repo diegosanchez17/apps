@@ -171,348 +171,137 @@ textarea { font: inherit; color: inherit; }
 /* Side menu. */
 .drawer-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
 .drawer-layer.open { pointer-events: auto; }
-.drawer-backdrop { position: absolute; inset: 0; background: rgb(6 10 20 / 0.45); opacity: 0; transition: opacity 260ms var(--ease-out); }
-.drawer-layer.open .drawer-backdrop { opacity: 1; }
-/* The menu: a panel hanging from the top-left corner, the cabin wall in the app's own colours, with the window set
-   into it. It opens as a circle from the menu button. */
+.drawer-backdrop { position: absolute; inset: 0; background: rgb(4 5 14 / 0.74); opacity: 0; transition: opacity 240ms var(--ease-out); }
+.drawer-layer.open .drawer-backdrop { opacity: 1; transition-duration: 320ms; }
+
+/* ——— The menu: a window in the cabin wall, sliding in from the left edge ——— */
 .drawer {
-  --ox: 32px;
-  --oy: calc(env(safe-area-inset-top) + 30px);
   --ease-window: cubic-bezier(0.16, 1, 0.3, 1);
   position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: min(292px, 80vw);
-  padding: calc(var(--oy) + 34px) 16px 16px;
-  border-radius: 0 0 32px 0;
-  background: var(--surface);
-  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+  inset: 0;
+  container-type: size;
   color: #fff;
-  clip-path: circle(0 at var(--ox) var(--oy));
-  transition: clip-path 340ms cubic-bezier(0.7, 0, 0.84, 0), transform 300ms var(--ease-ios);
+  pointer-events: none;
+  transition: transform 300ms var(--ease-ios);
   touch-action: pan-y;
 }
-.drawer-layer.open .drawer { clip-path: circle(160% at var(--ox) var(--oy)); transition: clip-path 650ms var(--ease-window), transform 300ms var(--ease-ios); }
-.drawer-close {
+/* The wall and its window are one picture, running the full height of the screen; everything on it is placed in the picture's own proportions. */
+.drawer-stage {
   position: absolute;
-  /* Always in the corner, even when the menu button sits after a back button. */
-  left: 10px;
-  top: calc(var(--oy) - 22px);
+  left: 0;
+  top: 0;
+  /* Full height; on an unusually wide screen it is stretched a little rather than cut. */
+  width: min(100cqh * 662 / 1728, 86cqw);
+  height: 100cqh;
+  container-type: size;
+  background: url('./assets/menu-window.webp') 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 30px 60px rgb(0 0 0 / 0.5));
+  pointer-events: auto;
+  translate: -100% 0;
+  transition: translate 280ms cubic-bezier(0.4, 0, 1, 1);
+}
+.drawer-layer.open .drawer-stage { translate: 0; transition: translate 640ms var(--ease-window); }
+/* The same view at other hours; night is the default picture. */
+.drawer[data-sky='dawn'] .drawer-stage { background-image: url('./assets/menu-window-dawn.webp'); }
+.drawer[data-sky='day'] .drawer-stage { background-image: url('./assets/menu-window-day.webp'); }
+.drawer[data-sky='sunset'] .drawer-stage { background-image: url('./assets/menu-window-sunset.webp'); }
+/* In the light theme the cabin wall is light plastic; the sky outside stays the same. */
+:root[data-theme='light'] .drawer-stage { background-image: url('./assets/menu-window-light.webp'); }
+:root[data-theme='light'] .drawer[data-sky='dawn'] .drawer-stage { background-image: url('./assets/menu-window-dawn-light.webp'); }
+:root[data-theme='light'] .drawer[data-sky='day'] .drawer-stage { background-image: url('./assets/menu-window-day-light.webp'); }
+:root[data-theme='light'] .drawer[data-sky='sunset'] .drawer-stage { background-image: url('./assets/menu-window-sunset-light.webp'); }
+:root[data-theme='light'] .drawer-stage { filter: drop-shadow(0 24px 50px rgb(20 24 40 / 0.28)); }
+:root[data-theme='light'] .drawer-backdrop { background: rgb(20 22 36 / 0.4); }
+
+/* ——— The sections, on the glass ——— */
+.drawer-links {
+  position: absolute;
+  left: 6.4%;
+  top: 33.9%;
+  width: 60.3%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.92cqh;
+}
+.drawer-links a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8.3cqw;
+  height: 6.08cqh;
+  padding: 0 0 0 7.2cqw;
+  border-radius: 999px;
+  color: rgb(255 255 255 / 0.88);
+  text-decoration: none;
+  font-size: 5.2cqw;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  translate: -12px 0;
+  transition: opacity 150ms, translate 150ms, background-color 200ms;
+}
+.drawer-links a .icon { flex: none; font-size: 7cqw; stroke-width: 1.4; }
+.drawer-layer.open .drawer-links a { opacity: 1; translate: 0; transition: opacity 420ms calc(220ms + var(--i) * 55ms), translate 600ms var(--ease-window) calc(220ms + var(--i) * 55ms), background-color 200ms; }
+.drawer-links a:active { background: rgb(255 255 255 / 0.07); }
+/* The current section: a pill of glass. */
+.drawer-links a[aria-current='page'] {
+  color: #fff;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.06));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.18), 0 0 22px rgb(150 170 255 / 0.12), 0 8px 22px rgb(0 0 0 / 0.25);
+}
+.drawer-links a:focus-visible { outline: 2px solid rgb(255 255 255 / 0.5); outline-offset: 2px; }
+/* A line with a little star at the bottom of the glass. */
+.drawer-ornament {
+  position: absolute;
+  left: 15%;
+  top: 86.6%;
+  width: 56.5%;
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  translate: 0 -50%;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.drawer-layer.open .drawer-ornament { opacity: 1; transition: opacity 500ms 520ms; }
+.drawer-ornament i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45)); }
+.drawer-ornament i:last-child { background: linear-gradient(270deg, transparent, rgb(255 255 255 / 0.45)); }
+.drawer-ornament .icon { font-size: 4.6cqw; fill: currentColor; stroke-width: 0.5; }
+
+/* ——— The cross and the gear, round glass buttons at the top of the window ——— */
+:is(.drawer-close, .drawer-settings) {
+  position: absolute;
+  z-index: 3;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 12.2cqw;
+  aspect-ratio: 1;
+  height: auto;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 20px;
+  translate: -50% -50%;
+  background: rgb(10 12 34 / 0.22);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 5.6cqw;
   cursor: pointer;
 }
-/* The window: a moulded frame in the wall's tone, a recess, then the glass. */
-.drawer-window {
-  position: relative;
-  width: 100%;
-  height: min(430px, calc(100dvh - var(--oy) - 150px));
-  padding: 10px;
-  border-radius: 46% / 30%;
-  background: linear-gradient(165deg, var(--surface-2), var(--sand));
-  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.14), inset 0 -3px 8px rgb(0 0 0 / 0.16);
-}
-.drawer-window::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: inherit;
-  background: var(--sand-2);
-  box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.28);
-}
-.drawer-pane {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 45% / 29%;
-  background: #4a2a5a;
-  isolation: isolate;
-}
-/* The sky out of the window follows the hour: each one only sets the colours, the pieces are the same. */
-.drawer {
-  /* Sunset: a touch of violet on top, then rose, tangerine and gold. */
-  --sky: linear-gradient(180deg, #4b2c6b 0%, #8a3d72 12%, #cf5468 25%, #ee6c4c 38%, #f7843c 50%, #fd9a3e 62%, #ffb24d 74%, #ffcb6b 85%, #ffe2a0 93%, #fff1c9 98%);
-  --stars: 0.7;
-  --sun-core: #fffbe8;
-  --sun-rim: #ffe7a8;
-  --sun-glow: rgb(255 190 100 / 0.55);
-  --sun-haze: rgb(255 120 80 / 0.35);
-  --sun-size: 74px;
-  --sun-x: 50%;
-  --sun-y: 11%;
-  --streak: rgb(255 190 140 / 0.8);
-  --streak-hi: rgb(255 226 180 / 0.9);
-  --cloud-a: #ffc79a;
-  --cloud-b: #ffd6a8;
-  --cloud-c: #fbb48e;
-  --cloud-base: #e0826a;
-  --cloud-deep: #b85f62;
-  --glass-tint: rgb(60 10 20 / 0.4);
-  --word-shadow: rgb(90 30 40 / 0.35);
-}
-/* Dawn: lavender over peach and pink, the sun just up through the mist. */
-.drawer[data-sky='dawn'] {
-  --sky: linear-gradient(180deg, #3d4a8a 0%, #6d6aa8 16%, #a886b8 32%, #dc9fb6 48%, #f4b5a8 62%, #fbcaa8 76%, #ffe0c0 88%, #fff2e0 97%);
-  --stars: 0.25;
-  --sun-core: #fff8ec;
-  --sun-rim: #ffe2c4;
-  --sun-glow: rgb(255 200 170 / 0.55);
-  --sun-haze: rgb(255 160 170 / 0.3);
-  --sun-size: 64px;
-  --sun-y: 13%;
-  --streak: rgb(255 205 200 / 0.7);
-  --streak-hi: rgb(255 235 225 / 0.85);
-  --cloud-a: #f6d6e2;
-  --cloud-b: #fde6dc;
-  --cloud-c: #e8cbe0;
-  --cloud-base: #c9a6c8;
-  --cloud-deep: #9d84b0;
-  --glass-tint: rgb(40 30 80 / 0.35);
-  --word-shadow: rgb(50 40 100 / 0.4);
-}
-/* Day: clear blue, a small bright sun up high, white cotton clouds below. */
-.drawer[data-sky='day'] {
-  --sky: linear-gradient(180deg, #1c6fc0 0%, #2f88d6 20%, #4ea3e4 42%, #7cc0ee 64%, #b2dcf6 84%, #e4f4fd 97%);
-  --stars: 0;
-  --sun-core: #ffffff;
-  --sun-rim: #fffbe0;
-  --sun-glow: rgb(255 255 230 / 0.75);
-  --sun-haze: rgb(255 255 255 / 0.3);
-  --sun-size: 40px;
-  --sun-x: 74%;
-  --sun-y: 17%;
-  --streak: rgb(255 255 255 / 0.75);
-  --streak-hi: rgb(255 255 255 / 0.95);
-  --cloud-a: #ffffff;
-  --cloud-b: #f6fbff;
-  --cloud-c: #ffffff;
-  --cloud-base: #dcebf6;
-  --cloud-deep: #b9d3e8;
-  --glass-tint: rgb(10 40 80 / 0.3);
-  --word-shadow: rgb(10 50 110 / 0.45);
-}
-/* Night: deep navy full of stars, a crescent moon, the clouds below lit by it. */
-.drawer[data-sky='night'] {
-  --sky: linear-gradient(180deg, #050820 0%, #0a1033 22%, #121b4a 46%, #1c2860 70%, #2a3874 88%, #37478a 98%);
-  --stars: 1;
-  --sun-core: #fdfaf0;
-  --sun-rim: #f2eedf;
-  --sun-glow: rgb(210 225 255 / 0.3);
-  --sun-haze: rgb(150 170 255 / 0.12);
-  --sun-size: 38px;
-  --sun-x: 70%;
-  --sun-y: 19%;
-  --streak: rgb(150 165 220 / 0.35);
-  --streak-hi: rgb(190 200 240 / 0.45);
-  --cloud-a: #6e7cb0;
-  --cloud-b: #7f8cbd;
-  --cloud-c: #6474a8;
-  --cloud-base: #34427a;
-  --cloud-deep: #243062;
-  --glass-tint: rgb(0 0 20 / 0.5);
-  --word-shadow: rgb(0 0 20 / 0.5);
-}
-.drawer-sky { position: absolute; inset: 0; z-index: -1; background: var(--sky); }
-.drawer-sky i { position: absolute; display: block; }
-.drawer-stars {
-  inset: 0 0 35%;
-  opacity: var(--stars);
-  background:
-    radial-gradient(1px 1px at 22% 9%, #fff, transparent),
-    radial-gradient(1px 1px at 64% 6%, rgb(255 255 255 / 0.8), transparent),
-    radial-gradient(1.5px 1.5px at 78% 15%, #fff, transparent),
-    radial-gradient(1px 1px at 40% 17%, rgb(255 255 255 / 0.6), transparent),
-    radial-gradient(1px 1px at 12% 24%, rgb(255 255 255 / 0.5), transparent),
-    radial-gradient(1px 1px at 88% 30%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 33% 36%, rgb(255 255 255 / 0.8), transparent),
-    radial-gradient(1px 1px at 55% 44%, rgb(255 255 255 / 0.6), transparent),
-    radial-gradient(1px 1px at 8% 52%, rgb(255 255 255 / 0.7), transparent),
-    radial-gradient(1px 1px at 70% 56%, rgb(255 255 255 / 0.5), transparent),
-    radial-gradient(1.5px 1.5px at 92% 66%, rgb(255 255 255 / 0.7), transparent),
-    radial-gradient(1px 1px at 46% 72%, rgb(255 255 255 / 0.5), transparent);
-}
-/* At night the stars twinkle, a few at a time. */
-.drawer[data-sky='night'] .drawer-stars { animation: drawer-twinkle 3.2s ease-in-out infinite alternate; }
-@keyframes drawer-twinkle { 50% { opacity: 0.7; } }
-/* The sun (or the moon), with its haze. */
-.drawer-sun {
-  left: var(--sun-x);
-  bottom: var(--sun-y);
-  width: var(--sun-size);
-  height: var(--sun-size);
-  margin-left: calc(var(--sun-size) / -2);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--sun-core) 0 52%, var(--sun-rim) 60%, transparent 72%);
-  box-shadow: 0 0 40px 18px var(--sun-glow), 0 0 120px 60px var(--sun-haze);
-  animation: drawer-sun 6s ease-in-out infinite alternate;
-}
-@keyframes drawer-sun { to { scale: 1.06; } }
-/* The moon is a crescent: the sky's own colour covers part of it. */
-.drawer[data-sky='night'] .drawer-sun {
-  background: var(--sun-core);
-  box-shadow: inset -11px 3px 0 0 #121b4a, 0 0 26px 6px var(--sun-glow), 0 0 80px 30px var(--sun-haze);
-  rotate: -25deg;
-  animation: none;
-}
-/* Thin clouds drifting by. */
-.drawer-streak {
-  left: -30%;
-  width: 90%;
-  height: 7px;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent, var(--streak) 30%, var(--streak-hi) 55%, transparent);
-  filter: blur(2px);
-  animation: drawer-drift 26s linear infinite;
-}
-.drawer-streak:nth-of-type(3) { top: 58%; animation-delay: -4s; }
-.drawer-streak:nth-of-type(4) { top: 66%; width: 70%; height: 5px; opacity: 0.7; animation-duration: 34s; animation-delay: -20s; }
-.drawer-streak:nth-of-type(5) { top: 50%; width: 55%; height: 4px; opacity: 0.45; animation-duration: 40s; animation-delay: -12s; }
-@keyframes drawer-drift { from { translate: 0 0; } to { translate: 160% 0; } }
-/* The sea of clouds under the plane. */
-.drawer-cloudsea {
-  left: -10%;
-  right: -10%;
-  bottom: -2%;
-  height: 20%;
-  background:
-    radial-gradient(40% 70% at 12% 70%, var(--cloud-a) 0 30%, transparent 70%),
-    radial-gradient(35% 60% at 46% 80%, var(--cloud-b) 0 30%, transparent 70%),
-    radial-gradient(40% 70% at 82% 70%, var(--cloud-c) 0 30%, transparent 70%),
-    linear-gradient(180deg, transparent, var(--cloud-base) 60%, var(--cloud-deep));
-  filter: blur(6px);
-}
-/* The glass: a soft reflection across it, and the little breather hole every aeroplane window has. */
-.drawer-glass {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  background: linear-gradient(118deg, transparent 18%, rgb(255 255 255 / 0.1) 26%, rgb(255 255 255 / 0.03) 34%, transparent 40%);
-  box-shadow: inset 0 0 22px var(--glass-tint);
-}
-.drawer-glass::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  border-radius: 50%;
-  background: rgb(30 10 30 / 0.55);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
-}
-.drawer-menu {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: 100%;
-  padding: 24% 20px 0;
-}
-.drawer-links { display: flex; flex-direction: column; align-items: center; gap: 18px; }
-.drawer-links a {
-  position: relative;
-  color: rgb(255 255 255 / 0.66);
-  text-decoration: none;
-  text-shadow: 0 2px 14px var(--word-shadow);
-  transition: color 200ms var(--ease-out);
-}
-.drawer-word {
-  display: block;
-  overflow: hidden;
-  padding-bottom: 0.04em;
-  font-family: var(--display);
-  font-stretch: 125%;
-  font-weight: 850;
-  font-size: 22px;
-  line-height: 1.04;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-}
-/* Each word rises from behind its own line as the blind goes up. */
-.drawer-word > span { display: block; transform: translateY(108%); transition: transform 200ms var(--ease-out); }
-.drawer-layer.open .drawer-word > span { transform: none; transition: transform 700ms var(--ease-window); transition-delay: calc(420ms + var(--i, 0) * 50ms); }
-/* The current section in full white, with a small sun beside it. */
-.drawer-links a[aria-current='page'] { color: #fff; }
-.drawer-links a[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  left: -15px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -4px;
-  border-radius: 50%;
-  background: #ffe3a0;
-  box-shadow: 0 0 10px 2px rgb(255 200 110 / 0.7);
-}
-.drawer-links a:active { color: #fff; }
-.drawer-links a:focus-visible { outline: 2px solid rgb(255 255 255 / 0.5); outline-offset: 3px; border-radius: 6px; }
-@media (hover: hover) { .drawer-links a:hover { color: #fff; } }
-/* Ajustes: just a gear in the panel's top corner, level with the cross. */
-.drawer-settings {
-  position: absolute;
-  right: 14px;
-  top: calc(var(--oy) - 22px);
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 21px;
-  transition: rotate 500ms var(--ease-window);
-}
-.drawer-settings:active { rotate: 60deg; }
-.drawer-settings[aria-current='page'] { background: var(--next); color: #fff; }
-/* The blind: ribbed plastic with a lip to pull it by, down when closed, going up as the menu opens. */
-.drawer-shade {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, transparent calc(100% - 22px), var(--sand-2) calc(100% - 22px), var(--sand-3) 100%),
-    repeating-linear-gradient(180deg, var(--surface-2) 0 10px, var(--sand) 10px 11px);
-  box-shadow: 0 8px 14px rgb(0 0 0 / 0.3);
-  transition: transform 220ms var(--ease-out);
-}
-.drawer-shade::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 9px;
-  width: 58px;
-  height: 7px;
-  margin-left: -29px;
-  border-radius: 4px;
-  background: var(--sand-3);
-  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.3);
-}
-.drawer-layer.open .drawer-shade { transform: translateY(-104%); transition: transform 900ms cubic-bezier(0.65, 0, 0.35, 1) 240ms; }
+.drawer-close { left: 15%; top: 17.2%; }
+.drawer-settings { left: 67%; top: 17.2%; }
+.drawer-settings[aria-current='page'] { background: rgb(255 255 255 / 0.2); }
+
 @media (prefers-reduced-motion: reduce) {
-  .drawer, .drawer-layer.open .drawer { clip-path: none; opacity: 0; transition: opacity 200ms; }
-  .drawer-layer.open .drawer { opacity: 1; }
-  .drawer-shade { display: none; }
-  .drawer-sun, .drawer-streak, .drawer-stars { animation: none !important; }
-  .drawer-word > span, .drawer-layer.open .drawer-word > span { transform: none; transition: none; }
+  .drawer-stage, .drawer-layer.open .drawer-stage { transition: none; }
+  .drawer-links a, .drawer-layer.open .drawer-links a { translate: 0; }
 }
-html[data-motion='reduce'] :is(.drawer, .drawer-layer.open .drawer) { clip-path: none; opacity: 0; transition: opacity 200ms; }
-html[data-motion='reduce'] .drawer-layer.open .drawer { opacity: 1; }
-html[data-motion='reduce'] .drawer-shade { display: none; }
-html[data-motion='reduce'] :is(.drawer-sun, .drawer-streak, .drawer-stars) { animation: none !important; }
-html[data-motion='reduce'] :is(.drawer-word > span, .drawer-layer.open .drawer-word > span) { transform: none; transition: none; }
+html[data-motion='reduce'] :is(.drawer-stage, .drawer-layer.open .drawer-stage) { transition: none; }
+html[data-motion='reduce'] :is(.drawer-links a, .drawer-layer.open .drawer-links a) { translate: 0; }
 body.drawer-open { overflow: hidden; }
 
 .view-enter { animation: view-in 460ms var(--ease-ios); }
