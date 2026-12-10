@@ -1,8 +1,95 @@
 import { describe, expect, it } from 'vitest';
 import { migrate, removeDay, activeRoutine, type GymData, type Session } from './data';
-import { findRecords, formatRestLabel, historyItems, sessionDay, volumeSeries } from './progress';
+import { dayAverageSeconds, findRecords, formatRestLabel, historyItems, historyWeeks, sessionDay, thisWeek, volumeSeries, weekSeries } from './progress';
 
 const sets = (...weights: string[]) => weights.map((weight) => ({ weight, reps: '8', done: true }));
+
+describe('Resumen numbers', () => {
+  // Local times; 10 Dec 2026 is a Thursday.
+  const at = (m: number, d: number, h = 10) => new Date(2026, m - 1, d, h).toISOString();
+  const now = new Date(2026, 11, 10, 18).getTime();
+  const s = (id: string, date: string, dayId: string, durationSeconds?: number): Session =>
+    ({ id, date, routineId: 'rutina-03', dayId, entries: {}, ...(durationSeconds !== undefined && { durationSeconds }) });
+  const withSessions = (...list: Session[]) => { const data = migrate({}); data.sessions = list; return data; };
+
+  it('thisWeek marks trained days with their colour, today and the days to come', () => {
+    const data = withSessions(s('old', at(12, 6), 'push', 999), s('a', at(12, 7), 'push', 3600), s('b', at(12, 10), 'quads', 2400), s('c', at(12, 10, 19), 'glutes'));
+    const week = thisWeek(data, now);
+    expect(week.days.map((day) => day.color)).toEqual(['#84cc16', undefined, undefined, '#10b981', undefined, undefined, undefined]);
+    expect(week.days.map((day) => day.isToday)).toEqual([false, false, false, true, false, false, false]);
+    expect(week.days.map((day) => day.isFuture)).toEqual([false, false, false, false, true, true, true]);
+    expect(week.count).toBe(3);
+    expect(week.seconds).toBe(6000);
+    expect(week.averageSeconds).toBe(3000);
+  });
+
+  it('thisWeek has no time when no session saved one', () => {
+    const week = thisWeek(withSessions(s('a', at(12, 8), 'push')), now);
+    expect(week.count).toBe(1);
+    expect(week.seconds).toBeUndefined();
+    expect(week.averageSeconds).toBeUndefined();
+  });
+
+  it('weekSeries counts workouts or adds up time for the last weeks, oldest first', () => {
+    const list = [s('a', at(11, 24), 'push', 1800), s('b', at(11, 26), 'quads'), s('c', at(12, 8), 'push', 3000)];
+    expect(weekSeries(list, now, 'count', 3).map((w) => w.value)).toEqual([2, 0, 1]);
+    expect(weekSeries(list, now, 'seconds', 3).map((w) => w.value)).toEqual([1800, 0, 3000]);
+  });
+
+  it('weekSeries says which weeks had a timed workout, so averages skip weeks from before timing', () => {
+    const list = [s('a', at(11, 24), 'push', 1800), s('b', at(12, 1), 'quads'), s('c', at(12, 8), 'push', 3000)];
+    expect(weekSeries(list, now, 'seconds', 3).map((w) => w.timed)).toEqual([true, false, true]);
+  });
+
+  it('dayAverageSeconds averages one day of one routine, ignoring sessions without time', () => {
+    const data = withSessions(s('a', at(12, 1), 'push', 3000), s('b', at(12, 3), 'push', 3600), s('c', at(12, 5), 'push'), s('d', at(12, 6), 'quads', 100));
+    expect(dayAverageSeconds(data, 'rutina-03', 'push')).toBe(3300);
+    expect(dayAverageSeconds(data, 'rutina-03', 'glutes')).toBeUndefined();
+  });
+});
+
+describe('historyWeeks', () => {
+  // Local times, so the week split does not depend on the machine's time zone. 10 Dec 2026 is a Thursday.
+  const at = (y: number, m: number, d: number, h = 10, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
+  const s = (id: string, date: string, durationSeconds?: number): Session =>
+    ({ id, date, routineId: 'r', dayId: 'd', entries: {}, ...(durationSeconds !== undefined && { durationSeconds }) });
+  const now = new Date(2026, 11, 10, 18).getTime();
+  const sessions = [
+    s('f', at(2025, 12, 3)),
+    s('e', at(2026, 11, 24), 2000),
+    s('d', at(2026, 11, 30)),
+    s('c', at(2026, 12, 6, 23, 30)),
+    s('b', at(2026, 12, 8), 1200),
+    s('a', at(2026, 12, 10, 9), 3000),
+  ];
+
+  it('groups Monday to Sunday, newest week and session first', () => {
+    const weeks = historyWeeks(sessions, now);
+    expect(weeks.map((w) => w.sessions.map((x) => x.id))).toEqual([['a', 'b'], ['c', 'd'], ['e'], ['f']]);
+  });
+
+  it('labels this week, last week, older weeks and other years', () => {
+    expect(historyWeeks(sessions, now).map((w) => w.label))
+      .toEqual(['Esta semana', 'Semana pasada', 'Semana del 23 nov', 'Semana del 1 dic 2025']);
+  });
+
+  it('adds up only the sessions with a length', () => {
+    const weeks = historyWeeks(sessions, now);
+    expect(weeks[0].seconds).toBe(4200);
+    expect(weeks[1].seconds).toBeUndefined();
+    expect(weeks[2].seconds).toBe(2000);
+  });
+
+  it('orders by real time, also for dates written with an offset', () => {
+    // 12:00+05:00 is 07:00 UTC, so it is earlier than 09:00Z even though it sorts later as text.
+    const list = [s('x', '2026-12-08T12:00:00+05:00'), s('y', '2026-12-08T09:00:00.000Z')];
+    expect(historyWeeks(list, now)[0].sessions.map((x) => x.id)).toEqual(['y', 'x']);
+  });
+
+  it('has no weeks without sessions', () => {
+    expect(historyWeeks([], now)).toEqual([]);
+  });
+});
 
 function session(id: string, date: string, routineId: string, dayId: string, entries: Session['entries']): Session {
   return { id, date, routineId, dayId, entries };

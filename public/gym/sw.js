@@ -9,8 +9,12 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        // Only complete, readable answers are kept: opaque ones (cross-site without CORS) weigh megabytes each
+        // in the storage quota, and errors would replace a good copy.
+        if (response.ok && response.type !== 'opaque') {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        }
         return response;
       })
       .catch(() => caches.match(event.request).then((cached) => cached ?? Response.error())),

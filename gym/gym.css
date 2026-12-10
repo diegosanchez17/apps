@@ -242,6 +242,17 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .ex-title h3:focus { outline: none; }
 .ex-title h3:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; border-radius: 4px; }
 .ex-title h3 { margin: 1px 0 2px; font-size: 17px; font-weight: 700; line-height: 1.25; }
+/* The name and its «ficha técnica» button: the icon sits right after the last word and gets a 44px target. */
+.ex-name { display: flex; align-items: flex-start; gap: 2px; }
+.ex-name h3 { min-width: 0; }
+.ex-tech {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -5px 0 -6px;
+  padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); position: relative;
+}
+.ex-tech::before { content: ""; position: absolute; inset: -6px; }
+.ex-tech .icon { width: 18px; height: 18px; }
+.ex-tech:active { transform: scale(.92); }
+.ex-tech:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 0; }
 .ex-title p { margin: 0; font-size: 13px; color: var(--muted); }
 .ex-target {
   flex: none; font-weight: 800; font-size: 13px; white-space: nowrap;
@@ -339,14 +350,58 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 /* ---------- History ---------- */
 
 .history { display: grid; gap: 12px; margin-top: 10px; }
-.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.stat {
-  border-radius: var(--radius); padding: 16px 18px; color: var(--c-on);
-  background: var(--c-from);
+/* «Esta semana»: the week as seven dots, then the count, the time and the streak. */
+.week-now { display: grid; gap: 4px; }
+.wn-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.wn-head h3 { margin: 0; font-size: 16px; }
+.wn-streak { font-size: 13px; font-weight: 700; color: var(--day-ink); }
+.wn-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 12px 0 10px; padding: 0; list-style: none; }
+.wn-days li {
+  display: grid; place-items: center; aspect-ratio: 1; max-width: 40px; width: 100%; justify-self: center; border-radius: 50%;
+  font-size: 12px; font-weight: 800; color: var(--muted); background: var(--surface-2);
 }
-.stat b { display: block; font-family: var(--display); font-weight: 900; font-stretch: 125%; font-size: 34px; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums lining-nums; }
-.stat span { font-size: 12.5px; font-weight: 600; opacity: .9; }
+.wn-days li.is-done { background: var(--c-from); color: var(--c-on); }
+.wn-days li.is-today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--day-ink); }
+.wn-days li.is-future { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hairline); opacity: .7; }
+.wn-count { margin: 0; font-size: 14px; color: var(--muted); }
+.wn-count b {
+  font-family: var(--display); font-size: 30px; font-weight: 900; font-stretch: 125%; color: var(--text);
+  letter-spacing: -.03em; font-variant-numeric: tabular-nums lining-nums; margin-right: 2px;
+}
+.wn-time { margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wn-time b { color: var(--text); }
+.wn-total { margin: 8px 0 0; padding-top: 10px; box-shadow: 0 -1px 0 var(--hairline); font-size: 12.5px; color: var(--muted); }
 
+/* Two-way switch on the weekly chart. */
+.metric-seg { display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: var(--surface-2); }
+.metric-btn {
+  border: 0; border-radius: 999px; padding: 6px 12px; background: transparent; color: var(--muted);
+  font: inherit; font-size: 12.5px; font-weight: 700; transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+.metric-btn[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.metric-btn:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 1px; }
+
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.section-head .section-title { margin: 0; }
+.section-head span { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Exercise progress: a grouped list of rows that unfold their facts and chart. */
+.exp-list { border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.exp + .exp { box-shadow: 0 -1px 0 var(--hairline); }
+.exp-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  width: 100%; padding: 13px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  transition: background-color 160ms var(--ease-out);
+}
+.exp-row:active { background: var(--hairline); }
+@media (hover: hover) { .exp-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
+.exp-row:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -3px; }
+.exp-main { display: grid; gap: 2px; min-width: 0; }
+.exp-main strong { font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.exp-meta { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.exp-row .pc-delta { white-space: nowrap; }
+.exp-body { padding: 0 16px 14px; }
+.exp-body .pc-facts { margin-top: 2px; }
 
 /* Swipe-to-delete: «Borrar» waits behind the card; the card slides left to uncover it. */
 .swipe { position: relative; border-radius: var(--radius); }
@@ -364,13 +419,66 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .swipe.is-open .swipe-action, .swipe:has(.swipe-card[style*="translate"]) .swipe-action { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .swipe-card, .swipe-action { transition: none; } }
 
-.session-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.session h3 { margin: 0; font-size: 16px; font-weight: 700; }
-.session h3 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; }
-.session-date { font-size: 13px; color: var(--muted); white-space: nowrap; }
-.session ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; }
-.session li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px dashed var(--hairline); }
-.session li span:last-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+/* Weeks: a quiet heading with the week's totals, then its sessions as one grouped list. */
+.history:has(.week) { gap: 22px; }
+.week-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 0 6px 8px; }
+.week-head h3 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
+.week-head span { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-list { border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.week-list > .swipe { border-radius: 0; }
+.week-list > .swipe + .swipe { box-shadow: 0 -1px 0 var(--hairline); }
+.week-list .swipe-action { border-radius: 0; }
+.week-list .swipe-card { background: var(--surface); z-index: 1; }
+
+/* One row per session: a date tile in the day's colour, the day, what was done, how long it took. */
+.session-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  width: 100%; padding: 12px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  transition: background-color 160ms var(--ease-out);
+}
+.session-row:active { background: var(--hairline); }
+@media (hover: hover) { .session-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
+.session-row:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -3px; }
+.session-tile {
+  display: grid; place-content: center; width: 46px; height: 46px; border-radius: 14px; text-align: center; line-height: 1;
+  background: var(--c-from); color: var(--c-on);
+}
+.session-tile small { font-size: 10.5px; font-weight: 700; opacity: .85; }
+.session-tile b { font-family: var(--display); font-size: 20px; font-weight: 800; font-stretch: 115%; font-variant-numeric: tabular-nums lining-nums; margin-top: 2px; }
+.session-main { display: grid; gap: 3px; min-width: 0; }
+.session-main strong {
+  font-size: 15.5px; font-weight: 700; line-height: 1.2; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.session-meta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.session-meta i { font-style: normal; opacity: .6; }
+.session-pr { color: var(--text); font-weight: 600; }
+.session-meta .icon, .session li .icon { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; color: var(--c); }
+.session-time { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-chevron { display: grid; color: var(--muted); transition: transform 240ms var(--ease-ios); }
+.session-chevron .icon { width: 16px; height: 16px; }
+:is(.session, .exp).is-expanded .session-chevron { transform: rotate(90deg); }
+
+/* The exercises unfold under the row; the height eases open instead of jumping. */
+.session-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 240ms var(--ease-ios); }
+/* Folded, the list is also hidden from screen readers and Tab, once the fold has finished. */
+.session-body > div { overflow: hidden; visibility: hidden; transition: visibility 0s linear 240ms; }
+:is(.session, .exp).is-expanded .session-body { grid-template-rows: 1fr; }
+:is(.session, .exp).is-expanded .session-body > div { visibility: visible; transition-delay: 0s; }
+.session ul { margin: 0; padding: 0 14px 12px 72px; list-style: none; font-size: 13.5px; }
+.session li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; box-shadow: 0 -1px 0 var(--hairline); }
+.session li > span:first-child { flex: 1 1 40%; min-width: 0; overflow-wrap: anywhere; }
+.session li > span:last-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.session li.is-record > span:last-child { color: var(--text); font-weight: 700; }
+@media (max-width: 380px) { .session ul { padding-left: 14px; } }
+/* Small phones: a slimmer tile and gaps leave the day's name and its meta line room to breathe. */
+@media (max-width: 360px) {
+  .session-row { gap: 8px; padding: 10px 12px; }
+  .session-tile { width: 40px; height: 40px; border-radius: 12px; }
+  .session-tile b { font-size: 18px; }
+  .session-time { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .session-body, .session-chevron { transition: none; } }
 
 .backup-actions { display: flex; gap: 8px; }
 .backup-actions .btn { flex: 1; font-weight: 700; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -651,7 +759,8 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
   font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 13px; color: var(--day-ink); background: var(--day-soft);
 }
-.rt-ex-tags { display: flex !important; flex-wrap: wrap; gap: 5px; margin-top: 5px !important; }
+/* Series and rest sit to the right of the name, one above the other, so the name keeps the width. */
+.rt-ex-tags { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .rt-ex-tags i {
   display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 12px; font-weight: 700;
   padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
@@ -687,9 +796,11 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   border: 0; background: transparent; text-align: left;
 }
 .rt-ex-text { flex: 1; min-width: 0; }
-.rt-ex-text b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rt-ex-text span { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.rt-ex > .icon { width: 18px; height: 18px; color: var(--muted); }
+.rt-ex-text b {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  font-size: 15px; line-height: 1.25; overflow-wrap: break-word; hyphens: auto;
+}
+.rt-ex > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
 .drag-ghost { opacity: .35; }
 .drag-chosen { box-shadow: 0 12px 28px -10px rgb(0 0 0 / .35); }
 .enter .rt-exercises, .enter .rt-day-card { animation: enter 320ms var(--ease-out) both; }
@@ -769,6 +880,7 @@ body .toast-region { z-index: 50; }
 /* «Guardado» goes under the title, so long titles keep one line next to «Listo». */
 .ex-titles { flex: 1; min-width: 0; }
 .ex-titles h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-body.is-info .ex-titles h2 { white-space: normal; text-wrap: balance; line-height: 1.2; }
 .ex-titles .sheet-status { font-size: 12px; line-height: 1.2; }
 .ex-titles .sheet-status:empty { display: none; }
 
@@ -809,11 +921,9 @@ body .toast-region { z-index: 50; }
 
 /* Picker: a steady height so the list does not jump under the thumb as the search narrows it. */
 .sheet-body.is-picker { min-height: min(620px, 78dvh); }
-.ex-search {
-  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px;
-  margin: 0 -16px; padding: 6px 16px 10px; background: var(--bg);
-}
-.ex-search .icon { position: absolute; left: 30px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.ex-top { position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 6px 16px 10px; background: var(--bg); }
+.ex-search { position: relative; display: flex; align-items: center; }
+.ex-search .icon { position: absolute; left: 14px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
 .ex-search input {
   flex: 1; min-width: 0; min-height: 48px; padding: 0 14px 0 42px; font-size: 16px;
   background: var(--surface-2); border: 1.5px solid transparent; border-radius: 12px;
@@ -838,12 +948,54 @@ body .toast-region { z-index: 50; }
 }
 .ex-none { padding: 18px 4px; color: var(--muted); font-size: 14px; }
 
+/* Muscle groups of the bank: one scrolling row under the search, the own catalog first. */
+.ex-groups {
+  display: flex; gap: 6px; margin: 10px -16px 0; padding: 0 16px; overflow-x: auto;
+  scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: 16px;
+}
+.ex-groups::-webkit-scrollbar { display: none; }
+.ex-group {
+  flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--surface-2); font-size: 14px; font-weight: 600; white-space: nowrap;
+  transition: transform 460ms var(--spring), background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.ex-group[aria-pressed="true"] { background: var(--day); color: var(--day-on); }
+.ex-group:active { transform: scale(.96); }
+.ex-info {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--muted);
+}
+.ex-info .icon { width: 20px; height: 20px; }
+.ex-group:focus-visible, .ex-info:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
+
+/* Bank exercise: the two photos alternate like a slow loop (start, end); side by side without motion. */
+.bank-media {
+  display: grid; margin: 4px 0 0; overflow: hidden; border-radius: 14px; background: #fff;
+  aspect-ratio: 3 / 2; box-shadow: inset 0 0 0 1px var(--border);
+}
+.bank-media img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; }
+.bank-media img + img { animation: bank-loop 3.2s var(--ease-out) infinite; }
+@keyframes bank-loop { 0%, 40% { opacity: 0; } 50%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.bank-media[hidden] { display: none; }
+.bank-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 18px 0 0; }
+.bank-facts div { min-width: 0; }
+.bank-facts dt { font-size: 13px; color: var(--muted); }
+.bank-facts dd { margin: 2px 0 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.bank-title { margin: 22px 0 8px; font-family: var(--display); font-size: 17px; }
+.bank-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; font-size: 15px; line-height: 1.45; }
+.bank-steps li::marker { font-weight: 700; color: var(--day-ink); }
+.bank-taken { margin-top: 18px; font-weight: 600; }
+
 .ex-hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .ex-error { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--danger); }
 .ex-error:empty { display: none; }
 .ex-confirm { width: 100%; min-height: 48px; margin-top: 18px; }
 
-@media (prefers-reduced-motion: reduce) { .ex-chip { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ex-chip, .ex-group { transition: none; }
+  .bank-media { grid-template-columns: 1fr 1fr; aspect-ratio: 3 / 1; }
+  .bank-media img + img { grid-area: auto; animation: none; }
+}
 
 /* ---------- Screen transitions (View Transitions) ---------- */
 
@@ -1051,3 +1203,7 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
 /* The Hello Kitty and Pokémon backgrounds live in gym/index.html, so their image URLs resolve from the page. */
 
 /* The delete confirmation dialog is shared/confirm.css. */
+
+/* Resumen on small phones: keep short phrases whole. */
+.wn-time span, .consistency .pc-head h3 { white-space: nowrap; }
+

@@ -16,7 +16,7 @@ import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import {
-  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, renderProgress, sessionDay, showChartTip, weekStreak,
+  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, historyWeeks, renderConsistency, renderProgress, sessionDay, showChartTip, type WeekMetric,
 } from './progress';
 import { showToast } from '../shared/toast';
 import { createStore } from '../shared/storage';
@@ -26,8 +26,11 @@ import {
   type RoutinesContext, type RoutinesState,
 } from './routines';
 import { closeSheet, commitFocusedField } from './sheet';
+import { adoptBankNames, bankIfLoaded, bankSheetFor, loadBank } from './bank';
+import { openBankSheet } from './bank-sheet';
 import {
-  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, hasProgress, migrate, nextDayId, syncDraft,
+  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, formatDuration, hasProgress, markSetDone, markSetUndone, migrate, nextDayId,
+  sessionDuration, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
 import { applyTheme, keepScreenOn, looks, primeSound, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
@@ -192,6 +195,13 @@ function ensureDraft(day: RoutineDay): Session {
   return draft;
 }
 
+// Fresh or restored data: its bank exercises take the bank names right away (else once the bank loads).
+function withBankNames(fresh: GymData): GymData {
+  const bank = bankIfLoaded();
+  if (bank) adoptBankNames(fresh, bank);
+  return fresh;
+}
+
 function persist(): void {
   store.save(data);
 }
@@ -269,6 +279,16 @@ function renderHero(day: RoutineDay): string {
     </section>`;
 }
 
+// Small «ficha técnica» button for an exercise that stands for one of the bank, once the bank has loaded.
+function bankInfoButton(exerciseId: string): string {
+  const bank = bankIfLoaded();
+  const def = data.exercises[exerciseId];
+  const linked = bank && def ? bankSheetFor(def, bank) : undefined;
+  if (!linked) return '';
+  return `<button type="button" class="ex-tech" data-action="bank-info" data-bank="${escapeHtml(linked.id)}"
+            aria-label="Ficha técnica: ${escapeHtml(linked.name)}">${icon('info')}</button>`;
+}
+
 function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous: SetLog[] | undefined, open: boolean): string {
   const name = exerciseName(data, exercise.exerciseId);
   const exId = escapeHtml(exercise.exerciseId);
@@ -305,7 +325,7 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
       <div class="ex-head">
         <span class="ex-num" data-num="${number}">${complete ? icon('check') : number}</span>
         <div class="ex-title">
-          <h3 tabindex="-1">${escapeHtml(name)}</h3>
+          <div class="ex-name"><h3 tabindex="-1">${escapeHtml(name)}</h3>${bankInfoButton(exercise.exerciseId)}</div>
           <p>${escapeHtml(exercise.notes ?? '')}</p>
         </div>
         <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
@@ -384,46 +404,83 @@ function progressTabs(): string {
   return `<div class="seg" role="tablist" aria-label="Progreso">${tab('stats', 'Resumen')}${tab('history', 'Historial')}</div>`;
 }
 
+// Resumen remembers, while the app is open, which weekly chart is shown and which exercises are unfolded.
+let chartMetric: WeekMetric = 'count';
+const openExercises = new Set<string>();
+
 function renderStats(): string {
-  const streak = weekStreak(data.sessions);
-  const days = activeRoutine(data).days;
   return `
-    <div class="history stats-view">
-      <div class="stats">
-        <div class="stat" style="${escapeHtml(paintStyle(days[0]?.color ?? FALLBACK_COLOR))}"><b>${data.sessions.length}</b><span>entrenos en total</span></div>
-        <div class="stat" style="${escapeHtml(paintStyle(days[2]?.color ?? FALLBACK_COLOR))}"><b>${streak}</b><span>${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div>
-      </div>
-      ${renderProgress(data, currentDay())}
+    <div class="history stats-view">${renderProgress(data, currentDay(), { metric: chartMetric, openExercises })}</div>`;
+}
+
+// Sessions whose exercises are unfolded in «Historial». Kept across re-renders, forgotten on reload.
+const openSessions = new Set<string>();
+
+const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+
+function renderSessionRow(session: Session, records: Set<string> | undefined, index: number): string {
+  const day = sessionDay(data, session);
+  const items = historyItems(data, session);
+  const series = items.reduce((sum, item) => sum + item.sets.filter((set) => set.weight || set.reps).length, 0);
+  const open = openSessions.has(session.id);
+  // From the position, not the id: an imported id may hold spaces, which aria-controls would split.
+  const bodyId = `session-body-${index}`;
+  const date = new Date(session.date);
+  const rows = items.map((item) => {
+    const record = records?.has(item.id);
+    return `<li${record ? ' class="is-record"' : ''}><span>${escapeHtml(item.name)}</span>
+      <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets))}</span></li>`;
+  }).join('');
+  const meta = [
+    `<span>${plural(series, 'serie', 'series')}</span>`,
+    ...(records?.size ? [`<span class="session-pr">${icon('trophy')}${records.size}<span class="sr-only"> ${records.size === 1 ? 'récord' : 'récords'}</span></span>`] : []),
+  ];
+  // Swiping the row to the left uncovers «Borrar» behind it; tapping it unfolds the exercises.
+  return `
+    <div class="swipe">
+      <section class="session swipe-card${open ? ' is-expanded' : ''}" style="${escapeHtml(paintStyle(day.color))}">
+        <button class="session-row" data-action="toggle-session" data-id="${escapeHtml(session.id)}"
+                aria-expanded="${open}" aria-controls="${bodyId}">
+          <span class="session-tile" aria-hidden="true">
+            <small>${date.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')}</small><b>${date.getDate()}</b>
+          </span>
+          <span class="session-main">
+            <strong>${escapeHtml(day.name)}</strong>
+            <span class="sr-only">${formatDate(session.date)}, </span>
+            <span class="session-meta">${meta.join('<i aria-hidden="true">·</i>')}</span>
+          </span>
+          ${session.durationSeconds !== undefined ? `<span class="session-time">${formatDuration(session.durationSeconds)}</span>` : ''}
+          <span class="session-chevron" aria-hidden="true">${icon('chevron')}</span>
+        </button>
+        <div class="session-body" id="${bodyId}"><div><ul>${rows}</ul></div></div>
+      </section>
+      <!-- After the row, so Tab reaches the session before its «Borrar». -->
+      <button class="swipe-action" data-action="delete-session" data-id="${escapeHtml(session.id)}"
+              aria-label="Borrar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('trash')}<span>Borrar</span></button>
     </div>`;
 }
 
 function renderHistory(): string {
-  const sessions = [...data.sessions].reverse();
-
-  const list = sessions.length === 0
-    ? `<div class="card empty">${icon('dumbbell')}Aún no hay entrenos guardados.<br>¡El primero cuenta doble!</div>`
-    : sessions.map((session) => {
-      const day = sessionDay(data, session);
-      const items = historyItems(data, session)
-        .map((item) => `<li><span>${escapeHtml(item.name)}</span><span>${escapeHtml(formatSets(item.sets))}</span></li>`)
-        .join('');
-      // Swiping the card to the left uncovers «Borrar» behind it.
-      return `
-        <div class="swipe">
-          <button class="swipe-action" data-action="delete-session" data-id="${escapeHtml(session.id)}"
-                  aria-label="Borrar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('trash')}<span>Borrar</span></button>
-          <section class="card session swipe-card" style="--c:${escapeHtml(day.color)}">
-            <div class="session-head">
-              <h3><i class="dot"></i>${escapeHtml(day.name)}</h3>
-              <span class="session-date">${formatDate(session.date)}</span>
-            </div>
-            <ul>${items}</ul>
-          </section>
-        </div>`;
-    }).join('');
+  if (data.sessions.length === 0) {
+    return `
+      <div class="history"><div class="card empty">${icon('dumbbell')}Aún no hay entrenos guardados.<br>¡El primero cuenta doble!</div></div>`;
+  }
+  const records = new Map<string, Set<string>>();
+  for (const record of findRecords(data)) {
+    records.set(record.sessionId, (records.get(record.sessionId) ?? new Set()).add(record.exercise.id));
+  }
+  let index = 0;
+  const weeks = historyWeeks(data.sessions, Date.now()).map((week) => {
+    const totals = [plural(week.sessions.length, 'entreno', 'entrenos'), ...(week.seconds !== undefined ? [formatDuration(week.seconds)] : [])];
+    return `
+      <section class="week" aria-labelledby="week-${week.start}">
+        <header class="week-head"><h3 id="week-${week.start}">${escapeHtml(week.label)}</h3><span>${totals.join(' · ')}</span></header>
+        <div class="week-list">${week.sessions.map((session) => renderSessionRow(session, records.get(session.id), index++)).join('')}</div>
+      </section>`;
+  }).join('');
 
   return `
-    <div class="history">${list}</div>`;
+    <div class="history">${weeks}</div>`;
 }
 
 interface BottomState {
@@ -626,6 +683,8 @@ function toggleSet(button: HTMLElement): void {
     log.reps = previous.reps;
   }
   log.done = !log.done;
+  // The workout's length runs from the first tick to the latest one; it is never shown while training.
+  if (log.done) markSetDone(ensureDraft(day), new Date()); else markSetUndone(ensureDraft(day));
   persist();
 
   const row = button.closest('.set')!;
@@ -701,8 +760,10 @@ function finishWorkout(): void {
   const dayExercises = new Set(day.exercises.map((exercise) => exercise.exerciseId));
   const entries = Object.fromEntries(Object.entries(draft.entries).filter(([id]) => dayExercises.has(id)));
   const coins = coinsFor(draft);
+  const durationSeconds = sessionDuration(draft);
   data.sessions = [...data.sessions, {
     ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(), coins,
+    ...(durationSeconds !== undefined && { durationSeconds }),
   }];
   delete data.drafts[draftKey(routineId, day.id)];
   chosen = undefined;
@@ -716,7 +777,7 @@ function finishWorkout(): void {
   // A finished workout deserves fireworks: the day's colour leads, the rest of the routine joins in.
   celebrate([day.color, day.color, ...activeRoutine(data).days.map((item) => item.color)], { style: celebrationStyle() });
   if (settings.vibrate) navigator.vibrate?.([30, 60, 30, 60, 60]);
-  showToast(coins === 2 ? '¡Entreno y bloque completos!' : 'Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
+  showToast(coins === 2 ? '¡Entreno y bloque completos!' : 'Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
 
   const records = findRecords(data).filter((record) => record.sessionId === draft.id);
   if (records.length) {
@@ -773,7 +834,7 @@ async function deleteSession(button: HTMLElement): Promise<void> {
   if (prefersReducedMotion()) done();
   else {
     row.animate(
-      [{ height: `${height}px`, opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '-12px' }],
+      [{ height: `${height}px`, opacity: 1 }, { height: '0px', opacity: 0 }],
       { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' },
     ).finished.then(done, done);
   }
@@ -799,7 +860,7 @@ async function wipeData(): Promise<void> {
     detail: 'Entrenos, rutinas y ejercicios de este móvil. No se puede deshacer: si quieres conservarlos, exporta antes una copia.',
     action: 'Borrar todo',
   })) return;
-  data = migrate({});
+  data = withBankNames(migrate({}));
   applyTheme(data);
   selectedDayId = initialDayId();
   stopRest();
@@ -864,6 +925,9 @@ app.addEventListener('click', async (event) => {
     if (tab !== view) { view = tab; render(); }
   } else if (target.dataset.action === 'menu') {
     openDrawer();
+  } else if (target.dataset.action === 'bank-info') {
+    const exercise = bankIfLoaded()?.byId.get(target.dataset.bank!);
+    if (exercise) openBankSheet(exercise);
   } else if (target.dataset.action === 'shop-buy') {
     openBuySheet(data, target.dataset.id!, (item) => {
       persist();
@@ -902,6 +966,28 @@ app.addEventListener('click', async (event) => {
     stopRest();
   } else if (target.dataset.action === 'delete-session') {
     void deleteSession(target);
+  } else if (target.dataset.action === 'toggle-session' || target.dataset.action === 'toggle-exercise') {
+    // History sessions and Resumen exercises fold the same way; each remembers its own open rows.
+    const set = target.dataset.action === 'toggle-session' ? openSessions : openExercises;
+    const id = target.dataset.id!;
+    const open = !set.delete(id);
+    if (open) set.add(id);
+    target.setAttribute('aria-expanded', String(open));
+    target.closest('.session, .exp')?.classList.toggle('is-expanded', open);
+    // A chart tip left showing would still be there when the row reopens.
+    if (!open) {
+      target.closest('.exp')?.querySelectorAll<HTMLElement>('.chart-tip').forEach((tip) => { tip.hidden = true; });
+      target.closest('.exp')?.querySelector('.crosshair')?.classList.remove('on');
+    }
+  } else if (target.dataset.action === 'chart-metric') {
+    const metric = target.dataset.metric === 'seconds' ? 'seconds' : 'count';
+    if (metric === chartMetric) return;
+    chartMetric = metric;
+    // Only the chart card is redrawn, so the page keeps its place; without the entry animation, and with
+    // focus back on the switch, so keyboard and screen reader users stay where they were.
+    app.querySelector('main')?.classList.remove('enter');
+    target.closest('.consistency')!.outerHTML = renderConsistency(data, chartMetric);
+    app.querySelector<HTMLElement>(`.consistency [data-metric="${chartMetric}"]`)?.focus();
   } else if (target.dataset.action === 'finish') {
     finishWorkout();
   } else if (target.dataset.setting) {
@@ -912,7 +998,7 @@ app.addEventListener('click', async (event) => {
     store.exportJson(data);
   } else if (target.dataset.action === 'import') {
     try {
-      data = migrate(await store.importJson());
+      data = withBankNames(migrate(await store.importJson()));
       applyTheme(data);
       selectedDayId = initialDayId();
       persist();
@@ -926,6 +1012,16 @@ app.addEventListener('click', async (event) => {
 
 enableSwipeRows(app, '.swipe', '.swipe-card');
 render();
+// The bank is its own chunk: once it arrives, the exercise in progress gets its «ficha técnica» button in place.
+void loadBank().then((bank) => {
+  // Exercises of the bank take its name (ids stay, so history and records keep going).
+  if (adoptBankNames(data, bank)) { persist(); render(); return; }
+  for (const name of document.querySelectorAll<HTMLElement>('.exercise.is-open .ex-name')) {
+    if (name.querySelector('.ex-tech')) continue;
+    const id = name.closest('.exercise')?.querySelector<HTMLElement>('[data-check]')?.dataset.check;
+    if (id) name.insertAdjacentHTML('beforeend', bankInfoButton(id));
+  }
+}, () => { /* Offline before the chunk was cached: no technique buttons. */ });
 registerServiceWorker();
 
 // The opening screen (index.html) animates on its own; once it has faded, take it out of the page.

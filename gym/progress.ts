@@ -1,7 +1,8 @@
 // Progreso view: consistency, records, volume and how the working weight of each exercise has moved.
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
-import { activeRoutine, exerciseName, findDay, type GymData, type RoutineDay, type Session, type SetLog } from './data';
+import { paintStyle } from '../shared/color';
+import { activeRoutine, exerciseName, findDay, formatDuration, type GymData, type RoutineDay, type Session, type SetLog } from './data';
 
 interface Point {
   date: string;
@@ -136,6 +137,39 @@ function weekStart(time: number): number {
   return date.getTime();
 }
 
+export interface HistoryWeek {
+  start: number;
+  label: string;
+  sessions: Session[];
+  // Sum of the lengths the week's sessions saved; undefined when none saved one.
+  seconds?: number;
+}
+
+function weekLabel(start: number, now: number): string {
+  const thisWeek = weekStart(now);
+  if (start === thisWeek) return 'Esta semana';
+  if (start === weekStart(thisWeek - DAY_MS)) return 'Semana pasada';
+  const date = new Date(start);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return `Semana del ${date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(!sameYear && { year: 'numeric' }) })}`;
+}
+
+// The history, by week (Monday to Sunday), newest week and newest session first.
+export function historyWeeks(sessions: Session[], now: number): HistoryWeek[] {
+  const byWeek = new Map<number, Session[]>();
+  for (const session of [...sessions].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))) {
+    const start = weekStart(new Date(session.date).getTime());
+    byWeek.set(start, [...(byWeek.get(start) ?? []), session]);
+  }
+  return [...byWeek].map(([start, list]) => {
+    const lengths = list.flatMap((session) => session.durationSeconds ?? []);
+    return {
+      start, label: weekLabel(start, now), sessions: list,
+      ...(lengths.length > 0 && { seconds: lengths.reduce((sum, value) => sum + value, 0) }),
+    };
+  });
+}
+
 function weeklyCounts(sessions: Session[]): Map<number, number> {
   const counts = new Map<number, number>();
   for (const session of sessions) {
@@ -143,6 +177,63 @@ function weeklyCounts(sessions: Session[]): Map<number, number> {
     counts.set(week, (counts.get(week) ?? 0) + 1);
   }
   return counts;
+}
+
+const average = (values: number[]): number | undefined =>
+  values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : undefined;
+
+export interface WeekDay {
+  color?: string;   // Colour of the day's first workout; undefined when nothing was done.
+  isToday: boolean;
+  isFuture: boolean;
+}
+
+// The current week (Monday to Sunday) at a glance: which days had a workout, how many, and how long.
+export function thisWeek(data: GymData, now: number): { days: WeekDay[]; count: number; seconds?: number; averageSeconds?: number } {
+  const start = weekStart(now);
+  const next = weekStart(start + 8 * DAY_MS);
+  const sessions = data.sessions
+    .filter((session) => { const time = Date.parse(session.date); return time >= start && time < next; })
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const today = (new Date(now).getDay() + 6) % 7;
+  const days = Array.from({ length: 7 }, (_, index): WeekDay => {
+    const first = sessions.find((session) => (new Date(session.date).getDay() + 6) % 7 === index);
+    return { ...(first && { color: sessionDay(data, first).color }), isToday: index === today, isFuture: index > today };
+  });
+  const lengths = sessions.flatMap((session) => session.durationSeconds ?? []);
+  return {
+    days, count: sessions.length,
+    ...(lengths.length > 0 && { seconds: lengths.reduce((sum, value) => sum + value, 0), averageSeconds: average(lengths) }),
+  };
+}
+
+export type WeekMetric = 'count' | 'seconds';
+
+// Workouts, or seconds trained, in each of the last `weeks` weeks, oldest first, ending with this week.
+// `timed` marks weeks with at least one workout that saved its length: weeks from before timing existed
+// would drag a time average down.
+export function weekSeries(sessions: Session[], now: number, metric: WeekMetric, weeks = WEEKS_SHOWN): { start: number; value: number; timed: boolean }[] {
+  const totals = new Map<number, number>();
+  const timed = new Set<number>();
+  for (const session of sessions) {
+    const start = weekStart(Date.parse(session.date));
+    totals.set(start, (totals.get(start) ?? 0) + (metric === 'count' ? 1 : session.durationSeconds ?? 0));
+    if (session.durationSeconds !== undefined) timed.add(start);
+  }
+  const series: { start: number; value: number; timed: boolean }[] = [];
+  let week = weekStart(now);
+  for (let i = 0; i < weeks; i++) {
+    series.unshift({ start: week, value: totals.get(week) ?? 0, timed: timed.has(week) });
+    week = weekStart(week - DAY_MS);
+  }
+  return series;
+}
+
+// Average length of one day's workouts in one routine, over the sessions that saved one.
+export function dayAverageSeconds(data: GymData, routineId: string, dayId: string): number | undefined {
+  return average(data.sessions
+    .filter((session) => session.routineId === routineId && session.dayId === dayId)
+    .flatMap((session) => session.durationSeconds ?? []));
 }
 
 // Consecutive weeks with at least one workout, ending this week (or last week, while this one is still empty).
@@ -203,17 +294,48 @@ function renderLineChart(title: string, points: ChartPoint[], format: Intl.Numbe
     </div>`;
 }
 
-function renderConsistency(data: GymData): string {
-  const counts = weeklyCounts(data.sessions);
+// "2,5 h" or "40 min": the compact scale of the time chart.
+const shortHours = (seconds: number): string => (seconds >= 3600 ? `${KG.format(Math.round(seconds / 360) / 10)} h` : `${Math.round(seconds / 60)} min`);
+
+const WEEK_DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+// X for miércoles, as Spanish calendars write it, so it does not clash with martes.
+const WEEK_INITIALS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+// «Esta semana»: one dot per day, the workouts against the weekly goal, the time trained and the streak.
+function renderThisWeek(data: GymData): string {
+  const week = thisWeek(data, Date.now());
+  const goal = weeklyGoal(data);
+  const streak = weekStreak(data.sessions);
+  const dots = week.days.map((day, index) => {
+    const state = day.color ? 'entrenado' : day.isFuture ? 'por llegar' : 'sin entreno';
+    const classes = [day.color && 'is-done', day.isToday && 'is-today', day.isFuture && 'is-future'].filter(Boolean).join(' ');
+    return `<li class="${classes}"${day.color ? ` style="${escapeHtml(paintStyle(day.color))}"` : ''}>
+      <span aria-hidden="true">${WEEK_INITIALS[index]}</span><span class="sr-only">${WEEK_DAYS[index]}${day.isToday ? ' (hoy)' : ''}: ${state}</span></li>`;
+  }).join('');
+  const time = week.seconds !== undefined
+    ? `<p class="wn-time"><span><b>${formatDuration(week.seconds)}</b> entrenados</span> · <span>media ${formatDuration(week.averageSeconds!)}</span></p>`
+    : '';
+  return `
+    <section class="card week-now" aria-labelledby="wn-title">
+      <div class="wn-head">
+        <h3 id="wn-title">Esta semana</h3>
+        ${streak ? `<span class="wn-streak">${streak} ${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span>` : ''}
+      </div>
+      <ol class="wn-days">${dots}</ol>
+      <p class="wn-count"><b>${week.count}</b> de ${goal} ${goal === 1 ? 'entreno' : 'entrenos'}</p>
+      ${time}
+      <p class="wn-total">${data.sessions.length} ${data.sessions.length === 1 ? 'entreno' : 'entrenos'} en total</p>
+    </section>`;
+}
+
+// Workouts or time trained per week, with a switch between the two.
+export function renderConsistency(data: GymData, metric: WeekMetric): string {
+  const series = weekSeries(data.sessions, Date.now(), metric);
+  const values = series.map((week) => week.value);
+  const isCount = metric === 'count';
   const WEEKLY_GOAL = weeklyGoal(data);
-  const weeks: number[] = [];
-  let week = weekStart(Date.now());
-  for (let i = 0; i < WEEKS_SHOWN; i++) {
-    weeks.unshift(week);
-    week = weekStart(week - DAY_MS);
-  }
-  const values = weeks.map((start) => counts.get(start) ?? 0);
-  const max = Math.max(WEEKLY_GOAL, ...values);
+  const format = (value: number): string => (isCount ? `${value} ${value === 1 ? 'entreno' : 'entrenos'}` : value ? formatDuration(value) : 'sin tiempo');
+  const max = Math.max(isCount ? WEEKLY_GOAL : 1, ...values);
   const left = 24;
   const right = 8;
   const bottom = HEIGHT - PAD.bottom;
@@ -221,40 +343,53 @@ function renderConsistency(data: GymData): string {
   const barWidth = band * 0.62;
   const y = (value: number): number => bottom - (value / max) * (bottom - PAD.top);
 
-  const bars = weeks.map((start, index) => {
-    const value = values[index];
+  const bars = series.map(({ start, value }, index) => {
     const bandX = left + index * band;
     const label = index === WEEKS_SHOWN - 1 ? 'Esta semana' : `Semana del ${shortDate(new Date(start).toISOString())}`;
-    const tip = `${label} · ${value} ${value === 1 ? 'entreno' : 'entrenos'}`;
+    const tip = `${label} · ${format(value)}`;
+    const reached = isCount ? value >= WEEKLY_GOAL : value === max;
     const bar = value
-      ? `<rect class="week-bar ${value >= WEEKLY_GOAL ? 'goal' : ''}" x="${(bandX + (band - barWidth) / 2).toFixed(1)}" y="${y(value).toFixed(1)}"
+      ? `<rect class="week-bar ${reached ? 'goal' : ''}" x="${(bandX + (band - barWidth) / 2).toFixed(1)}" y="${y(value).toFixed(1)}"
                width="${barWidth.toFixed(1)}" height="${(bottom - y(value)).toFixed(1)}" rx="4" />`
       : `<rect class="week-bar empty" x="${(bandX + (band - barWidth) / 2).toFixed(1)}" y="${bottom - 3}" width="${barWidth.toFixed(1)}" height="3" rx="1.5" />`;
     return `<g class="bar-hit" data-tip="${escapeHtml(tip)}">
       <rect class="hit" x="${bandX.toFixed(1)}" y="${PAD.top}" width="${band.toFixed(1)}" height="${bottom - PAD.top}" />${bar}</g>`;
   }).join('');
-  const rows = weeks.map((start, index) => `<tr><td>${shortDate(new Date(start).toISOString())}</td><td>${values[index]}</td></tr>`).join('');
-  const thisWeek = values.at(-1)!;
+  const rows = series.map(({ start, value }) => `<tr><td>${shortDate(new Date(start).toISOString())}</td><td>${format(value)}</td></tr>`).join('');
   const average = values.slice(0, -1).reduce((sum, value) => sum + value, 0) / (WEEKS_SHOWN - 1);
+  // Time is averaged only over the earlier weeks that have timed workouts.
+  const timedWeeks = series.slice(0, -1).filter((week) => week.timed);
+  const timeAverage = timedWeeks.length ? timedWeeks.reduce((sum, week) => sum + week.value, 0) / timedWeeks.length : 0;
+  const hasTime = !isCount && Math.max(...values) > 0;
+  const title = isCount ? 'Entrenos por semana' : 'Tiempo por semana';
+  const hint = isCount
+    ? `Media de las ${WEEKS_SHOWN - 1} semanas anteriores: ${KG.format(Math.round(average * 10) / 10)} por semana.`
+    : timeAverage
+      ? `Media de ${timedWeeks.length === 1 ? 'la semana anterior con tiempo' : `las ${timedWeeks.length} semanas anteriores con tiempo`}: ${formatDuration(Math.round(timeAverage))} por semana.`
+      : 'El tiempo se cuenta desde que guardas entrenos con la duración medida.';
+  // The goal line for workouts; for time, a line at the top of the scale says what the tallest bar means.
+  const reference = isCount ? WEEKLY_GOAL : max;
+  const segment = (value: WeekMetric, text: string) =>
+    `<button type="button" class="metric-btn" data-action="chart-metric" data-metric="${value}" aria-pressed="${metric === value}">${text}</button>`;
 
   return `
     <section class="card consistency">
       <div class="pc-head">
-        <h3>Entrenos por semana</h3>
-        <span class="pc-delta">${thisWeek}/${WEEKLY_GOAL} esta semana</span>
+        <h3>Por semana</h3>
+        <div class="metric-seg" role="group" aria-label="Qué mostrar">${segment('count', 'Entrenos')}${segment('seconds', 'Tiempo')}</div>
       </div>
-      <p class="pc-hint">Media de las ${WEEKS_SHOWN - 1} semanas anteriores: ${KG.format(Math.round(average * 10) / 10)} por semana.</p>
+      <p class="pc-hint">${hint}</p>
       <div class="chart">
         <div class="chart-tip" hidden></div>
-        <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="Entrenos por semana en las últimas ${WEEKS_SHOWN} semanas">
-          <line class="goal-line" x1="${left}" x2="${WIDTH - right}" y1="${y(WEEKLY_GOAL)}" y2="${y(WEEKLY_GOAL)}" />
-          <text class="axis" x="${left - 6}" y="${y(WEEKLY_GOAL) + 4}" text-anchor="end">${WEEKLY_GOAL}</text>
+        <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${title} en las últimas ${WEEKS_SHOWN} semanas">
+          ${isCount || hasTime ? `<line class="goal-line" x1="${left}" x2="${WIDTH - right}" y1="${y(reference)}" y2="${y(reference)}" />
+          <text class="axis" x="${isCount ? left - 6 : WIDTH - right}" y="${isCount ? y(reference) + 4 : y(reference) - 6}" text-anchor="end">${isCount ? reference : shortHours(reference)}</text>` : ''}
           <line class="grid" x1="${left}" x2="${WIDTH - right}" y1="${bottom}" y2="${bottom}" />
           ${bars}
-          <text class="axis" x="${left}" y="${HEIGHT - 6}">${shortDate(new Date(weeks[0]).toISOString())}</text>
+          <text class="axis" x="${left}" y="${HEIGHT - 6}">${shortDate(new Date(series[0].start).toISOString())}</text>
           <text class="axis" x="${WIDTH - right}" y="${HEIGHT - 6}" text-anchor="end">Esta semana</text>
         </svg>
-        <table class="sr-only"><caption>Entrenos por semana</caption>${rows}</table>
+        <table class="sr-only"><caption>${title}</caption>${rows}</table>
       </div>
     </section>`;
 }
@@ -292,39 +427,46 @@ function renderVolume(data: GymData, day: RoutineDay): string {
     </section>`;
 }
 
-function renderExerciseProgress(name: string, points: Point[]): string {
+function renderExerciseProgress(id: string, name: string, points: Point[], open: boolean, index: number): string {
   const first = points[0];
   const last = points.at(-1)!;
   const best = points.reduce((record, point) => (isBetter(point, record) ? point : record));
   const chartPoints = points.map((point) => ({ date: point.date, value: point.weight, tip: `${shortDate(point.date)} · ${formatSet(point)}` }));
+  const bodyId = `exp-body-${index}`;
+  // One row per exercise: the last top set and how the weight moved; tapping it unfolds the facts and the chart.
   return `
-    <section class="card progress-card">
-      <div class="pc-head">
-        <h3>${escapeHtml(name)}</h3>
+    <section class="exp${open ? ' is-expanded' : ''}">
+      <button type="button" class="exp-row" data-action="toggle-exercise" data-id="${escapeHtml(id)}" aria-expanded="${open}" aria-controls="${bodyId}">
+        <span class="exp-main"><strong>${escapeHtml(name)}</strong><span class="exp-meta">Último: ${formatSet(last)}</span></span>
         ${points.length > 1 ? renderDelta(first.weight, last.weight) : ''}
-      </div>
-      <dl class="pc-facts">
-        <div><dt>Inicio</dt><dd>${formatSet(first)}</dd></div>
-        <div><dt>Último</dt><dd>${formatSet(last)}</dd></div>
-        <div><dt>Récord</dt><dd>${formatSet(best)}</dd></div>
-      </dl>
-      ${points.length > 1
-        ? renderLineChart(name, chartPoints)
-        : '<p class="pc-hint">Guarda otro entreno de este día para ver la evolución.</p>'}
+        <span class="session-chevron" aria-hidden="true">${icon('chevron')}</span>
+      </button>
+      <div class="session-body" id="${bodyId}"><div class="exp-body">
+        <dl class="pc-facts">
+          <div><dt>Inicio</dt><dd>${formatSet(first)}</dd></div>
+          <div><dt>Último</dt><dd>${formatSet(last)}</dd></div>
+          <div><dt>Récord</dt><dd>${formatSet(best)}</dd></div>
+        </dl>
+        ${points.length > 1
+          ? renderLineChart(name, chartPoints)
+          : '<p class="pc-hint">Guarda otro entreno de este día para ver la evolución.</p>'}
+      </div></div>
     </section>`;
 }
 
-function renderDayProgress(data: GymData, day: RoutineDay): string {
+function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<string>): string {
   const withData: string[] = [];
   const withoutData: string[] = [];
   for (const { exerciseId } of day.exercises) {
     const name = exerciseName(data, exerciseId);
     const points = topSets(exerciseId, data.sessions);
-    if (points.length) withData.push(renderExerciseProgress(name, points));
+    if (points.length) withData.push(renderExerciseProgress(exerciseId, name, points, openExercises.has(exerciseId), withData.length));
     else withoutData.push(escapeHtml(name));
   }
 
-  const title = `<h2 class="section-title">Progreso de ${escapeHtml(day.name)}</h2>`;
+  const averageSeconds = dayAverageSeconds(data, activeRoutine(data).id, day.id);
+  const title = `<div class="section-head"><h2 class="section-title">Progreso de ${escapeHtml(day.name)}</h2>
+    ${averageSeconds !== undefined ? `<span>media ${formatDuration(averageSeconds)}</span>` : ''}</div>`;
   if (withData.length === 0) {
     return `${title}<div class="card empty">${icon('dumbbell')}Cuando guardes entrenos de ${escapeHtml(day.name)}
       con el peso apuntado, aquí verás cómo progresa cada ejercicio.</div>`;
@@ -332,12 +474,13 @@ function renderDayProgress(data: GymData, day: RoutineDay): string {
   const pending = withoutData.length
     ? `<p class="card pc-pending">Sin datos todavía: ${withoutData.join(', ')}.</p>`
     : '';
-  return title + renderVolume(data, day) + withData.join('') + pending;
+  return title + renderVolume(data, day) + `<div class="exp-list">${withData.join('')}</div>` + pending;
 }
 
-// Consistency and records cover the whole routine; the day tabs pick whose progress is shown below them.
-export function renderProgress(data: GymData, day: RoutineDay | undefined): string {
-  return renderConsistency(data) + renderRecords(data) + (day ? renderDayProgress(data, day) : '');
+// This week, consistency and records cover the whole routine; the day tabs pick whose progress is shown below them.
+export function renderProgress(data: GymData, day: RoutineDay | undefined, view: { metric: WeekMetric; openExercises: Set<string> }): string {
+  return renderThisWeek(data) + renderConsistency(data, view.metric) + renderRecords(data)
+    + (day ? renderDayProgress(data, day, view.openExercises) : '');
 }
 
 // Moves the tooltip (and, on line charts, the crosshair) to the mark nearest to the finger or the mouse.

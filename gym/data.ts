@@ -25,12 +25,17 @@ export interface Session {
   coins?: 1 | 2;
   // The rest games picked for this workout (see pickBlock); passing them all earns the second coin.
   block?: GameId[];
+  // When the first and the latest set were ticked (ISO), and the length saved with the workout.
+  startedAt?: string;
+  lastSetAt?: string;
+  durationSeconds?: number;
 }
 
 export interface ExerciseDef {
   id: string;
   name: string;
   hidden?: boolean;  // Hidden from the picker only; never affects history.
+  bankId?: string;   // Exercise of the bank (gym/bank.ts) it was picked from.
 }
 
 export interface RoutineExercise {
@@ -108,7 +113,7 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
   const day = raw.day ?? (routineId === SEED_ROUTINE.id && seedDay(dayId)
     ? { name: seedDay(dayId)!.name, color: seedDay(dayId)!.color }
     : undefined);
-  const { coins, games, block, ...rest } = raw;
+  const { coins, games, block, startedAt, lastSetAt, durationSeconds, ...rest } = raw;
   const fixedGames = Array.isArray(games) ? GAME_IDS.filter((id) => games.includes(id)) : [];
   const fixedBlock = Array.isArray(block) ? GAME_IDS.filter((id) => block.includes(id)) : [];
   return {
@@ -116,7 +121,44 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
     ...(fixedGames.length > 0 && { games: fixedGames }),
     ...(fixedBlock.length > 0 && { block: fixedBlock }),
     ...((coins === 1 || coins === 2) && { coins }),
+    ...(isTime(startedAt) && { startedAt }),
+    ...(isTime(lastSetAt) && { lastSetAt }),
+    ...(Number.isInteger(durationSeconds) && durationSeconds! >= 0 && durationSeconds! <= MAX_DURATION_SECONDS && { durationSeconds }),
   };
+}
+
+const isTime = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
+
+// ---- Workout length: from the first ticked set to the latest one. ----
+
+// Longer than this, the workout was left open (say, from one day to the next): no length is kept.
+export const MAX_DURATION_SECONDS = 14_400;
+
+export function markSetDone(session: Session, now: Date): void {
+  session.startedAt ??= now.toISOString();
+  session.lastSetAt = now.toISOString();
+}
+
+// Un-ticking the last ticked set means the workout has not really started: a stray tick hours
+// before the real workout would otherwise stretch its length.
+export function markSetUndone(session: Session): void {
+  if (Object.values(session.entries).flat().some((set) => set.done)) return;
+  delete session.startedAt;
+  delete session.lastSetAt;
+}
+
+export function sessionDuration(session: Pick<Session, 'startedAt' | 'lastSetAt'>): number | undefined {
+  if (!isTime(session.startedAt) || !isTime(session.lastSetAt)) return undefined;
+  const seconds = Math.floor((Date.parse(session.lastSetAt) - Date.parse(session.startedAt)) / 1000);
+  return seconds >= 0 && seconds <= MAX_DURATION_SECONDS ? seconds : undefined;
+}
+
+// "<1 min", "52 min", "1 h 05 min". Minutes are truncated, so 59:59 never shows as an hour.
+export function formatDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return '<1 min';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 }
 
 // Only known items, once each; anything else in a backup is dropped.
@@ -301,14 +343,16 @@ export function moveExercise(data: GymData, routineId: string, dayId: string, fr
 // Key to compare exercise names: ignores case, accents and surrounding spaces.
 export const normalizeName = (name: string): string => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
-export function createExerciseDef(data: GymData, name: string): ExerciseDef {
+// `bankId` links the entry to the bank exercise it was picked from (also an existing entry with that name).
+export function createExerciseDef(data: GymData, name: string, bankId?: string): ExerciseDef {
   const key = normalizeName(name);
   const existing = Object.values(data.exercises).find((e) => normalizeName(e.name) === key);
   if (existing) {
     delete existing.hidden;
+    if (bankId) existing.bankId ??= bankId;
     return existing;
   }
-  const def: ExerciseDef = { id: crypto.randomUUID(), name: name.trim() };
+  const def: ExerciseDef = { id: crypto.randomUUID(), name: name.trim(), ...(bankId && { bankId }) };
   data.exercises[def.id] = def;
   return def;
 }

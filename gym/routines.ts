@@ -202,10 +202,8 @@ function renderEdit(data: GymData, state: EditState): string {
     const number = String(index + 1).padStart(2, '0');
     const summary = `
         <span class="rt-ex-num">${number}</span>
-        <span class="rt-ex-text">
-          <b>${name}</b>
-          <span class="rt-ex-tags"><i>${exercise.sets} × ${escapeHtml(exercise.reps)}</i><i>${icon('timer')}${formatRestLabel(exercise.restSeconds)}</i></span>
-        </span>
+        <span class="rt-ex-text"><b>${name}</b></span>
+        <span class="rt-ex-tags"><i>${exercise.sets} × ${escapeHtml(exercise.reps)}</i><i>${icon('timer')}${formatRestLabel(exercise.restSeconds)}</i></span>
         ${icon('chevron')}`;
     const rests = REST_CHOICES.includes(exercise.restSeconds) ? REST_CHOICES : [...REST_CHOICES, exercise.restSeconds].sort((x, y) => x - y);
     // Open: the usual changes right here; «Más opciones» keeps the sheet for swapping, notes and removing.

@@ -1,13 +1,82 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeRoutine, activateRoutine, addDay, addExercise, createExerciseDef, createRoutine, draftKey, duplicateRoutine,
-  exerciseName, findDay, findExerciseIndex, insertExercise, isExerciseInUse, migrate, moveExercise, nextDayId, normalizeName,
-  removeExercise, removeRoutine, replaceExercise,
+  exerciseName, findDay, findExerciseIndex, formatDuration, insertExercise, isExerciseInUse, markSetDone, markSetUndone, migrate, moveExercise,
+  nextDayId, normalizeName, removeExercise, removeRoutine, replaceExercise, sessionDuration,
   syncDraft,
   type GymData, type Session,
 } from './data';
 
 const set = { weight: '80', reps: '8', done: true };
+
+describe('session duration', () => {
+  const s = (startedAt?: string, lastSetAt?: string) => ({ startedAt, lastSetAt });
+
+  it('measures from the first to the last ticked set', () => {
+    expect(sessionDuration(s('2026-12-10T10:00:00.000Z', '2026-12-10T10:52:30.000Z'))).toBe(3150);
+  });
+
+  it('drops missing, negative and over-4h durations', () => {
+    expect(sessionDuration(s(undefined, '2026-12-10T10:00:00.000Z'))).toBeUndefined();
+    expect(sessionDuration(s('nope', '2026-12-10T10:00:00.000Z'))).toBeUndefined();
+    expect(sessionDuration(s('2026-12-10T10:00:00.000Z', '2026-12-10T09:59:00.000Z'))).toBeUndefined();
+    expect(sessionDuration(s('2026-12-09T19:00:00.000Z', '2026-12-10T10:00:00.000Z'))).toBeUndefined();
+    expect(sessionDuration(s('2026-12-10T10:00:00.000Z', '2026-12-10T14:00:00.000Z'))).toBe(14_400);
+  });
+
+  it('markSetDone keeps the first start and moves the end', () => {
+    const draft = { id: 'd', date: '', routineId: 'r', dayId: 'd', entries: {} } as Session;
+    markSetDone(draft, new Date('2026-12-10T10:00:00.000Z'));
+    markSetDone(draft, new Date('2026-12-10T10:40:00.000Z'));
+    expect(draft.startedAt).toBe('2026-12-10T10:00:00.000Z');
+    expect(draft.lastSetAt).toBe('2026-12-10T10:40:00.000Z');
+  });
+
+  it('never rounds 59:59 and a bit up to a full hour', () => {
+    expect(sessionDuration(s('2026-12-10T10:00:00.000Z', '2026-12-10T10:59:59.600Z'))).toBe(3599);
+  });
+
+  it('forgets the start once no set is ticked any more', () => {
+    const draft = { id: 'd', date: '', routineId: 'r', dayId: 'd', entries: { a: [{ weight: '', reps: '', done: false }] } } as Session;
+    draft.startedAt = '2026-12-10T09:00:00.000Z';
+    draft.lastSetAt = '2026-12-10T09:00:00.000Z';
+    markSetUndone(draft);
+    expect(draft).not.toHaveProperty('startedAt');
+    expect(draft).not.toHaveProperty('lastSetAt');
+  });
+
+  it('keeps the start while some set is still ticked', () => {
+    const draft = { id: 'd', date: '', routineId: 'r', dayId: 'd', entries: { a: [{ weight: '', reps: '', done: true }] } } as Session;
+    draft.startedAt = '2026-12-10T09:00:00.000Z';
+    markSetUndone(draft);
+    expect(draft.startedAt).toBe('2026-12-10T09:00:00.000Z');
+  });
+
+  it('formats durations', () => {
+    expect(formatDuration(0)).toBe('<1 min');
+    expect(formatDuration(59)).toBe('<1 min');
+    expect(formatDuration(3150)).toBe('52 min');
+    expect(formatDuration(3599)).toBe('59 min');
+    expect(formatDuration(3600)).toBe('1 h 00 min');
+    expect(formatDuration(3900)).toBe('1 h 05 min');
+  });
+
+  it('migration keeps valid timing fields and drops corrupt ones', () => {
+    const base = { id: 'a', date: '2026-12-10T11:00:00.000Z', routineId: 'rutina-03', dayId: 'push', entries: {} };
+    const data = migrate({ version: 2, routines: [], drafts: {}, exercises: {}, activeRoutineId: 'rutina-03', sessions: [
+      { ...base, startedAt: '2026-12-10T10:00:00.000Z', lastSetAt: '2026-12-10T10:52:00.000Z', durationSeconds: 3120 },
+      { ...base, id: 'b', startedAt: 'nope', lastSetAt: 42, durationSeconds: '52' },
+      { ...base, id: 'c', durationSeconds: 99_999 },
+    ] });
+    expect(data.sessions[0].durationSeconds).toBe(3120);
+    expect(data.sessions[0].startedAt).toBe('2026-12-10T10:00:00.000Z');
+    expect(data.sessions[0].lastSetAt).toBe('2026-12-10T10:52:00.000Z');
+    expect(data.sessions[1]).not.toHaveProperty('startedAt');
+    expect(data.sessions[1]).not.toHaveProperty('lastSetAt');
+    expect(data.sessions[1]).not.toHaveProperty('durationSeconds');
+    expect(data.sessions[2]).not.toHaveProperty('durationSeconds');
+  });
+});
 
 describe('gym data migration', () => {
   it('keeps a workout block, dropping unknown games', () => {

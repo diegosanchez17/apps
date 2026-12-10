@@ -44,7 +44,7 @@ describe('word lists', () => {
   });
 
   it('answers are valid 5-letter words', () => {
-    expect(ANSWERS_5.length).toBeGreaterThanOrEqual(480);
+    expect(ANSWERS_5.length).toBeGreaterThanOrEqual(740);
     expect(VALID_5.size).toBeGreaterThanOrEqual(2000);
     ANSWERS_5.forEach((word) => {
       expect(word).toMatch(/^[A-ZÑ]{5}$/);

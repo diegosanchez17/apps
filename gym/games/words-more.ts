@@ -461,3 +461,17 @@ export const AR4_STEMS = `
   acab llor quit chut flot imit zamp zarp trep fund past pein
 `;
 export const ERIR4_STEMS = `romp part sufr cubr corr vend barr omit emit sorb bull abat asum acud`;
+
+// More answers for Palabra oculta: everyday words (food, body, nature, animals, home, people, sport).
+export const MORE_ANSWERS_2 = `
+  fideo guiso mosto piñón yogur caldo chufa coles pasas cejas encía nalga tripa ojera poros axila golfo cauce
+  delta fango istmo polen savia musgo cacto rosal tallo koala lince mirlo morsa panda tucán erizo tejón topos
+  sapos cajón tazón cubos sofás funda tapón bolso marco torno tarro ciclo norma plazo dicho trama mitos coros
+  tonos banjo arpas boxeo rugby saque trote goles jalón tirón podio agudo árido breve crudo débil digno feroz
+  recto único común curvo dócil épico ileso cauto ávido burdo vivaz sutil lindo bruto cursi bares cines túnel
+  villa taxis barca bebés líder monje nieta niñas novia viuda tutor barón magos mozos curas rojos lilas ámbar
+  andén atril bambú boina botín brote buque busto carpa cromo cupón dique ébano faena felpa feudo fusil gesto
+  gnomo icono jerga lomas mecha mural nácar naipe nicho nogal panal parra peaje peñón pinar sable soplo talco
+  tapiz telar toldo torso trono vagón zarza bufón cañón censo chapa galón garbo hucha limbo lirón ninfa palmo
+  pecas plaga rodeo rombo surco tacón tango trazo trufa valla cerco dátil hebra rifle tilde urnas verja yesca
+`;

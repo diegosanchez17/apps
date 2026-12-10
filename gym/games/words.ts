@@ -12,7 +12,7 @@ export function normalize(text: string): string {
     .replace(/[^A-ZÑ]/g, '');
 }
 
-import { AR_STEMS, ER_STEMS, FOUR_LETTER_VOWEL, IR_STEMS, MORE_ANSWERS, MORE_CROSS, MORE_SEARCH, MORE_VALID as MORE_VALID_TEXT, FOUR_LETTER_VOWEL_2, MORE_VALID_2, MORE_VALID_3, AR4_STEMS, ERIR4_STEMS } from './words-more';
+import { AR_STEMS, ER_STEMS, FOUR_LETTER_VOWEL, IR_STEMS, MORE_ANSWERS, MORE_CROSS, MORE_SEARCH, MORE_VALID as MORE_VALID_TEXT, FOUR_LETTER_VOWEL_2, MORE_VALID_2, MORE_VALID_3, AR4_STEMS, ERIR4_STEMS, MORE_ANSWERS_2 } from './words-more';
 
 const words = (text: string): string[] => text.split(/\s+/).filter(Boolean).map(normalize);
 
@@ -232,7 +232,7 @@ export const ANSWERS_5: readonly string[] = words(`
   solar sonar suave sudor suelo sueño sumar tabla talla tarde tarta techo temas tigre timón tinta tomar torre
   torta traje tramo trigo trozo turno unido usado vacío valle vapor vasos velas venta verde verso viaje viejo
   vista vivir volar vuelo yates yemas zorro zumos
-` + MORE_ANSWERS);
+` + MORE_ANSWERS + MORE_ANSWERS_2);
 
 const EXTRA_VALID = words(`
   casas mesas cosas vacas patas tazas copas sopas ranas pipas lunas dunas focas bocas rocas motos fotos dados
