@@ -67,8 +67,8 @@ export function openSheet(html: string, options: SheetOptions = {}): HTMLElement
   if (app) app.inert = true;
   root.inert = false;
   root.classList.add('open');
-  const first = options.initialFocus?.(body)
-    ?? body.querySelector<HTMLElement>('input, select, textarea') ?? body.querySelector<HTMLElement>('button') ?? panel;
+  // The panel itself by default: a text field focused on open would bring up the keyboard unasked.
+  const first = options.initialFocus?.(body) ?? panel;
   first.focus({ preventScroll: true });
   return body;
 }

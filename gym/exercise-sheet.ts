@@ -1,7 +1,7 @@
 // Bottom sheet for one exercise of a routine day. Four views share the sheet: the fields (series,
 // reps, rest, note), the picker (own catalog and the exercise bank by muscle group; search, create, rename, hide),
 // the rename prompt and the sheet of a bank exercise (photos, muscles, technique).
-// «Añadir ejercicio» opens it on the picker with nothing added until an exercise is chosen.
+// «Añadir ejercicios» opens it on the picker, where several exercises can be ticked and added at once.
 
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
@@ -52,7 +52,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   // Rest chips of the row being edited: the fixed choices plus its own value when it is not one of them.
   // Kept while the sheet is open, so picking another chip never makes the extra one vanish.
   let restOptions: number[] = [];
+  // While adding: ticked rows in the order they were picked («c:» catalog entry, «b:» bank exercise).
+  const selected: string[] = [];
+  // Entries created from «Crear» while adding; removed on close if they were never added.
+  const createdHere = new Set<string>();
   let body!: HTMLElement;
+  const adding = (): boolean => exerciseId === undefined;
 
   const day = () => findDay(data, routineId, dayId);
   // Current position of the row, or undefined while adding or once it is no longer in the day.
@@ -173,6 +178,14 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     return !!bank && !!def && !isBankEntry(def, bank);
   };
 
+  // While adding, each row is a toggle with a tick circle.
+  const pickAttrs = (key: string, taken: boolean): string =>
+    adding() && !taken ? `data-pick="${escapeHtml(key)}" aria-pressed="${selected.includes(key)}"` : '';
+  // An exercise already in the day shows its circle ticked and greyed, so every name lines up.
+  const tick = (key: string, taken = false): string => !adding() ? ''
+    : `<i class="ex-tick${taken ? ' is-taken' : ''}" aria-hidden="true">${taken || selected.includes(key) ? icon('check') : ''}</i>`;
+  const addLabel = (): string => `Añadir ${selected.length} ${selected.length === 1 ? 'ejercicio' : 'ejercicios'}`;
+
   function resultsHtml(): string {
     const key = normalizeName(query);
     const exercises = day()?.exercises ?? [];
@@ -191,10 +204,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       const { isCurrent, taken } = state(def.id);
       // Custom exercises no routine uses can be renamed or hidden from here; the rest via the pencil.
       const free = bank !== undefined && !isExerciseInUse(data, def.id);
+      const detail = bank && group !== CUSTOM ? '<small>Personalizado</small>' : '';
       return `
         <li class="ex-result">
-          <button type="button" class="ex-option" data-ex-choose="${id}" data-name="${name}" ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
-            <span>${name}</span>${tail(taken, isCurrent) || (bank && group !== CUSTOM ? '<small>Personalizado</small>' : '')}
+          <button type="button" class="ex-option" data-ex-choose="${id}" data-name="${name}" ${pickAttrs(`c:${def.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
+            ${tick(`c:${def.id}`, taken)}<span>${name}</span>${tail(taken, isCurrent) || detail}
           </button>
           ${infoButton(def.id, 'ex-info')}
           ${free ? `
@@ -209,8 +223,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       const detail = note ?? (exercise.equipment === 'Otro' ? '' : exercise.equipment);
       return `
         <li class="ex-result">
-          <button type="button" class="ex-option" data-bank-choose="${escapeHtml(exercise.id)}" data-name="${name}" ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
-            <span>${name}</span>${tail(taken, isCurrent) || (detail ? `<small>${escapeHtml(detail)}</small>` : '')}
+          <button type="button" class="ex-option" data-bank-choose="${escapeHtml(exercise.id)}" data-name="${name}" ${pickAttrs(`b:${exercise.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
+            ${tick(`b:${exercise.id}`, taken)}<span>${name}</span>${tail(taken, isCurrent) || (detail ? `<small>${escapeHtml(detail)}</small>` : '')}
           </button>
           ${infoButton('', 'ex-info', exercise.id)}
         </li>`;
@@ -263,7 +277,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   function pickerHtml(): string {
     const adding = exerciseId === undefined;
     return `
-      ${head(adding ? 'Añadir ejercicio' : 'Cambiar ejercicio', !adding, adding ? 'Cancelar' : 'Listo')}
+      ${head(adding ? 'Añadir ejercicios' : 'Cambiar ejercicio', !adding, adding ? 'Cancelar' : 'Listo')}
       <div class="ex-top">
         <div class="ex-search">
           ${icon('search')}
@@ -272,7 +286,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         </div>
         ${groupsHtml()}
       </div>
-      <ul class="ex-results" id="ex-results" aria-label="${escapeHtml(resultsLabel())}">${resultsHtml()}</ul>`;
+      <ul class="ex-results" id="ex-results" aria-label="${escapeHtml(resultsLabel())}">${resultsHtml()}</ul>
+      ${adding ? `
+        <div class="ex-add-bar" ${selected.length ? '' : 'hidden'}>
+          <button type="button" class="btn-finish ex-add-go" data-ex-action="add-selected">${addLabel()}</button>
+        </div>` : ''}`;
   }
 
   // Sheet of a bank exercise. From the picker it can add (or swap in) the exercise; from the fields it only informs.
@@ -282,8 +300,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const linked = catalogLinks().get(bankId)?.id;
     const isCurrent = linked !== undefined && linked === exerciseId;
     const taken = !isCurrent && linked !== undefined && (day()?.exercises ?? []).some((e) => e.exerciseId === linked);
+    const key = `b:${bankId}`;
     const action = back !== 'picker' || isCurrent ? '' : taken
       ? '<p class="ex-hint bank-taken">Ya está en este día</p>'
+      : exerciseId === undefined
+        ? `<button type="button" class="btn-finish ex-confirm" data-ex-action="info-toggle" data-key="${escapeHtml(key)}">${selected.includes(key) ? 'Quitar de la selección' : 'Añadir a la selección'}</button>`
       : `<button type="button" class="btn-finish ex-confirm" data-bank-choose="${escapeHtml(bankId)}">${exerciseId === undefined ? 'Añadir a este día' : 'Cambiar por este ejercicio'}</button>`;
     return head(escapeHtml(exercise.name), true) + bankInfoBody(exercise, action);
   }
@@ -318,9 +339,9 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   }
 
   function focusView(): void {
-    const target = view.kind === 'picker' ? '[data-ex-search]' : view.kind === 'rename' ? '[data-ex-rename]'
-      : view.kind === 'info' ? '.ex-back' : '.ex-pick';
-    const element = body.querySelector<HTMLElement>(target);
+    // The picker search is not focused, so the keyboard only opens when the person taps it.
+    const target = view.kind === 'rename' ? '[data-ex-rename]' : view.kind === 'fields' ? '.ex-pick' : '.ex-back';
+    const element = body.querySelector<HTMLElement>(target) ?? body.closest<HTMLElement>('.sheet-panel');
     element?.focus({ preventScroll: true });
     if (element instanceof HTMLInputElement && view.kind === 'rename') element.select();
   }
@@ -377,6 +398,63 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     go({ kind: 'fields' }, 'back');
   }
 
+  // Ticks or unticks a row while adding; every copy of it (a «Parecido» suggestion too) follows.
+  function toggle(key: string): void {
+    const at = selected.indexOf(key);
+    if (at >= 0) selected.splice(at, 1); else selected.push(key);
+    const on = at < 0;
+    body.querySelectorAll<HTMLElement>(`[data-pick="${CSS.escape(key)}"]`).forEach((option) => {
+      option.setAttribute('aria-pressed', String(on));
+      const mark = option.querySelector('.ex-tick');
+      if (mark) mark.innerHTML = on ? icon('check') : '';
+    });
+    updateBar();
+  }
+
+  function updateBar(): void {
+    const bar = body.querySelector<HTMLElement>('.ex-add-bar');
+    if (!bar) return;
+    bar.hidden = !selected.length;
+    bar.querySelector('button')!.textContent = addLabel();
+  }
+
+  // Catalog entry for a ticked row; a bank exercise gets one (linked to it) only now, when it is added.
+  function resolve(key: string): string | undefined {
+    const id = key.slice(2);
+    if (key.startsWith('c:')) {
+      const def = data.exercises[id];
+      if (def) delete def.hidden;
+      return def?.id;
+    }
+    const exercise = bank?.byId.get(id);
+    if (!exercise) return undefined;
+    const existing = catalogLinks().get(id);
+    if (existing) delete existing.hidden;
+    return (existing ?? createExerciseDef(data, exercise.name, id)).id;
+  }
+
+  // Adds every ticked exercise in the order picked. One goes on to its fields, as before; several close the sheet.
+  function addSelected(): void {
+    const d = day();
+    if (!d || !selected.length) return;
+    const added: string[] = [];
+    for (const key of selected) {
+      const id = resolve(key);
+      if (!id || d.exercises.some((e) => e.exerciseId === id)) continue;
+      addExercise(data, routineId, dayId, { exerciseId: id, ...NEW_EXERCISE });
+      added.push(id);
+    }
+    selected.length = 0;
+    if (!added.length) { refreshResults(); updateBar(); return; }
+    exerciseId = added[added.length - 1];
+    restOptions = [];
+    query = '';
+    saveEdit(ctx);
+    if (added.length === 1) { go({ kind: 'fields' }, 'back'); return; }
+    closeSheet();
+    showToast(`${added.length} ejercicios añadidos`, d.name, { color: d.color });
+  }
+
   // Picks a bank exercise: the catalog entry already standing for it, or a new one linked to it.
   function chooseBank(bankId: string): void {
     const exercise = bank?.byId.get(bankId);
@@ -389,8 +467,21 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   function create(): void {
     const name = query.trim();
     if (!name) return;
-    // Reuses an entry with the same name (also a hidden one, which comes back).
-    choose(createExerciseDef(data, name).id);
+    if (!adding()) {
+      // Reuses an entry with the same name (also a hidden one, which comes back).
+      choose(createExerciseDef(data, name).id);
+      return;
+    }
+    // While adding, the new entry joins the list ticked; it is dropped again if the sheet closes without adding it.
+    const before = new Set(Object.keys(data.exercises));
+    const def = createExerciseDef(data, name);
+    if (!before.has(def.id)) createdHere.add(def.id);
+    query = '';
+    const search = body.querySelector<HTMLInputElement>('[data-ex-search]');
+    if (search) search.value = '';
+    if (!selected.includes(`c:${def.id}`)) selected.push(`c:${def.id}`);
+    refreshResults();
+    updateBar();
   }
 
   // Saves the name typed in the rename view. Returns false (and says why) when it clashes with another entry.
@@ -435,7 +526,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     setExerciseHidden(data, id, true);
     saveEdit(ctx, false);
     refreshResults();
-    body.querySelector<HTMLElement>('[data-ex-search]')?.focus();
+    focusView();
     showToast('Ejercicio oculto', def.name, {
       icon: icon('close'),
       action: {
@@ -512,9 +603,14 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       const at = position();
       return (at === undefined ? null : rowButton(at)) ?? addButton();
     },
-    initialFocus: () => body.querySelector<HTMLElement>(view.kind === 'picker' ? '[data-ex-search]' : '.ex-pick'),
+    // No text field takes focus on open, so the keyboard stays down until the person taps one.
+    initialFocus: () => (view.kind === 'fields' ? body.querySelector<HTMLElement>('.ex-pick') : null),
     // Closing from the rename view (Listo, backdrop, Escape) saves the typed name, like every other field.
     onClose() {
+      // Entries made with «Crear» that never reached a routine do not stay in the catalog.
+      const unused = [...createdHere].filter((id) => data.exercises[id] && !isExerciseInUse(data, id));
+      unused.forEach((id) => delete data.exercises[id]);
+      if (unused.length) ctx.persist();
       if (view.kind !== 'rename') return;
       commitRename(view.id, (message) => showToast('Nombre sin cambiar', message, { icon: icon('close'), color: '#d6422b' }));
     },
@@ -538,6 +634,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         if (chip) { setRest(chip); return; }
         const step = target.closest<HTMLElement>('.ex-step');
         if (step) { stepSets(step); return; }
+        const pick = target.closest<HTMLElement>('[data-pick]');
+        if (pick && adding()) { toggle(pick.dataset.pick!); return; }
         const choice = target.closest<HTMLElement>('[data-ex-choose]');
         if (choice) { choose(choice.dataset.exChoose!); return; }
         const bankChoice = target.closest<HTMLElement>('[data-bank-choose]');
@@ -561,6 +659,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           rename(view.id, view.back);
         } else if (action === 'hide') {
           void hide(button!.dataset.id!);
+        } else if (action === 'add-selected') {
+          addSelected();
+        } else if (action === 'info-toggle' && view.kind === 'info') {
+          toggle(button!.dataset.key!);
+          go({ kind: 'picker' }, 'back');
         }
       });
 

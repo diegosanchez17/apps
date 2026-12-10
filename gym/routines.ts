@@ -268,7 +268,7 @@ function renderEdit(data: GymData, state: EditState): string {
         <p class="rt-day-meta">${stats}</p>
       </section>
       ${count ? `<ol class="rt-exercises" aria-label="Ejercicios de ${escapeHtml(day.name)}">${rows}</ol>` : ''}
-      <button class="btn rt-new" data-action="rt-add-exercise">${icon('plus')} Añadir ejercicio</button>
+      <button class="btn rt-new" data-action="rt-add-exercise">${icon('plus')} Añadir ejercicios</button>
     </div>`;
 }
 
@@ -600,7 +600,7 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
   } else if (action === 'rt-exercise' || action === 'rt-add-exercise') {
     const day = selectedDay(routine, state);
     if (!day) return true;
-    // «Añadir ejercicio» opens the same sheet with nothing chosen yet.
+    // «Añadir ejercicios» opens the same sheet with nothing chosen yet.
     openExerciseSheet(ctx, routine.id, day.id, action === 'rt-exercise' ? Number(button.dataset.index) : undefined);
   } else {
     return false;
