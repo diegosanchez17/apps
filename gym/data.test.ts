@@ -82,9 +82,9 @@ describe('gym data migration', () => {
   it('keeps a workout block, dropping unknown games', () => {
     const data = migrate({
       version: 2, sessions: [], routines: [], activeRoutineId: 'rutina-03', exercises: {},
-      drafts: { x: { id: 'd', date: '', routineId: 'rutina-03', dayId: 'quads', entries: {}, block: ['higher', 'bogus', 'pairs'] } },
+      drafts: { x: { id: 'd', date: '', routineId: 'rutina-03', dayId: 'quads', entries: {}, block: ['flow', 'bogus', 'pairs'] } },
     });
-    expect(Object.values(data.drafts)[0].block).toEqual(['pairs', 'higher']);
+    expect(Object.values(data.drafts)[0].block).toEqual(['pairs', 'flow']);
   });
 
   it('migrates empty storage to seed', () => {
@@ -241,6 +241,16 @@ describe('gym routine operations', () => {
     expect(nextDayId(data)).toBe(d1.id);
     data.sessions.push(session(r.id, r.days[3].id, '2026-12-03T00:00:00.000Z'));
     expect(nextDayId(data)).toBe(d0.id);
+  });
+
+  it('nextDayId keeps the day trained today until the real day changes', () => {
+    const data = fresh();
+    const r = activeRoutine(data);
+    const [d0, d1, d2] = r.days;
+    data.sessions.push(session(r.id, d0.id, new Date(2026, 11, 9, 18).toISOString()));
+    data.sessions.push(session(r.id, d1.id, new Date(2026, 11, 10, 9).toISOString()));
+    expect(nextDayId(data, new Date(2026, 11, 10, 23, 59))).toBe(d1.id);
+    expect(nextDayId(data, new Date(2026, 11, 11, 0, 1))).toBe(d2.id);
   });
 
   it('nextDayId undefined for empty routine', () => {

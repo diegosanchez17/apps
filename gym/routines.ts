@@ -8,7 +8,7 @@ import { showToast } from '../shared/toast';
 import { animate, navigate } from '../shared/motion';
 import { paintFor, paintStyle } from '../shared/color';
 import { dayColors } from './shop';
-import { formatRestLabel } from './progress';
+import { dayTimeLabel, formatRestLabel } from './progress';
 import { openSheet, saveEdit } from './sheet';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { askConfirm } from '../shared/confirm';
@@ -36,13 +36,6 @@ let tabsScroll = 0;
 let sortables: Sortable[] = [];
 // The exercise open for quick editing in the list (one at a time); dropped when the day changes.
 let openRow: { dayId: string; exerciseId: string } | undefined;
-
-// A rough length for the day: about 40 s per set plus the rest after each one but the last, rounded to 5 min.
-function dayMinutes(day: RoutineDay): number {
-  const seconds = day.exercises.reduce((sum, ex) => sum + ex.sets * 40 + Math.max(0, ex.sets - 1) * ex.restSeconds, 0)
-    + Math.max(0, day.exercises.length - 1) * 90;
-  return Math.max(5, Math.round(seconds / 300) * 5);
-}
 
 export function setArchivedOpen(open: boolean): void {
   archivedOpen = open;
@@ -246,7 +239,7 @@ function renderEdit(data: GymData, state: EditState): string {
 
   const count = day.exercises.length;
   const sets = day.exercises.reduce((sum, ex) => sum + ex.sets, 0);
-  const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series · ~${dayMinutes(day)} min` : 'Sin ejercicios todavía';
+  const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series · ${dayTimeLabel(data, routine.id, day)}` : 'Sin ejercicios todavía';
   return `
     <div class="routines rt-editor">
       ${head}

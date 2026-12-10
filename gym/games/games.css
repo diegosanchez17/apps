@@ -127,6 +127,10 @@ html.games-open { overflow: hidden; }
 }
 .kb-key:active { transform: scale(.94); }
 .kb-wide { flex: 1.6 1 0; font-size: 13px; }
+/* «Enviar» is the key that does something: solid in the day's colour, so it reads apart from the letters. */
+.kb-enter { flex-grow: 2; background: var(--day-from); color: var(--day-on); font-size: 14px; font-weight: 800; }
+.kb-back { display: grid; place-items: center; }
+.kb-back .icon { width: 22px; height: 22px; }
 .kb-key.is-hit { background: var(--day-from); color: var(--day-on); }
 .kb-key.is-present { background: var(--day-soft); color: var(--day-ink); box-shadow: inset 0 0 0 2px var(--day); }
 .kb-key.is-miss { background: transparent; color: var(--muted); opacity: .55; }
@@ -462,41 +466,8 @@ html.games-open { overflow: hidden; }
 .sw-tries { margin: 0; }
 .sw-go { width: 100%; }
 
-/* ---------- Más o menos ---------- */
-
-.hl { display: grid; gap: 12px; }
-.hl-board { display: grid; gap: 8px; padding: 14px; border-radius: 22px; background: var(--surface); }
-.hl-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name name" "set vol" "bar bar";
-  align-items: baseline; gap: 2px 10px; padding: 10px 12px 12px; border-radius: 16px;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-}
-.hl-row.is-next { background: color-mix(in srgb, var(--day-from) 12%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day-from) 55%, transparent); }
-.hl.is-open .hl-row.is-next { box-shadow: none; }
-.hl-name { grid-area: name; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hl-set { grid-area: set; font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.hl-set i { margin: 0 .18em; font-style: normal; font-weight: 600; color: var(--muted); }
-.hl-set small { margin-left: .2em; font-size: 14px; font-weight: 700; color: var(--muted); }
-.hl-vol { grid-area: vol; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--muted); }
-.hl-row.is-next .hl-vol { color: var(--day-from); }
-.hl.is-open .hl-row.is-next .hl-vol { color: var(--text); }
-.hl-bar { grid-area: bar; height: 8px; margin-top: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
-.hl-bar span {
-  display: block; height: 100%; width: 100%; border-radius: inherit; background: color-mix(in srgb, var(--text) 45%, transparent);
-  transform: scaleX(var(--w)); transform-origin: left; transition: transform 520ms var(--ease-out);
-}
-.hl-row.is-next .hl-bar span { background: var(--day-from); }
-.hl-diff { margin: 2px 0 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.hl-diff.is-up, .hl-diff.is-down { font-size: 16px; font-weight: 800; color: var(--text); }
-.hl-opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.hl-opt svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-
-@media (max-height: 700px) {
-  .hl-row { padding: 8px 12px 10px; }
-  .hl-set { font-size: 21px; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .hl-bar span, .sw-hand, .sw-time { transition: none; }
+  .sw-hand, .sw-time { transition: none; }
 }
 
 /* ---------- Secuencia ---------- */
@@ -553,8 +524,139 @@ html.games-open { overflow: hidden; }
 }
 .an-tile:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 color-mix(in srgb, var(--text) 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
 .an-tile:disabled { opacity: .18; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.an-nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; margin: -6px 0 -2px; }
+.an-nav .g-icon .icon { width: 22px; height: 22px; }
+.an-yes { color: var(--ok); }
+.an-slots.is-solved .an-slot.is-on { background: var(--ok); color: #fff; animation: none; }
 .an-actions { display: flex; justify-content: center; gap: 8px; }
-.an-actions .btn-ghost { display: inline-flex; align-items: center; gap: 6px; }
+.an-actions .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Clearing the whole word is the destructive one: red bin. */
+/* Icon-only edits (one letter, the whole word); only «Terminar» keeps words. */
+.an-actions .an-icon { min-width: 52px; padding: 0 14px; }
+.an-actions .an-icon .icon { width: 22px; height: 22px; }
+.an-actions .an-clear { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+/* ---------- Sal del parking ---------- */
+
+.games-art .pka-red { fill: #e5484d; }
+.pk-board { padding: 12px 18px 12px 12px; }
+/* The lot: asphalt in every theme, with painted bay lines; vehicles sit on it by row and column. */
+.pk-lot {
+  --bay: calc(100% / var(--n));
+  position: relative; aspect-ratio: 1; border-radius: 14px;
+  background:
+    linear-gradient(to right, rgb(255 255 255 / .09) 1.5px, transparent 1.5px) 0 0 / var(--bay) var(--bay),
+    linear-gradient(to bottom, rgb(255 255 255 / .05) 1px, transparent 1px) 0 0 / var(--bay) var(--bay),
+    radial-gradient(circle at 30% 20%, #3a3f47, #2a2e35 70%);
+  box-shadow: inset 0 0 0 3px #1d2025, 0 6px 18px -10px rgb(0 0 0 / .5);
+}
+.pk-exit {
+  position: absolute; right: -17px; top: calc(var(--exit) * var(--bay)); height: var(--bay); width: 16px;
+  display: grid; place-items: center; color: #e5484d;
+}
+.pk-exit .icon { width: 18px; height: 18px; }
+/* The exit is a gap in the lot's wall, marked with a red-and-white kerb. */
+.pk-exit::before {
+  content: ''; position: absolute; left: -4px; top: 5px; bottom: 5px; width: 4px;
+  background: repeating-linear-gradient(#e5484d 0 6px, #fff 6px 12px);
+}
+.pk-car {
+  position: absolute; left: calc(var(--c) * var(--bay)); top: calc(var(--r) * var(--bay));
+  width: var(--bay); height: var(--bay); padding: 2px;
+  border: 0; background: none; border-radius: 12px;
+  touch-action: none; cursor: grab;
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / .45));
+  transition: filter 140ms var(--ease-out);
+}
+.pk-car svg { display: block; width: 100%; height: 100%; }
+.pk-car .pk-tyre { fill: #111317; }
+.pk-car.is-h { width: calc(var(--len) * var(--bay)); }
+.pk-car.is-v { height: calc(var(--len) * var(--bay)); }
+.pk-car.is-dragging { cursor: grabbing; filter: drop-shadow(0 8px 6px rgb(0 0 0 / .5)) brightness(1.06); z-index: 1; }
+.pk-car:focus-visible { outline: 3px solid #fff; outline-offset: -1px; }
+.pk-car:disabled { cursor: default; }
+/* Out: the red car drives off through the exit. */
+.pk-car.is-out { animation: pk-out 560ms cubic-bezier(.5, 0, .75, 0) 80ms forwards; }
+@keyframes pk-out { to { translate: 200% 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pk-car.is-out { animation: none; opacity: .35; } }
+.pk-actions { margin-top: 12px; }
+
+/* ---------- Todos a bordo ---------- */
+
+.bd { display: grid; gap: 14px; }
+.bd-bays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Each bay: a bus parked on a tinted bay of its colour, its seat count under it. */
+.bd-bay {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 96px; padding: 12px 6px 8px;
+  border: 0; border-radius: 16px; color: var(--text);
+  background: color-mix(in srgb, var(--v) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v) 40%, transparent);
+  touch-action: manipulation; transition: transform 120ms var(--ease-out);
+}
+.bd-bay:active:not(:disabled) { transform: scale(.96); }
+.bd-bay.is-wrong { animation: hw-shake 280ms var(--ease-out); box-shadow: inset 0 0 0 2px var(--danger); }
+.bd-bay.is-empty {
+  color: var(--muted); font-size: 12px; font-weight: 700; background: none;
+  box-shadow: none; outline: 2px dashed color-mix(in srgb, var(--text) 18%, transparent); outline-offset: -2px;
+}
+.bd-p { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb, var(--text) 12%, transparent); font-family: var(--display); font-weight: 800; font-size: 15px; }
+.bd-vehicle { display: block; width: 100%; max-width: 92px; height: auto; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .22)); }
+.bd-glass { fill: #d6ebfa; }
+.bd-tyre { fill: #1b1d22; }
+.bd-hub { fill: #c9ced6; }
+.bd-count { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--v) 70%, var(--text)); }
+.bd-garage { display: grid; gap: 8px; justify-items: center; padding: 10px; border-radius: 16px; background: var(--surface); }
+.bd-garage p { margin: 0; font-size: 13px; font-weight: 700; }
+.bd-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.bd-chip {
+  width: 76px; padding: 6px 8px; border: 0; border-radius: 12px;
+  background: color-mix(in srgb, var(--v) 14%, var(--raised)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v) 45%, transparent);
+  transition: transform 120ms var(--ease-out);
+}
+.bd-chip:active { transform: scale(.95); }
+.bd-chip .bd-vehicle { max-width: none; }
+/* The bench: three seats on a wooden plank. */
+.bd-bench {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 10px;
+  border: 0; border-radius: 16px; background: var(--surface); color: var(--text);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 12%, transparent);
+}
+.bd-bench:disabled { opacity: 1; }
+.bd-bench:not(:disabled):active { transform: scale(.98); }
+.bd-bench-label { display: flex; flex-direction: column; align-items: flex-start; font-size: 14px; font-weight: 800; }
+.bd-bench-label small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.bd-spots { position: relative; display: flex; gap: 6px; padding: 0 6px 8px; }
+.bd-spots::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; border-radius: 3px;
+  background: linear-gradient(#c58a52, #9a6433); box-shadow: 0 2px 0 #6b4423;
+}
+.bd-spot { display: grid; place-items: end center; width: 32px; height: 38px; }
+.bd-person { width: 22px; height: 30px; }
+.bd-body { fill: var(--p); }
+.bd-head { fill: color-mix(in srgb, var(--p) 85%, #fff); }
+.bd-line { display: flex; align-items: flex-end; justify-content: center; gap: 14px; padding: 8px 6px 4px; }
+.bd-front { position: relative; display: grid; justify-items: center; animation: bd-step 240ms var(--ease-out); }
+.bd-front .bd-person { width: 44px; height: 58px; }
+/* The stop the front person stands on. */
+.bd-stop { width: 60px; height: 8px; margin-top: -2px; border-radius: 999px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.bd-queue { display: flex; align-items: flex-end; gap: 6px; padding-bottom: 6px; }
+.bd-queue .bd-person { width: 18px; height: 25px; }
+.bd-queue .bd-person:nth-child(n + 3) { opacity: .7; }
+.bd-queue .bd-person:nth-child(n + 5) { opacity: .45; }
+@keyframes bd-step { from { transform: translateX(18px); opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .bd-front { animation: none; } }
+
+/* ---------- Conecta colores ---------- */
+
+.fl-board { padding: 10px; }
+.fl-svg { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; background: color-mix(in srgb, var(--text) 8%, var(--raised)); touch-action: none; }
+.fl-tile { fill: var(--surface); }
+.fl-lines polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+/* While playing, the dots are buttons that jump to their word; the current one gets a ring. */
+.an-dot { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; }
+.an-dot.is-at i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--day-ink); }
+.an-dot:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 1px; }
+.an-dots { gap: 2px; }
 .an-actions .btn-ghost:disabled { opacity: .4; }
 .an-actions .icon { width: 18px; height: 18px; }
 
@@ -571,6 +673,7 @@ html.games-open { overflow: hidden; }
 @media (max-width: 359px) {
   .games-switch { padding: 0 10px; }
   .kb-wide { flex-grow: 1.8; font-size: 11.5px; }
+  .kb-enter { flex-grow: 2.2; font-size: 12.5px; }
   .games-top .games-title { font-size: 16px; }
 }
 @media (max-height: 600px) {
@@ -588,3 +691,26 @@ html.games-open { overflow: hidden; }
   .sw > .sw-read, .sw > .lf-go, .sw > .lf-hint, .sw > .g-done { grid-column: 2; }
   .pr-board, .sq-board { width: min(100%, 50vh); }
 }
+
+/* ---------- Arcade: one canvas per run ---------- */
+.ar { display: flex; flex-direction: column; gap: 10px; }
+.ar-canvas {
+  display: block; width: 100%; height: min(68dvh, 560px); min-height: 360px;
+  border-radius: var(--radius); background: var(--raised); touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.ar-canvas:focus-visible { outline: 3px solid var(--day); outline-offset: 3px; }
+.ar-how { margin: 0; font-size: 13px; color: var(--muted); text-align: center; text-wrap: balance; }
+.ar-result {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 22px 16px 6px; text-align: center;
+}
+.ar-result b { font-family: var(--display); font-weight: 900; font-stretch: 112%; font-size: 64px; line-height: 1; color: var(--day-ink); font-variant-numeric: tabular-nums; }
+.ar-result > span { font-size: 15px; font-weight: 700; color: var(--muted); }
+.ar-result small { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.ar-record {
+  margin-top: 8px; padding: 4px 12px; border-radius: 999px; font-style: normal; font-size: 13px; font-weight: 800;
+  background: color-mix(in srgb, #ffd43b 30%, transparent); color: var(--text);
+  animation: ar-pop 520ms cubic-bezier(.34, 1.56, .64, 1) both;
+}
+@keyframes ar-pop { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ar-record { animation: none; } }

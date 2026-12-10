@@ -1,5 +1,6 @@
 // On-screen Spanish keyboard for the word games: it never covers the rest countdown like the system one would.
 
+import { icon } from '../../shared/icons';
 import type { Mark } from './hidden';
 
 const ROWS = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'];
@@ -16,9 +17,9 @@ export function renderKeyboard(options: { marks?: Record<string, Mark>; enter?: 
       <div class="kb-row">${top}</div>
       <div class="kb-row">${middle}</div>
       <div class="kb-row">
-        ${enter ? '<button type="button" class="kb-key kb-wide" data-key="ENTER">Enviar</button>' : ''}
+        ${enter ? '<button type="button" class="kb-key kb-wide kb-enter" data-key="ENTER">Enviar</button>' : ''}
         ${bottom}
-        <button type="button" class="kb-key kb-wide" data-key="BACK" aria-label="Borrar letra">⌫</button>
+        <button type="button" class="kb-key kb-wide kb-back" data-key="BACK" aria-label="Borrar letra">${icon('backspace')}</button>
       </div>
     </div>`;
 }

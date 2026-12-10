@@ -21,78 +21,91 @@
       } catch {}
     </script>
     <style>
-      /* Opening screen: the logo's barbell drops onto the red, bounces, and comes apart: the plates fly off to
-         each side, the bar tips over and falls, and the app shows through. All CSS, so it runs from the first
-         paint; main.ts only removes it at the end. The red is an SVG rect, not a CSS background: iOS Safari
-         tints its top bar with the background colour of fixed elements and would keep the red afterwards. */
+      /* Opening screen: someone sips a shake in peace, hears something, looks up, panics, and a giant kettlebell
+         lands on them; a thumb pops out from under it (they're fine) and the app shows through. All CSS, so it
+         runs from the first paint; main.ts only removes it (or skips it on a tap). The red is an SVG rect, not a
+         CSS background: iOS Safari tints its top bar with the background colour of fixed elements. */
       #splash {
-        --s: min(64vw, 280px);
-        position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden;
-        animation: splash-out 420ms 2250ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        --s: min(90vw, 380px);
+        position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+        animation: splash-out 525ms 3750ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
       }
+      #splash.is-skip { animation: splash-out 200ms ease-out forwards; }
       #splash .splash-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
-      #splash .splash-stage { position: absolute; left: 50%; top: 50%; width: var(--s); translate: -50% -50%; }
-      #splash .splash-bell { display: block; width: 100%; overflow: visible; transform-origin: 50% 66%; animation: bell-drop 950ms both; }
-      #splash .splash-shadow {
-        position: absolute; left: 14%; right: 14%; top: 72%; height: 7%; border-radius: 50%;
-        background: rgb(60 0 0 / 0.35); filter: blur(6px);
-        animation: shadow-land 950ms both, shadow-gone 400ms 1350ms ease-out forwards;
-      }
-      #splash svg * { transform-box: fill-box; transform-origin: center; }
-      /* Each plate: the outer group carries it sideways, the plate itself rises a little, tumbles and falls. */
-      #splash .fx { animation: var(--fx) 1100ms var(--d) cubic-bezier(0.2, 0.6, 0.4, 1) both; }
-      #splash .fy { animation: var(--fy) 1100ms var(--d) both; }
-      #splash .bar { animation: bar-fall 900ms 1450ms both; }
+      #splash .splash-stage { position: absolute; left: 50%; top: 46%; width: var(--s); translate: -50% -50%; animation: sp-shake 425ms 2562ms both; }
+      #splash .splash-scene { display: block; width: 100%; overflow: visible; }
+      #splash .fb { transform-box: fill-box; transform-origin: center; }
+      /* Swapping faces and poses: a wrapper appears (.on) or goes (.off) at a given moment. */
+      #splash .on { animation: sp-on 1ms var(--on) both; }
+      #splash .off { animation: sp-off 1ms var(--off) both; }
+      #splash .sip { transform-box: view-box; transform-origin: 120px 151px; animation: sp-sip 1438ms 125ms both; }
+      #splash .head { transform-box: view-box; transform-origin: 100px 134px; animation: sp-look 325ms 1438ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+      #splash .hop { animation: sp-hop 400ms 1812ms both; }
+      #splash .tremble { animation: sp-tremble 100ms 2062ms 5 linear; }
+      #splash .alarm { transform-box: fill-box; transform-origin: 50% 100%; animation: sp-pop 375ms 1812ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+      #splash .w-shadow { animation: sp-shadow 1188ms 1375ms cubic-bezier(0.5, 0, 1, 0.5) both; }
+      #splash .weight { transform-box: fill-box; transform-origin: 50% 100%; animation: sp-drop 750ms 2188ms both; }
+      #splash .fly { animation: sp-fly 1500ms 1812ms both; }
+      #splash .puff { animation: sp-puff 650ms 2562ms cubic-bezier(0.2, 0.6, 0.4, 1) both; }
+      #splash .thumb { animation: sp-thumb 325ms 2875ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+      #splash .thumb-up { transform-box: view-box; transform-origin: 166px 244px; animation: sp-wave 450ms 3250ms 2 ease-in-out; }
 
-      /* Falls under gravity, squashes on the floor, one small bounce, then rests long enough to read as a barbell. */
-      @keyframes bell-drop {
-        0% { transform: translateY(-85vh); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
-        60% { transform: translateY(0) scale(1.06, 0.9); animation-timing-function: cubic-bezier(0, 0.5, 0.5, 1); }
-        80% { transform: translateY(-6%) scale(0.98, 1.03); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
+      @keyframes sp-on { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes sp-off { from { opacity: 1; } to { opacity: 0; } }
+      /* Two calm sips: up to the mouth, hold, back down. */
+      @keyframes sp-sip {
+        0% { transform: rotate(26deg); }
+        22%, 58% { transform: none; }
+        80%, 100% { transform: rotate(26deg); }
+      }
+      @keyframes sp-look { to { transform: translateY(-1.5px) rotate(-3deg); } }
+      @keyframes sp-hop {
+        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+        45% { transform: translateY(-10px); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
         100% { transform: none; }
       }
-      @keyframes shadow-land {
-        0% { transform: scale(0.25); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
-        60% { transform: scale(1.12); opacity: 1; }
-        80% { transform: scale(0.85); }
-        100% { transform: none; opacity: 1; }
+      @keyframes sp-tremble { 25% { transform: translateX(-1.6px); } 75% { transform: translateX(1.6px); } }
+      @keyframes sp-pop { from { transform: scale(0); } to { transform: none; } }
+      /* The falling weight's shadow grows and darkens as it comes. */
+      @keyframes sp-shadow { from { opacity: 0; transform: scale(0.15); } to { opacity: 1; transform: none; } }
+      /* Falls under gravity, squashes into the floor, one small bounce. */
+      @keyframes sp-drop {
+        0% { transform: translateY(-900px); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+        50% { transform: translateY(0) scale(1.1, 0.86); animation-timing-function: cubic-bezier(0, 0.5, 0.5, 1); }
+        70% { transform: translateY(-12px) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
+        84% { transform: translateY(0) scale(1.03, 0.97); }
+        100% { transform: none; }
       }
-      @keyframes shadow-gone { to { opacity: 0; } }
-      @keyframes out-l1 { to { transform: translateX(-340px); } }
-      @keyframes out-l2 { to { transform: translateX(-210px); } }
-      @keyframes out-r1 { to { transform: translateX(360px); } }
-      @keyframes out-r2 { to { transform: translateX(190px); } }
-      @keyframes up-l1 {
-        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-        28% { transform: translateY(-120px) rotate(-70deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
-        100% { transform: translateY(1300px) rotate(-280deg); }
+      /* The shake flies out of the hand, spins off the top and lands upright on the kettlebell's handle. */
+      @keyframes sp-fly {
+        0% { transform: translate(16px, 47px) rotate(0); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+        25% { transform: translate(70px, -330px) rotate(300deg); }
+        66% { transform: translate(0, -330px) rotate(540deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+        84% { transform: translate(0, 0) rotate(720deg); animation-timing-function: cubic-bezier(0, 0.5, 0.5, 1); }
+        92% { transform: translate(0, -7px) rotate(720deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
+        100% { transform: rotate(720deg); }
       }
-      @keyframes up-l2 {
-        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-        24% { transform: translateY(-70px) rotate(-40deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
-        100% { transform: translateY(1300px) rotate(-170deg); }
+      @keyframes sp-puff {
+        from { opacity: 0.95; transform: translateX(0) scale(0.2); }
+        to { opacity: 0; transform: translateX(var(--dx)) translateY(-8px) scale(1.8); }
       }
-      @keyframes up-r1 {
-        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-        30% { transform: translateY(-140px) rotate(80deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
-        100% { transform: translateY(1300px) rotate(300deg); }
+      @keyframes sp-shake {
+        0%, 100% { transform: none; }
+        15% { transform: translate(-7px, 5px); }
+        35% { transform: translate(6px, -4px); }
+        55% { transform: translate(-4px, 3px); }
+        75% { transform: translate(2px, -1px); }
       }
-      @keyframes up-r2 {
-        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-        22% { transform: translateY(-60px) rotate(35deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
-        100% { transform: translateY(1300px) rotate(150deg); }
-      }
-      /* Left bare, the bar rocks once and drops. */
-      @keyframes bar-fall {
-        0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-        22% { transform: translateY(-36px) rotate(-5deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5); }
-        100% { transform: translateY(1300px) rotate(18deg); }
-      }
+      /* A hand slides out from under the kettlebell and gives a thumbs up. */
+      @keyframes sp-thumb { from { transform: translateX(-34px); } to { transform: none; } }
+      @keyframes sp-wave { 50% { transform: rotate(-14deg); } }
       @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 
-      /* Reduced motion: the barbell just sits there and the screen fades. */
+      /* Reduced motion: just the calm sip, then the screen fades. */
       @media (prefers-reduced-motion: reduce) {
-        #splash *, #splash .fx, #splash .fy, #splash .bar { animation: none !important; }
+        #splash *, #splash .splash-stage { animation: none !important; }
+        #splash .weight, #splash .w-shadow, #splash .fly, #splash .dust, #splash .thumb,
+        #splash .look-up, #splash .scared, #splash .alarm { display: none; }
         #splash { animation: splash-out 400ms 1200ms ease-out forwards !important; }
       }
     </style>
@@ -107,19 +120,124 @@
     <div id="splash" aria-hidden="true">
       <svg class="splash-bg" viewBox="0 0 1 1" preserveAspectRatio="none"><rect width="1" height="1" fill="#cd3b3b" /></svg>
       <div class="splash-stage">
-        <div class="splash-shadow"></div>
-        <!-- Same barbell as the icon (icon.svg), each piece on its own so it can come off. -->
-        <svg class="splash-bell" viewBox="0 0 512 512">
-          <g class="bar" fill="#ffffff">
-            <rect x="56" y="246" width="400" height="20" rx="10" opacity="0.7" />
-            <rect x="200" y="238" width="112" height="36" rx="10" />
+        <svg class="splash-scene" viewBox="0 0 200 280">
+          <rect x="-1000" y="250" width="2200" height="1000" fill="#000" opacity="0.1" />
+          <ellipse class="w-shadow fb" cx="100" cy="251" rx="66" ry="8" fill="#5a0d0d" opacity="0.45" />
+          <!-- The hand that comes out once it has landed: drawn before the kettlebell so it slides out from under it. -->
+          <g class="on" style="--on: 2875ms"><g class="thumb">
+            <rect x="124" y="240" width="34" height="10" rx="5" fill="#202227" /><rect x="152" y="240" width="7" height="10" rx="3" fill="#141519" />
+            <g class="thumb-up">
+              <rect x="158" y="235" width="15" height="15" rx="5" fill="#e2ad86" />
+              <rect x="163.5" y="223" width="6" height="15" rx="3" fill="#e2ad86" />
+              <path d="M161 241h10M161 245h10" stroke="#c98d63" stroke-width="1.2" stroke-linecap="round" />
+            </g>
+          </g></g>
+          <g class="off" style="--off: 2550ms">
+            <ellipse cx="100" cy="251" rx="27" ry="4" fill="#000" opacity="0.2" />
+            <g class="hop"><g class="tremble">
+              <!-- Chunky black trainers over tall white socks. -->
+              <rect x="85" y="228" width="9" height="14" rx="3" fill="#f8fafc" />
+              <rect x="106" y="228" width="9" height="14" rx="3" fill="#f8fafc" />
+                            <rect x="79" y="239" width="18" height="8" rx="4" fill="#1b1d22" />
+              <rect x="103" y="239" width="18" height="8" rx="4" fill="#1b1d22" />
+              <rect x="78" y="245" width="20" height="5" rx="2.5" fill="#0d0e11" />
+              <rect x="102" y="245" width="20" height="5" rx="2.5" fill="#0d0e11" />
+              <rect x="86" y="222" width="7" height="8" fill="#e2ad86" />
+              <rect x="107" y="222" width="7" height="8" fill="#e2ad86" />
+              <!-- Green cargo jorts: baggy to below the knee, flap pockets on the thighs, rolled hems. -->
+              <path d="M79 198H121L123 223H101.6L100 207L98.4 223H77Z" fill="#6b7a3a" />
+              <rect x="76.5" y="220" width="23" height="5.5" rx="1.5" fill="#55622c" />
+              <rect x="100.5" y="220" width="23" height="5.5" rx="1.5" fill="#55622c" />
+              <rect x="77.5" y="207" width="10" height="11" rx="1.5" fill="#5d6a31" /><rect x="77" y="206" width="11" height="3.5" rx="1" fill="#4b5727" />
+              <rect x="112.5" y="207" width="10" height="11" rx="1.5" fill="#5d6a31" /><rect x="112" y="206" width="11" height="3.5" rx="1" fill="#4b5727" />
+              <path d="M100 199v7" stroke="#4b5727" stroke-width="1" />
+              <!-- Oversized black hoodie: ribbed hem, kangaroo pocket, a print of a grumpy crouching figure. -->
+              <path d="M76.5 157Q76 142 92 140H108Q124 142 123.5 157Q126 175 122.5 192Q121.5 199 115 199.5H85Q78.5 199 77.5 192Q74 175 76.5 157Z" fill="#202227" />
+              <rect x="78.5" y="194" width="43" height="7" rx="3.5" fill="#141519" />
+              <path d="M87.5 176H112.5L115 190H85Z" fill="#17181c" />
+              <path d="M88.4 177.5L86.2 188.5M111.6 177.5L113.8 188.5" stroke="#2e3138" stroke-width="1" />
+              <image href="data:image/png;base64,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" x="88" y="155" width="24" height="18.67" />
+              <rect x="95" y="126" width="10" height="17" rx="3" fill="#e2ad86" />
+              <path d="M91.5 141Q100 151.5 108.5 141Q108 148.5 100 150.5Q92 148.5 91.5 141Z" fill="#141519" />
+              <!-- Calm: one arm hangs. -->
+              <g class="off" style="--off: 1812ms">
+                <path d="M80 151l-4 23 0 13" fill="none" stroke="#202227" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="71" y="185" width="10" height="5" rx="2.5" fill="#141519" />
+                <circle cx="76" cy="193" r="4.5" fill="#e2ad86" />
+              </g>
+              <!-- Panic: both arms up. -->
+              <g class="scared on" style="--on: 1812ms">
+                <path d="M80 151l-14-20-3-18M120 151l14-20 3-18" fill="none" stroke="#202227" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M60.5 112.5l7.5-1.5M132 111l7.5 1.5" stroke="#141519" stroke-width="5" stroke-linecap="round" />
+                <circle cx="63" cy="106" r="5" fill="#e2ad86" /><circle cx="137" cy="106" r="5" fill="#e2ad86" />
+              </g>
+              <g class="head">
+                <circle cx="84" cy="119" r="3" fill="#e2ad86" /><circle cx="116" cy="119" r="3" fill="#e2ad86" />
+                <circle cx="84" cy="123.6" r="2" fill="none" stroke="#cfd4dc" stroke-width=".9" /><circle cx="116" cy="123.6" r="2" fill="none" stroke="#cfd4dc" stroke-width=".9" />
+                <circle cx="100" cy="118" r="16" fill="#e2ad86" />
+                <!-- Short spiky hair and sideburns. -->
+                <path d="M84.5 116L83 104.5L88.8 106.6L87.6 98.5L93 102.6L94.6 94.5L98.8 100.8L103 93.5L105.2 100.6L110.4 95.6L110.8 103.4L116 100.4L114.8 107.6L117 116Q114.5 110.5 110.5 110.2L108.6 114L105.6 110.4L102.4 114.2L99.4 110.6L96.4 114.4L93.6 110.6L90.8 113.6Q88 111.5 84.5 116Z" fill="#3b2416" />
+                <path d="M91 104.5l2-4M99.5 101.5l2.6-4.4M107 101.5l2.6-3.4" fill="none" stroke="#6b4630" stroke-width="1.1" stroke-linecap="round" />
+                <rect x="84.6" y="111" width="2.4" height="7" rx="1.2" fill="#3b2416" /><rect x="113" y="111" width="2.4" height="7" rx="1.2" fill="#3b2416" />
+                <circle cx="89.5" cy="123" r="2.6" fill="#ef4444" opacity="0.22" /><circle cx="110.5" cy="123" r="2.6" fill="#ef4444" opacity="0.22" />
+                <!-- Blissful: eyes closed, smiling. -->
+                <g class="off" style="--off: 1438ms">
+                  <path d="M90.5 118.5q3-3.2 6 0M103.5 118.5q3-3.2 6 0" fill="none" stroke="#1b1d22" stroke-width="1.7" stroke-linecap="round" />
+                  <path d="M96 125.5q4 3 8 0" fill="none" stroke="#7a3e2a" stroke-width="1.5" stroke-linecap="round" />
+                </g>
+                <!-- Hears something: eyes open, looking up. -->
+                <g class="look-up on" style="--on: 1438ms"><g class="off" style="--off: 1812ms">
+                  <ellipse cx="94" cy="117.5" rx="3.1" ry="3.7" fill="#fff" /><ellipse cx="106" cy="117.5" rx="3.1" ry="3.7" fill="#fff" />
+                  <circle cx="94" cy="115.2" r="1.7" fill="#1b1d22" /><circle cx="106" cy="115.2" r="1.7" fill="#1b1d22" />
+                  <path d="M97 126.5h6" stroke="#7a3e2a" stroke-width="1.5" stroke-linecap="round" />
+                </g></g>
+                <!-- Sees it: huge eyes, eyebrows up, mouth wide open, a drop of sweat. -->
+                <g class="scared on" style="--on: 1812ms">
+                  <circle cx="93.5" cy="117.5" r="4.7" fill="#fff" /><circle cx="106.5" cy="117.5" r="4.7" fill="#fff" />
+                  <circle cx="93.5" cy="115" r="1.5" fill="#1b1d22" /><circle cx="106.5" cy="115" r="1.5" fill="#1b1d22" />
+                  <path d="M89 111.6l7-2.4M104 109.2l7 2.4" stroke="#1b1d22" stroke-width="1.6" stroke-linecap="round" />
+                  <ellipse cx="100" cy="127" rx="3.2" ry="4.2" fill="#5b1d16" />
+                  <path d="M113.6 112.4q-2.6 4.2 0 6q2.6-1.8 0-6Z" fill="#7dd3fc" />
+                </g>
+              </g>
+              <!-- Calm: the other arm brings the shake up to the straw, in front of the face. -->
+              <g class="off" style="--off: 1812ms"><g class="sip">
+                <path d="M120 151l8 23-15-27" fill="none" stroke="#202227" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="104" y="128" width="13" height="23" rx="3.5" fill="#f1f5f9" />
+                <rect x="105.5" y="135" width="10" height="14.5" rx="2.5" fill="#f472b6" />
+                <rect x="103" y="124.5" width="17" height="5" rx="2" fill="#111317" />
+                <path d="M111 125L108 119L101.5 125" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M115.5 147.5l3 6" stroke="#141519" stroke-width="6" stroke-linecap="round" />
+                <circle cx="114" cy="145" r="4.5" fill="#e2ad86" />
+              </g></g>
+              <g class="alarm on" style="--on: 1812ms">
+                <rect x="96.8" y="66" width="6.4" height="15" rx="3.2" fill="#fff" />
+                <circle cx="100" cy="87" r="3.3" fill="#fff" />
+              </g>
+            </g></g>
           </g>
-          <g fill="#ffffff">
-            <g class="fx" style="--fx: out-l1; --d: 1330ms"><rect class="fy" style="--fy: up-l1" x="96" y="186" width="44" height="140" rx="14" /></g>
-            <g class="fx" style="--fx: out-l2; --d: 1400ms"><rect class="fy" style="--fy: up-l2" x="148" y="156" width="52" height="200" rx="16" /></g>
-            <g class="fx" style="--fx: out-r2; --d: 1380ms"><rect class="fy" style="--fy: up-r2" x="312" y="156" width="52" height="200" rx="16" /></g>
-            <g class="fx" style="--fx: out-r1; --d: 1300ms"><rect class="fy" style="--fy: up-r1" x="372" y="186" width="44" height="140" rx="14" /></g>
+          <!-- The kettlebell: 404 kg of it (person not found). -->
+          <g class="weight">
+            <path d="M65 152C57 92 143 92 135 152" fill="none" stroke="#2a2d34" stroke-width="18" stroke-linecap="round" />
+            <path d="M67 140C64 104 94 99 104 100" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="4" stroke-linecap="round" />
+            <path d="M48 234C30 198 44 138 100 134C156 138 170 198 152 234Q149 250 134 250H66Q51 250 48 234Z" fill="#2a2d34" />
+            <path d="M58 222C46 192 58 156 84 146" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="7" stroke-linecap="round" />
+            <rect x="66" y="181" width="68" height="28" rx="8" fill="#ffd43b" />
+            <text x="100" y="201.5" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="900" fill="#2a2d34">404 KG</text>
           </g>
+          <g class="dust on" style="--on: 2562ms">
+            <circle class="puff fb" style="--dx: -26px" cx="46" cy="245" r="11" fill="#f6dcdc" />
+            <circle class="puff fb" style="--dx: -14px" cx="60" cy="238" r="7" fill="#f6dcdc" />
+            <circle class="puff fb" style="--dx: 26px" cx="154" cy="245" r="11" fill="#f6dcdc" />
+            <circle class="puff fb" style="--dx: 14px" cx="140" cy="238" r="7" fill="#f6dcdc" />
+          </g>
+          <!-- The shake, thrown up in the panic, lands on the handle. -->
+          <g class="on" style="--on: 1812ms"><g class="fly fb">
+            <rect x="93.5" y="80" width="13" height="22" rx="3.5" fill="#f1f5f9" />
+            <rect x="95" y="87" width="10" height="13.5" rx="2.5" fill="#f472b6" />
+            <rect x="92.5" y="76" width="15" height="5.5" rx="2" fill="#111317" />
+            <path d="M101 77L97 70" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+          </g></g>
         </svg>
       </div>
     </div>

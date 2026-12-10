@@ -103,7 +103,7 @@ describe('block of 6 per workout', () => {
     expect(isLocked('pairs', undefined)).toBe(false);
     const block = ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift', 'plates'] as const;
     expect(blockDone(block, ['pairs', 'hidden', 'crossword', 'wordsearch'])).toBe(false);
-    expect(blockDone(block, ['pairs', 'hidden', 'crossword', 'wordsearch', 'lift', 'plates', 'higher'])).toBe(true);
+    expect(blockDone(block, ['pairs', 'hidden', 'crossword', 'wordsearch', 'lift', 'plates', 'flow'])).toBe(true);
     expect(blockDone(block, undefined)).toBe(false);
   });
 
@@ -116,8 +116,10 @@ describe('block of 6 per workout', () => {
       expect(new Set(first).size).toBe(BLOCK_SIZE);
       expect(first).toEqual(GAME_IDS.filter((id) => first.includes(id)));
       const second = pickBlock(rng, first);
-      // The 4 left out the first time all come in the second.
-      for (const id of GAME_IDS.filter((g) => !first.includes(g))) expect(second).toContain(id);
+      // The ones left out the first time come first in the second: all of them, or only them when they are more.
+      const left = GAME_IDS.filter((g) => !first.includes(g));
+      if (left.length >= BLOCK_SIZE) for (const id of second) expect(left).toContain(id);
+      else for (const id of left) expect(second).toContain(id);
     }
   });
 });

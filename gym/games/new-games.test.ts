@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from './random';
 import { formatOff, isStopwatchGame, newStopwatch, stopAt, stopwatchStatus, SW_TOLERANCE_MS, SW_TRIES } from './stopwatch';
-import { callHigher, higherRight, HL_PASS, HL_ROUNDS, isHigherGame, isHigherPassed, newHigher, rightCall, volume } from './higher';
 import { isSequenceGame, newSequence, roundOrder, SQ_GOAL, SQ_START, sequenceStatus, tapSequence } from './sequence';
 import {
-  anagramPool, AN_PASS, AN_WORDS, deleteAnagram, isAnagramGame, isAnagramPassed, newAnagram, skipAnagram, submitAnagram, typeAnagram,
+  anagramIndex, anagramPool, anagramSolved, AN_PASS, AN_WORDS, clearAnagram, finishAnagram, goToAnagram, isAnagramDone, isAnagramGame, isAnagramPassed,
+  moveAnagram, newAnagram, submitAnagram, typeAnagram,
 } from './anagram';
 import { SEARCH_WORDS } from './words';
 
@@ -24,32 +24,6 @@ describe('cronómetro ciego', () => {
   it('formats the gap', () => {
     expect(formatOff(420)).toBe('+0,42 s');
     expect(formatOff(-80)).toBe('−0,08 s');
-  });
-});
-
-describe('más o menos', () => {
-  it('chains close, never equal sets', () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const game = newHigher(createRng(seed));
-      expect(game.cards).toHaveLength(HL_ROUNDS + 1);
-      for (let i = 1; i < game.cards.length; i++) {
-        const [a, b] = [volume(game.cards[i - 1]), volume(game.cards[i])];
-        expect(a).not.toBe(b);
-        expect(Math.abs(b - a) / a).toBeLessThanOrEqual(0.25);
-      }
-      expect(isHigherGame(game)).toBe(true);
-    }
-  });
-
-  it('passes with 8 of 10 right', () => {
-    const base = newHigher(createRng(7));
-    const play = (wrong: number) => Array.from({ length: HL_ROUNDS }).reduce<typeof base>((game, _, i) => {
-      const right = rightCall(base, i);
-      return callHigher(game, i < wrong ? (right === 'more' ? 'less' : 'more') : right);
-    }, base);
-    expect(higherRight(play(HL_ROUNDS - HL_PASS))).toBe(HL_PASS);
-    expect(isHigherPassed(play(HL_ROUNDS - HL_PASS))).toBe(true);
-    expect(isHigherPassed(play(HL_ROUNDS - HL_PASS + 1))).toBe(false);
   });
 });
 
@@ -96,13 +70,41 @@ describe('anagrama', () => {
     expect(submitAnagram(game).error).toBe('short');
     type('Z');
     if (game.draft !== game.words[0].word) expect(submitAnagram(game).error).toBe('wrong');
-    while (game.draft) game = deleteAnagram(game);
-    for (let i = 0; i < AN_WORDS; i++) {
-      if (i === 0) { game = skipAnagram(game); continue; }
+    game = clearAnagram(game);
+    expect(game.draft).toBe('');
+    // The first word is left for later: solving the others jumps over it.
+    game = moveAnagram(game, 1);
+    for (let i = 1; i < AN_WORDS; i++) {
+      expect(anagramIndex(game)).toBe(i);
       type(game.words[i].word);
       game = submitAnagram(game).game;
     }
-    expect(game.results.filter(Boolean)).toHaveLength(AN_PASS);
+    expect(anagramIndex(game)).toBe(0);
+    expect(isAnagramDone(game)).toBe(false);
+    game = finishAnagram(game);
+    expect(anagramSolved(game)).toBe(AN_PASS);
     expect(isAnagramPassed(game)).toBe(true);
+  });
+
+  it('moves freely between the words, wrapping round, and keeps solved ones solved', () => {
+    let game = newAnagram(createRng(4), SEARCH_WORDS);
+    game = typeAnagram(game, game.words[0].word[0]);
+    game = moveAnagram(game, -1);
+    expect(anagramIndex(game)).toBe(AN_WORDS - 1);
+    expect(game.draft).toBe('');
+    game = goToAnagram(game, 2);
+    for (const letter of game.words[2].word) game = typeAnagram(game, letter);
+    game = submitAnagram(game).game;
+    expect(game.solved[2]).toBe(true);
+    game = goToAnagram(game, 2);
+    expect(typeAnagram(game, game.words[2].word[0])).toBe(game);
+    for (let i = 0; i < AN_WORDS; i++) {
+      if (game.solved[i]) continue;
+      game = goToAnagram(game, i);
+      for (const letter of game.words[i].word) game = typeAnagram(game, letter);
+      game = submitAnagram(game).game;
+    }
+    expect(isAnagramDone(game)).toBe(true);
+    expect(isAnagramGame(game)).toBe(true);
   });
 });

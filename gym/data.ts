@@ -235,12 +235,15 @@ function move<T>(list: T[], from: number, to: number): void {
 
 const newDay = (name: string, color: string): RoutineDay => ({ id: crypto.randomUUID(), name, focus: '', color, exercises: [] });
 
-export function nextDayId(data: GymData): string | undefined {
+// Day of the routine that is «Hoy». The one trained today keeps that place until the calendar day changes
+// (local time); after that, the day following the last one trained.
+export function nextDayId(data: GymData, now = new Date()): string | undefined {
   const routine = activeRoutine(data);
   if (routine.days.length === 0) return undefined;
   const last = data.sessions.filter((s) => s.routineId === routine.id)
     .reduce<Session | undefined>((a, s) => (!a || s.date > a.date ? s : a), undefined);
   const index = last ? routine.days.findIndex((d) => d.id === last.dayId) : -1;
+  if (last && index >= 0 && new Date(last.date).toDateString() === now.toDateString()) return last.dayId;
   return routine.days[(index + 1) % routine.days.length].id;
 }
 

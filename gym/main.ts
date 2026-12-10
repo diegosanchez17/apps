@@ -8,7 +8,7 @@ import { askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
 import { nextPending, nextSet, openExercise } from './focus';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
-import { pickBlock, type GameId } from './games/state';
+import { BLOCK_SIZE, GAME_IDS, pickBlock, type GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { coinsFor, recordGame, shopItem } from './shop';
 import { openBuySheet, renderShop } from './shop-view';
@@ -16,7 +16,7 @@ import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import {
-  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, historyWeeks, renderConsistency, renderProgress, sessionDay, showChartTip, type WeekMetric,
+  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, renderConsistency, renderProgress, sessionDay, showChartTip, type WeekMetric,
 } from './progress';
 import { showToast } from '../shared/toast';
 import { createStore } from '../shared/storage';
@@ -33,13 +33,18 @@ import {
   sessionDuration, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
-import { applyTheme, keepScreenOn, looks, primeSound, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
+import { applyTheme, keepScreenOn, looks, primeSound, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
 
 const store = createStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
 let view: 'workout' | 'history' | 'stats' | 'routines' | 'shop' | 'settings' = 'workout';
 const routinesState: RoutinesState = { screen: 'list' };
-let selectedDayId: string | undefined = initialDayId();
+// The day picked in «¿Qué entrenas hoy?», kept on this phone until midnight so reopening the app goes straight to it.
+const todayStore = createStore<{ routineId?: string; dayId?: string; date?: string }>('gym-today', {});
+let selectedDayId: string | undefined;
+// Entreno shows «¿Qué entrenas hoy?» instead of a workout: nothing in progress and nothing picked today.
+let picking = true;
+resetDay();
 // The exercise open in Entreno when it is not simply the first incomplete one: tapped by the user, or the next
 // pending after finishing one. Tied to its day, so changing day by any path drops it.
 let chosen: { dayId: string; exerciseId: string } | undefined;
@@ -126,6 +131,8 @@ drawer.addEventListener('click', (event) => {
   // Choosing «Rutinas» again from the editor goes back to the list.
   const changed = item.dataset.view !== view || (view === 'routines' && routinesState.screen !== 'list');
   view = item.dataset.view as typeof view;
+  // Back in Entreno: the workout in progress or picked today, else the question again (Resumen may have moved the day).
+  if (changed && view === 'workout') resetDay();
   if (changed) {
     resetRoutines(routinesState);
     render(true);
@@ -151,11 +158,75 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-// Resume the workout in progress, if any; otherwise suggest the next day in the routine.
-function initialDayId(): string | undefined {
+// The workout to show without asking: the day picked today on this phone, else one left in progress.
+function pickedToday(): string | undefined {
   const routine = activeRoutine(data);
+  const saved = todayStore.load();
+  const today = saved.date === new Date().toDateString() && saved.routineId === routine.id;
+  if (today && findDay(data, routine.id, saved.dayId ?? '')) return saved.dayId;
+  // «Cambiar entreno» today: the question stays until a day is picked, even with a workout left in progress.
+  if (today && saved.dayId === undefined) return undefined;
   const draft = Object.values(data.drafts).find((item) => item.routineId === routine.id && hasProgress(item) && findDay(data, routine.id, item.dayId));
-  return draft?.dayId ?? nextDayId(data);
+  return draft?.dayId;
+}
+
+// Entreno goes to that workout, or asks which one; the selection (also used by «Resumen») falls back to the next day.
+function resetDay(): void {
+  const picked = pickedToday();
+  picking = picked === undefined;
+  selectedDayId = picked ?? nextDayId(data);
+}
+
+// The tapped tile grows into the workout's header (a shared-element view transition named only while zooming).
+function pickDay(tile: HTMLElement): void {
+  const dayId = tile.dataset.pickDay!;
+  todayStore.save({ routineId: activeRoutine(data).id, dayId, date: new Date().toDateString() });
+  chosen = undefined;
+  window.clearTimeout(refocusTimer);
+  app.querySelectorAll('.pick-day.is-zooming').forEach((other) => other.classList.remove('is-zooming'));
+  tile.classList.add('is-zooming');
+  go('zoom', () => { selectedDayId = dayId; picking = false; });
+}
+
+// And the header shrinks back into its tile.
+function changeDay(): void {
+  todayStore.save({ routineId: activeRoutine(data).id, date: new Date().toDateString() });
+  window.clearTimeout(refocusTimer);
+  go('zoom', () => { picking = true; });
+}
+
+// «¿Qué entrenas hoy?»: one button per day of the routine, with what helps choose when the order varies.
+function renderChooser(): string {
+  const routine = activeRoutine(data);
+  const suggested = settings.markToday ? nextDayId(data) : undefined;
+  const now = Date.now();
+  const buttons = routine.days.map((day, i) => {
+    const last = data.sessions.filter((s) => s.routineId === routine.id && s.dayId === day.id)
+      .reduce<string | undefined>((latest, s) => (!latest || s.date > latest ? s.date : latest), undefined);
+    const draft = data.drafts[draftKey(routine.id, day.id)];
+    const sets = day.exercises.flatMap((exercise) => draft?.entries[exercise.exerciseId] ?? []);
+    const done = sets.filter((set) => set.done).length;
+    const count = day.exercises.length;
+    const detail = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${dayTimeLabel(data, routine.id, day)}` : 'Sin ejercicios todavía';
+    const when = draft && hasProgress(draft) ? `A medias · ${done} de ${sets.length} series` : lastTrainedLabel(last, now);
+    const paint = paintFor(day.color);
+    // The tile of the day on screen is the one the header shrinks back into.
+    return `
+      <button class="pick-day ${day.id === selectedDayId ? 'is-zooming' : ''}" data-pick-day="${escapeHtml(day.id)}"
+              style="--c:${escapeHtml(day.color)}; --from:${paint.from}; --on:${paint.on}; --i:${i + 1}">
+        ${day.id === suggested ? '<span class="pick-day-tag">Toca hoy</span>' : ''}
+        <span class="pick-day-text">
+          <b>${escapeHtml(day.name)}</b>
+          <span>${detail}</span>
+          <span class="pick-day-when">${escapeHtml(when)}</span>
+        </span>
+      </button>`;
+  }).join('');
+  return `
+    <section class="chooser">
+      <h2 class="chooser-title" style="--i:0">¿Qué entrenas hoy?</h2>
+      <div class="chooser-list">${buttons}</div>
+    </section>`;
 }
 
 function currentDay(): RoutineDay | undefined {
@@ -190,6 +261,12 @@ function ensureDraft(day: RoutineDay): Session {
   // Saved at once, so a reload keeps the same games.
   if (!draft.block?.length) {
     draft.block = pickBlock(createRng(randomSeed()), data.sessions.at(-1)?.block);
+    persist();
+  } else if (draft.block.length < BLOCK_SIZE) {
+    // A game of the block was taken out of the app: another one fills its place.
+    const kept = draft.block;
+    const extra = pickBlock(createRng(randomSeed()), kept).filter((id) => !kept.includes(id));
+    draft.block = GAME_IDS.filter((id) => kept.includes(id) || extra.slice(0, BLOCK_SIZE - kept.length).includes(id));
     persist();
   }
   return draft;
@@ -261,7 +338,9 @@ function openId(day: RoutineDay): string | undefined {
 
 function renderHero(day: RoutineDay): string {
   const { done, total } = dayProgress();
+  const routine = activeRoutine(data);
   return `
+    ${routine.days.length > 1 ? `<button class="change-day" data-action="change-day">${icon('back')}Cambiar entreno</button>` : ''}
     <section class="hero" style="--i:0">
       <div class="hero-row">
         <div class="hero-text">
@@ -386,6 +465,7 @@ function scheduleRefocus(dayId: string): void {
 }
 
 function renderWorkout(): string {
+  if (picking && activeRoutine(data).days.length) return renderChooser();
   const day = currentDay();
   const empty = `<div class="card empty">${icon('dumbbell')}Esta rutina aún no tiene ejercicios
     <button class="btn btn-primary empty-action" data-action="edit-routine">Editar rutina</button></div>`;
@@ -533,12 +613,16 @@ function refreshBottom(): void {
   if (state.mode !== bottomMode) {
     const firstFill = bottomMode === '';
     const startsRest = state.mode === 'rest' && !firstFill;
+    const wasHidden = bottomMode === 'progress';
     bottomMode = state.mode;
     footer.classList.toggle('is-rest', state.mode === 'rest');
+    // Only there while resting, or with every set done (it holds «Terminar»): the hero already counts the sets.
+    footer.classList.toggle('is-hidden', state.mode === 'progress');
     inner.innerHTML = state.html;
-    // The bar grows when a rest starts: a small spring so the eye catches it.
+    // The bar rises when a rest starts: a small spring so the eye catches it.
     if (startsRest && !prefersReducedMotion()) {
-      animate(footer, [{ transform: 'translateY(14px) scale(.97)' }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      const from = wasHidden ? 'translateY(calc(100% + 24px))' : 'translateY(14px) scale(.97)';
+      animate(footer, [{ transform: from }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.34,1.4,.64,1)' });
     }
     if (!firstFill) animate(inner, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
     return;
@@ -578,7 +662,7 @@ function render(animateEntry = false): void {
   // A routine-name field still focused would lose its edit when the markup below replaces it.
   commitFocusedField(app);
   applyDayColor();
-  const suggested = nextDayId(data);
+  const suggested = settings.markToday ? nextDayId(data) : undefined;
   const days = activeRoutine(data).days;
   const dayTabs = days.map((day) => `
     <button class="day-tab ${day.id === selectedDayId ? 'active' : ''}" style="--c:${escapeHtml(day.color)}" data-day="${escapeHtml(day.id)}"
@@ -605,11 +689,11 @@ function render(animateEntry = false): void {
           <h1 class="top-title">${VIEWS[menuView()].label}</h1>
         </div>
         ${view === 'stats' || view === 'history' ? progressTabs() : ''}
-        ${(view === 'workout' || view === 'stats') && days.length ? `<div class="days">${dayTabs}</div>` : ''}
+        ${view === 'stats' && days.length ? `<div class="days">${dayTabs}</div>` : ''}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
-    ${view !== 'workout' ? '' : `<footer class="bottom" id="bottom">
+    ${view !== 'workout' || picking ? '' : `<footer class="bottom" id="bottom">
       <div class="bar"><div id="bar-fill"></div></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
@@ -769,8 +853,10 @@ function finishWorkout(): void {
   chosen = undefined;
   window.clearTimeout(refocusTimer);
   stopRest();
+  todayStore.save({});
   go('fade', () => {
     selectedDayId = nextDayId(data);
+    picking = true;
     view = 'history';
     persist();
   });
@@ -807,7 +893,7 @@ app.addEventListener('change', (event) => {
 });
 
 function toggleSetting(button: HTMLElement): void {
-  const key = button.dataset.setting as 'vibrate' | 'sound' | 'keepAwake';
+  const key = button.dataset.setting as ToggleKey;
   settings[key] = !settings[key];
   saveSettings();
   button.setAttribute('aria-checked', String(settings[key]));
@@ -823,7 +909,7 @@ async function deleteSession(button: HTMLElement): Promise<void> {
   const index = data.sessions.indexOf(target);
   if (!ok || index < 0 || !button.isConnected) return;
   const [removed] = data.sessions.splice(index, 1);
-  selectedDayId = initialDayId();
+  resetDay();
   persist();
   const day = sessionDay(data, removed);
   const row = button.closest<HTMLElement>('.swipe')!;
@@ -846,7 +932,7 @@ async function deleteSession(button: HTMLElement): Promise<void> {
       onClick: () => {
         if (data.sessions.some((session) => session.id === removed.id)) return;
         data.sessions.splice(Math.min(index, data.sessions.length), 0, removed);
-        selectedDayId = initialDayId();
+        resetDay();
         persist();
         render();
       },
@@ -862,7 +948,7 @@ async function wipeData(): Promise<void> {
   })) return;
   data = withBankNames(migrate({}));
   applyTheme(data);
-  selectedDayId = initialDayId();
+  resetDay();
   stopRest();
   persist();
   render(true);
@@ -882,6 +968,16 @@ app.addEventListener('input', (event) => {
 // Filling a set ticks it: once the field loses focus with reps written (and a weight, unless the
 // exercise had none last time), it counts as done and the rest timer starts, as if ✓ had been tapped.
 // It runs on «change», not while typing, so moving from kg to reps does not tick a half-filled set.
+// A tap on ✓ while typing in a set blurs the field first, and its «change» would auto-tick the set just before
+// the tap's own click unticks it. While a ✓ is being pressed the auto-tick waits: the tap decides.
+let pressedCheck: HTMLElement | undefined;
+app.addEventListener('pointerdown', (event) => {
+  pressedCheck = (event.target as HTMLElement).closest<HTMLElement>('.set-check') ?? undefined;
+}, true);
+const releaseCheck = (): void => { window.setTimeout(() => { pressedCheck = undefined; }, 0); };
+app.addEventListener('pointerup', releaseCheck, true);
+app.addEventListener('pointercancel', releaseCheck, true);
+
 app.addEventListener('change', (event) => {
   const input = event.target as HTMLInputElement;
   const { ex, set } = input.dataset;
@@ -892,7 +988,7 @@ app.addEventListener('change', (event) => {
   const lastWeight = lastSetsFor(ex)?.[Number(set)]?.weight;
   if (!log.weight.trim() && lastWeight) return;
   const button = input.closest('.set')?.querySelector<HTMLElement>('.set-check');
-  if (button) toggleSet(button);
+  if (button && button !== pressedCheck) toggleSet(button);
 });
 
 // The archived routines <details> keeps its state across list re-renders.
@@ -904,7 +1000,7 @@ app.addEventListener('toggle', (event) => {
 function goWorkout(): void {
   // The active routine changed: resume or suggest a day of the new routine, not the old selection.
   go('fade', () => {
-    selectedDayId = initialDayId();
+    resetDay();
     view = 'workout';
   });
 }
@@ -948,6 +1044,10 @@ app.addEventListener('click', async (event) => {
     const day = currentDay();
     if (day) chosen = { dayId: day.id, exerciseId: target.dataset.open };
     refocusExercises(true);
+  } else if (target.dataset.pickDay) {
+    pickDay(target);
+  } else if (target.dataset.action === 'change-day') {
+    changeDay();
   } else if (target.dataset.day) {
     if (target.dataset.day === selectedDayId) return;
     // Days are siblings: the new one slides in from the side of its tab.
@@ -1000,7 +1100,7 @@ app.addEventListener('click', async (event) => {
     try {
       data = withBankNames(migrate(await store.importJson()));
       applyTheme(data);
-      selectedDayId = initialDayId();
+      resetDay();
       persist();
       render(true);
       showToast('Copia importada', `${data.sessions.length} entrenos`);
@@ -1024,9 +1124,10 @@ void loadBank().then((bank) => {
 }, () => { /* Offline before the chunk was cached: no technique buttons. */ });
 registerServiceWorker();
 
-// The opening screen (index.html) animates on its own; once it has faded, take it out of the page.
+// The opening screen (index.html) animates on its own; once it has faded, take it out of the page. A tap skips it.
 const splash = document.getElementById('splash');
 if (splash) {
   splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });
-  window.setTimeout(() => splash.remove(), 3500);
+  splash.addEventListener('pointerdown', () => splash.classList.add('is-skip'), { once: true });
+  window.setTimeout(() => splash.remove(), 5200);
 }

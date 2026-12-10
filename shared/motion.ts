@@ -24,7 +24,7 @@ export function pop(element: Element | null | undefined): void {
 
 // Screen changes, iOS style. «push» drills into a detail and «pop» comes back; «next»/«prev» move sideways
 // between siblings (days); «fade» swaps a whole section. The CSS in base.css draws each kind.
-export type NavKind = 'push' | 'pop' | 'next' | 'prev' | 'fade';
+export type NavKind = 'push' | 'pop' | 'next' | 'prev' | 'fade' | 'zoom';
 
 // Runs `update` (a synchronous re-render) inside a view transition when the browser has them. `update` is told
 // whether the transition animates, so it can fall back to its own entry animation when it does not.

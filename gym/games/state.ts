@@ -9,14 +9,17 @@ import { isPairsDone, isPairsGame, newPairs, PAIR_ICONS, PAIRS_PER_GAME, type Pa
 import { isLiftGame, liftStatus, newLift, type LiftGame } from './lift';
 import { isPlatesDone, isPlatesGame, isPlatesPassed, newPlates, type PlatesGame } from './plates';
 import { isStopwatchGame, newStopwatch, stopwatchStatus, type StopwatchGame } from './stopwatch';
-import { isHigherDone, isHigherGame, isHigherPassed, newHigher, type HigherGame } from './higher';
 import { isSequenceGame, newSequence, SQ_START, sequenceStatus, type SequenceGame } from './sequence';
 import { anagramPool, AN_WORDS, isAnagramDone, isAnagramGame, isAnagramPassed, newAnagram, type AnagramGame } from './anagram';
+import { isParkingDone, isParkingGame, newParking, type ParkingGame } from './parking';
+import { boardingStatus, isBoardingGame, newBoarding, type BoardingGame } from './boarding';
+import { isFlowDone, isFlowGame, newFlow, type FlowGame } from './flow';
+import { isArcadeGame, isArcadePassed, newArcade, type ArcadeGame } from './arcade';
 import { shuffle, type Rng } from './random';
 import { ANSWERS_5, CROSS_ENTRIES, SEARCH_WORDS } from './words';
 
-export type GameId = 'wordsearch' | 'crossword' | 'hidden' | 'anagram' | 'pairs' | 'sequence' | 'lift' | 'stopwatch' | 'plates' | 'higher';
-export const GAME_IDS: readonly GameId[] = ['wordsearch', 'crossword', 'hidden', 'anagram', 'pairs', 'sequence', 'lift', 'stopwatch', 'plates', 'higher'];
+export type GameId = 'wordsearch' | 'crossword' | 'hidden' | 'anagram' | 'pairs' | 'sequence' | 'lift' | 'stopwatch' | 'plates' | 'parking' | 'boarding' | 'flow' | 'stack' | 'merge' | 'rope' | 'sprint';
+export const GAME_IDS: readonly GameId[] = ['wordsearch', 'crossword', 'hidden', 'anagram', 'pairs', 'sequence', 'lift', 'stopwatch', 'plates', 'parking', 'boarding', 'flow', 'stack', 'merge', 'rope', 'sprint'];
 
 export interface GamesState {
   version: 1;
@@ -28,9 +31,15 @@ export interface GamesState {
   lift?: LiftGame;
   plates?: PlatesGame;
   stopwatch?: StopwatchGame;
-  higher?: HigherGame;
   sequence?: SequenceGame;
   anagram?: AnagramGame;
+  parking?: ParkingGame;
+  boarding?: BoardingGame;
+  flow?: FlowGame;
+  stack?: ArcadeGame;
+  merge?: ArcadeGame;
+  rope?: ArcadeGame;
+  sprint?: ArcadeGame;
   // What each game has already shown this round (words, answers, icons): not used again until the list runs out.
   seen?: Partial<Record<GameId, string[]>>;
 }
@@ -43,9 +52,15 @@ const GUARDS: Record<GameId, (value: unknown) => boolean> = {
   lift: isLiftGame,
   plates: isPlatesGame,
   stopwatch: isStopwatchGame,
-  higher: isHigherGame,
   sequence: isSequenceGame,
   anagram: isAnagramGame,
+  parking: isParkingGame,
+  boarding: isBoardingGame,
+  flow: isFlowGame,
+  stack: isArcadeGame,
+  merge: isArcadeGame,
+  rope: isArcadeGame,
+  sprint: isArcadeGame,
 };
 
 // Anything unreadable (old shape, hand-edited, half-written) is dropped: that game simply starts afresh.
@@ -80,9 +95,12 @@ export function isWon(state: GamesState, id: GameId): boolean {
     case 'lift': return !!state.lift && liftStatus(state.lift) === 'won';
     case 'plates': return !!state.plates && isPlatesPassed(state.plates);
     case 'stopwatch': return !!state.stopwatch && stopwatchStatus(state.stopwatch) === 'won';
-    case 'higher': return !!state.higher && isHigherPassed(state.higher);
     case 'sequence': return !!state.sequence && sequenceStatus(state.sequence) === 'won';
     case 'anagram': return !!state.anagram && isAnagramPassed(state.anagram);
+    case 'parking': return !!state.parking && isParkingDone(state.parking);
+    case 'boarding': return !!state.boarding && boardingStatus(state.boarding) === 'won';
+    case 'flow': return !!state.flow && isFlowDone(state.flow);
+    case 'stack': case 'merge': case 'rope': case 'sprint': return !!state[id] && isArcadePassed(id, state[id]!);
   }
 }
 
@@ -96,16 +114,20 @@ export function hasProgress(state: GamesState, id: GameId): boolean {
     case 'lift': return !!state.lift && state.lift.reps + state.lift.misses > 0 && liftStatus(state.lift) === 'playing';
     case 'plates': return !!state.plates && state.plates.picks.length > 0 && !isPlatesDone(state.plates);
     case 'stopwatch': return !!state.stopwatch && state.stopwatch.tries.length > 0 && stopwatchStatus(state.stopwatch) === 'playing';
-    case 'higher': return !!state.higher && state.higher.calls.length > 0 && !isHigherDone(state.higher);
     case 'sequence': return !!state.sequence && state.sequence.level > SQ_START && sequenceStatus(state.sequence) === 'playing';
-    case 'anagram': return !!state.anagram && (state.anagram.results.length > 0 || state.anagram.draft.length > 0) && !isAnagramDone(state.anagram);
+    case 'anagram': return !!state.anagram && (state.anagram.solved.some(Boolean) || state.anagram.draft.length > 0) && !isAnagramDone(state.anagram);
+    case 'parking': return !!state.parking && state.parking.history.length > 0 && !isParkingDone(state.parking);
+    case 'boarding': return !!state.boarding && state.boarding.next > 0 && boardingStatus(state.boarding) === 'playing';
+    case 'flow': return !!state.flow && state.flow.paths.some((p) => p.length > 1) && !isFlowDone(state.flow);
+    // A run is not saved while it is played: leaving it ends it.
+    case 'stack': case 'merge': case 'rope': case 'sprint': return false;
   }
 }
 
 // How much unseen content each game needs to build a full game; below it, a new round starts.
 // Levanta la barra and Cuenta los discos are generated, with no list to run out of.
 const MIN_FRESH: Record<GameId, number> = {
-  wordsearch: 24, crossword: 80, hidden: 1, pairs: PAIRS_PER_GAME, anagram: AN_WORDS, lift: 0, plates: 0, stopwatch: 0, higher: 0, sequence: 0,
+  wordsearch: 24, crossword: 80, hidden: 1, pairs: PAIRS_PER_GAME, anagram: AN_WORDS, lift: 0, plates: 0, stopwatch: 0, sequence: 0, parking: 0, boarding: 0, flow: 0, stack: 0, merge: 0, rope: 0, sprint: 0,
 };
 
 // What the saved game of `id` shows, in the terms `seen` keeps.
@@ -116,7 +138,7 @@ function lastUsed(state: GamesState, id: GameId): string[] {
     case 'hidden': return state.hidden ? [state.hidden.answer] : [];
     case 'pairs': return state.pairs ? [...new Set(state.pairs.cards)] : [];
     case 'anagram': return state.anagram?.words.map((w) => w.word) ?? [];
-    case 'lift': case 'plates': case 'stopwatch': case 'higher': case 'sequence': return [];
+    case 'lift': case 'plates': case 'stopwatch': case 'sequence': case 'parking': case 'boarding': case 'flow': case 'stack': case 'merge': case 'rope': case 'sprint': return [];
   }
 }
 
@@ -165,12 +187,24 @@ export function startGame(state: GamesState, id: GameId, rng: Rng): GamesState {
       next.stopwatch = newStopwatch(rng);
       usedNow = [];
       break;
-    case 'higher':
-      next.higher = newHigher(rng);
-      usedNow = [];
-      break;
     case 'sequence':
       next.sequence = newSequence(rng);
+      usedNow = [];
+      break;
+    case 'parking':
+      next.parking = newParking(rng);
+      usedNow = [];
+      break;
+    case 'boarding':
+      next.boarding = newBoarding(rng);
+      usedNow = [];
+      break;
+    case 'flow':
+      next.flow = newFlow(rng);
+      usedNow = [];
+      break;
+    case 'stack': case 'merge': case 'rope': case 'sprint':
+      next[id] = newArcade();
       usedNow = [];
       break;
   }

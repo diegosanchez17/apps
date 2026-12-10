@@ -313,6 +313,12 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   background: color-mix(in srgb, var(--bg) 86%, transparent);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: var(--shadow), 0 0 0 1px var(--hairline);
+  transition: transform 260ms var(--ease-out), opacity 200ms var(--ease-out), visibility 0s;
+}
+/* Out of sight between rests: slides down and leaves the screen free. */
+.bottom.is-hidden {
+  transform: translateY(calc(100% + 24px)); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform 240ms var(--ease-out), opacity 200ms var(--ease-out), visibility 0s 240ms;
 }
 .bar { height: 4px; background: var(--sand); }
 .bar div {
@@ -340,6 +346,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .bottom .btn-play:active, .rest-btn:active { transform: scale(.97); }
 /* Room for the taller bar, so the last exercise is never hidden behind it. */
 .container:has(~ .bottom.is-rest) { padding-bottom: 200px; }
+.container:has(~ .bottom.is-hidden) { padding-bottom: 48px; }
 .btn-ghost { border: 0; background: var(--surface); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 13px; }
 .btn-finish {
   border: 0; border-radius: 999px; padding: 12px 20px; font-weight: 700; color: var(--day-on);
@@ -568,6 +575,8 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   from { opacity: 0; transform: translateY(10px) scale(.985); }
 }
 .enter .hero,
+.enter .chooser-title,
+.enter .pick-day,
 .enter .exercise,
 .enter .history > *,
 .enter .settings > * {
@@ -1261,3 +1270,55 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
   .ex-name-row { gap: 6px; }
   .ex-name-row .ex-icon { width: 44px; }
 }
+
+/* ---------- «¿Qué entrenas hoy?» ---------- */
+
+.chooser { padding-top: 6px; }
+.chooser-title {
+  margin: 10px 0 16px; font-family: var(--display); font-weight: 850; font-stretch: 112%;
+  font-size: clamp(22px, 6.4vw, 28px); line-height: 1.1; text-wrap: balance;
+}
+.chooser-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Each day is a square painted like the workout header it grows into. */
+.pick-day {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1;
+  min-width: 0; padding: 14px; border: 0; border-radius: var(--radius-xl); text-align: left;
+  background: var(--from); color: var(--on);
+  box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--c) 70%, transparent);
+  transition: transform 180ms var(--ease-out);
+}
+.pick-day:active { transform: scale(.96); }
+.pick-day:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.pick-day-text { display: grid; gap: 3px; min-width: 0; }
+.pick-day-text b {
+  margin-bottom: 4px; font-family: var(--display); font-weight: 850; font-stretch: 112%; font-size: clamp(15px, 4.6vw, 19px);
+  line-height: 1.05; text-transform: uppercase; overflow-wrap: break-word; hyphens: auto;
+}
+.pick-day-text span { font-size: 12.5px; font-weight: 600; opacity: .85; }
+.pick-day-text .pick-day-when { font-weight: 800; opacity: 1; }
+.pick-day-tag {
+  position: absolute; top: 12px; left: 12px; padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+  background: var(--on); color: var(--from);
+}
+
+/* The zoom between a tile and the workout's header: they share one name only during that transition. */
+[data-nav="zoom"] .pick-day.is-zooming, [data-nav="zoom"] .hero { view-transition-name: day-zoom; }
+::view-transition-group(day-zoom) {
+  overflow: hidden; border-radius: var(--radius-xl);
+  animation-duration: 520ms; animation-timing-function: var(--ease-ios);
+}
+::view-transition-old(day-zoom), ::view-transition-new(day-zoom) { height: 100%; object-fit: cover; object-position: left bottom; }
+::view-transition-old(day-zoom) { animation: nav-fade-out 220ms var(--ease-out) both; }
+::view-transition-new(day-zoom) { animation: nav-fade-in 320ms var(--ease-out) 80ms both; }
+[data-nav="zoom"]::view-transition-old(root) { animation: nav-fade-out 200ms var(--ease-out) both; }
+[data-nav="zoom"]::view-transition-new(root) { animation: nav-rise 460ms var(--ease-ios) 120ms both; }
+@keyframes nav-fade-in { from { opacity: 0; } }
+
+/* Back to the question, above the workout's header. */
+.change-day {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 6px 0 2px -6px; padding: 0 10px 0 4px;
+  border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 700; color: var(--muted);
+}
+.change-day .icon { width: 20px; height: 20px; }
+.change-day:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }

@@ -9,9 +9,14 @@ import { isPairsDone, PAIR_NAMES, type PairsGame } from './pairs';
 import { LIFT_LIVES, liftStatus, liftZone, type LiftGame } from './lift';
 import { BAR_KG, isPlatesDone, PLATES_PASS, platesRight, totalOf, type PlatesGame } from './plates';
 import { formatOff, stopwatchStatus, swHit, swOff, SW_TOLERANCE_MS, SW_TRIES, type StopwatchGame } from './stopwatch';
-import { HL_PASS, isHigherDone, higherRight, rightCall, volume, type HigherGame, type HlCard } from './higher';
 import { roundOrder, SQ_GOAL, SQ_ICONS, SQ_START, sequenceCleared, sequenceStatus, type SequenceGame } from './sequence';
 import { AN_PASS, anagramIndex, anagramSolved, isAnagramDone, usedTiles, type AnagramGame } from './anagram';
+import { isParkingDone, parkingMoves, PK_EXIT_ROW, PK_SIZE, type ParkingGame } from './parking';
+import {
+  BD_BENCH, BD_COLORS, BD_NAMES, BD_SEATS, boarded, boardingFront, boardingStatus, type BoardingGame,
+} from './boarding';
+import { ARCADE_RULES, scoreLabel, type ArcadeGame, type ArcadeId } from './arcade';
+import { FL_COLORS, FL_NAMES, flowFilled, flowJoined, isFlowDone, isPathJoined, type FlowGame } from './flow';
 import type { GameId } from './state';
 import { isWordSearchDone, type Cell, type WordSearchGame } from './wordsearch';
 
@@ -23,10 +28,38 @@ export const GAME_INFO: Record<GameId, { name: string; icon: IconName; blurb: st
   lift: { name: 'Levanta la barra', icon: 'dumbbell', blurb: 'Toca en la zona verde, 10 reps' },
   plates: { name: 'Cuenta los discos', icon: 'dumbbell', blurb: 'Acierta 6 de 8 barras' },
   stopwatch: { name: 'Cronómetro ciego', icon: 'timer', blurb: 'Páralo a ciegas, ±0,3 s' },
-  higher: { name: 'Más o menos', icon: 'chart', blurb: '¿Qué serie mueve más kilos?' },
   sequence: { name: 'Secuencia', icon: 'grid', blurb: 'Repite el orden, hasta 8' },
   anagram: { name: 'Anagrama', icon: 'rows', blurb: 'Ordena las letras, 4 de 5' },
+  parking: { name: 'Sal del parking', icon: 'car', blurb: 'Abre paso al coche rojo' },
+  boarding: { name: 'Todos a bordo', icon: 'bus', blurb: 'Cada persona a su vehículo' },
+  flow: { name: 'Conecta colores', icon: 'route', blurb: 'Une las parejas y llena el tablero' },
+  stack: { name: 'Torre de discos', icon: 'plate', blurb: 'Apila sin fallar, 12 discos' },
+  merge: { name: 'Fusiona pesos', icon: 'sparkle', blurb: 'Junta discos iguales, 40 puntos' },
+  rope: { name: 'Comba infinita', icon: 'rope', blurb: 'Salta a tiempo, 25 saltos' },
+  sprint: { name: 'Sprint', icon: 'shoe', blurb: 'Esquiva y corre, 400 m' },
 };
+
+// Pieces of the picker art for Sal del parking and Todos a bordo: a car seen from above and a person.
+function miniCar(x: number, y: number, len: number, vertical: boolean, paint: string): string {
+  const tyres = [len * 0.2, len * 0.66].map((t) => `<rect x="${t}" y="-1" width="${len * 0.16}" height="2.6" rx="1" fill="#111317"/><rect x="${t}" y="9.4" width="${len * 0.16}" height="2.6" rx="1" fill="#111317"/>`).join('');
+  const body = `${tyres}
+    <rect x="0" y="0" width="${len}" height="11" rx="3.6" fill="${paint}"/>
+    <rect x="${len * 0.3}" y="1.8" width="${len * 0.4}" height="7.4" rx="2" fill="#000" opacity=".22"/>
+    <path d="M${len * 0.71} 2q${len * 0.1} .4 ${len * 0.13} 3.5q-${len * 0.03} 3.1 -${len * 0.13} 3.5z" fill="#cfe6f7"/>
+    <path d="M${len * 0.28} 2.3q-${len * 0.07} .5 -${len * 0.09} 3.2q${len * 0.02} 2.7 ${len * 0.09} 3.2z" fill="#cfe6f7" opacity=".85"/>
+    <rect x="${len - 1.6}" y="1.6" width="1.2" height="2" rx=".6" fill="#fff6c9"/><rect x="${len - 1.6}" y="7.4" width="1.2" height="2" rx=".6" fill="#fff6c9"/>`;
+  return vertical
+    ? `<g transform="translate(${x + 11} ${y}) rotate(90)">${body}</g>`
+    : `<g transform="translate(${x} ${y})">${body}</g>`;
+}
+
+function stopPerson(x: number, y: number, paint: string, scale: number, outline = false): string {
+  return `<g transform="translate(${x} ${y}) scale(${scale})" ${outline ? 'stroke="#fff" stroke-width="1.4" paint-order="stroke"' : ''}>
+    <path d="M-5.5 20v-7a5.5 5.5 0 0 1 11 0v7z" fill="${paint}"/>
+    <circle cx="0" cy="3" r="3.8" fill="${paint}"/><circle cx="0" cy="3" r="3.8" fill="#fff" opacity=".35"/>
+    <circle cx="-1.2" cy="1.8" r="1.1" fill="#fff" opacity=".6"/>
+  </g>`;
+}
 
 // Each game's colour and a small picture of it, for the picker cards. Drawn for this app: shapes only take
 // colours from --g (the game's colour) and the theme, so they follow light, dark and bought themes.
@@ -94,15 +127,6 @@ export const GAME_LOOK: Record<GameId, { color: string; art: string }> = {
       <text x="60" y="58" class="on">?,??</text>
     </svg>`,
   },
-  higher: {
-    color: '#c026d3',
-    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
-      <rect class="tile" x="10" y="14" width="44" height="44" rx="8"/><rect class="tile on" x="66" y="14" width="44" height="44" rx="8"/>
-      <text x="32" y="34">3×8</text><text x="32" y="50">60</text>
-      <text x="88" y="40" class="on">?</text>
-      <path class="lift-arrow" d="M60 26 v20 M60 26 l-3 4 M60 26 l3 4"/>
-    </svg>`,
-  },
   sequence: {
     color: '#f97316',
     art: `<svg viewBox="0 0 120 72" aria-hidden="true">
@@ -116,6 +140,147 @@ export const GAME_LOOK: Record<GameId, { color: string; art: string }> = {
       ${['R', 'A', 'B', 'R', 'A'].map((ch, c) => `<rect class="tile" x="${17 + c * 18}" y="8" width="15" height="18" rx="4"/><text x="${24.5 + c * 18}" y="21">${ch}</text>`).join('')}
       ${['B', 'A', 'R'].map((ch, c) => `<rect class="slot hit" x="${17 + c * 18}" y="40" width="15" height="18" rx="4"/><text x="${24.5 + c * 18}" y="53" class="inv">${ch}</text>`).join('')}
       ${[3, 4].map((c) => `<rect class="slot empty" x="${17 + c * 18}" y="40" width="15" height="18" rx="4"/>`).join('')}
+    </svg>`,
+  },
+  parking: {
+    color: '#4f6b8a',
+    // A little car park seen from above: the red car on its way to the gap in the kerb, the others parked
+    // across and around it, bay lines on the asphalt.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <rect x="22" y="5" width="72" height="62" rx="9" fill="#2a3140"/>
+      <rect x="22" y="5" width="72" height="62" rx="9" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>
+      ${[38, 50, 62, 74].map((x) => `<path d="M${x} 9v5M${x} 58v5" stroke="#fff" stroke-opacity=".22" stroke-width="1.2"/>`).join('')}
+      <rect x="92" y="26" width="5" height="16" fill="#2a3140"/>
+      ${[0, 1, 2, 3].map((k) => `<rect x="94" y="${12 + k * 3.5}" width="3" height="3.5" fill="${k % 2 ? '#fff' : '#e5484d'}"/><rect x="94" y="${42 + k * 3.5}" width="3" height="3.5" fill="${k % 2 ? '#e5484d' : '#fff'}"/>`).join('')}
+      ${miniCar(29, 29, 22, false, '#e5484d')}
+      ${miniCar(58, 11, 22, true, '#eab308')}
+      ${miniCar(72, 26, 33, true, '#3b82f6')}
+      ${miniCar(30, 48, 22, false, '#22c55e')}
+      ${miniCar(29, 10, 22, false, '#8b5cf6')}
+      <path d="M100 34h12M107 29.5l5 4.5-5 4.5" stroke="#e5484d" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M22 31.5h4M20 36.5h5" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`,
+  },
+  boarding: {
+    color: '#0d9488',
+    // A bus at its stop with riders in the windows, a person stepping on and the queue in their colours.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <rect x="0" y="58" width="120" height="14" fill="#000" opacity=".1"/>
+      <path d="M0 64.5h120" stroke="#fff" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="7 6"/>
+      <rect x="5" y="17" width="66" height="35" rx="7" fill="#0d9488"/>
+      <rect x="5" y="17" width="66" height="5" rx="2.5" fill="#fff" opacity=".22"/>
+      <rect x="5" y="44" width="66" height="8" rx="3.5" fill="#064e47" opacity=".5"/>
+      ${[0, 1, 2].map((k) => `<rect x="${10 + k * 13}" y="25" width="10" height="11" rx="2" fill="#d6ebfa"/>`).join('')}
+      ${[0, 1].map((k) => `<circle cx="${15 + k * 13}" cy="29.5" r="2.4" fill="#0b3b36"/><path d="M${11.5 + k * 13} 36v-1.6a3.5 3.5 0 0 1 7 0V36z" fill="#0b3b36"/>`).join('')}
+      <rect x="49" y="24" width="10" height="24" rx="2" fill="#d6ebfa" opacity=".85"/>
+      <path d="M61 24h4.5q3.5 0 4 4v8H61z" fill="#d6ebfa"/>
+      <rect x="67" y="40" width="4" height="4" rx="1.5" fill="#fff6c9"/>
+      ${[17, 57].map((x) => `<circle cx="${x}" cy="53" r="6" fill="#16181d"/><circle cx="${x}" cy="53" r="2.4" fill="#9aa3b2"/>`).join('')}
+      ${stopPerson(54, 29, '#0d9488', 0.9, true)}
+      <path d="M77 22v36" stroke="#9aa3b2" stroke-width="1.8"/>
+      <rect x="72" y="13" width="10" height="10" rx="2.5" fill="#fff"/><text x="77" y="21.2" class="on" style="font-size:8px">P</text>
+      ${stopPerson(84, 38, '#e5484d', 1)}
+      ${stopPerson(96, 42, '#eab308', 0.85)}
+      ${stopPerson(106, 45, '#8b5cf6', 0.72)}
+    </svg>`,
+  },
+  flow: {
+    color: '#65a30d',
+    // Two pairs joined by paths on a little board, one pair still apart.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <rect class="tile" x="34" y="8" width="56" height="56" rx="7"/>
+      <path d="M41 15h28v14h14" stroke="#e5484d" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M41 29v28h14" stroke="#3b82f6" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="41" cy="15" r="5" fill="#e5484d"/><circle cx="83" cy="29" r="5" fill="#e5484d"/>
+      <circle cx="41" cy="29" r="5" fill="#3b82f6"/><circle cx="55" cy="57" r="5" fill="#3b82f6"/>
+      <circle cx="69" cy="43" r="5" fill="#eab308"/><circle cx="83" cy="57" r="5" fill="#eab308"/>
+    </svg>`,
+  },  stack: {
+    color: '#ea580c',
+    // A leaning tower of plates, each narrower, the top one sliding in.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      ${[[30, 60, 58], [34, 52, 50], [38, 44, 46], [41, 36, 40]].map(([x, y, w], k) =>
+        `<rect x="${x}" y="${y}" width="${w}" height="7" rx="3.5" fill="var(--g)" opacity="${0.45 + k * 0.18}"/>`).join('')}
+      <rect x="70" y="24" width="40" height="7" rx="3.5" fill="var(--g)"/>
+      <path class="lift-arrow" d="M58 27.5h8M62 23.5l-4 4 4 4"/>
+    </svg>`,
+  },
+  merge: {
+    color: '#db2777',
+    // Plates of three sizes piled in a bucket, two equal ones about to fuse.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <path d="M30 10v54h60V10" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="50" cy="51" r="11" fill="var(--g)"/><circle cx="74" cy="53" r="9" fill="var(--g)" opacity=".7"/>
+      <circle cx="62" cy="33" r="7" fill="var(--g)" opacity=".5"/><circle cx="76" cy="36" r="7" fill="var(--g)" opacity=".5"/>
+      ${[50, 74, 62, 76].map((x, k) => `<circle cx="${x}" cy="${[51, 53, 33, 36][k]}" r="2" fill="#1b1d22"/>`).join('')}
+    </svg>`,
+  },
+  rope: {
+    color: '#0284c7',
+    // Night gym: the jumper in mid-air, the rope whipping under the trainers, faint arcs of its turn.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs><linearGradient id="rpa-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4f8a"/><stop offset="1" stop-color="#0b1733"/></linearGradient></defs>
+      <rect width="120" height="72" fill="url(#rpa-sky)"/>
+      <rect y="61" width="120" height="11" fill="#fff" opacity=".08"/>
+      <ellipse cx="60" cy="63" rx="7" ry="1.6" fill="#000" opacity=".4"/>
+      <path d="M47 38C40 -2 80 -2 73 38" fill="none" stroke="#ffd43b" stroke-width="1.6" stroke-opacity=".22"/>
+      <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M57.5 40l-1.5 5 1 5M62.5 40l1.5 5-1 5" stroke="#f0c29b" stroke-width="2.6"/>
+        <path d="M56 24.5l-3 6.5-6 7M64 24.5l3 6.5 6 7" stroke="#f0c29b" stroke-width="2.2"/>
+        <path d="M56 24.5l-1.2 2.6M64 24.5l1.2 2.6" stroke="#ff7a3d" stroke-width="3"/>
+      </g>
+      <path d="M54.5 23.5q0-1.5 2.5-1.5h6q2.5 0 2.5 1.5l-1 13h-9z" fill="#ff7a3d"/>
+      <rect x="55.2" y="24" width="2" height="11.5" fill="#fff" opacity=".18"/>
+      <rect x="55.3" y="35.5" width="9.4" height="5" rx="1.6" fill="#1f2937"/>
+      <rect x="54.3" y="49.6" width="5" height="2.4" rx="1" fill="#f8fafc"/><rect x="60.7" y="49.6" width="5" height="2.4" rx="1" fill="#f8fafc"/>
+      <rect x="59" y="19" width="2" height="3" fill="#f0c29b"/>
+      <circle cx="55.9" cy="16.6" r="1" fill="#f0c29b"/><circle cx="64.1" cy="16.6" r="1" fill="#f0c29b"/>
+      <circle cx="60" cy="16" r="4.2" fill="#f0c29b"/>
+      <path d="M55.7 15.6a4.4 4.4 0 0 1 8.6 0q-3.5-1.6-8.6 0z" fill="#2b2118"/>
+      <circle cx="58.5" cy="16.6" r=".55" fill="#1b1d22"/><circle cx="61.5" cy="16.6" r=".55" fill="#1b1d22"/>
+      <path d="M58.8 18.4q1.2 .9 2.4 0" stroke="#7a3e2a" stroke-width=".6" fill="none" stroke-linecap="round"/>
+      <path d="M47 38C40 62 80 62 73 38" fill="none" stroke="#ffd43b" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="45.8" y="34.5" width="2.4" height="5.4" rx="1" fill="#e5484d"/><rect x="71.8" y="34.5" width="2.4" height="5.4" rx="1" fill="#e5484d"/>
+      ${[[40, 55, 1], [82, 52, 0.8], [36, 46, 0.6]].map(([x, y, k]) => `<path d="M${x} ${y - 3 * k}l${0.8 * k} ${2.2 * k} ${2.2 * k} ${0.8 * k}-${2.2 * k} ${0.8 * k}-${0.8 * k} ${2.2 * k}-${0.8 * k}-${2.2 * k}-${2.2 * k}-${0.8 * k} ${2.2 * k}-${0.8 * k}z" fill="#ffd43b"/>`).join('')}
+    </svg>`,
+  },
+  sprint: {
+    color: '#dc2626',
+    // A stadium at dusk: floodlights, a full stand, the red track to the horizon, a bench and a shake ahead,
+    // and the runner with the 17 on the back.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs>
+        <linearGradient id="spa-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2442"/><stop offset=".7" stop-color="#3b3f6b"/><stop offset="1" stop-color="#e8875f"/></linearGradient>
+        <radialGradient id="spa-glow"><stop offset="0" stop-color="#fff4d6" stop-opacity=".7"/><stop offset="1" stop-color="#fff4d6" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="120" height="22" fill="url(#spa-sky)"/>
+      ${[16, 104].map((x) => `<circle cx="${x}" cy="5" r="12" fill="url(#spa-glow)"/><path d="M${x} 22V6" stroke="#0f1424" stroke-width="1.2"/><rect x="${x - 4.5}" y="3" width="9" height="3.4" rx="1" fill="#fff6dc"/>`).join('')}
+      <rect y="15" width="120" height="7" fill="#232a44"/>
+      ${[0, 1, 2].map((r) => Array.from({ length: 30 }, (_, i) => `<rect x="${i * 4 + (r % 2) * 2 + 0.5}" y="${16 + r * 2}" width="1.2" height="1.2" fill="${['#f87171', '#fbbf24', '#60a5fa', '#f1f5f9', '#34d399', '#c084fc'][(i * 7 + r * 13) % 6]}" opacity=".8"/>`).join('')).join('')}
+      <rect y="22" width="120" height="50" fill="#2f7d43"/>
+      <path d="M0 29h120v4H0zM0 41h120v6H0zM0 58h120v8H0z" fill="#fff" opacity=".06"/>
+      <path d="M53 22h14l39 50H14z" fill="#c2533f"/>
+      <path d="M53 22L14 72M58.3 22L45 72M61.7 22L75 72M67 22l39 50" stroke="#fff" stroke-opacity=".85" stroke-width=".9"/>
+      <path d="M43.6 34h32.8" stroke="#fff" stroke-opacity=".8" stroke-width="1"/>
+      <path d="M6 40l8-9M108 52l7-8M2 58l9-10" stroke="#fff" stroke-opacity=".3" stroke-width="1" stroke-linecap="round"/>
+      <ellipse cx="68.5" cy="30.6" rx="3.6" ry=".7" fill="#000" opacity=".3"/>
+      <path d="M66 30.5v-2M71 30.5v-2" stroke="#9aa3b2" stroke-width=".7"/><rect x="64.8" y="27.2" width="7.4" height="1.8" rx=".7" fill="#334155"/>
+      <ellipse cx="47" cy="45" rx="4" ry="1.2" fill="#f472b6" opacity=".45"/>
+      <rect x="45.6" y="38.6" width="2.8" height="5.6" rx=".8" fill="#e2e8f0" opacity=".9"/><rect x="45.9" y="40.6" width="2.2" height="3.4" rx=".6" fill="#f472b6"/><rect x="45.4" y="37.6" width="3.2" height="1.3" rx=".4" fill="#111317"/>
+      <ellipse cx="60" cy="67.5" rx="6" ry="1.4" fill="#000" opacity=".35"/>
+      <g stroke-linecap="round" fill="none">
+        <path d="M58.2 57.5v4.5v5" stroke="#e8b48a" stroke-width="2.4"/>
+        <path d="M61.8 57.5l.4 3.4-.4 2.4" stroke="#e8b48a" stroke-width="2.4"/>
+        <path d="M55.6 47.5l-1.6 4.6 1.2 3M64.4 47.5l1.6 4.2-.4-3.4" stroke="#e8b48a" stroke-width="1.8"/>
+      </g>
+      <rect x="56.2" y="65.6" width="4" height="2.2" rx=".8" fill="#f8fafc"/><rect x="60.1" y="62.6" width="4" height="2.2" rx=".8" fill="#f8fafc"/><rect x="60.3" y="64.4" width="3.6" height=".6" fill="#64748b"/>
+      <rect x="56.2" y="55.6" width="7.6" height="3.4" rx="1.2" fill="#111827"/>
+      <path d="M55.4 46.6h9.2l-.9 9.4h-7.4z" fill="#ff7a3d"/>
+      <rect x="57.3" y="48.6" width="5.4" height="3.8" rx=".5" fill="#f8fafc"/>
+      <text x="60" y="51.75" style="font-size:3.3px;fill:#111827;font-weight:900">17</text>
+      <rect x="59.1" y="44.6" width="1.8" height="2.2" fill="#e8b48a"/>
+      <circle cx="57.6" cy="43" r=".7" fill="#e8b48a"/><circle cx="62.4" cy="43" r=".7" fill="#e8b48a"/>
+      <circle cx="60" cy="42.4" r="2.6" fill="#2b2118"/>
     </svg>`,
   },
 };
@@ -515,73 +680,6 @@ export function renderStopwatch(game: StopwatchGame, ui: StopwatchUi): string {
     </div>`;
 }
 
-// ---------- Más o menos ----------
-
-export interface HigherUi { showing?: number }
-
-// «3.300», «1.237,5»: Spanish grouping also for four figures, so totals read at a glance.
-const kgNumber = (kg: number): string => {
-  const [whole, part] = (Math.round(kg * 100) / 100).toString().split('.');
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (part ? `,${part}` : '');
-};
-
-export function higherProgress(game: HigherGame): string {
-  const rounds = game.cards.length - 1;
-  return `Serie ${Math.min(game.calls.length + 1, rounds)}/${rounds}`;
-}
-
-function hlRow(card: HlCard, open: boolean, scale: number, extra = ''): string {
-  const share = open ? Math.max(0.06, volume(card) / scale) : 0;
-  return `
-    <div class="hl-row ${extra}" style="--w:${share.toFixed(3)}">
-      <span class="hl-name">${escapeHtml(card.name)}</span>
-      <span class="hl-set">${card.sets}<i>×</i>${card.reps}<i>×</i>${kgNumber(card.kg)}<small>kg</small></span>
-      <span class="hl-bar"><span></span></span>
-      <span class="hl-vol">${open ? `${kgNumber(volume(card))} kg` : '?'}</span>
-    </div>`;
-}
-
-export function renderHigher(game: HigherGame, ui: HigherUi): string {
-  const finished = isHigherDone(game);
-  const rounds = game.cards.length - 1;
-  const index = ui.showing ?? Math.min(game.calls.length, rounds - 1);
-  const answered = ui.showing !== undefined || finished ? game.calls[index] : undefined;
-  const right = rightCall(game, index);
-  const [base, next] = [game.cards[index], game.cards[index + 1]];
-  // Fixed on the first set (never on the hidden one, which would give the answer away): it fills 80%,
-  // and the next one is always within a quarter of it, so it fits.
-  const scale = volume(base) * 1.25;
-  const choice = (call: 'more' | 'less', label: string) => {
-    const state = answered === undefined ? '' : call === right ? 'is-right' : call === answered ? 'is-wrong' : 'is-off';
-    return `<button type="button" class="pl-opt hl-opt ${state}" data-hl="${call}" ${answered !== undefined ? 'disabled' : ''}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${call === 'more' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>${label}</button>`;
-  };
-  const diff = volume(next) - volume(base);
-  const score = higherRight(game);
-  const end = finished && ui.showing === undefined
-    ? (score >= Math.min(HL_PASS, rounds)
-      ? done(`¡${score} de ${rounds} bien!`, score === rounds ? 'Ni una mal' : 'Series × reps × kilos')
-      : done(`${score} de ${rounds}`, `Necesitas ${HL_PASS} para que cuente`))
-    : '';
-  return `
-    <div class="hl ${answered !== undefined ? 'is-open' : ''}">
-      <div class="hl-board">
-        ${hlRow(base, true, scale)}
-        ${hlRow(next, answered !== undefined, scale, 'is-next')}
-        <p class="hl-diff ${answered === undefined ? '' : diff > 0 ? 'is-up' : 'is-down'}" aria-live="polite">${answered === undefined
-          ? 'Series × reps × kilos'
-          : `${diff > 0 ? '+' : '−'}${kgNumber(Math.abs(diff))} kg`}</p>
-      </div>
-      <p class="pl-ask">¿La segunda mueve más o menos kilos?</p>
-      <div class="pl-opts">${choice('more', 'Más')}${choice('less', 'Menos')}</div>
-      <p class="pl-dots" aria-hidden="true">${game.cards.slice(1).map((_, i) => {
-        const call = game.calls[i];
-        return `<i class="${call === undefined ? '' : call === rightCall(game, i) ? 'is-right' : 'is-wrong'}"></i>`;
-      }).join('')}</p>
-      ${end}
-    </div>`;
-}
-
 // ---------- Secuencia ----------
 
 export interface SequenceUi { watching?: boolean }
@@ -618,36 +716,285 @@ export function renderSequence(game: SequenceGame, ui: SequenceUi): string {
 export interface AnagramUi { error?: boolean }
 
 export function anagramProgress(game: AnagramGame): string {
-  return `Palabra ${Math.min(game.results.length + 1, game.words.length)}/${game.words.length}`;
+  return isAnagramDone(game) ? `${anagramSolved(game)} de ${game.words.length}` : `Palabra ${anagramIndex(game) + 1}/${game.words.length}`;
 }
 
 export function renderAnagram(game: AnagramGame, ui: AnagramUi): string {
-  const dots = `<p class="pl-dots" aria-hidden="true">${game.words.map((_, i) =>
-    `<i class="${game.results[i] === undefined ? '' : game.results[i] ? 'is-right' : 'is-wrong'}"></i>`).join('')}</p>`;
-  if (isAnagramDone(game)) {
+  const finished = isAnagramDone(game);
+  const at = anagramIndex(game);
+  // One dot per word: solved in green, left unsolved in red at the end; while playing each one jumps to its word.
+  const dots = `<p class="pl-dots an-dots">${game.words.map((_, i) => {
+    const state = game.solved[i] ? 'is-right' : finished ? 'is-wrong' : '';
+    const label = `Palabra ${i + 1}${game.solved[i] ? ', resuelta' : ''}`;
+    return finished ? `<i class="${state}"></i>`
+      : `<button type="button" class="an-dot ${state} ${i === at ? 'is-at' : ''}" data-an-go="${i}" aria-label="${label}" ${i === at ? 'aria-current="true"' : ''}><i class="${state}"></i></button>`;
+  }).join('')}</p>`;
+  if (finished) {
     const solved = anagramSolved(game);
-    const missed = game.words.filter((_, i) => !game.results[i]).map((w) => w.word);
-    const detail = missed.length ? `${missed.length === 1 ? 'Era' : 'Eran'} ${missed.join(', ')}` : 'Todas a la primera';
+    const missed = game.words.filter((_, i) => !game.solved[i]).map((w) => w.word);
+    const detail = missed.length ? `${missed.length === 1 ? 'Era' : 'Eran'} ${missed.join(', ')}` : 'Todas resueltas';
     return `<div class="an">${dots}${solved >= Math.min(AN_PASS, game.words.length)
       ? done(`¡${solved} de ${game.words.length}!`, detail)
       : done(`${solved} de ${game.words.length}`, `Necesitas ${AN_PASS} para que cuente · ${detail}`)}</div>`;
   }
-  const { word, shuffled } = game.words[anagramIndex(game)];
-  const used = usedTiles(shuffled, game.draft);
+  const { word, shuffled } = game.words[at];
+  const solvedHere = game.solved[at];
+  const shown = solvedHere ? word : game.draft;
+  const used = solvedHere ? [...shuffled].map(() => true) : usedTiles(shuffled, game.draft);
   const tiles = [...shuffled].map((letter, i) =>
     `<button type="button" class="an-tile" data-an="${i}" ${used[i] || ui.error ? 'disabled' : ''} aria-label="${letter}">${letter}</button>`).join('');
-  const slots = Array.from({ length: word.length }, (_, i) => `<span class="an-slot ${game.draft[i] ? 'is-on' : ''}">${game.draft[i] ?? ''}</span>`).join('');
+  const slots = Array.from({ length: word.length }, (_, i) => `<span class="an-slot ${shown[i] ? 'is-on' : ''}">${shown[i] ?? ''}</span>`).join('');
+  const label = ui.error ? '<span class="an-no">No es esa</span>' : solvedHere ? '<span class="an-yes">Resuelta</span>' : `Ordena las letras · ${word.length}`;
+  const canEdit = !!game.draft && !ui.error && !solvedHere;
   return `
     <div class="an">
       <div class="g-board an-board">
-        <p class="an-label">${ui.error ? '<span class="an-no">No es esa</span>' : `Ordena las letras · ${word.length}`}</p>
-        <div class="an-slots ${ui.error ? 'is-shake' : ''}" style="--n:${word.length}" aria-label="${game.draft || 'Vacío'}" aria-live="polite">${slots}</div>
+        <div class="an-nav">
+          <button type="button" class="g-icon" data-g="an-prev" aria-label="Palabra anterior">${icon('back')}</button>
+          <p class="an-label" aria-live="polite">${label}</p>
+          <button type="button" class="g-icon" data-g="an-next" aria-label="Palabra siguiente">${icon('chevron')}</button>
+        </div>
+        <div class="an-slots ${ui.error ? 'is-shake' : ''} ${solvedHere ? 'is-solved' : ''}" style="--n:${word.length}" aria-label="${shown || 'Vacío'}">${slots}</div>
       </div>
       <div class="an-tiles" style="--n:${word.length}">${tiles}</div>
       <div class="an-actions">
-        <button type="button" class="btn-ghost" data-g="an-back" ${game.draft && !ui.error ? '' : 'disabled'}>${icon('back')} Borrar</button>
-        <button type="button" class="btn-ghost" data-g="an-skip">Saltar</button>
+        <button type="button" class="btn-ghost an-icon" data-g="an-back" ${canEdit ? '' : 'disabled'} aria-label="Borrar letra">${icon('backspace')}</button>
+        <button type="button" class="btn-ghost an-icon an-clear" data-g="an-clear" ${canEdit ? '' : 'disabled'} aria-label="Borrar todo">${icon('trash')}</button>
+        <button type="button" class="btn-ghost" data-g="an-finish">Terminar</button>
       </div>
       ${dots}
+    </div>`;
+}
+
+// ---------- Sal del parking ----------
+
+export function parkingProgress(game: ParkingGame): string {
+  return `${parkingMoves(game)} mov. · mínimo ${game.min}`;
+}
+
+// Vehicles seen from above, drawn facing right on 50 units a cell (vertical ones are the same turned a quarter).
+const PK_PAINT = ['#3b82f6', '#14b8a6', '#eab308', '#8b5cf6', '#22c55e', '#f59e0b', '#0ea5e9', '#64748b', '#a3e635', '#c084fc'];
+const GLASS = 'fill="#cfe6f7" opacity=".92"';
+
+function carArt(len: number, paint: string): string {
+  const shade = `color-mix(in srgb, ${paint} 72%, #000)`;
+  const w = len * 50;
+  if (len === 2) {
+    return `
+      <rect x="15" y="3" width="17" height="7" rx="3" class="pk-tyre"/><rect x="68" y="3" width="17" height="7" rx="3" class="pk-tyre"/>
+      <rect x="15" y="40" width="17" height="7" rx="3" class="pk-tyre"/><rect x="68" y="40" width="17" height="7" rx="3" class="pk-tyre"/>
+      <rect x="4" y="6" width="92" height="38" rx="13" fill="${paint}"/>
+      <rect x="31" y="11" width="36" height="28" rx="7" style="fill:${shade}"/>
+      <path d="M69 11.5q9 1.5 11 13.5q-2 12-11 13.5z" ${GLASS}/>
+      <path d="M29 12.5q-6 1-7.5 12.5q1.5 11.5 7.5 12.5z" ${GLASS}/>
+      <rect x="91" y="10" width="4" height="7" rx="2" fill="#fff6c9"/><rect x="91" y="33" width="4" height="7" rx="2" fill="#fff6c9"/>
+      <rect x="5" y="10" width="3" height="6" rx="1.5" fill="#7f1d1d"/><rect x="5" y="34" width="3" height="6" rx="1.5" fill="#7f1d1d"/>`;
+  }
+  // A van: cargo box behind, cab in front.
+  return `
+    ${[16, 66, 122].map((x) => `<rect x="${x}" y="3" width="17" height="7" rx="3" class="pk-tyre"/><rect x="${x}" y="40" width="17" height="7" rx="3" class="pk-tyre"/>`).join('')}
+    <rect x="4" y="5" width="104" height="40" rx="6" fill="${paint}"/>
+    <rect x="10" y="10" width="92" height="30" rx="3" style="fill:${shade}" opacity=".35"/>
+    <path d="M20 10v30M38 10v30M56 10v30M74 10v30M92 10v30" style="stroke:${shade}" stroke-width="1.5" opacity=".5"/>
+    <rect x="104" y="7" width="42" height="36" rx="12" fill="${paint}"/>
+    <path d="M128 11q9 2 11 14q-2 12-11 14z" ${GLASS}/>
+    <rect x="${w - 9}" y="11" width="4" height="7" rx="2" fill="#fff6c9"/><rect x="${w - 9}" y="32" width="4" height="7" rx="2" fill="#fff6c9"/>`;
+}
+
+function vehicleSvg(len: number, horizontal: boolean, paint: string): string {
+  const w = len * 50;
+  const art = carArt(len, paint);
+  return horizontal
+    ? `<svg viewBox="0 0 ${w} 50" aria-hidden="true">${art}</svg>`
+    : `<svg viewBox="0 0 50 ${w}" aria-hidden="true"><g transform="rotate(90 25 25)">${art}</g></svg>`;
+}
+
+export function renderParking(game: ParkingGame): string {
+  const out = isParkingDone(game);
+  const cars = game.cars.map((car, i) => {
+    const kind = i === 0 ? 'Coche rojo' : car.len === 3 ? 'Furgoneta' : 'Coche';
+    const axis = car.horizontal ? 'se mueve a izquierda y derecha' : 'se mueve arriba y abajo';
+    return `<button type="button" class="pk-car ${i === 0 ? 'is-red' : car.len === 3 ? 'is-van' : ''} ${car.horizontal ? 'is-h' : 'is-v'} ${i === 0 && out ? 'is-out' : ''}"
+      data-car="${i}" style="--r:${car.row};--c:${car.col};--len:${car.len}" ${out ? 'disabled' : ''}
+      aria-label="${kind}, fila ${car.row + 1}, columna ${car.col + 1}, ${axis}">${vehicleSvg(car.len, car.horizontal, i === 0 ? '#e5484d' : PK_PAINT[(i - 1) % PK_PAINT.length])}</button>`;
+  }).join('');
+  const moves = parkingMoves(game);
+  const end = out
+    ? done(moves <= game.min ? '¡Fuera, a la primera!' : '¡Fuera!',
+      moves <= game.min ? `${moves} movimientos, el mínimo` : `${moves} movimientos · el mínimo era ${game.min}`)
+    : `<div class="an-actions pk-actions">
+        <button type="button" class="btn-ghost an-icon" data-g="pk-undo" ${moves ? '' : 'disabled'} aria-label="Deshacer">${icon('undo')}</button>
+        <button type="button" class="btn-ghost an-icon" data-g="pk-reset" ${moves ? '' : 'disabled'} aria-label="Empezar de nuevo">${icon('restart')}</button>
+      </div>`;
+  return `
+    <div class="pk">
+      <div class="g-board pk-board">
+        <div class="pk-lot" data-pk-lot style="--n:${PK_SIZE};--exit:${PK_EXIT_ROW}">
+          ${cars}
+          <span class="pk-exit" aria-hidden="true">${icon('chevron')}</span>
+        </div>
+      </div>
+      ${end}
+    </div>`;
+}
+
+// ---------- Todos a bordo ----------
+
+export interface BoardingUi { wrong?: number }
+
+// People: a head and shoulders in their colour, with a soft light from the top left.
+const person = (colour: number, cls = ''): string =>
+  `<svg class="bd-person ${cls}" viewBox="0 0 24 32" style="--p:${BD_COLORS[colour]}" aria-hidden="true">
+    <path d="M2.5 31v-6.5a9.5 9.5 0 0 1 19 0V31z" class="bd-body"/>
+    <circle cx="12" cy="8" r="6" class="bd-head"/>
+    <circle cx="9.6" cy="5.8" r="1.8" fill="#fff" opacity=".35"/>
+  </svg>`;
+
+// A bus from the side, facing right: four windows (a passenger in each one taken), the windscreen and two wheels.
+function busSvg(colour: number, seated: number): string {
+  const paint = BD_COLORS[colour];
+  const dark = `color-mix(in srgb, ${paint} 60%, #000)`;
+  const windows = [0, 1, 2, 3].map((k) => {
+    const x = 9 + k * 17;
+    const rider = k < seated
+      ? `<circle cx="${x + 6.5}" cy="18.5" r="3.4" style="fill:${dark}"/><path d="M${x + 1.5} 27v-2.5a5 5 0 0 1 10 0V27z" style="fill:${dark}"/>` : '';
+    return `<rect x="${x}" y="13" width="13" height="14" rx="2.5" class="bd-glass"/>${rider}`;
+  }).join('');
+  return `<svg class="bd-vehicle" viewBox="0 0 100 54" aria-hidden="true">
+    <rect x="2" y="5" width="96" height="38" rx="9" fill="${paint}"/>
+    <rect x="2" y="5" width="96" height="6" rx="3" fill="#fff" opacity=".22"/>
+    <rect x="2" y="34" width="96" height="9" rx="4" style="fill:${dark}" opacity=".55"/>
+    ${windows}
+    <path d="M80 13h9.5q5 0 6 5.5v8.5H80z" class="bd-glass"/>
+    <rect x="93" y="33" width="4" height="4" rx="1.5" fill="#fff6c9"/>
+    <circle cx="22" cy="43" r="7.5" class="bd-tyre"/><circle cx="22" cy="43" r="3" class="bd-hub"/>
+    <circle cx="78" cy="43" r="7.5" class="bd-tyre"/><circle cx="78" cy="43" r="3" class="bd-hub"/>
+  </svg>`;
+}
+
+export function boardingProgress(game: BoardingGame): string {
+  return `${boarded(game)}/${game.people.length} a bordo`;
+}
+
+export function renderBoarding(game: BoardingGame, ui: BoardingUi): string {
+  const status = boardingStatus(game);
+  const playing = status === 'playing';
+  const front = boardingFront(game);
+  const bays = game.bays.map((bay, i) => {
+    if (!bay) return '<div class="bd-bay is-empty"><span class="bd-p">P</span><span>Libre</span></div>';
+    return `<button type="button" class="bd-bay ${ui.wrong === i ? 'is-wrong' : ''}" data-bay="${i}" style="--v:${BD_COLORS[bay.color]}" ${playing ? '' : 'disabled'}
+        aria-label="Autobús ${BD_NAMES[bay.color]}, ${bay.seated} de ${BD_SEATS} sentados">
+        ${busSvg(bay.color, bay.seated)}
+        <span class="bd-count">${bay.seated}/${BD_SEATS}</span>
+      </button>`;
+  }).join('');
+  const calling = playing && game.bays.includes(null) && game.garage.length > 0;
+  const garage = calling ? `
+    <div class="bd-garage">
+      <p>Elige qué autobús entra</p>
+      <div class="bd-chips">${game.garage.map((colour, i) => `<button type="button" class="bd-chip" data-call="${i}" style="--v:${BD_COLORS[colour]}" aria-label="Traer el autobús ${BD_NAMES[colour]}">${busSvg(colour, 0)}</button>`).join('')}</div>
+    </div>` : '';
+  const bench = Array.from({ length: BD_BENCH }, (_, k) => {
+    const who = game.bench[k];
+    return `<span class="bd-spot">${who === undefined ? '' : person(who)}</span>`;
+  }).join('');
+  const queue = game.people.slice(game.next + 1, game.next + 6).map((c) => person(c, 'is-small')).join('');
+  const end = status === 'won'
+    ? done('¡Todos a bordo!', `${game.people.length} personas en su vehículo`)
+    : status === 'lost'
+      ? done('Banco lleno', `${boarded(game)} de ${game.people.length} a bordo · fíjate en qué vehículo traes`)
+      : '';
+  return `
+    <div class="bd">
+      <div class="bd-bays">${bays}</div>
+      ${garage}
+      <button type="button" class="bd-bench" data-g="bd-bench" ${playing && front !== undefined && game.bench.length < BD_BENCH ? '' : 'disabled'}
+        aria-label="Mandar al banco (${game.bench.length} de ${BD_BENCH})">
+        <span class="bd-bench-label">Banco<small>${game.bench.length}/${BD_BENCH}</small></span><span class="bd-spots">${bench}</span>
+      </button>
+      ${front === undefined ? '' : `
+        <div class="bd-line" aria-live="polite">
+          <div class="bd-front" aria-label="Siguiente: ${BD_NAMES[front]}">${person(front)}<i class="bd-stop"></i></div>
+          <div class="bd-queue">${queue}</div>
+        </div>`}
+      ${end}
+    </div>`;
+}
+
+// ---------- Conecta colores ----------
+
+export function flowProgress(game: FlowGame): string {
+  return `${flowJoined(game)}/${game.dots.length} · ${Math.round(flowFilled(game) * 100)} %`;
+}
+
+// The board as one SVG (a unit per cell): a rounded tile per cell, tinted when a path covers it, the paths as
+// thick pipes with a lighter core, and the dots on top (a white ring once their pair is joined).
+export function flowSvg(game: FlowGame): string {
+  const n = game.size;
+  const at = (cell: number) => [cell % n + 0.5, Math.floor(cell / n) + 0.5];
+  const owner = new Map<number, number>();
+  game.paths.forEach((p, c) => p.forEach((cell) => owner.set(cell, c)));
+  const tiles = Array.from({ length: n * n }, (_, cell) => {
+    const c = owner.get(cell);
+    const fill = c === undefined ? '' : ` style="fill:${FL_COLORS[c]}" fill-opacity=".22"`;
+    return `<rect class="fl-tile" x="${cell % n + 0.05}" y="${Math.floor(cell / n) + 0.05}" width=".9" height=".9" rx=".16"${fill}/>`;
+  }).join('');
+  const lines = game.paths.map((p, c) => {
+    if (p.length < 2) return '';
+    const points = p.map((cell) => at(cell).join(',')).join(' ');
+    return `<polyline points="${points}" stroke="${FL_COLORS[c]}" stroke-width=".36"/><polyline points="${points}" stroke="#fff" stroke-opacity=".28" stroke-width=".1"/>`;
+  }).join('');
+  const dots = game.dots.flatMap(([a, b], c) => [a, b].map((cell) => {
+    const [x, y] = at(cell);
+    const joined = isPathJoined(game, c);
+    return `<circle cx="${x}" cy="${y}" r=".33" fill="${FL_COLORS[c]}"${joined ? ' stroke="#fff" stroke-width=".07"' : ''}/>
+      <circle cx="${x - 0.1}" cy="${y - 0.1}" r=".09" fill="#fff" opacity=".45"/>`;
+  })).join('');
+  return `${tiles}<g class="fl-lines">${lines}</g>${dots}`;
+}
+
+export function renderFlow(game: FlowGame): string {
+  const pairs = game.dots.map((_, c) => FL_NAMES[c]).join(', ');
+  return `
+    <div class="fl">
+      <div class="g-board fl-board">
+        <svg class="fl-svg" data-fl-board viewBox="0 0 ${game.size} ${game.size}" role="img"
+          aria-label="Tablero de ${game.size} por ${game.size} con parejas ${pairs}. Arrastra desde un punto hasta su pareja">${flowSvg(game)}</svg>
+      </div>
+      ${isFlowDone(game) ? done('¡Tablero lleno!', `${game.dots.length} parejas unidas`) : ''}
+    </div>`;
+}
+
+// ---------- Arcade: Torre de discos, Fusiona pesos, Comba infinita, Sprint ----------
+
+const ARCADE_HOW: Record<ArcadeId, string> = {
+  stack: 'Toca para soltar el disco encima de la torre. Lo que sobresale se cae.',
+  merge: 'Arrastra para apuntar y suelta. Dos discos iguales se fusionan en uno mayor.',
+  rope: 'Toca para saltar justo cuando la comba pasa por los pies.',
+  sprint: 'Desliza o toca un lado para cambiar de carril. Coge los batidos.',
+};
+
+export function arcadeProgress(id: ArcadeId, best: number): string {
+  // Short enough for a 320 px phone: the unit only when there is no record beside it.
+  return best ? `Meta ${ARCADE_RULES[id].target} · récord ${best}` : `Meta: ${scoreLabel(id, ARCADE_RULES[id].target)}`;
+}
+
+export function renderArcade(id: ArcadeId, game: ArcadeGame, info: { best: number; record: boolean }): string {
+  if (!game.over) {
+    return `
+      <div class="ar">
+        <canvas class="ar-canvas" data-arcade="${id}" tabindex="0" role="img" aria-label="${escapeHtml(`${GAME_INFO[id].name}. ${ARCADE_HOW[id]}`)}"></canvas>
+        <p class="ar-how">${escapeHtml(ARCADE_HOW[id])}</p>
+      </div>`;
+  }
+  const target = ARCADE_RULES[id].target;
+  const passed = game.score >= target;
+  return `
+    <div class="ar is-over">
+      <div class="ar-result">
+        <b>${game.score}</b><span>${escapeHtml(ARCADE_RULES[id].unit(game.score))}</span>
+        ${info.record ? '<em class="ar-record">¡Nuevo récord!</em>' : info.best ? `<small>Récord: ${info.best}</small>` : ''}
+      </div>
+      ${done(passed ? '¡Superado!' : `Te ha faltado ${target - game.score}`, passed ? `La meta era ${scoreLabel(id, target)}` : `Necesitas ${scoreLabel(id, target)} para que cuente`)}
     </div>`;
 }

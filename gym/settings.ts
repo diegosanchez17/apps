@@ -14,11 +14,13 @@ export interface GymSettings {
   vibrate: boolean;
   sound: boolean;
   keepAwake: boolean;
+  // «Hoy» on the day that follows the last one trained (off: the routine is not done in a fixed order).
+  markToday: boolean;
   // Bought in «Tienda»; `effective` sends anything not owned back to the default.
   celebration: string;
 }
 
-const DEFAULTS: GymSettings = { theme: 'system', vibrate: true, sound: false, keepAwake: true, celebration: 'fireworks' };
+const DEFAULTS: GymSettings = { theme: 'system', vibrate: true, sound: false, keepAwake: true, markToday: false, celebration: 'fireworks' };
 const THEMES: Record<Theme, string> = { system: 'Como el móvil', light: 'Claro', dark: 'Oscuro', midnight: 'Medianoche', sand: 'Arena', forest: 'Bosque',
   lavender: 'Lavanda', peach: 'Melocotón', carbon: 'Carbón', abyss: 'Abismo', vino: 'Vino', kawaii: 'Hello Kitty', trainer: 'Pokémon',
 };
@@ -108,7 +110,9 @@ document.addEventListener('visibilitychange', () => {
 
 // ---- View ----
 
-function toggleRow(key: 'vibrate' | 'sound' | 'keepAwake', title: string, detail: string, supported = true): string {
+export type ToggleKey = 'vibrate' | 'sound' | 'keepAwake' | 'markToday';
+
+function toggleRow(key: ToggleKey, title: string, detail: string, supported = true): string {
   const on = supported && settings[key];
   return `
     <button class="pref pref-toggle" role="switch" aria-checked="${on}" data-setting="${key}" ${supported ? '' : 'disabled'}>
@@ -163,6 +167,7 @@ export function renderSettings(data: GymData): string {
           ${toggleRow('vibrate', 'Vibrar al acabar el descanso', 'Dos toques cortos', canVibrate)}
           ${toggleRow('sound', 'Pitido al acabar el descanso', 'Suena aunque el móvil no vibre')}
           ${toggleRow('keepAwake', 'Pantalla siempre encendida', 'Solo mientras estás en Entreno', canWakeLock)}
+          ${toggleRow('markToday', 'Marcar el día que toca', 'Etiqueta «Toca hoy» en el día siguiente al último que entrenaste')}
         </div>
       </section>
 

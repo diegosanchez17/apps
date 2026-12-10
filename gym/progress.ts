@@ -229,6 +229,36 @@ export function weekSeries(sessions: Session[], now: number, metric: WeekMetric,
   return series;
 }
 
+// A rough length for the day: about 40 s per set plus the rest after each one but the last, rounded to 5 min.
+export function dayMinutes(day: RoutineDay): number {
+  const seconds = day.exercises.reduce((sum, ex) => sum + ex.sets * 40 + Math.max(0, ex.sets - 1) * ex.restSeconds, 0)
+    + Math.max(0, day.exercises.length - 1) * 90;
+  return Math.max(5, Math.round(seconds / 300) * 5);
+}
+
+// Timed workouts of a day needed before its length comes from real data instead of the routine's estimate.
+const MIN_TIMED = 3;
+const TIMED_WINDOW = 5;
+
+// Length of a day: the average of its last five timed workouts once there are three, else the routine's estimate.
+export function dayTimeLabel(data: GymData, routineId: string, day: RoutineDay): string {
+  const timed = data.sessions
+    .filter((session) => session.routineId === routineId && session.dayId === day.id && session.durationSeconds !== undefined)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, TIMED_WINDOW)
+    .map((session) => session.durationSeconds!);
+  const mean = timed.length >= MIN_TIMED ? average(timed) : undefined;
+  return mean !== undefined ? `${formatDuration(mean)} de media` : `~${dayMinutes(day)} min`;
+}
+
+// «Hoy», «Ayer» or «Hace N días» since a day was last trained, counted in calendar days (local time).
+export function lastTrainedLabel(iso: string | undefined, now: number): string {
+  if (!iso) return 'Aún sin entrenar';
+  const midnight = (time: number): number => { const date = new Date(time); date.setHours(0, 0, 0, 0); return date.getTime(); };
+  const days = Math.round((midnight(now) - midnight(new Date(iso).getTime())) / 86_400_000);
+  return days <= 0 ? 'Hoy' : days === 1 ? 'Ayer' : `Hace ${days} días`;
+}
+
 // Average length of one day's workouts in one routine, over the sessions that saved one.
 export function dayAverageSeconds(data: GymData, routineId: string, dayId: string): number | undefined {
   return average(data.sessions

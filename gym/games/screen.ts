@@ -9,20 +9,32 @@ import { MASCOTS } from '../mascots';
 import { CW_HINTS, isCrosswordDone, revealLetter, wordCells, wordsAt, wrongCells, type CrosswordGame } from './crossword';
 import { deleteLetter, hiddenStatus, submitGuess, typeLetter, type HiddenGame } from './hidden';
 import { keyFromEvent } from './keyboard';
+import { askConfirm } from '../../shared/confirm';
 import { flip, isPairsDone, PAIR_NAMES, type PairsGame } from './pairs';
 import { liftStatus, liftZone, markerAt, tapLift } from './lift';
 import { isPlatesDone, pickTotal } from './plates';
 import { stopAt, stopwatchStatus, swHit, SW_VISIBLE_MS } from './stopwatch';
-import { callHigher, isHigherDone, type HlCall } from './higher';
 import { roundOrder, sequenceStatus, tapSequence } from './sequence';
-import { anagramIndex, deleteAnagram, hasFreeTile, isAnagramDone, skipAnagram, submitAnagram, typeAnagram } from './anagram';
+import {
+  anagramIndex, clearAnagram, deleteAnagram, finishAnagram, goToAnagram, hasFreeTile, isAnagramDone, moveAnagram, submitAnagram, typeAnagram,
+  type AnagramGame,
+} from './anagram';
+import { carRange, isParkingDone, moveCar, resetParking, undoParking } from './parking';
+import { boardingStatus, callVehicle, sendToBay, sendToBench } from './boarding';
+import { flowGrab, flowStep, isFlowDone, type FlowGame } from './flow';
+import { bestScore, isArcadeDone, isArcadeId, saveBest, type ArcadeId } from './arcade';
+import { mountArcade, stopArcade, type SimFactory } from './arcade-run';
+import { createStack } from './stack';
+import { createMerge } from './merge';
+import { createRope } from './rope';
+import { createSprint } from './sprint';
 import { createRng, randomSeed } from './random';
 import { blockDone, GAME_IDS, gamesStore, hasProgress, isLocked, isWon, loadGames, saveGames, startGame, type GameId, type GamesState } from './state';
 import {
-  activeWord, anagramProgress, crosswordProgress, GAME_INFO, GAME_LOOK, hiddenProgress, higherProgress, liftProgress, pairsProgress,
-  platesProgress, renderAnagram, renderCrossword, renderHidden, renderHigher, renderLift, renderPairs, renderPlates, renderSequence,
+  activeWord, anagramProgress, crosswordProgress, GAME_INFO, GAME_LOOK, hiddenProgress, liftProgress, pairsProgress,
+  arcadeProgress, renderArcade, boardingProgress, flowProgress, flowSvg, parkingProgress, platesProgress, renderAnagram, renderBoarding, renderCrossword, renderFlow, renderParking, renderHidden, renderLift, renderPairs, renderPlates, renderSequence,
   renderStopwatch, renderWordSearch, sequenceProgress, stopwatchProgress, swAngle, swSeconds, wordSearchProgress,
-  type AnagramUi, type CrosswordUi, type HiddenUi, type HigherUi, type PlatesUi, type SequenceUi, type StopwatchUi, type WordSearchUi,
+  type AnagramUi, type BoardingUi, type CrosswordUi, type HiddenUi, type PlatesUi, type SequenceUi, type StopwatchUi, type WordSearchUi,
 } from './views';
 import { findWord, isWordSearchDone, lineBetween, markFound, type Cell } from './wordsearch';
 
@@ -55,12 +67,12 @@ let flashTimer = 0;
 let swUi: StopwatchUi = {};
 let swStart = 0;
 let swFrame = 0;
-let hlUi: HigherUi = {};
-let higherTimer = 0;
 // Secuencia: the playback's timers, all cleared together.
 let sqUi: SequenceUi = {};
 let sqTimers: number[] = [];
 let anUi: AnagramUi = {};
+let bdUi: BoardingUi = {};
+let boardingTimer = 0;
 let anagramTimer = 0;
 let pairsTimer = 0;
 let wrongTimer = 0;
@@ -75,10 +87,20 @@ const isDone: Record<GameId, (game: never) => boolean> = {
   lift: ((game) => liftStatus(game) !== 'playing') as (game: never) => boolean,
   plates: isPlatesDone as (game: never) => boolean,
   stopwatch: ((game) => stopwatchStatus(game) !== 'playing') as (game: never) => boolean,
-  higher: isHigherDone as (game: never) => boolean,
   sequence: ((game) => sequenceStatus(game) !== 'playing') as (game: never) => boolean,
   anagram: isAnagramDone as (game: never) => boolean,
+  parking: isParkingDone as (game: never) => boolean,
+  boarding: ((game) => boardingStatus(game) !== 'playing') as (game: never) => boolean,
+  flow: isFlowDone as (game: never) => boolean,
+  stack: isArcadeDone as (game: never) => boolean,
+  merge: isArcadeDone as (game: never) => boolean,
+  rope: isArcadeDone as (game: never) => boolean,
+  sprint: isArcadeDone as (game: never) => boolean,
 };
+
+const ARCADE: Record<ArcadeId, SimFactory> = { stack: createStack, merge: createMerge, rope: createRope, sprint: createSprint };
+// Whether the run just ended set a new record (shown on its result).
+let arcadeRecord = false;
 
 // A fresh game of `id` from content not shown yet (see startGame), with the memory updated.
 function newGame(id: GameId): void {
@@ -114,7 +136,7 @@ function ensureLayer(): HTMLElement {
   layer.addEventListener('pointerdown', onPointerDown);
   layer.addEventListener('pointermove', onPointerMove);
   layer.addEventListener('pointerup', onPointerUp);
-  layer.addEventListener('pointercancel', () => { drag = undefined; });
+  layer.addEventListener('pointercancel', () => { drag = undefined; parkingCancel(); flowCancel(); });
   // On the document, so keys still arrive when a re-render took the focused button away.
   document.addEventListener('keydown', (event) => { if (isGamesOpen()) onKeyDown(event); });
   return layer;
@@ -169,6 +191,7 @@ function hide(): void {
   clearTimeout(platesTimer);
   stopLift();
   stopTimers();
+  stopArcade();
   layer.classList.remove('open');
   layer.inert = true;
   document.getElementById('app')!.inert = false;
@@ -227,7 +250,6 @@ function prepare(id: GameId): void {
   liftFlash = '';
   stopTimers();
   swUi = {};
-  hlUi = {};
   sqUi = {};
   anUi = {};
   if (id === 'crossword') {
@@ -245,9 +267,12 @@ function progressOf(id: GameId): string {
     case 'lift': return liftProgress(state.lift!);
     case 'plates': return platesProgress(state.plates!);
     case 'stopwatch': return stopwatchProgress(state.stopwatch!);
-    case 'higher': return higherProgress(state.higher!);
     case 'sequence': return sequenceProgress(state.sequence!);
     case 'anagram': return anagramProgress(state.anagram!);
+    case 'parking': return parkingProgress(state.parking!);
+    case 'boarding': return boardingProgress(state.boarding!);
+    case 'flow': return flowProgress(state.flow!);
+    case 'stack': case 'merge': case 'rope': case 'sprint': return arcadeProgress(id, bestScore(id));
   }
 }
 
@@ -260,9 +285,12 @@ function renderGame(id: GameId): string {
     case 'lift': return renderLift(state.lift!, liftFlash);
     case 'plates': return renderPlates(state.plates!, plUi);
     case 'stopwatch': return renderStopwatch(state.stopwatch!, swUi);
-    case 'higher': return renderHigher(state.higher!, hlUi);
     case 'sequence': return renderSequence(state.sequence!, sqUi);
     case 'anagram': return renderAnagram(state.anagram!, anUi);
+    case 'parking': return renderParking(state.parking!);
+    case 'boarding': return renderBoarding(state.boarding!, bdUi);
+    case 'flow': return renderFlow(state.flow!);
+    case 'stack': case 'merge': case 'rope': case 'sprint': return renderArcade(id, state[id]!, { best: bestScore(id), record: arcadeRecord });
   }
 }
 
@@ -280,6 +308,7 @@ function gameHtml(id: GameId): string {
 
 function renderBody(): void {
   const body = layer!.querySelector<HTMLElement>('.games-body')!;
+  stopArcade();
   if (picking || !state.last) {
     const completed = completedNow();
     // In a workout, only its block's games; with none open, all of them to play freely.
@@ -331,6 +360,23 @@ function renderBody(): void {
   }
   stopTimers();
   if (id === 'sequence') sequencePlay();
+  if (isArcadeId(id)) startArcade(id);
+}
+
+// Puts the run in its canvas; when it ends, the result is saved like any finished game.
+function startArcade(id: ArcadeId): void {
+  const canvas = layer?.querySelector<HTMLCanvasElement>(`canvas[data-arcade="${id}"]`);
+  if (!canvas) return;
+  arcadeRecord = false;
+  mountArcade(canvas, ARCADE[id](createRng(randomSeed())), {
+    best: bestScore(id),
+    label: GAME_INFO[id].blurb,
+    onEnd: (score) => {
+      arcadeRecord = saveBest(id, score);
+      update(id, { score, over: true });
+    },
+  });
+  canvas.focus({ preventScroll: true });
 }
 
 // Re-renders only the game (and its progress line), keeping the header and the scroll as they are.
@@ -341,7 +387,7 @@ function renderCurrent(): void {
   // The re-render replaces the focused button; focus goes back to its twin (same key, cell or card), else the layer.
   const focused = document.activeElement as HTMLElement | null;
   const twin = focused && container.contains(focused)
-    ? (['key', 'cell', 'card', 'sq', 'an', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
+    ? (['key', 'cell', 'card', 'sq', 'an', 'car', 'bay', 'call', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
     : undefined;
   container.innerHTML = gameHtml(id);
   layer.querySelector('.games-progress')!.textContent = progressOf(id);
@@ -427,15 +473,27 @@ function onClick(event: MouseEvent): void {
   else if (id === 'lift' && action === 'lift') liftTap();
   else if (id === 'plates' && button.dataset.kg) platesPick(Number(button.dataset.kg));
   else if (id === 'stopwatch' && action === 'sw') swToggle();
-  else if (id === 'higher' && button.dataset.hl) higherCall(button.dataset.hl as HlCall);
   else if (id === 'sequence' && button.dataset.sq) sequenceTap(Number(button.dataset.sq));
   else if (id === 'anagram' && button.dataset.an) anagramTile(Number(button.dataset.an));
-  else if (id === 'anagram' && action === 'an-back') anagramBack();
-  else if (id === 'anagram' && action === 'an-skip') anagramSkip();
+  else if (id === 'anagram' && action === 'an-back') anagramEdit(deleteAnagram);
+  else if (id === 'anagram' && action === 'an-clear') anagramEdit(clearAnagram);
+  else if (id === 'anagram' && action === 'an-prev') anagramMove((game) => moveAnagram(game, -1));
+  else if (id === 'anagram' && action === 'an-next') anagramMove((game) => moveAnagram(game, 1));
+  else if (id === 'anagram' && button.dataset.anGo) anagramMove((game) => goToAnagram(game, Number(button.dataset.anGo)));
+  else if (id === 'anagram' && action === 'an-finish') void anagramFinish();
+  else if (id === 'boarding' && button.dataset.bay) boardingBay(Number(button.dataset.bay));
+  else if (id === 'boarding' && button.dataset.call && state.boarding) update('boarding', callVehicle(state.boarding, Number(button.dataset.call)));
+  else if (id === 'boarding' && action === 'bd-bench' && state.boarding) update('boarding', sendToBench(state.boarding));
+  else if (id === 'parking' && action === 'pk-undo' && state.parking) update('parking', undoParking(state.parking));
+  else if (id === 'parking' && action === 'pk-reset' && state.parking) update('parking', resetParking(state.parking));
 }
 
 function onKeyDown(event: KeyboardEvent): void {
   const id = state.last;
+  if (!picking && id === 'parking') {
+    parkingKey(event);
+    return;
+  }
   if (!picking && (id === 'lift' || id === 'stopwatch') && (event.key === ' ' || event.key === 'Enter') && !event.repeat) {
     event.preventDefault();
     if (id === 'lift') liftTap();
@@ -446,7 +504,7 @@ function onKeyDown(event: KeyboardEvent): void {
     const key = keyFromEvent(event);
     if (!key || key === 'ENTER') return;
     event.preventDefault();
-    if (key === 'BACK') anagramBack();
+    if (key === 'BACK') anagramEdit(deleteAnagram);
     else anagramType(key);
     return;
   }
@@ -497,6 +555,14 @@ function trySelection(cells: Cell[]): void {
 }
 
 function onPointerDown(event: PointerEvent): void {
+  if (state.last === 'parking' && !picking) {
+    parkingDown(event);
+    return;
+  }
+  if (state.last === 'flow' && !picking) {
+    flowDown(event);
+    return;
+  }
   if (state.last !== 'wordsearch' || picking || !(event.target as HTMLElement).closest('[data-ws-board]')) return;
   const cell = cellAt(event.clientX, event.clientY);
   if (!cell || isWordSearchDone(state.wordsearch!)) return;
@@ -509,6 +575,14 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onPointerMove(event: PointerEvent): void {
+  if (pkDrag) {
+    parkingDrag(event);
+    return;
+  }
+  if (flDrag) {
+    flowMove(event);
+    return;
+  }
   if (!drag || event.pointerId !== drag.pointer) return;
   const cell = cellAt(event.clientX, event.clientY);
   if (!cell) return;
@@ -520,6 +594,14 @@ function onPointerMove(event: PointerEvent): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
+  if (pkDrag) {
+    parkingDrop(event);
+    return;
+  }
+  if (flDrag) {
+    flowUp(event);
+    return;
+  }
   if (!drag || event.pointerId !== drag.pointer) return;
   const { start, moved } = drag;
   drag = undefined;
@@ -546,6 +628,166 @@ function onPointerUp(event: PointerEvent): void {
     return;
   }
   trySelection(line);
+}
+
+// ---------- Sal del parking ----------
+// A vehicle follows the finger along its axis, held between whatever blocks it, and drops on the nearest cell.
+
+let pkDrag: { car: number; pointer: number; x: number; y: number; cell: number; lo: number; hi: number; el: HTMLElement; shift: number } | undefined;
+
+function parkingDown(event: PointerEvent): void {
+  const el = (event.target as HTMLElement).closest<HTMLElement>('[data-car]');
+  const game = state.parking;
+  if (!el || !game || isParkingDone(game) || pkDrag) return;
+  const car = Number(el.dataset.car);
+  const at = game.cars[car].horizontal ? game.cars[car].col : game.cars[car].row;
+  const [lo, hi] = carRange(game, car);
+  const lot = el.closest<HTMLElement>('[data-pk-lot]')!;
+  event.preventDefault();
+  el.setPointerCapture(event.pointerId);
+  el.classList.add('is-dragging');
+  pkDrag = { car, pointer: event.pointerId, x: event.clientX, y: event.clientY, cell: lot.clientWidth / 6, lo: lo - at, hi: hi - at, el, shift: 0 };
+}
+
+function parkingDrag(event: PointerEvent): void {
+  const d = pkDrag!;
+  if (event.pointerId !== d.pointer) return;
+  const horizontal = state.parking!.cars[d.car].horizontal;
+  const raw = horizontal ? event.clientX - d.x : event.clientY - d.y;
+  d.shift = Math.max(d.lo * d.cell, Math.min(d.hi * d.cell, raw));
+  d.el.style.translate = horizontal ? `${d.shift}px 0` : `0 ${d.shift}px`;
+}
+
+function parkingDrop(event: PointerEvent): void {
+  const d = pkDrag!;
+  if (event.pointerId !== d.pointer) return;
+  pkDrag = undefined;
+  const game = state.parking!;
+  const car = game.cars[d.car];
+  const steps = Math.round(d.shift / d.cell);
+  const at = car.horizontal ? car.col : car.row;
+  d.el.classList.remove('is-dragging');
+  if (!steps) {
+    d.el.style.translate = '';
+    return;
+  }
+  update('parking', moveCar(game, d.car, at + steps));
+  // The drop snaps to the cell: the redrawn vehicle slides the last bit from where the finger left it.
+  const moved = layer?.querySelector<HTMLElement>(`[data-car="${d.car}"]`);
+  const rest = d.shift - steps * d.cell;
+  if (moved && rest && !prefersReducedMotion()) {
+    const from = car.horizontal ? `${rest}px 0` : `0 ${rest}px`;
+    animate(moved, [{ translate: from }, { translate: '0 0' }], { duration: 140 });
+  }
+}
+
+function parkingCancel(): void {
+  if (!pkDrag) return;
+  pkDrag.el.style.translate = '';
+  pkDrag.el.classList.remove('is-dragging');
+  pkDrag = undefined;
+}
+
+// Keyboard: Tab to a vehicle, arrows along its axis move it one cell.
+function parkingKey(event: KeyboardEvent): void {
+  const el = (event.target as HTMLElement).closest?.<HTMLElement>('[data-car]');
+  const game = state.parking;
+  if (!el || !game) return;
+  const car = game.cars[Number(el.dataset.car)];
+  const delta = car.horizontal
+    ? ({ ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[event.key]
+    : ({ ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[event.key];
+  if (!delta) return;
+  event.preventDefault();
+  const at = car.horizontal ? car.col : car.row;
+  const next = moveCar(game, Number(el.dataset.car), at + delta);
+  if (next !== game) update('parking', next);
+}
+
+// ---------- Todos a bordo ----------
+
+// The front person to bay `index`; the wrong colour shakes that vehicle and nothing else happens.
+function boardingBay(index: number): void {
+  const game = state.boarding;
+  if (!game) return;
+  const { game: next, error } = sendToBay(game, index);
+  clearTimeout(boardingTimer);
+  if (error) {
+    bdUi = { wrong: index };
+    renderCurrent();
+    boardingTimer = window.setTimeout(() => { bdUi = {}; if (state.last === 'boarding' && !picking) renderCurrent(); }, 420);
+    return;
+  }
+  bdUi = {};
+  update('boarding', next);
+}
+
+// ---------- Conecta colores ----------
+// The path follows the finger cell by cell (a fast swipe that skips cells is walked through them); only the SVG
+// is redrawn while drawing, and the game is saved when the finger lifts.
+
+let flDrag: { game: FlowGame; color: number; pointer: number; last: number; svg: SVGSVGElement } | undefined;
+
+function flowCell(svg: SVGSVGElement, x: number, y: number, size: number): number | undefined {
+  const box = svg.getBoundingClientRect();
+  const c = Math.floor(((x - box.left) / box.width) * size);
+  const r = Math.floor(((y - box.top) / box.height) * size);
+  return r >= 0 && r < size && c >= 0 && c < size ? r * size + c : undefined;
+}
+
+function flowDraw(game: FlowGame): void {
+  flDrag!.svg.innerHTML = flowSvg(game);
+  layer!.querySelector('.games-progress')!.textContent = flowProgress(game);
+}
+
+function flowDown(event: PointerEvent): void {
+  const svg = (event.target as Element).closest<SVGSVGElement>('[data-fl-board]');
+  const game = state.flow;
+  if (!svg || !game || flDrag) return;
+  const cell = flowCell(svg, event.clientX, event.clientY, game.size);
+  const grabbed = cell === undefined ? undefined : flowGrab(game, cell);
+  if (!grabbed) return;
+  event.preventDefault();
+  svg.setPointerCapture(event.pointerId);
+  flDrag = { game: grabbed.game, color: grabbed.color, pointer: event.pointerId, last: cell!, svg };
+  flowDraw(grabbed.game);
+}
+
+function flowMove(event: PointerEvent): void {
+  const d = flDrag!;
+  if (event.pointerId !== d.pointer) return;
+  const n = d.game.size;
+  const target = flowCell(d.svg, event.clientX, event.clientY, n);
+  if (target === undefined || target === d.last) return;
+  let game = d.game;
+  let at = d.last;
+  // One cell at a time towards the finger, the longer way first.
+  while (at !== target) {
+    const dr = Math.floor(target / n) - Math.floor(at / n);
+    const dc = (target % n) - (at % n);
+    const step = Math.abs(dr) >= Math.abs(dc) ? at + Math.sign(dr) * n : at + Math.sign(dc);
+    const next = flowStep(game, d.color, step);
+    if (next === game && !next.paths[d.color].includes(step)) break;
+    game = next;
+    at = step;
+  }
+  d.game = game;
+  d.last = at;
+  flowDraw(game);
+}
+
+function flowUp(event: PointerEvent): void {
+  const d = flDrag!;
+  if (event.pointerId !== d.pointer) return;
+  flDrag = undefined;
+  update('flow', d.game);
+}
+
+function flowCancel(): void {
+  if (!flDrag) return;
+  const game = flDrag.game;
+  flDrag = undefined;
+  update('flow', game);
 }
 
 // ---------- Mini crucigrama ----------
@@ -784,7 +1026,6 @@ function stopTimers(): void {
   swFrame = 0;
   sqTimers.forEach((timer) => clearTimeout(timer));
   sqTimers = [];
-  clearTimeout(higherTimer);
   clearTimeout(anagramTimer);
 }
 
@@ -827,29 +1068,6 @@ function swLoop(): void {
     swFrame = requestAnimationFrame(tick);
   };
   swFrame = requestAnimationFrame(tick);
-}
-
-// ---------- Más o menos ----------
-
-function higherCall(call: HlCall): void {
-  const game = state.higher;
-  if (!game || hlUi.showing !== undefined || isHigherDone(game)) return;
-  const answered = game.calls.length;
-  const next = callHigher(game, call);
-  if (next === game) return;
-  const last = isHigherDone(next);
-  // The pair just answered stays a moment with both totals; the last one goes straight to the result.
-  hlUi = last ? {} : { showing: answered };
-  update('higher', next);
-  if (last) return;
-  clearTimeout(higherTimer);
-  higherTimer = window.setTimeout(() => {
-    hlUi = {};
-    if (state.last === 'higher' && !picking) {
-      renderCurrent();
-      layer?.querySelector<HTMLElement>('.hl-opt')?.focus({ preventScroll: true });
-    }
-  }, 1300);
 }
 
 // ---------- Secuencia ----------
@@ -933,16 +1151,31 @@ function anagramTile(index: number): void {
   if (letter) anagramType(letter);
 }
 
-function anagramBack(): void {
+// Retroceder (one letter) or the bin (every letter) of the word on screen.
+function anagramEdit(edit: (game: AnagramGame) => AnagramGame): void {
   const game = state.anagram;
   if (!game || anUi.error) return;
-  update('anagram', deleteAnagram(game));
+  update('anagram', edit(game));
 }
 
-function anagramSkip(): void {
+// «Terminar» with words still to solve: asked first, as it ends the game.
+async function anagramFinish(): Promise<void> {
+  const game = state.anagram;
+  if (!game || isAnagramDone(game)) return;
+  const left = game.solved.filter((done) => !done).length;
+  const ok = await askConfirm({
+    title: '¿Terminar el anagrama?',
+    detail: `Te ${left === 1 ? 'queda 1 palabra' : `quedan ${left} palabras`} por resolver.`,
+    action: 'Terminar',
+  });
+  if (ok && state.last === 'anagram' && !picking) anagramMove(finishAnagram);
+}
+
+// Another word, or «Terminar»: a pending «No es esa» is dropped with what was typed.
+function anagramMove(move: (game: AnagramGame) => AnagramGame): void {
   const game = state.anagram;
   if (!game || isAnagramDone(game)) return;
   clearTimeout(anagramTimer);
   anUi = {};
-  update('anagram', skipAnagram(game));
+  update('anagram', move(game));
 }

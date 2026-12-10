@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { migrate, removeDay, activeRoutine, type GymData, type Session } from './data';
-import { dayAverageSeconds, findRecords, formatRestLabel, historyItems, historyWeeks, sessionDay, thisWeek, volumeSeries, weekSeries } from './progress';
+import { dayAverageSeconds, findRecords, formatRestLabel, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, sessionDay, thisWeek, volumeSeries, weekSeries } from './progress';
 
 const sets = (...weights: string[]) => weights.map((weight) => ({ weight, reps: '8', done: true }));
 
@@ -166,5 +166,41 @@ describe('formatRestLabel', () => {
     expect(formatRestLabel(150)).toBe('2:30');
     expect(formatRestLabel(60)).toBe('1:00');
     expect(formatRestLabel(75)).toBe('1:15');
+  });
+});
+
+describe('lastTrainedLabel', () => {
+  const now = new Date(2026, 11, 10, 20).getTime();
+  const at = (d: number, h = 9) => new Date(2026, 11, d, h).toISOString();
+
+  it('counts calendar days, not hours', () => {
+    expect(lastTrainedLabel(at(10, 8), now)).toBe('Hoy');
+    expect(lastTrainedLabel(at(9, 23), now)).toBe('Ayer');
+    expect(lastTrainedLabel(at(6), now)).toBe('Hace 4 días');
+  });
+
+  it('says so when the day was never trained', () => {
+    expect(lastTrainedLabel(undefined, now)).toBe('Aún sin entrenar');
+  });
+});
+
+describe('dayTimeLabel', () => {
+  const timed = (id: string, d: number, seconds?: number): Session => ({
+    id, routineId: 'rutina-03', dayId: 'push', date: new Date(2026, 11, d, 18).toISOString(),
+    day: { name: 'Empuje', color: '#000' }, entries: {}, ...(seconds !== undefined && { durationSeconds: seconds }),
+  }) as Session;
+  const setup = (...list: Session[]) => {
+    const data = migrate({}); data.sessions = list;
+    return { data, day: activeRoutine(data).days.find((d) => d.id === 'push')! };
+  };
+
+  it('estimates from the routine until three workouts of that day have a time', () => {
+    const { data, day } = setup(timed('a', 1, 3000), timed('b', 3, 3300), timed('c', 5));
+    expect(dayTimeLabel(data, 'rutina-03', day)).toMatch(/^~\d+ min$/);
+  });
+
+  it('then shows the average of the last five timed workouts of that day', () => {
+    const { data, day } = setup(timed('old', 1, 9000), ...[2, 3, 4, 5, 6].map((d) => timed(`t${d}`, d, 3000 + d * 60)));
+    expect(dayTimeLabel(data, 'rutina-03', day)).toBe('54 min de media');
   });
 });
