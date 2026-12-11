@@ -243,22 +243,14 @@ repo.onPersistError(() => {
   showToast('No se pudo guardar', 'Puede que el almacenamiento esté lleno.', { icon: icon('close'), color: '#d6422b' });
 });
 
-/** Opening screen (index.html): once the first screen is drawn, the plane zooms in and lets the app through. */
+/** Opening screen (index.html): the story plays and fades out on its own, in CSS; this only clears it away once
+ *  it has, and lets a tap skip the rest. */
 function hideSplash(): void {
   const splash = document.getElementById('splash');
   if (!splash) return;
-  // At least one full lap of the plane, and then only at the end of a lap: the plane is out at the side of
-  // the globe, not crossing it, when everything fades.
-  const LAP = 1700;
-  const lap = splash.querySelector('.splash-plane')?.getAnimations()[0];
-  const now = typeof lap?.currentTime === 'number' ? lap.currentTime : performance.now();
-  const wait = Math.max(LAP, Math.ceil(now / LAP) * LAP) - now;
-  window.setTimeout(() => {
-    splash.classList.add('out');
-    const remove = (): void => splash.remove();
-    splash.addEventListener('animationend', (event) => { if (event.target === splash) remove(); });
-    window.setTimeout(remove, 2600);
-  }, wait);
+  splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });
+  splash.addEventListener('pointerdown', () => splash.classList.add('is-skip'), { once: true });
+  window.setTimeout(() => splash.remove(), 8000);
 }
 
 async function start(): Promise<void> {
