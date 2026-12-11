@@ -194,9 +194,14 @@ describe('dayTimeLabel', () => {
     return { data, day: activeRoutine(data).days.find((d) => d.id === 'push')! };
   };
 
-  it('estimates from the routine until three workouts of that day have a time', () => {
-    const { data, day } = setup(timed('a', 1, 3000), timed('b', 3, 3300), timed('c', 5));
-    expect(dayTimeLabel(data, 'rutina-03', day)).toMatch(/^~\d+ min$/);
+  it('shows nothing until a workout of that day has a time: no estimates', () => {
+    const { data, day } = setup(timed('a', 1), timed('b', 3));
+    expect(dayTimeLabel(data, 'rutina-03', day)).toBeUndefined();
+  });
+
+  it('shows the time of the only timed workout', () => {
+    const { data, day } = setup(timed('a', 1, 3120), timed('b', 3));
+    expect(dayTimeLabel(data, 'rutina-03', day)).toBe('52 min');
   });
 
   it('then shows the average of the last five timed workouts of that day', () => {

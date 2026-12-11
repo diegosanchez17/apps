@@ -229,26 +229,18 @@ export function weekSeries(sessions: Session[], now: number, metric: WeekMetric,
   return series;
 }
 
-// A rough length for the day: about 40 s per set plus the rest after each one but the last, rounded to 5 min.
-export function dayMinutes(day: RoutineDay): number {
-  const seconds = day.exercises.reduce((sum, ex) => sum + ex.sets * 40 + Math.max(0, ex.sets - 1) * ex.restSeconds, 0)
-    + Math.max(0, day.exercises.length - 1) * 90;
-  return Math.max(5, Math.round(seconds / 300) * 5);
-}
-
-// Timed workouts of a day needed before its length comes from real data instead of the routine's estimate.
-const MIN_TIMED = 3;
 const TIMED_WINDOW = 5;
 
-// Length of a day: the average of its last five timed workouts once there are three, else the routine's estimate.
-export function dayTimeLabel(data: GymData, routineId: string, day: RoutineDay): string {
+// Length of a day, from measured workouts only: the last one's time, or the average of the last five once there
+// are two or more. Nothing until a workout of that day has been timed: no estimates.
+export function dayTimeLabel(data: GymData, routineId: string, day: RoutineDay): string | undefined {
   const timed = data.sessions
     .filter((session) => session.routineId === routineId && session.dayId === day.id && session.durationSeconds !== undefined)
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, TIMED_WINDOW)
     .map((session) => session.durationSeconds!);
-  const mean = timed.length >= MIN_TIMED ? average(timed) : undefined;
-  return mean !== undefined ? `${formatDuration(mean)} de media` : `~${dayMinutes(day)} min`;
+  if (!timed.length) return undefined;
+  return timed.length === 1 ? formatDuration(timed[0]) : `${formatDuration(average(timed)!)} de media`;
 }
 
 // «Hoy», «Ayer» or «Hace N días» since a day was last trained, counted in calendar days (local time).

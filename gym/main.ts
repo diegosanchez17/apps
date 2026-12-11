@@ -207,8 +207,10 @@ function renderChooser(): string {
     const sets = day.exercises.flatMap((exercise) => draft?.entries[exercise.exerciseId] ?? []);
     const done = sets.filter((set) => set.done).length;
     const count = day.exercises.length;
-    const detail = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${dayTimeLabel(data, routine.id, day)}` : 'Sin ejercicios todavía';
-    const when = draft && hasProgress(draft) ? `A medias · ${done} de ${sets.length} series` : lastTrainedLabel(last, now);
+    const time = dayTimeLabel(data, routine.id, day);
+    const detail = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'}${time ? ` · ${time}` : ''}` : 'Sin ejercicios todavía';
+    // «A medias» only with a ticked set: typed-in values alone are not a workout under way.
+    const when = done > 0 ? `A medias · ${done} de ${sets.length} series` : lastTrainedLabel(last, now);
     const paint = paintFor(day.color);
     // The tile of the day on screen is the one the header shrinks back into.
     return `
@@ -767,6 +769,12 @@ function toggleSet(button: HTMLElement): void {
     log.reps = previous.reps;
   }
   log.done = !log.done;
+  // Un-ticking a set that still holds the values the tick copied undoes the copy too, so a stray tick
+  // leaves nothing behind (the card would otherwise read «A medias · 0 de N series»).
+  if (!log.done && previous && log.weight === previous.weight && log.reps === previous.reps) {
+    log.weight = '';
+    log.reps = '';
+  }
   // The workout's length runs from the first tick to the latest one; it is never shown while training.
   if (log.done) markSetDone(ensureDraft(day), new Date()); else markSetUndone(ensureDraft(day));
   persist();

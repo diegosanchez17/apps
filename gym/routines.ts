@@ -239,7 +239,8 @@ function renderEdit(data: GymData, state: EditState): string {
 
   const count = day.exercises.length;
   const sets = day.exercises.reduce((sum, ex) => sum + ex.sets, 0);
-  const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series · ${dayTimeLabel(data, routine.id, day)}` : 'Sin ejercicios todavía';
+  const time = dayTimeLabel(data, routine.id, day);
+  const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series${time ? ` · ${time}` : ''}` : 'Sin ejercicios todavía';
   return `
     <div class="routines rt-editor">
       ${head}
