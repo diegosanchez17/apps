@@ -22,6 +22,13 @@ import {
 import { carRange, isParkingDone, moveCar, resetParking, undoParking } from './parking';
 import { boardingStatus, callVehicle, sendToBay, sendToBench } from './boarding';
 import { flowGrab, flowStep, isFlowDone, type FlowGame } from './flow';
+import { isLightsDone, resetLights, tapLight, undoLights } from './lights';
+import { isSlideDone, resetSlide, slideTap } from './slide';
+import { isNimDone, playNim } from './nim';
+import { clearNono, isNonoDone, markNono } from './nono';
+import {
+  lightsProgress, nimProgress, nonoProgress, renderLights, renderNim, renderNono, renderSlide, slideProgress, type NimUi, type NonoTool,
+} from './thinking-views';
 import { bestScore, isArcadeDone, isArcadeId, saveBest, type ArcadeId } from './arcade';
 import { mountArcade, stopArcade, type SimFactory } from './arcade-run';
 import { createStack } from './stack';
@@ -72,6 +79,8 @@ let sqUi: SequenceUi = {};
 let sqTimers: number[] = [];
 let anUi: AnagramUi = {};
 let bdUi: BoardingUi = {};
+let nmUi: NimUi = {};
+let nnTool: NonoTool = 'fill';
 let boardingTimer = 0;
 let anagramTimer = 0;
 let pairsTimer = 0;
@@ -92,6 +101,10 @@ const isDone: Record<GameId, (game: never) => boolean> = {
   parking: isParkingDone as (game: never) => boolean,
   boarding: ((game) => boardingStatus(game) !== 'playing') as (game: never) => boolean,
   flow: isFlowDone as (game: never) => boolean,
+  lights: isLightsDone as (game: never) => boolean,
+  slide: isSlideDone as (game: never) => boolean,
+  nim: isNimDone as (game: never) => boolean,
+  nono: isNonoDone as (game: never) => boolean,
   stack: isArcadeDone as (game: never) => boolean,
   merge: isArcadeDone as (game: never) => boolean,
   rope: isArcadeDone as (game: never) => boolean,
@@ -252,6 +265,8 @@ function prepare(id: GameId): void {
   swUi = {};
   sqUi = {};
   anUi = {};
+  nmUi = {};
+  nnTool = 'fill';
   if (id === 'crossword') {
     const first = state.crossword!.words[0];
     cwUi = { row: first.row, col: first.col, dir: first.dir };
@@ -272,6 +287,10 @@ function progressOf(id: GameId): string {
     case 'parking': return parkingProgress(state.parking!);
     case 'boarding': return boardingProgress(state.boarding!);
     case 'flow': return flowProgress(state.flow!);
+    case 'lights': return lightsProgress(state.lights!);
+    case 'slide': return slideProgress(state.slide!);
+    case 'nim': return nimProgress(state.nim!);
+    case 'nono': return nonoProgress(state.nono!);
     case 'stack': case 'merge': case 'rope': case 'sprint': return arcadeProgress(id, bestScore(id));
   }
 }
@@ -290,6 +309,10 @@ function renderGame(id: GameId): string {
     case 'parking': return renderParking(state.parking!);
     case 'boarding': return renderBoarding(state.boarding!, bdUi);
     case 'flow': return renderFlow(state.flow!);
+    case 'lights': return renderLights(state.lights!);
+    case 'slide': return renderSlide(state.slide!);
+    case 'nim': return renderNim(state.nim!, nmUi);
+    case 'nono': return renderNono(state.nono!, nnTool);
     case 'stack': case 'merge': case 'rope': case 'sprint': return renderArcade(id, state[id]!, { best: bestScore(id), record: arcadeRecord });
   }
 }
@@ -387,7 +410,7 @@ function renderCurrent(): void {
   // The re-render replaces the focused button; focus goes back to its twin (same key, cell or card), else the layer.
   const focused = document.activeElement as HTMLElement | null;
   const twin = focused && container.contains(focused)
-    ? (['key', 'cell', 'card', 'sq', 'an', 'car', 'bay', 'call', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
+    ? (['key', 'cell', 'card', 'sq', 'an', 'car', 'bay', 'call', 'lt', 'sl', 'nim', 'nn', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
     : undefined;
   container.innerHTML = gameHtml(id);
   layer.querySelector('.games-progress')!.textContent = progressOf(id);
@@ -486,6 +509,34 @@ function onClick(event: MouseEvent): void {
   else if (id === 'boarding' && action === 'bd-bench' && state.boarding) update('boarding', sendToBench(state.boarding));
   else if (id === 'parking' && action === 'pk-undo' && state.parking) update('parking', undoParking(state.parking));
   else if (id === 'parking' && action === 'pk-reset' && state.parking) update('parking', resetParking(state.parking));
+  else if (id === 'lights' && button.dataset.lt && state.lights) update('lights', tapLight(state.lights, Number(button.dataset.lt)));
+  else if (id === 'lights' && action === 'lt-undo' && state.lights) update('lights', undoLights(state.lights));
+  else if (id === 'lights' && action === 'lt-reset' && state.lights) update('lights', resetLights(state.lights));
+  else if (id === 'slide' && button.dataset.sl && state.slide) update('slide', slideTap(state.slide, Number(button.dataset.sl)));
+  else if (id === 'slide' && action === 'sl-reset' && state.slide) update('slide', resetSlide(state.slide));
+  else if (id === 'nim' && button.dataset.nim) nimPick(button.dataset.nim);
+  else if (id === 'nim' && action === 'nm-take') nimTake();
+  else if (id === 'nono' && button.dataset.nn && state.nono) update('nono', markNono(state.nono, Number(button.dataset.nn), nnTool));
+  else if (id === 'nono' && (action === 'nn-fill' || action === 'nn-cross')) { nnTool = action === 'nn-fill' ? 'fill' : 'cross'; renderCurrent(); }
+  else if (id === 'nono' && action === 'nn-clear' && state.nono) update('nono', clearNono(state.nono));
+}
+
+// ---------- El último disco ----------
+
+// A first tap picks a plate and the ones outside it; tapping the same plate again (or «Quitar») takes them.
+function nimPick(value: string): void {
+  const [bar, from] = value.split(':').map(Number);
+  if (nmUi.pick?.bar === bar && nmUi.pick.from === from) { nimTake(); return; }
+  nmUi = { pick: { bar, from } };
+  renderCurrent();
+}
+
+function nimTake(): void {
+  const game = state.nim;
+  const pick = nmUi.pick;
+  if (!game || !pick) return;
+  nmUi = {};
+  update('nim', playNim(game, pick.bar, game.bars[pick.bar] - pick.from, createRng(randomSeed())));
 }
 
 function onKeyDown(event: KeyboardEvent): void {

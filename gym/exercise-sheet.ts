@@ -16,6 +16,7 @@ import {
   BANK_GROUPS, bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, type BankExercise, type BankIndex,
 } from './bank';
 import { bankInfoBody, watchBankPhotos } from './bank-sheet';
+import { groupStyle, mainMuscle, watchThumbs } from './bank-rows';
 import {
   addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, normalizeName,
   renameExercise, replaceExercise, setExerciseHidden, updateExercise,
@@ -204,11 +205,14 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       const { isCurrent, taken } = state(def.id);
       // Custom exercises no routine uses can be renamed or hidden from here; the rest via the pencil.
       const free = bank !== undefined && !isExerciseInUse(data, def.id);
-      const detail = bank && group !== CUSTOM ? '<small>Personalizado</small>' : '';
+      // Its muscle map is the one of the closest bank exercise, when there is one.
+      const like = bankOf(def.id);
+      const thumb = like ? `<span class="bb-thumb" data-bb-thumb="${escapeHtml(like.id)}" style="${groupStyle(like.group)}"></span>` : `<span class="bb-thumb">${icon('dumbbell')}</span>`;
+      const meta = ['Personalizado', like ? mainMuscle(like) : ''].filter(Boolean).join(' · ');
       return `
         <li class="ex-result">
-          <button type="button" class="ex-option" data-ex-choose="${id}" data-name="${name}" ${pickAttrs(`c:${def.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
-            ${tick(`c:${def.id}`, taken)}<span>${name}</span>${tail(taken, isCurrent) || detail}
+          <button type="button" class="ex-option bb-pick" data-ex-choose="${id}" data-name="${name}" ${pickAttrs(`c:${def.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
+            ${tick(`c:${def.id}`, taken)}${thumb}<span class="bb-text"><b>${name}</b><small>${escapeHtml(meta)}</small></span>${tail(taken, isCurrent)}
           </button>
           ${infoButton(def.id, 'ex-info')}
           ${free ? `
@@ -220,11 +224,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const bankOption = (exercise: BankExercise, note?: string): string => {
       const name = escapeHtml(exercise.name);
       const { isCurrent, taken } = state(links.get(exercise.id)?.id);
-      const detail = note ?? (exercise.equipment === 'Otro' ? '' : exercise.equipment);
+      const meta = [note, exercise.equipment === 'Otro' ? '' : exercise.equipment, mainMuscle(exercise)].filter(Boolean).join(' · ');
       return `
         <li class="ex-result">
-          <button type="button" class="ex-option" data-bank-choose="${escapeHtml(exercise.id)}" data-name="${name}" ${pickAttrs(`b:${exercise.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
-            ${tick(`b:${exercise.id}`, taken)}<span>${name}</span>${tail(taken, isCurrent) || (detail ? `<small>${escapeHtml(detail)}</small>` : '')}
+          <button type="button" class="ex-option bb-pick" data-bank-choose="${escapeHtml(exercise.id)}" data-name="${name}" ${pickAttrs(`b:${exercise.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
+            ${tick(`b:${exercise.id}`, taken)}<span class="bb-thumb" data-bb-thumb="${escapeHtml(exercise.id)}" style="${groupStyle(exercise.group)}"></span><span class="bb-text"><b>${name}</b><small>${escapeHtml(meta)}</small></span>${tail(taken, isCurrent)}
           </button>
           ${infoButton('', 'ex-info', exercise.id)}
         </li>`;
@@ -249,7 +253,13 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const closest = key && bank && group !== CUSTOM && !matches.some((row) => rank(row.name) === 0) ? closestBank(query, bank) : undefined;
     const suggestion = closest && (!group || closest.group === group) && !matches.some((row) => row.name === closest.name)
       ? bankOption(closest, 'Parecido') : '';
-    const rows = suggestion + matches.map((row) => row.html()).join('');
+    // Everything, nothing typed: one section per muscle group, then the person's own exercises.
+    const sections = (): string => {
+      const section = (title: string, list: Row[]): string =>
+        list.length ? `<li class="bb-section" style="${groupStyle(title)}"><h3>${escapeHtml(title)}</h3><span>${list.length}</span></li>${list.map((row) => row.html()).join('')}` : '';
+      return BANK_GROUPS.map((g) => section(g, bankRows(bankInGroup(bank!, g)))).join('') + section(CUSTOM, customRows());
+    };
+    const rows = !key && !group && bank ? sections() : suggestion + matches.map((row) => row.html()).join('');
 
     // «Crear» only for a name that is neither in the bank nor in the catalog (hidden entries come back).
     const exists = Object.values(data.exercises).some((e) => normalizeName(e.name) === key) || !!bank?.byName.has(key);
@@ -266,10 +276,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
 
   function groupsHtml(): string {
     if (!bank) return '';
+    const total = (value: string | undefined): number => value === CUSTOM ? customs().length
+      : value ? bank!.list.filter((e) => e.group === value).length : bank!.list.length + customs().length;
     const chip = (value: string | undefined, label: string): string =>
-      `<button type="button" class="ex-group" data-group="${escapeHtml(value ?? '')}" aria-pressed="${group === value}">${escapeHtml(label)}</button>`;
+      `<button type="button" class="ex-group bb-chip" data-group="${escapeHtml(value ?? '')}" aria-pressed="${group === value}" style="${groupStyle(value)}">${escapeHtml(label)}<small>${total(value)}</small></button>`;
     return `
-      <div class="ex-groups" role="group" aria-label="Grupo muscular">
+      <div class="ex-groups bb-chips" role="group" aria-label="Grupo muscular">
         ${chip(undefined, 'Todos')}${BANK_GROUPS.map((g) => chip(g, g)).join('')}${chip(CUSTOM, CUSTOM)}
       </div>`;
   }
@@ -278,7 +290,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const adding = exerciseId === undefined;
     return `
       ${head(adding ? 'Añadir ejercicios' : 'Cambiar ejercicio', !adding, adding ? 'Cancelar' : 'Listo')}
-      <div class="ex-top">
+      <div class="ex-top bb-top">
         <div class="ex-search">
           ${icon('search')}
           <input type="search" data-ex-search value="${escapeHtml(query)}" placeholder="Buscar o crear" autocomplete="off"
@@ -332,6 +344,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       : view.kind === 'info' ? infoHtml(view.bankId, view.back) : fieldsHtml(ex!);
     body.classList.toggle('is-picker', view.kind === 'picker');
     body.classList.toggle('is-info', view.kind === 'info');
+    watchPickerThumbs();
     if (direction) {
       const x = direction === 'forward' ? 40 : -40;
       animate(body, [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: EASE_IOS });
@@ -364,6 +377,14 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   function refreshResults(): void {
     const list = body.querySelector('.ex-results');
     if (list) list.innerHTML = resultsHtml();
+    watchPickerThumbs();
+  }
+
+  // Muscle maps of the rows on screen, drawn as they scroll in (the bank has hundreds).
+  let thumbs: IntersectionObserver | undefined;
+  function watchPickerThumbs(): void {
+    thumbs?.disconnect();
+    thumbs = view.kind === 'picker' ? watchThumbs(body, body.closest<HTMLElement>('.sheet-panel'), bank) : undefined;
   }
 
   // ---- Actions ----
@@ -607,6 +628,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     initialFocus: () => (view.kind === 'fields' ? body.querySelector<HTMLElement>('.ex-pick') : null),
     // Closing from the rename view (Listo, backdrop, Escape) saves the typed name, like every other field.
     onClose() {
+      thumbs?.disconnect();
       // Entries made with «Crear» that never reached a routine do not stay in the catalog.
       const unused = [...createdHere].filter((id) => data.exercises[id] && !isExerciseInUse(data, id));
       unused.forEach((id) => delete data.exercises[id]);

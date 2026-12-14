@@ -5,6 +5,7 @@ import { icon, type IconName } from '../../shared/icons';
 import { CW_HINTS, wordCells, wordsAt, type CrossWord, type CrosswordGame } from './crossword';
 import { hiddenStatus, keyMarks, MAX_GUESSES, scoreGuess, WORD_LENGTH, type HiddenGame } from './hidden';
 import { renderKeyboard } from './keyboard';
+import { MG_TIERS } from './merge';
 import { isPairsDone, PAIR_NAMES, type PairsGame } from './pairs';
 import { LIFT_LIVES, liftStatus, liftZone, type LiftGame } from './lift';
 import { BAR_KG, isPlatesDone, PLATES_PASS, platesRight, totalOf, type PlatesGame } from './plates';
@@ -33,8 +34,12 @@ export const GAME_INFO: Record<GameId, { name: string; icon: IconName; blurb: st
   parking: { name: 'Sal del parking', icon: 'car', blurb: 'Abre paso al coche rojo' },
   boarding: { name: 'Todos a bordo', icon: 'bus', blurb: 'Cada persona a su vehículo' },
   flow: { name: 'Conecta colores', icon: 'route', blurb: 'Une las parejas y llena el tablero' },
+  lights: { name: 'Apaga los focos', icon: 'star', blurb: 'Apágalos todos, de 5 en 5' },
+  slide: { name: 'Desliza y ordena', icon: 'move', blurb: 'Del 1 al 8, con un solo hueco' },
+  nim: { name: 'El último disco', icon: 'trophy', blurb: 'Estrategia contra la máquina' },
+  nono: { name: 'Dibujo oculto', icon: 'image', blurb: 'Rellena según las pistas' },
   stack: { name: 'Torre de discos', icon: 'plate', blurb: 'Apila sin fallar, 12 discos' },
-  merge: { name: 'Fusiona pesos', icon: 'sparkle', blurb: 'Junta discos iguales, 40 puntos' },
+  merge: { name: 'Fusiona pesos', icon: 'sparkle', blurb: 'Junta discos iguales, 150 puntos' },
   rope: { name: 'Comba infinita', icon: 'rope', blurb: 'Salta a tiempo, 25 saltos' },
   sprint: { name: 'Sprint', icon: 'shoe', blurb: 'Esquiva y corre, 400 m' },
 };
@@ -195,24 +200,150 @@ export const GAME_LOOK: Record<GameId, { color: string; art: string }> = {
       <circle cx="41" cy="29" r="5" fill="#3b82f6"/><circle cx="55" cy="57" r="5" fill="#3b82f6"/>
       <circle cx="69" cy="43" r="5" fill="#eab308"/><circle cx="83" cy="57" r="5" fill="#eab308"/>
     </svg>`,
-  },  stack: {
-    color: '#ea580c',
-    // A leaning tower of plates, each narrower, the top one sliding in.
+  },  lights: {
+    color: '#4338ca',
+    // A rig of spotlights at night: one tapped, the cross around it lit, the rest dark.
     art: `<svg viewBox="0 0 120 72" aria-hidden="true">
-      ${[[30, 60, 58], [34, 52, 50], [38, 44, 46], [41, 36, 40]].map(([x, y, w], k) =>
-        `<rect x="${x}" y="${y}" width="${w}" height="7" rx="3.5" fill="var(--g)" opacity="${0.45 + k * 0.18}"/>`).join('')}
-      <rect x="70" y="24" width="40" height="7" rx="3.5" fill="var(--g)"/>
-      <path class="lift-arrow" d="M58 27.5h8M62 23.5l-4 4 4 4"/>
+      <defs>
+        <linearGradient id="lta-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25206b"/><stop offset="1" stop-color="#0b0a1f"/></linearGradient>
+        <radialGradient id="lta-glow"><stop offset="0" stop-color="#fde68a" stop-opacity=".85"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="lta-on" cx=".38" cy=".35" r=".7"><stop offset="0" stop-color="#fffbeb"/><stop offset=".55" stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/></radialGradient>
+      </defs>
+      <rect width="120" height="72" fill="url(#lta-bg)"/>
+      <path d="M18 7h84" stroke="#6366f1" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>
+      ${[0, 1, 2, 3, 4].map((c) => `<path d="M${30 + c * 15} 7v6" stroke="#6366f1" stroke-opacity=".4" stroke-width="1.2"/>`).join('')}
+      ${[0, 1, 2].flatMap((r) => [0, 1, 2, 3, 4].map((c) => {
+        const x = 30 + c * 15;
+        const y = 20 + r * 16;
+        const lit = (r === 1 && c >= 1 && c <= 3) || (c === 2 && r !== 1) || (r === 0 && c === 4) || (r === 2 && c === 0);
+        return lit
+          ? `<circle cx="${x}" cy="${y}" r="11" fill="url(#lta-glow)"/><circle cx="${x}" cy="${y}" r="5.4" fill="url(#lta-on)"/>`
+          : `<circle cx="${x}" cy="${y}" r="5.4" fill="#1e1b4b" stroke="#4f46e5" stroke-opacity=".55" stroke-width="1"/><circle cx="${x - 1.6}" cy="${y - 1.6}" r="1.2" fill="#fff" opacity=".12"/>`;
+      })).join('')}
+      <circle cx="60" cy="36" r="9" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.2"/>
+      <circle cx="60" cy="36" r="12.5" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>
+    </svg>`,
+  },
+  slide: {
+    color: '#059669',
+    // A 3×3 rack of numbered plates with one gap, the 6 sliding up into it.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs>
+        <linearGradient id="sla-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5a45"/><stop offset="1" stop-color="#03231b"/></linearGradient>
+        <linearGradient id="sla-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
+        <linearGradient id="sla-home" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#10b981"/></linearGradient>
+      </defs>
+      <rect width="120" height="72" fill="url(#sla-bg)"/>
+      <rect x="32" y="7" width="56" height="58" rx="7" fill="#000" opacity=".28"/>
+      ${[1, 2, 3, 4, 5, 0, 7, 8, 6].map((t, i) => {
+        const x = 35 + (i % 3) * 17.3;
+        const y = 10 + Math.floor(i / 3) * 17.6 - (t === 6 ? 6 : 0);
+        if (!t) return `<rect x="${x}" y="${y}" width="15.4" height="15.4" rx="3.5" fill="none" stroke="#6ee7b7" stroke-opacity=".5" stroke-width="1" stroke-dasharray="2.5 2"/>`;
+        const home = t === i + 1;
+        return `<rect x="${x}" y="${y + 1}" width="15.4" height="15.4" rx="3.5" fill="#000" opacity=".3"/>
+          <rect x="${x}" y="${y}" width="15.4" height="15.4" rx="3.5" fill="url(#${home ? 'sla-home' : 'sla-tile'})"/>
+          <text x="${x + 7.7}" y="${y + 11.2}" style="font:900 10px system-ui,sans-serif;fill:${home ? '#064e3b' : '#1e293b'}">${t}</text>`;
+      }).join('')}
+      <path d="M100 52V30M95.5 34.5L100 30l4.5 4.5" stroke="#6ee7b7" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+  },
+  nim: {
+    color: '#be123c',
+    // Three loaded bars; plates come off one from the outside, the last plate glowing as the prize.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs>
+        <linearGradient id="nma-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c0c1f"/><stop offset="1" stop-color="#14050a"/></linearGradient>
+        <radialGradient id="nma-glow"><stop offset="0" stop-color="#fde68a" stop-opacity=".7"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="120" height="72" fill="url(#nma-bg)"/>
+      ${([[18, '#e5484d', 5], [36, '#3b82f6', 2], [54, '#eab308', 4]] as const).map(([y, paint, n]) => `
+        <path d="M10 ${y}h84" stroke="#cbd5e1" stroke-width="2.4" stroke-linecap="round"/>
+        <rect x="18" y="${y - 5}" width="4" height="10" rx="1.2" fill="#94a3b8"/>
+        ${Array.from({ length: n }, (_, k) => `<rect x="${24 + k * 6.4}" y="${y - 8}" width="5.2" height="16" rx="1.8" fill="${paint}"/><rect x="${24.8 + k * 6.4}" y="${y - 6.5}" width="1.3" height="13" rx=".6" fill="#fff" opacity=".28"/>`).join('')}`).join('')}
+      <g transform="rotate(16 73 27)" opacity=".95"><rect x="70" y="19" width="5.2" height="16" rx="1.8" fill="#3b82f6"/></g>
+      <g transform="rotate(30 86 22)" opacity=".7"><rect x="83" y="14" width="5.2" height="16" rx="1.8" fill="#3b82f6"/></g>
+      <path d="M54 30q14-12 40-8" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" fill="none" stroke-dasharray="2.5 2" stroke-linecap="round"/>
+      <circle cx="104" cy="56" r="11" fill="url(#nma-glow)"/>
+      <path d="M99 50h10v4a5 5 0 0 1-10 0z M101 59h6v2h-6z" fill="#fbbf24"/>
+      <path d="M99 51.5h-2.4a2.6 2.6 0 0 0 2.4 3.6M109 51.5h2.4a2.6 2.6 0 0 1-2.4 3.6" stroke="#fbbf24" stroke-width="1.1" fill="none"/>
+    </svg>`,
+  },
+  nono: {
+    color: '#c026d3',
+    // A 5×5 board with its number clues, a heart half drawn in and a cross on a sure-empty square.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs><linearGradient id="nna-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a0d55"/><stop offset="1" stop-color="#16041b"/></linearGradient></defs>
+      <rect width="120" height="72" fill="url(#nna-bg)"/>
+      ${(() => {
+        const drawn = new Set([1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17]);
+        const s = 9.6;
+        const x0 = 50;
+        const y0 = 17;
+        const cells = Array.from({ length: 25 }, (_, i) => {
+          const x = x0 + (i % 5) * s;
+          const y = y0 + Math.floor(i / 5) * s;
+          const fill = drawn.has(i) ? '<rect x="' + (x + 0.9) + '" y="' + (y + 0.9) + '" width="' + (s - 1.8) + '" height="' + (s - 1.8) + '" rx="1.6" fill="#e879f9"/>' : '';
+          const cross = i === 0 || i === 4 || i === 15 ? '<path d="M' + (x + 3) + ' ' + (y + 3) + 'l' + (s - 6) + ' ' + (s - 6) + 'm0 -' + (s - 6) + 'l-' + (s - 6) + ' ' + (s - 6) + '" stroke="#f0abfc" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/>' : '';
+          return '<rect x="' + x + '" y="' + y + '" width="' + s + '" height="' + s + '" fill="#fff" fill-opacity=".04" stroke="#f0abfc" stroke-opacity=".25" stroke-width=".6"/>' + fill + cross;
+        }).join('');
+        const cols = ['2', '3', '4', '3', '2'].map((t, c) => '<text x="' + (x0 + c * s + s / 2) + '" y="' + (y0 - 3) + '" style="font:800 6px system-ui,sans-serif;fill:#f5d0fe">' + t + '</text>').join('');
+        const rows = ['1 1', '5', '5', '3', '1'].map((t, r) => '<text x="' + (x0 - 7) + '" y="' + (y0 + r * s + s / 2 + 2.2) + '" style="font:800 6px system-ui,sans-serif;fill:#f5d0fe;white-space:pre;word-spacing:2px">' + t + '</text>').join('');
+        return cells + cols + rows;
+      })()}
+    </svg>`,
+  },
+  stack: {
+    color: '#ea580c',
+    // Night gym like the game: a tower of glossy plates, each one trimmed a little, the cut-off piece tumbling
+    // and the next plate sliding in over the top.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs>
+        <linearGradient id="sta-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f4a6e"/><stop offset="1" stop-color="#0b1526"/></linearGradient>
+        ${[24, 40, 95, 165, 205, 265, 320].map((h, k) => `<linearGradient id="sta-p${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 85% 62%)"/><stop offset="1" stop-color="hsl(${h} 80% 44%)"/></linearGradient>`).join('')}
+      </defs>
+      <rect width="120" height="72" fill="url(#sta-sky)"/>
+      ${[[12, 9], [26, 18], [97, 7], [108, 20], [88, 14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".7" fill="#fff" opacity=".5"/>`).join('')}
+      <rect y="63" width="120" height="9" fill="#fff" opacity=".08"/>
+      <ellipse cx="59" cy="63.5" rx="28" ry="1.8" fill="#000" opacity=".35"/>
+      ${[[32, 54], [34, 50], [36, 47], [37, 45], [39, 42], [40, 40]].map(([x, w], k) => {
+        const y = 55 - k * 7.4;
+        return `<rect x="${x}" y="${y}" width="${w}" height="6.8" rx="3.4" fill="url(#sta-p${k})"/><rect x="${x + 3}" y="${y + 1.2}" width="${w - 6}" height="1.5" rx=".75" fill="#fff" opacity=".3"/>`;
+      }).join('')}
+      <g transform="rotate(28 86 31)"><rect x="80" y="28" width="11" height="6.8" rx="3" fill="url(#sta-p5)"/></g>
+      <path d="M90 38.5l2 2.5M84 40l-.5 3" stroke="#fff" stroke-opacity=".35" stroke-width="1" stroke-linecap="round"/>
+      <rect x="64" y="10" width="40" height="6.8" rx="3.4" fill="url(#sta-p6)"/>
+      <rect x="67" y="11.2" width="34" height="1.5" rx=".75" fill="#fff" opacity=".3"/>
+      <path d="M107 11.5h7M109 15h6" stroke="#fff" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M64 17.4v2.2" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 1.4"/>
     </svg>`,
   },
   merge: {
     color: '#db2777',
-    // Plates of three sizes piled in a bucket, two equal ones about to fuse.
+    // The bucket as in the game: real plates (25, 20, 15, 5…) at the bottom, two green 10s fusing with a «+4»,
+    // the next plate aiming from the top and the red danger line.
     art: `<svg viewBox="0 0 120 72" aria-hidden="true">
-      <path d="M30 10v54h60V10" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="50" cy="51" r="11" fill="var(--g)"/><circle cx="74" cy="53" r="9" fill="var(--g)" opacity=".7"/>
-      <circle cx="62" cy="33" r="7" fill="var(--g)" opacity=".5"/><circle cx="76" cy="36" r="7" fill="var(--g)" opacity=".5"/>
-      ${[50, 74, 62, 76].map((x, k) => `<circle cx="${x}" cy="${[51, 53, 33, 36][k]}" r="2" fill="#1b1d22"/>`).join('')}
+      <defs>
+        <linearGradient id="mga-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1830"/><stop offset="1" stop-color="#140c14"/></linearGradient>
+        <radialGradient id="mga-glow"><stop offset="0" stop-color="#4ade80" stop-opacity=".75"/><stop offset="1" stop-color="#4ade80" stop-opacity="0"/></radialGradient>
+        ${MG_TIERS.map((t, k) => `<radialGradient id="mga-t${k}" cx=".32" cy=".32" r=".8"><stop offset="0" stop-color="${t.color}"/><stop offset="1" stop-color="${t.dark}"/></radialGradient>`).join('')}
+      </defs>
+      <rect width="120" height="72" fill="url(#mga-bg)"/>
+      <g transform="translate(6 3.6) scale(.9)">
+      <rect x="21" y="14" width="78" height="55" rx="5" fill="#fff" opacity=".05"/>
+      <path d="M21 14v50a5 5 0 0 0 5 5h68a5 5 0 0 0 5-5V14" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
+      <path d="M23 21h74" stroke="#e5484d" stroke-opacity=".8" stroke-width="1" stroke-dasharray="3 2.5"/>
+      <path d="M84 15v22" stroke="#fff" stroke-opacity=".3" stroke-width=".8"/>
+      <circle cx="51.5" cy="37.5" r="14" fill="url(#mga-glow)"/>
+      ${([[35, 56, 12, 6], [57, 58, 10, 5], [75.5, 59.5, 8.5, 4], [90, 62, 6, 2], [72, 46, 5, 1], [45, 37, 7, 3], [58, 38, 7, 3]] as const).map(([x, y, r, k]) => `
+        <circle cx="${x}" cy="${y}" r="${r}" fill="url(#mga-t${k})"/>
+        <circle cx="${x}" cy="${y}" r="${r * 0.72}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="${Math.max(0.6, r * 0.08)}"/>
+        <circle cx="${x}" cy="${y}" r="${r * 0.16}" fill="#1b1d22"/>
+        <text x="${x}" y="${y - r * 0.42}" dominant-baseline="central" style="font:900 ${(r * 0.42).toFixed(1)}px system-ui,sans-serif;fill:${MG_TIERS[k].ink}">${String(MG_TIERS[k].kg).replace('.', ',')}</text>`).join('')}
+      ${([[51.5, 26.5, 1.2], [40, 29, 0.8], [63, 29, 0.9], [44, 46, 0.6], [62, 46.5, 0.7]] as const).map(([x, y, k]) => `<path d="M${x} ${y - 3 * k}l${0.8 * k} ${2.2 * k} ${2.2 * k} ${0.8 * k}-${2.2 * k} ${0.8 * k}-${0.8 * k} ${2.2 * k}-${0.8 * k}-${2.2 * k}-${2.2 * k}-${0.8 * k} ${2.2 * k}-${0.8 * k}z" fill="#bbf7d0"/>`).join('')}
+      <text x="69" y="23" style="font:900 7px system-ui,sans-serif;fill:#fff">+4</text>
+      <circle cx="84" cy="9" r="5" fill="url(#mga-t1)"/>
+      <circle cx="84" cy="9" r=".9" fill="#1b1d22"/>
+      </g>
     </svg>`,
   },
   rope: {

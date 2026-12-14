@@ -6,17 +6,29 @@ import { escapeHtml } from '../shared/html';
 import { prefersReducedMotion } from '../shared/motion';
 import { openSheet } from './sheet';
 import { bankImages, type BankExercise } from './bank';
+import { muscleMapSvg } from './muscle-map';
 
 type Phase = 'start' | 'end';
 // Time each photo stays before the other one fades in.
 const PHASE_MS = 1800;
 
+// «Qué trabaja»: the muscle map, then the specific muscles and parts, the main one first and marked. «Pectoral mayor: parte superior»
+// shows the muscle in bold and the part after it.
+function focusList(focus: string[]): string {
+  if (!focus.length) return '';
+  const item = (text: string, index: number): string => {
+    const split = text.indexOf(': ');
+    const body = split < 0 ? `<b>${escapeHtml(text)}</b>`
+      : `<b>${escapeHtml(text.slice(0, split))}</b><span>${escapeHtml(text.slice(split + 2))}</span>`;
+    return `<li${index === 0 ? ' class="is-main"' : ''}>${body}${index === 0 ? '<small>Principal</small>' : ''}</li>`;
+  };
+  return `<h3 class="bank-title">Qué trabaja</h3>${muscleMapSvg(focus)}<ul class="bank-focus">${focus.map(item).join('')}</ul>`;
+}
+
 // Everything under the sheet header. `action` is optional markup placed after the technique (an «Añadir» button).
 export function bankInfoBody(exercise: BankExercise, action = ''): string {
   const name = escapeHtml(exercise.name);
   const [start, end] = bankImages(exercise);
-  const chips = (items: string[], className: string): string =>
-    items.map((item) => `<li class="${className}">${escapeHtml(item)}</li>`).join('');
   return `
     <figure class="bank-media" data-phase="start">
       <button type="button" class="bank-photos" data-bank-pause aria-pressed="false" aria-label="Pausar la animación">
@@ -29,10 +41,11 @@ export function bankInfoBody(exercise: BankExercise, action = ''): string {
       </figcaption>
     </figure>
     <p class="ex-hint bank-offline" hidden>Las fotos se verán cuando tengas conexión.</p>
-    <ul class="bank-muscles" aria-label="Músculos">
-      ${chips(exercise.primary, 'bank-muscle is-main')}${chips(exercise.secondary, 'bank-muscle')}
+    <ul class="bank-muscles" aria-label="Grupo y material">
+      <li class="bank-muscle is-main">${escapeHtml(exercise.group)}</li>
       ${exercise.equipment === 'Otro' ? '' : `<li class="bank-equipment">${icon('dumbbell')}${escapeHtml(exercise.equipment)}</li>`}
     </ul>
+    ${focusList(exercise.focus)}
     <h3 class="bank-title">Técnica</h3>
     <ol class="bank-steps">${exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
     ${action}

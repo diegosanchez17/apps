@@ -714,3 +714,110 @@ html.games-open { overflow: hidden; }
 }
 @keyframes ar-pop { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ar-record { animation: none; } }
+
+/* ---------- Thinking games: shared bits ---------- */
+
+.th { display: grid; gap: 12px; }
+.th .g-done { margin-top: 6px; }
+.th-actions { margin-top: 2px; }
+.th-how { margin-top: -2px; }
+
+/* ---------- Apaga los focos ---------- */
+
+/* Night in every theme: the spotlights only read as light on dark. */
+.lt-board { padding: 14px; background: radial-gradient(90% 80% at 50% 30%, #25206b, #0b0a1f); }
+.lt-grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 8px; max-width: 340px; margin: 0 auto; }
+.lt-cell {
+  aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: #1e1b4b; box-shadow: inset 0 0 0 1.5px rgb(99 102 241 / .45), inset 0 -4px 8px rgb(0 0 0 / .35);
+  touch-action: manipulation; cursor: pointer;
+  transition: background-color 180ms var(--ease-out), box-shadow 220ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.lt-cell i { width: 34%; aspect-ratio: 1; border-radius: 50%; background: #312e81; transition: background-color 180ms var(--ease-out), box-shadow 220ms var(--ease-out); }
+.lt-cell.is-on {
+  background: radial-gradient(circle at 38% 35%, #fffbeb, #fde047 55%, #f59e0b);
+  box-shadow: 0 0 18px 4px rgb(253 224 71 / .45), inset 0 -3px 6px rgb(180 83 9 / .35);
+}
+.lt-cell.is-on i { background: #fffbeb; box-shadow: 0 0 10px 3px #fff7d6; }
+.lt-cell:active:not(:disabled) { transform: scale(.92); }
+.lt-cell:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.lt-cell:disabled { cursor: default; }
+
+/* ---------- Desliza y ordena ---------- */
+
+.sl-board { padding: 12px; }
+.sl-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto; padding: 8px;
+  border-radius: 16px; background: color-mix(in srgb, var(--text) 8%, var(--bg));
+}
+.sl-gap { aspect-ratio: 1; border-radius: 12px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 14%, transparent); }
+.sl-tile {
+  aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; display: grid; place-items: center;
+  background: linear-gradient(#fff, #e2e8f0); color: #1e293b;
+  box-shadow: 0 4px 0 #94a3b8, 0 6px 12px -6px rgb(0 0 0 / .5);
+  font-family: var(--display); font-weight: 900; font-stretch: 118%; font-size: clamp(26px, 9vw, 38px);
+  touch-action: manipulation; transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.sl-tile.is-home { background: linear-gradient(#6ee7b7, #10b981); color: #064e3b; box-shadow: 0 4px 0 #047857, 0 6px 12px -6px rgb(0 0 0 / .5); }
+.sl-tile:not(.is-movable) { cursor: default; }
+.sl-tile.is-movable:active { transform: translateY(4px); box-shadow: 0 0 0 #94a3b8; }
+.sl-tile:focus-visible { outline: 3px solid var(--day); outline-offset: 2px; }
+
+/* ---------- El último disco ---------- */
+
+.nm-said { margin: 0; min-height: 1.4em; text-align: center; font-weight: 700; font-size: 14px; color: var(--day-ink); }
+.nm-board { display: grid; gap: 10px; padding: 14px 12px; }
+.nm-bar { position: relative; display: flex; align-items: center; gap: 4px; min-height: 64px; padding-left: 10px; }
+.nm-rod {
+  position: absolute; inset: 50% 0 auto 0; z-index: 0; height: 8px; translate: 0 -50%; border-radius: 4px;
+  background: linear-gradient(#e2e8f0, #94a3b8);
+}
+.nm-collar { position: relative; z-index: 1; flex: none; width: 10px; height: 26px; margin-right: 4px; border-radius: 3px; background: #64748b; }
+.nm-plate {
+  position: relative; z-index: 1; flex: none; width: clamp(22px, 7vw, 30px); height: 60px; padding: 0; border: 0; border-radius: 7px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--p), #fff 18%), var(--p) 45%, color-mix(in srgb, var(--p), #000 25%));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2);
+  touch-action: manipulation; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out), filter 160ms var(--ease-out);
+}
+.nm-plate.is-picked { transform: translateY(-8px); filter: brightness(1.15); box-shadow: 0 0 0 2.5px #fff, 0 8px 14px -6px rgb(0 0 0 / .6); }
+.nm-plate:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.nm-plate.is-gone { animation: nm-gone 700ms var(--ease-out) forwards; pointer-events: none; }
+@keyframes nm-gone { from { opacity: .9; } to { opacity: 0; transform: translate(24px, -18px) rotate(14deg); } }
+@media (prefers-reduced-motion: reduce) { .nm-plate.is-gone { animation: none; opacity: 0; } }
+.nm-go { display: flex; justify-content: center; }
+.nm-take { min-height: 50px; padding: 0 28px; font-weight: 800; background: var(--day-from); color: var(--day-on); }
+.nm-take:disabled { background: var(--raised); color: var(--muted); }
+
+/* ---------- Dibujo oculto ---------- */
+
+.nn-board { padding: 12px; }
+.nn-grid {
+  display: grid; grid-template-columns: auto repeat(var(--n), 1fr); gap: 4px; align-items: stretch;
+  max-width: 340px; margin: 0 auto;
+}
+.nn-clue {
+  display: flex; gap: 4px; align-items: center; justify-content: flex-end; padding: 0 6px 0 2px;
+  font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--text); transition: opacity 200ms var(--ease-out);
+}
+.nn-clue.is-col { flex-direction: column; justify-content: flex-end; gap: 0; padding: 0 0 4px; line-height: 1.15; }
+.nn-clue.is-done { opacity: .3; }
+.nn-cell {
+  aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; display: grid; place-items: center;
+  background: var(--raised); color: var(--muted); touch-action: manipulation;
+  transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.nn-cell .icon { width: 55%; height: 55%; opacity: .7; }
+.nn-cell.is-fill { background: var(--day); }
+.nn-cell:active:not(:disabled) { transform: scale(.9); }
+.nn-cell:focus-visible { outline: 3px solid var(--day); outline-offset: 1px; }
+.nn-board.is-solved .nn-cell:not(.is-fill) { background: transparent; }
+.nn-board.is-solved .nn-cell .icon { display: none; }
+.nn-tools { display: flex; justify-content: center; gap: 8px; }
+.nn-mode { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--raised); }
+.nn-tool {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--muted); font-weight: 700; font-size: 14px;
+}
+.nn-tool .icon { width: 16px; height: 16px; }
+.nn-tool[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.nn-swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--day); }

@@ -15,11 +15,15 @@ import { isParkingDone, isParkingGame, newParking, type ParkingGame } from './pa
 import { boardingStatus, isBoardingGame, newBoarding, type BoardingGame } from './boarding';
 import { isFlowDone, isFlowGame, newFlow, type FlowGame } from './flow';
 import { isArcadeGame, isArcadePassed, newArcade, type ArcadeGame } from './arcade';
+import { isLightsDone, isLightsGame, newLights, type LightsGame } from './lights';
+import { isSlideDone, isSlideGame, newSlide, type SlideGame } from './slide';
+import { isNimGame, newNim, type NimGame } from './nim';
+import { isNonoDone, isNonoGame, newNono, NN_PICTURES, type NonoGame } from './nono';
 import { shuffle, type Rng } from './random';
 import { ANSWERS_5, CROSS_ENTRIES, SEARCH_WORDS } from './words';
 
-export type GameId = 'wordsearch' | 'crossword' | 'hidden' | 'anagram' | 'pairs' | 'sequence' | 'lift' | 'stopwatch' | 'plates' | 'parking' | 'boarding' | 'flow' | 'stack' | 'merge' | 'rope' | 'sprint';
-export const GAME_IDS: readonly GameId[] = ['wordsearch', 'crossword', 'hidden', 'anagram', 'pairs', 'sequence', 'lift', 'stopwatch', 'plates', 'parking', 'boarding', 'flow', 'stack', 'merge', 'rope', 'sprint'];
+export type GameId = 'wordsearch' | 'crossword' | 'hidden' | 'anagram' | 'pairs' | 'sequence' | 'lift' | 'stopwatch' | 'plates' | 'parking' | 'boarding' | 'flow' | 'lights' | 'slide' | 'nim' | 'nono' | 'stack' | 'merge' | 'rope' | 'sprint';
+export const GAME_IDS: readonly GameId[] = ['wordsearch', 'crossword', 'hidden', 'anagram', 'pairs', 'sequence', 'lift', 'stopwatch', 'plates', 'parking', 'boarding', 'flow', 'lights', 'slide', 'nim', 'nono', 'stack', 'merge', 'rope', 'sprint'];
 
 export interface GamesState {
   version: 1;
@@ -36,6 +40,10 @@ export interface GamesState {
   parking?: ParkingGame;
   boarding?: BoardingGame;
   flow?: FlowGame;
+  lights?: LightsGame;
+  slide?: SlideGame;
+  nim?: NimGame;
+  nono?: NonoGame;
   stack?: ArcadeGame;
   merge?: ArcadeGame;
   rope?: ArcadeGame;
@@ -57,6 +65,10 @@ const GUARDS: Record<GameId, (value: unknown) => boolean> = {
   parking: isParkingGame,
   boarding: isBoardingGame,
   flow: isFlowGame,
+  lights: isLightsGame,
+  slide: isSlideGame,
+  nim: isNimGame,
+  nono: isNonoGame,
   stack: isArcadeGame,
   merge: isArcadeGame,
   rope: isArcadeGame,
@@ -100,6 +112,10 @@ export function isWon(state: GamesState, id: GameId): boolean {
     case 'parking': return !!state.parking && isParkingDone(state.parking);
     case 'boarding': return !!state.boarding && boardingStatus(state.boarding) === 'won';
     case 'flow': return !!state.flow && isFlowDone(state.flow);
+    case 'lights': return !!state.lights && isLightsDone(state.lights);
+    case 'slide': return !!state.slide && isSlideDone(state.slide);
+    case 'nim': return state.nim?.result === 'won';
+    case 'nono': return !!state.nono && isNonoDone(state.nono);
     case 'stack': case 'merge': case 'rope': case 'sprint': return !!state[id] && isArcadePassed(id, state[id]!);
   }
 }
@@ -119,6 +135,10 @@ export function hasProgress(state: GamesState, id: GameId): boolean {
     case 'parking': return !!state.parking && state.parking.history.length > 0 && !isParkingDone(state.parking);
     case 'boarding': return !!state.boarding && state.boarding.next > 0 && boardingStatus(state.boarding) === 'playing';
     case 'flow': return !!state.flow && state.flow.paths.some((p) => p.length > 1) && !isFlowDone(state.flow);
+    case 'lights': return !!state.lights && state.lights.taps.length > 0 && !isLightsDone(state.lights);
+    case 'slide': return !!state.slide && state.slide.moves > 0 && !isSlideDone(state.slide);
+    case 'nim': return !!state.nim && state.nim.turns > 0 && !state.nim.result;
+    case 'nono': return !!state.nono && state.nono.marks.some(Boolean) && !isNonoDone(state.nono);
     // A run is not saved while it is played: leaving it ends it.
     case 'stack': case 'merge': case 'rope': case 'sprint': return false;
   }
@@ -127,7 +147,7 @@ export function hasProgress(state: GamesState, id: GameId): boolean {
 // How much unseen content each game needs to build a full game; below it, a new round starts.
 // Levanta la barra and Cuenta los discos are generated, with no list to run out of.
 const MIN_FRESH: Record<GameId, number> = {
-  wordsearch: 24, crossword: 80, hidden: 1, pairs: PAIRS_PER_GAME, anagram: AN_WORDS, lift: 0, plates: 0, stopwatch: 0, sequence: 0, parking: 0, boarding: 0, flow: 0, stack: 0, merge: 0, rope: 0, sprint: 0,
+  wordsearch: 24, crossword: 80, hidden: 1, pairs: PAIRS_PER_GAME, anagram: AN_WORDS, lift: 0, plates: 0, stopwatch: 0, sequence: 0, parking: 0, boarding: 0, flow: 0, lights: 0, slide: 0, nim: 0, nono: 1, stack: 0, merge: 0, rope: 0, sprint: 0,
 };
 
 // What the saved game of `id` shows, in the terms `seen` keeps.
@@ -138,7 +158,8 @@ function lastUsed(state: GamesState, id: GameId): string[] {
     case 'hidden': return state.hidden ? [state.hidden.answer] : [];
     case 'pairs': return state.pairs ? [...new Set(state.pairs.cards)] : [];
     case 'anagram': return state.anagram?.words.map((w) => w.word) ?? [];
-    case 'lift': case 'plates': case 'stopwatch': case 'sequence': case 'parking': case 'boarding': case 'flow': case 'stack': case 'merge': case 'rope': case 'sprint': return [];
+    case 'nono': return state.nono ? [state.nono.name] : [];
+    case 'lift': case 'plates': case 'stopwatch': case 'sequence': case 'parking': case 'boarding': case 'flow': case 'lights': case 'slide': case 'nim': case 'stack': case 'merge': case 'rope': case 'sprint': return [];
   }
 }
 
@@ -202,6 +223,22 @@ export function startGame(state: GamesState, id: GameId, rng: Rng): GamesState {
     case 'flow':
       next.flow = newFlow(rng);
       usedNow = [];
+      break;
+    case 'lights':
+      next.lights = newLights(rng);
+      usedNow = [];
+      break;
+    case 'slide':
+      next.slide = newSlide(rng);
+      usedNow = [];
+      break;
+    case 'nim':
+      next.nim = newNim(rng);
+      usedNow = [];
+      break;
+    case 'nono':
+      next.nono = newNono(rng, fresh(NN_PICTURES, (p) => p.name));
+      usedNow = [next.nono.name];
       break;
     case 'stack': case 'merge': case 'rope': case 'sprint':
       next[id] = newArcade();

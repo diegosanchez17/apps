@@ -1,6 +1,9 @@
 // Fusiona pesos: drop weight plates into a bucket; they fall, roll and pile up. Two plates of the same weight
 // that touch fuse into the next one (1,25 → 2,5 → 5 → 10 → 15 → 20 → 25 kg), scoring more the heavier it is;
 // two 25 kg plates fuse and vanish for a bonus. If the pile stays over the line at the top, the run is over.
+// Every run ends: the plates dropped get heavier as it goes, the danger line creeps down in long runs, and the
+// danger drains slowly instead of resetting, so a pile that churns around the line (fusing, settling, fusing
+// again) still fills it.
 // The world is 1 wide and MG_HEIGHT tall, y downwards.
 
 import type { ArcadeSim, Fx } from './arcade-run';
@@ -24,6 +27,15 @@ const GRAVITY = 3.2;
 const SUBSTEPS = 5;
 const DROP_EVERY = 0.45;
 const DANGER_FOR = 1.8;
+// Below the line the danger drains at this fraction of the rate it fills.
+const DANGER_DRAIN = 0.5;
+// After this many drops the line starts to come down, this much per drop, to at most MG_LINE_LOWEST.
+const LINE_FROM = 30;
+const LINE_STEP = 0.004;
+export const MG_LINE_LOWEST = 0.9;
+
+// Where the danger line is after `drops` plates.
+export const dangerLine = (drops: number): number => Math.min(MG_LINE_LOWEST, MG_LINE + Math.max(0, drops - LINE_FROM) * LINE_STEP);
 
 export interface Disc { x: number; y: number; vx: number; vy: number; tier: number; age: number }
 
@@ -34,24 +46,37 @@ export interface MergeWorld {
   cooldown: number;
   score: number;
   danger: number;
+  drops: number;
   over: boolean;
 }
 
 export interface Fusion { x: number; y: number; tier: number; gone: boolean }
 
 export function newMerge(rng: Rng): MergeWorld {
-  return { discs: [], aim: 0.5, next: randomInt(rng, 2), cooldown: 0, score: 0, danger: 0, over: false };
+  return { discs: [], aim: 0.5, next: randomInt(rng, 2), cooldown: 0, score: 0, danger: 0, drops: 0, over: false };
 }
 
 const radius = (d: Disc): number => MG_TIERS[d.tier].r;
+
+// Mostly the small ones at first; then more 5s, then 10s and 15s, so the bucket fills sooner the longer the run.
+export function nextTier(drops: number, rng: Rng): number {
+  const fifteen = Math.min(0.25, Math.max(0, (drops - 120) * 0.003));
+  const ten = Math.min(0.3, Math.max(0, (drops - 40) * 0.004));
+  const five = Math.min(0.35, 0.15 + drops * 0.003);
+  const roll = rng();
+  if (roll < fifteen) return 4;
+  if (roll < fifteen + ten) return 3;
+  if (roll < fifteen + ten + five) return 2;
+  return randomInt(rng, 2);
+}
 
 export function dropDisc(world: MergeWorld, rng: Rng): boolean {
   if (world.over || world.cooldown > 0) return false;
   const r = MG_TIERS[world.next].r;
   const x = Math.min(1 - r, Math.max(r, world.aim));
   world.discs.push({ x, y: MG_LINE - r - 0.04, vx: 0, vy: 0.2, tier: world.next, age: 0 });
-  // Mostly the small ones, sometimes a 5.
-  world.next = rng() < 0.15 ? 2 : randomInt(rng, 2);
+  world.drops++;
+  world.next = nextTier(world.drops, rng);
   world.cooldown = DROP_EVERY;
   return true;
 }
@@ -120,8 +145,9 @@ export function stepMerge(world: MergeWorld, dt: number): Fusion[] {
   }
   for (const d of world.discs) d.age += dt;
   // Over the line for a while, once settled (a plate just dropped does not count).
-  const high = world.discs.some((d) => d.age > 1 && d.y - radius(d) < MG_LINE);
-  world.danger = high ? world.danger + dt : 0;
+  const line = dangerLine(world.drops);
+  const high = world.discs.some((d) => d.age > 1 && d.y - radius(d) < line);
+  world.danger = high ? world.danger + dt : Math.max(0, world.danger - dt * DANGER_DRAIN);
   if (world.danger >= DANGER_FOR) world.over = true;
   return fusions;
 }
@@ -200,7 +226,8 @@ export function createMerge(rng: Rng): ArcadeSim {
       // The bucket: its walls, and the danger line, blinking red while the pile is over it.
       ctx.fillStyle = 'rgba(127,127,127,.12)';
       ctx.fillRect(ox, oy, k, MG_HEIGHT * k);
-      const line = oy + MG_LINE * k;
+      const top = oy + MG_LINE * k;
+      const line = oy + dangerLine(world.drops) * k;
       ctx.setLineDash([8, 6]);
       ctx.lineWidth = 2;
       ctx.strokeStyle = world.danger > 0 && Math.floor(world.danger * 6) % 2 === 0 ? '#e5484d' : 'rgba(127,127,127,.45)';
@@ -216,11 +243,11 @@ export function createMerge(rng: Rng): ArcadeSim {
         ctx.strokeStyle = 'rgba(127,127,127,.35)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(ax, line);
+        ctx.moveTo(ax, top);
         ctx.lineTo(ax, h);
         ctx.stroke();
         ctx.globalAlpha = world.cooldown > 0 ? 0.45 : 1;
-        drawPlate(ctx, ax, Math.max(r + 4, line - r - 6), r, world.next);
+        drawPlate(ctx, ax, Math.max(r + 4, top - r - 6), r, world.next);
         ctx.globalAlpha = 1;
       }
       for (const d of world.discs) drawPlate(ctx, ox + d.x * k, oy + d.y * k, radius(d) * k, d.tier);

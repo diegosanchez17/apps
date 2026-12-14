@@ -1,0 +1,88 @@
+/* The end-of-workout cheer: over the app and its toasts (50), under the fireworks (60) so they burst over it. */
+.cheer {
+  position: fixed; inset: 0; z-index: 55;
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: rgb(0 0 0 / .55);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  animation: cheer-fade 260ms var(--ease-out, ease-out) both;
+}
+.cheer.leaving { animation: cheer-fade 180ms var(--ease-out, ease-out) reverse both; }
+
+.cheer-card {
+  width: min(100%, 360px); min-width: 0;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 32px 24px 24px; border-radius: 32px;
+  background: linear-gradient(160deg, var(--cheer), color-mix(in srgb, var(--cheer) 58%, #0a0a0a));
+  color: var(--cheer-on);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / .6);
+  animation: cheer-in 620ms var(--spring, ease-out) both;
+}
+.cheer.leaving .cheer-card { animation: cheer-out 180ms var(--ease-out, ease-out) both; }
+
+/* The two mugs. Each swings about the bottom of its glass; the right one is a mirror, so one swing serves both. */
+.cheer-beers { width: min(220px, 70%); height: auto; margin: -8px 0 14px; overflow: visible; filter: drop-shadow(0 10px 14px rgb(0 0 0 / .3)); }
+.mug { transform-box: view-box; transform-origin: 66px 124px; animation: cheer-clink 1600ms 200ms var(--ease-out, ease-out) both; }
+.mug-glass { fill: rgb(255 255 255 / .22); stroke: rgb(255 255 255 / .9); stroke-width: 3.5; stroke-linejoin: round; }
+.mug-handle { fill: none; stroke: rgb(255 255 255 / .9); stroke-width: 9; stroke-linecap: round; }
+.mug-handle-shine { fill: none; stroke: color-mix(in srgb, var(--cheer) 55%, #fff); stroke-width: 3; stroke-linecap: round; }
+.mug-ridges { stroke: rgb(255 255 255 / .28); stroke-width: 3; stroke-linecap: round; }
+.mug-shine { stroke: rgb(255 255 255 / .75); stroke-width: 3.5; stroke-linecap: round; }
+.mug-foam { fill: #fffaf0; stroke: #f1e6cf; stroke-width: 1.5; stroke-linejoin: round; }
+.mug-bubbles circle { fill: rgb(255 255 255 / .75); animation: cheer-bubble 1800ms linear infinite; }
+.mug-bubbles circle:nth-child(2) { animation-delay: -500ms; animation-duration: 2200ms; }
+.mug-bubbles circle:nth-child(3) { animation-delay: -1100ms; }
+.mug-bubbles circle:nth-child(4) { animation-delay: -300ms; animation-duration: 1500ms; }
+.mug-bubbles circle:nth-child(5) { animation-delay: -1400ms; animation-duration: 2400ms; }
+/* Foam that jumps out at each clink. */
+.cheer-splash circle { fill: #fffaf0; opacity: 0; transform-box: fill-box; transform-origin: center; animation: cheer-splash 1600ms 200ms var(--ease-out, ease-out) both; }
+.cheer-splash circle:nth-child(2n) { animation-delay: 230ms; }
+
+.cheer h2 {
+  max-width: 100%; margin: 0 0 10px; font-family: var(--display); font-weight: 900; font-stretch: 110%;
+  font-size: clamp(22px, 7vw, 30px); line-height: 1.02; letter-spacing: -.01em; text-transform: uppercase;
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+.cheer p { margin: 0 0 24px; font-size: 18px; line-height: 1.35; font-weight: 600; opacity: .92; text-wrap: balance; }
+
+.cheer-ok {
+  min-height: 52px; width: 100%; border: 0; border-radius: 18px;
+  background: var(--cheer-on); color: var(--cheer);
+  font: inherit; font-family: var(--display); font-weight: 850; font-stretch: 118%; font-size: 18px;
+  transition: transform 120ms var(--ease-out, ease-out);
+}
+.cheer-ok:active { transform: scale(.97); }
+.cheer-ok:focus-visible { outline: 3px solid var(--cheer-on); outline-offset: 3px; }
+
+@keyframes cheer-fade { from { opacity: 0; } }
+@keyframes cheer-in { from { opacity: 0; transform: translateY(24px) scale(.82); } }
+@keyframes cheer-out { to { opacity: 0; transform: scale(.94); } }
+/* In from the sides, clink, back off a little, clink again, and rest leaning in. */
+@keyframes cheer-clink {
+  0% { transform: translateX(-34px) rotate(-14deg); opacity: 0; }
+  12% { opacity: 1; }
+  30% { transform: translateX(0) rotate(7deg); }
+  42% { transform: translateX(-6px) rotate(1deg); }
+  58% { transform: translateX(0) rotate(7deg); }
+  76% { transform: translateX(-3px) rotate(4deg); }
+  100% { transform: translateX(-2px) rotate(4deg); }
+}
+@keyframes cheer-splash {
+  0%, 28% { opacity: 0; transform: translateY(14px) scale(.3); }
+  34% { opacity: 1; }
+  50% { opacity: 0; transform: translateY(-12px) scale(1); }
+  56% { opacity: 0; transform: translateY(14px) scale(.3); }
+  62% { opacity: 1; }
+  80%, 100% { opacity: 0; transform: translateY(-14px) scale(1); }
+}
+@keyframes cheer-bubble {
+  from { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translateY(-52px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cheer, .cheer-card, .cheer.leaving, .cheer.leaving .cheer-card, .mug, .mug-bubbles circle, .cheer-splash circle { animation: none; }
+  .mug { transform: rotate(5deg); }
+}
+:root[data-motion="reduce"] :is(.cheer, .cheer-card, .mug, .mug-bubbles circle, .cheer-splash circle) { animation: none; }
+:root[data-motion="reduce"] .mug { transform: rotate(5deg); }

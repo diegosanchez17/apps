@@ -14,7 +14,7 @@ export interface ArcadeGame {
 
 export const ARCADE_RULES: Record<ArcadeId, { target: number; unit: (n: number) => string }> = {
   stack: { target: 12, unit: (n) => (n === 1 ? 'disco' : 'discos') },
-  merge: { target: 40, unit: (n) => (n === 1 ? 'punto' : 'puntos') },
+  merge: { target: 150, unit: (n) => (n === 1 ? 'punto' : 'puntos') },
   rope: { target: 25, unit: (n) => (n === 1 ? 'salto' : 'saltos') },
   sprint: { target: 400, unit: () => 'm' },
 };

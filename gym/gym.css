@@ -613,11 +613,73 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 }
 .rt-more { flex: none; width: 44px; padding: 0; }
 .rt-more[aria-expanded="true"] { background: var(--surface-2); }
-.rt-activate { color: var(--day-ink); }
+/* «Activar» stays neutral like «Editar»: the card already has enough colour. */
+.rt-activate { color: var(--text); }
 .rt-danger { color: var(--danger); }
 .rt-menu { animation: rt-menu-in 380ms var(--ease-ios); transform-origin: top right; }
 @keyframes rt-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
 .rt-new { min-height: 52px; border: 1.5px dashed var(--sand-3); background: transparent; border-radius: var(--radius); font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* «Banco de ejercicios»: a row at the top of «Rutinas» that opens the bank to look things up. */
+.rt-bank {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px;
+  border: 0; border-radius: var(--radius); background: var(--day-soft); color: var(--day-ink); text-align: left;
+  transition: transform 120ms var(--ease-out);
+}
+.rt-bank:active { transform: scale(.98); }
+.rt-bank:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
+.rt-bank-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--day); color: var(--day-on); }
+.rt-bank-icon .icon { width: 20px; height: 20px; }
+.rt-bank-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rt-bank-text b { font-family: var(--display); font-weight: 800; font-size: 16px; }
+.rt-bank-text small { font-size: 13px; opacity: .8; }
+.rt-bank > .icon { flex: none; width: 18px; height: 18px; }
+/* The bank sheet: chips that say how many each group has, one section per group, rows with a small muscle map. */
+.bb-top { padding-bottom: 12px; box-shadow: 0 1px 0 var(--hairline); }
+/* The chip row fades at its edges, so it reads as one that scrolls. */
+.bb-chips { mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 24px), transparent); }
+.bb-chip { display: inline-flex; align-items: center; gap: 6px; }
+/* Each muscle group has its colour (--g, set inline): the text of its chip, the chip itself once picked, its section
+   title and the main muscle of each thumbnail. «Todos» and the own exercises keep the sheet's colour. */
+.bb-chip[style*="--g"] { color: color-mix(in srgb, var(--g), var(--text) 25%); }
+.bb-chip[style*="--g"][aria-pressed="true"] { background: var(--g); color: var(--g-on); }
+.bb-chip small { font-size: 12px; font-weight: 700; opacity: .6; font-variant-numeric: tabular-nums; }
+.bb-count { margin: 12px 2px 4px; font-size: 13px; color: var(--muted); }
+.bb-section {
+  display: flex; align-items: baseline; justify-content: space-between; margin-top: 18px; padding: 0 2px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.bb-section:first-child { margin-top: 4px; }
+.bb-section h3 {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--display); font-weight: 850; font-stretch: 118%;
+  font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--day-ink);
+}
+.bb-section[style*="--g"] { border-bottom-color: color-mix(in srgb, var(--g) 45%, var(--border)); }
+.bb-section[style*="--g"] h3 { color: color-mix(in srgb, var(--g), var(--text) 18%); }
+.bb-section span { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bb-row {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 2px;
+  border: 0; border-radius: 12px; background: transparent; text-align: left; color: inherit;
+  transition: background-color 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.bb-row:active { background: var(--surface); transform: scale(.99); }
+.bb-row:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -2px; }
+.bb-thumb { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--surface); overflow: hidden; }
+.muscle-thumb { width: 44px; height: 44px; }
+.muscle-thumb .mm-muscle { stroke-width: 1; }
+.bb-thumb[style*="--g"] { background: color-mix(in srgb, var(--g) 10%, var(--surface)); }
+.bb-thumb[style*="--g"] .mm-muscle.is-main { fill: var(--g); }
+.bb-thumb[style*="--g"] .mm-muscle.is-secondary { fill: color-mix(in srgb, var(--g) 50%, var(--mm-muscle)); }
+.bb-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.bb-text b { font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.bb-text small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-row > .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
+/* The routine picker uses the same rows, with its tick in front and the info button after. */
+.ex-option.bb-pick { min-height: 64px; gap: 12px; padding: 8px 2px; }
+.ex-option .bb-thumb { flex: none; }
+.ex-option .bb-thumb > .icon { width: 20px; height: 20px; color: var(--muted); }
+.ex-option .bb-text { flex: 1; }
+.ex-option .bb-text small { flex: initial; font-size: 13px; }
+.ex-option:disabled .bb-thumb { opacity: .55; }
 .rt-archived { display: grid; gap: 12px; }
 .rt-archived summary {
   display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px;
@@ -873,9 +935,14 @@ html:root[data-theme="dark"] .sheet-panel { --surface-2: #2b2628; }
 
 /* ---------- Exercise sheet ---------- */
 
-/* Tokens derived from --day are re-derived here: the sheet sets --day to the colour of the day being edited. */
-.sheet-body {
+/* Tokens derived from --day are re-derived here: the sheet sets --day to the colour of the day being edited (and
+   the bank, and its button in «Rutinas», to the bank's own colour). */
+.sheet-body, .rt-bank, .rt-editor {
+  --accent: var(--day);
+  --accent-text: var(--day-on);
   --day-soft: color-mix(in srgb, var(--day) 14%, var(--surface));
+  --day-softer: color-mix(in srgb, var(--day) 7%, var(--surface));
+  --day-deep: color-mix(in srgb, var(--day) 58%, #0a0a0a);
   --day-ink: color-mix(in srgb, var(--day), var(--ink-to) var(--ink-amt));
 }
 /* Toasts (such as «Deshacer») sit above the sheet. */
@@ -1019,7 +1086,7 @@ body .toast-region { z-index: 50; }
 .bank-phase[aria-pressed="true"] { background: var(--day-soft); color: var(--day-ink); }
 .bank-phase:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
 
-/* Muscles as chips: the main ones in the day's tint, the rest quieter; the equipment closes the row. */
+/* The exercise's muscle group in the day's tint, then its equipment. */
 .bank-muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
 .bank-muscle, .bank-equipment {
   display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px;
@@ -1028,6 +1095,29 @@ body .toast-region { z-index: 50; }
 .bank-muscle.is-main { background: var(--day-soft); color: var(--day-ink); font-weight: 800; }
 .bank-equipment { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
 .bank-equipment .icon { width: 15px; height: 15px; }
+
+/* Muscle map: the body in a quiet tone, the main muscle in the day's colour, the secondary ones half as strong. */
+.muscle-map { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto 14px; }
+.muscle-map, .muscle-thumb { --mm-muscle: color-mix(in srgb, var(--text) 24%, var(--surface)); }
+.mm-body { fill: color-mix(in srgb, var(--text) 11%, var(--surface)); }
+.mm-muscle { fill: var(--mm-muscle); stroke: var(--surface); stroke-width: .7; stroke-linejoin: round; }
+.mm-muscle.is-secondary { fill: color-mix(in srgb, var(--day) 55%, var(--mm-muscle)); }
+.mm-muscle.is-main { fill: var(--day); }
+
+/* «Qué trabaja»: one row per muscle; the main one stands out in the day's tint. */
+.bank-focus { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.bank-focus li {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px;
+  padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 15px; line-height: 1.35; text-wrap: pretty;
+}
+.bank-focus b { font-weight: 800; }
+.bank-focus span { color: var(--muted); }
+.bank-focus li.is-main { background: var(--day-soft); color: var(--day-ink); }
+.bank-focus li.is-main span { color: inherit; opacity: .85; }
+.bank-focus small {
+  margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .02em;
+  text-transform: uppercase; background: var(--day); color: var(--day-on);
+}
 
 /* Technique: numbered steps with room between them, easy to find the next one mid-set. */
 .bank-title { margin: 26px 0 12px; font-family: var(--display); font-size: 17px; }

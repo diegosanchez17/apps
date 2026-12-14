@@ -19,6 +19,7 @@ import {
   findRecords, formatRestLabel, formatSet as formatRecord, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, renderConsistency, renderProgress, sessionDay, showChartTip, type WeekMetric,
 } from './progress';
 import { showToast } from '../shared/toast';
+import { pickCheer, showCheer } from './cheers';
 import { createStore } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import {
@@ -871,6 +872,8 @@ function finishWorkout(): void {
   // A finished workout deserves fireworks: the day's colour leads, the rest of the routine joins in.
   celebrate([day.color, day.color, ...activeRoutine(data).days.map((item) => item.color)], { style: celebrationStyle() });
   if (settings.vibrate) navigator.vibrate?.([30, 60, 30, 60, 60]);
+  const cheer = pickCheer();
+  showCheer(cheer, day.color);
   showToast(coins === 2 ? '¡Entreno y bloque completos!' : 'Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
 
   const records = findRecords(data).filter((record) => record.sessionId === draft.id);

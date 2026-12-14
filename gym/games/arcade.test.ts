@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isArcadeGame, isArcadePassed } from './arcade';
 import { dropStack, newStack, STACK_BASE, stackScore, stepStack } from './stack';
-import { dropDisc, MG_HEIGHT, MG_POINTS, MG_TIERS, newMerge, stepMerge } from './merge';
+import { dangerLine, dropDisc, MG_HEIGHT, MG_LINE, MG_POINTS, MG_TIERS, newMerge, nextTier, stepMerge } from './merge';
 import { jumpRope, newRope, RP_AIR, stepRope } from './rope';
 import { moveLane, newSprint, sprintScore, stepSprint, SP_LANES } from './sprint';
 import { createRng } from './random';
@@ -83,6 +83,29 @@ describe('Fusiona pesos', () => {
       run(40, () => stepMerge(world, 1 / 60));
     }
     expect(world.over).toBe(true);
+  });
+
+  it('always ends, even dropping nonstop in a corner with the real plates', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const rng = createRng(seed);
+      const world = newMerge(rng);
+      let t = 0;
+      while (!world.over && t < 600) {
+        world.aim = 0;
+        dropDisc(world, rng);
+        stepMerge(world, 1 / 30);
+        t += 1 / 30;
+      }
+      expect(world.over).toBe(true);
+    }
+  }, 30000);
+
+  it('gets harder as the run goes on', () => {
+    expect(dangerLine(0)).toBe(MG_LINE);
+    expect(dangerLine(400)).toBeGreaterThan(MG_LINE);
+    const rng = createRng(6);
+    const heavy = (drops: number) => Array.from({ length: 500 }, () => nextTier(drops, rng)).filter((t) => t >= 2).length;
+    expect(heavy(300)).toBeGreaterThan(heavy(0) * 2);
   });
 });
 

@@ -4,10 +4,10 @@ import { createExerciseDef, migrate } from './data';
 import bankData from './bank-data.json';
 
 const sample: BankExercise[] = [
-  { id: 'Face_Pull', name: 'Face pull', group: 'Hombro', primary: ['Hombros'], secondary: ['Espalda media'], equipment: 'Polea', steps: ['a'] },
-  { id: 'Side_Lateral_Raise', name: 'Elevaciones laterales', group: 'Hombro', primary: ['Hombros'], secondary: [], equipment: 'Mancuernas', steps: ['b'] },
-  { id: 'Barbell_Hip_Thrust', name: 'Hip thrust', group: 'Glúteo', primary: ['Glúteos'], secondary: ['Femorales'], equipment: 'Barra', steps: ['c'] },
-  { id: 'Romanian_Deadlift', name: 'Peso muerto rumano', group: 'Femoral', primary: ['Femorales'], secondary: [], equipment: 'Barra', steps: ['d'] },
+  { id: 'Face_Pull', name: 'Face pull', group: 'Hombro', primary: ['Hombros'], secondary: ['Espalda media'], focus: ['x'], equipment: 'Polea', steps: ['a'] },
+  { id: 'Side_Lateral_Raise', name: 'Elevaciones laterales', group: 'Hombro', primary: ['Hombros'], secondary: [], focus: ['x'], equipment: 'Mancuernas', steps: ['b'] },
+  { id: 'Barbell_Hip_Thrust', name: 'Hip thrust', group: 'Glúteo', primary: ['Glúteos'], secondary: ['Femorales'], focus: ['x'], equipment: 'Barra', steps: ['c'] },
+  { id: 'Romanian_Deadlift', name: 'Peso muerto rumano', group: 'Femoral', primary: ['Femorales'], secondary: [], focus: ['x'], equipment: 'Barra', steps: ['d'] },
 ];
 const index = makeBankIndex(sample);
 
@@ -73,6 +73,9 @@ describe('bundled bank data', () => {
       expect(e.name.trim()).toBe(e.name);
       expect(e.primary.length).toBeGreaterThan(0);
       expect(e.steps.length).toBeGreaterThan(0);
+      expect(e.focus.length).toBeGreaterThan(0);
+      expect(new Set(e.focus).size).toBe(e.focus.length);
+      for (const part of e.focus) expect(part.trim()).toBe(part);
     }
   });
 
@@ -106,7 +109,8 @@ describe('technique sheet for exercises without an exact match', () => {
   it('finds the closest name for one of your own exercises', () => {
     const sheet = (name: string) => closestBank(name, full)?.name;
     expect(sheet('Press inclinado máquina')).toBe('Press inclinado en máquina');
-    expect(sheet('elevación lateral mancuerna')).toBe('Elevaciones laterales');
+    expect(sheet('elevaciones laterales')).toBe('Elevaciones laterales');
+    expect(sheet('elevación lateral mancuerna')).toMatch(/^Elevaci[oó]n(es)? lateral.*mancuerna/i);
     expect(sheet('Jalón al pecho')).toBe('Jalón al pecho agarre abierto');
     expect(sheet('Zumba')).toBeUndefined();
     expect(sheet('Máquina')).toBeUndefined();

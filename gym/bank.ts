@@ -11,6 +11,7 @@ export interface BankExercise {
   group: string;        // One of BANK_GROUPS.
   primary: string[];
   secondary: string[];
+  focus: string[];      // The specific muscles and parts it trains, main first («Músculo: parte»).
   equipment: string;
   steps: string[];
 }

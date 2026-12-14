@@ -11,6 +11,8 @@ import { dayColors } from './shop';
 import { dayTimeLabel, formatRestLabel } from './progress';
 import { openSheet, saveEdit } from './sheet';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
+import { openBankBrowser } from './bank-browser';
+import { BANK_COLOR } from './bank-rows';
 import { askConfirm } from '../shared/confirm';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
@@ -110,6 +112,9 @@ function renderCard(data: GymData, routine: Routine, kind: 'active' | 'other' | 
 }
 
 function renderList(data: GymData): string {
+  // The bank keeps its own colours, whatever routine or day is active.
+  const bankPaint = paintFor(BANK_COLOR);
+  const bankStyle = `--day:${BANK_COLOR};--day-on:${bankPaint.on}`;
   const active = activeRoutine(data);
   // Most recently activated (or created) first.
   const stamp = (r: Routine): string => r.activatedAt ?? r.createdAt;
@@ -118,6 +123,11 @@ function renderList(data: GymData): string {
   const archived = data.routines.filter((r) => r.id !== active.id && r.archived).sort(recent);
   return `
     <div class="routines">
+      <button class="rt-bank" data-action="rt-bank" style="${bankStyle}">
+        <span class="rt-bank-icon">${icon('library')}</span>
+        <span class="rt-bank-text"><b>Banco de ejercicios</b><small>Técnica, fotos y músculos de cada ejercicio</small></span>
+        ${icon('chevron')}
+      </button>
       ${renderCard(data, active, 'active')}
       ${others.map((r) => renderCard(data, r, 'other')).join('')}
       ${archived.length ? `
@@ -241,8 +251,11 @@ function renderEdit(data: GymData, state: EditState): string {
   const sets = day.exercises.reduce((sum, ex) => sum + ex.sets, 0);
   const time = dayTimeLabel(data, routine.id, day);
   const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series${time ? ` · ${time}` : ''}` : 'Sin ejercicios todavía';
+  // The whole editor wears the colour of the day on screen (rows, steppers, rest chips), like its title card;
+  // the page's own colour is the one of the day being trained, which may be another.
+  const dayStyle = `--day:${day.color};--day-on:${paint.on};--day-from:${paint.from};--day-to:${paint.to}`;
   return `
-    <div class="routines rt-editor">
+    <div class="routines rt-editor" style="${escapeHtml(dayStyle)}">
       ${head}
       <div class="rt-days" aria-label="Días de la rutina">
         ${tabs}
@@ -614,6 +627,10 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
   }
   if (state.screen === 'edit' && handleEditorClick(button, ctx, state)) return true;
 
+  if (action === 'rt-bank') {
+    openBankBrowser();
+    return true;
+  }
   const routine = id ? findRoutine(data, id) : undefined;
   if (action === 'rt-new') {
     const created = createRoutine(data, 'Rutina nueva');
