@@ -112,6 +112,22 @@ describe('Character drawing', () => {
     expect(lift({ hair: 'calvo' })).toBeCloseTo(0);
   });
 
+  it('hats open up over thick hair, and bands come down on flat hair', () => {
+    const head = (hair: string, worn: string): string => pieces({ ...DEFAULT_CHARACTER, hair, head: worn }).head;
+    for (const worn of ['gorro', 'gorra', 'bandana', 'cinta']) {
+      expect(head('lisa', worn), worn).toContain('matrix(1.08');
+      expect(head('corto', worn), worn).not.toContain('matrix(1.08');
+    }
+    expect(head('calvo', 'cascos')).not.toContain('100 93.4');
+    expect(head('lisa', 'cascos')).toContain('100 93.4');
+  });
+
+  it('under a hat no ponytail or afro is simply cut at its edge', () => {
+    for (const hair of ['coleta', 'coleta-alta', 'coletas', 'afro', 'rastas', 'rizado-largo']) {
+      expect(pieces({ ...DEFAULT_CHARACTER, hair, head: 'gorro' }).back, hair).not.toContain('<svg');
+    }
+  });
+
   it('a scarf hides the hair and the earrings', () => {
     const scarf = { ...DEFAULT_CHARACTER, head: 'panuelo', hair: 'afro', earrings: 'aros' };
     expect(pieces(scarf).back).toBe('');

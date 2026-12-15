@@ -157,11 +157,11 @@ drawer.addEventListener('click', (event) => {
   closeDrawer();
 });
 
-// Every change is kept at once, also for the opening screen of the next visit.
+// Kept with «Listo», also for the opening screen of the next visit.
 function editCharacter(): void {
   openCharacterEditor({
     character: data.character,
-    onChange(character) {
+    onSave(character) {
       if (character) data.character = character;
       else delete data.character;
       persist();

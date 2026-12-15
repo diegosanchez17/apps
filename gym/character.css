@@ -77,6 +77,8 @@ html.ce-open { overflow: hidden; }
 /* The colours of the clothes are many: one row that scrolls, so the garments stay in sight. */
 .ce-swatches.is-strip { flex-wrap: nowrap; margin: -6px -16px; padding: 6px 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .is-strip .ce-swatch { flex: none; }
+/* Two rows, so that more than the first few are in sight. */
+.ce-swatches.is-double { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; justify-content: start; }
 .ce-swatch {
   position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--c);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 22%, transparent);

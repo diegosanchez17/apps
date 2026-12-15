@@ -11,8 +11,9 @@ const HEART = 'M0 3.6C-1.6 2.4-4 .8-4-1.3C-4-2.7-3-3.5-1.9-3.5C-1-3.5-.3-3 0-2.2
 // ---------- Headwear ----------
 
 // `covers`: only the hair that hangs below its edge is seen. `height`: how far it sticks out, so the «!» of the fright
-// clears it. `follows`: it sits on top of the hair and goes up with it. `isFixed`: it has its own colour.
-interface Headwear { covers?: boolean; height?: number; follows?: boolean; isFixed?: boolean; art(color: string, hair: string): string }
+// clears it. `wraps`: it goes round the hair, so it opens up with it, as those that cover it do. `follows`: it sits on top of the hair and goes up with it. `isFixed`: it has its own colour.
+// `drop`: how much lower than usual the hair is.
+interface Headwear { covers?: boolean; wraps?: boolean; height?: number; follows?: boolean; isFixed?: boolean; art(color: string, hair: string, drop: number): string }
 
 const dome = (color: string): string => `<path d="M83 111Q81.6 95 100 94.6Q118.4 95 117 111Z" fill="${color}" />`;
 
@@ -78,12 +79,14 @@ const HEADWEAR: Record<string, Headwear> = {
       ${line('M84.4 111.6Q91.6 106 100 105.8Q108.4 106 115.6 111.6', mix(color, '#ffffff', 0.6), 0.6)}`,
   },
   cinta: {
+    wraps: true,
     art: (color) => `
     <path d="M84 112.4Q100 106.4 116 112.4L116 107.4Q100 101.6 84 107.4Z" fill="${color}" />
     <path d="M84.4 111Q100 105.2 115.6 111" fill="none" stroke="${darker(color, 0.28)}" stroke-width=".9" />`,
   },
   diadema: {
-    art: (color) => line('M83.4 113.6Q84 101 100 100.8Q116 101 116.6 113.6', color, 3.6) + line('M86 107Q88.6 101.8 97 101', mix(color, '#ffffff', 0.5), 0.9),
+    // It narrows down to the ears, where it goes in behind them.
+    art: (color, _hair, drop) => `<path d="M82.8 119Q79.4 ${97 + drop} 100 ${96.8 + drop}Q120.6 ${97 + drop} 117.2 119Q117.4 ${101.4 + drop} 100 ${101.2 + drop}Q82.6 ${101.4 + drop} 82.8 119Z" fill="${color}" />${line(`M86 ${103.6 + drop}Q89.6 ${99 + drop} 97 ${98.4 + drop}`, mix(color, '#ffffff', 0.5), 0.9)}`,
   },
   lazo: {
     follows: true,
@@ -110,9 +113,11 @@ const HEADWEAR: Record<string, Headwear> = {
   },
   cascos: {
     height: 1,
-    art: (color) => {
+    // The band rests on the hair: lower when it is flat, or there is none.
+    art: (color, _hair, drop) => {
       const dark = darker(color, 0.3);
-      return `${line('M82.4 116Q80.4 93.6 100 93.4Q119.6 93.6 117.6 116', dark, 3.4)}${line('M85.4 101.6Q89.4 94.8 98 94', mix(color, '#ffffff', 0.5), 0.9)}
+      const y = 93.4 + drop * 1.5;
+      return `${line(`M82.4 116Q80.4 ${y + 0.2} 100 ${y}Q119.6 ${y + 0.2} 117.6 116`, dark, 3.4)}${line(`M85.4 ${y + 8.2 - drop * 0.4}Q89.4 ${y + 1.4} 98 ${y + 0.6}`, mix(color, '#ffffff', 0.5), 0.9)}
         ${both(`<rect x="82" y="112.6" width="4" height="12.8" rx="2" fill="${dark}" /><rect x="77" y="112" width="6.4" height="14" rx="3.2" fill="${color}" />${line('M79.2 115.6v5', mix(color, '#ffffff', 0.5), 1)}`)}`;
     },
   },
@@ -137,10 +142,13 @@ export const hasHeadColor = (kind: string): boolean => !!HEADWEAR[kind] && !HEAD
 // frame of the editor.
 const carried = (sit: number): number => Math.min(sit, 7);
 
-export function headwear(kind: string, color: string, hair: string, sit: number): string {
+// `isBulky`: hair that comes down over the ears is thick at the sides, and a hat over it opens up to hold it.
+export function headwear(kind: string, color: string, hair: string, sit: number, isBulky = false): string {
   const it = HEADWEAR[kind];
   if (!it) return '';
-  return it.follows && sit ? `<g transform="translate(0 ${-carried(sit)})">${it.art(color, hair)}</g>` : it.art(color, hair);
+  const drawn = it.art(color, hair, Math.max(0, -sit));
+  if ((it.covers || it.wraps) && isBulky) return `<g transform="matrix(1.08 0 0 1 -8 0)">${drawn}</g>`;
+  return it.follows && sit ? `<g transform="translate(0 ${-carried(sit)})">${drawn}</g>` : drawn;
 }
 
 // How far the top of the head is from where it is with the original hair.

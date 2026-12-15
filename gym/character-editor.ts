@@ -2,7 +2,7 @@
 // with every option drawn on the person's own character, so each one shows how it would look before choosing it.
 
 import './character.css';
-import { askConfirm } from '../shared/confirm';
+import { askChoice, askConfirm } from '../shared/confirm';
 import { icon } from '../shared/icons';
 import { animate } from '../shared/motion';
 import { DEFAULT_CHARACTER, OPTIONS, randomCharacter, TRAITS, type Character, type Option, type Trait } from './character';
@@ -13,8 +13,8 @@ import { hidesEyes, opensEyes } from './character-mood';
 
 export interface CharacterEditorOptions {
   character: Character | undefined;
-  // Called on every change; undefined goes back to the original character.
-  onChange(character: Character | undefined): void;
+  // Called by «Listo» when something changed; undefined goes back to the original character.
+  onSave(character: Character | undefined): void;
   onClose?(): void;
 }
 
@@ -47,6 +47,10 @@ let layer: HTMLElement | undefined;
 let options: CharacterEditorOptions | undefined;
 let current: Character = { ...DEFAULT_CHARACTER };
 let isOwn = false;
+// As it was when the editor opened, to know whether leaving would lose something.
+let start: Character | undefined;
+let isLeaving = false;
+let isAsking = false;
 // Only while choosing what to hold: the rest of the time it would cover the face.
 let isHolding = false;
 // What there was before each change since the editor opened; undefined is the original character.
@@ -71,7 +75,7 @@ function ensureLayer(): HTMLElement {
       <div class="ce-bar">
         <button type="button" class="ce-icon" data-ce="close" aria-label="Volver">${icon('back')}</button>
         <h2 id="ce-title">Tu personaje</h2>
-        <button type="button" class="ce-done" data-ce="close">Listo</button>
+        <button type="button" class="ce-done" data-ce="done">Listo</button>
       </div>
       <div class="ce-stage"><div class="ce-figure"></div></div>
       <button type="button" class="ce-undo" data-ce="undo" aria-label="Deshacer" title="Deshacer">${icon('undo')}</button>
@@ -109,7 +113,7 @@ function groupHtml(trait: Trait): string {
   }).join('');
   return `<section class="ce-group" data-group="${trait}"><h3 id="ce-${trait}">${label}</h3>
     <p class="ce-note" role="status" hidden>Ahora te lo tapa la ropa.</p>
-    <div class="${view ? 'ce-options' : OPTIONS[trait].length > 10 ? 'ce-swatches is-strip' : 'ce-swatches'}" role="radiogroup" aria-labelledby="ce-${trait}">${items}</div></section>`;
+    <div class="${view ? 'ce-options' : trait === 'eyeColor' || trait === 'hairColor' ? 'ce-swatches is-strip is-double' : OPTIONS[trait].length > 10 ? 'ce-swatches is-strip' : 'ce-swatches'}" role="radiogroup" aria-labelledby="ce-${trait}">${items}</div></section>`;
 }
 
 function renderTab(): void {
@@ -168,7 +172,6 @@ function refresh(): void {
 function apply(next: Character | undefined): void {
   isOwn = next !== undefined;
   current = { ...(next ?? DEFAULT_CHARACTER) };
-  options?.onChange(next && { ...next });
   refresh();
   animate($('.ce-figure .chr'), [{ transform: 'scale(1.03, .97)' }, { transform: 'scale(.99, 1.015)', offset: 0.45 }, { transform: 'none' }], { duration: 320 });
 }
@@ -202,7 +205,7 @@ function undo(): void {
 
 async function reset(): Promise<void> {
   if (await askConfirm({
-    title: '¿Volver al personaje original?', detail: 'Se borra el tuyo de este móvil.', action: 'Borrar el mío',
+    title: '¿Volver al personaje original?', detail: 'El tuyo se borra de este móvil cuando pulses Listo.', action: 'Usar original',
   })) change(undefined);
 }
 
@@ -210,6 +213,7 @@ function onClick(event: MouseEvent): void {
   const target = event.target as HTMLElement;
   const action = target.closest<HTMLElement>('[data-ce]')?.dataset.ce;
   if (action === 'close') { closeCharacterEditor(); return; }
+  if (action === 'done') { save(); return; }
   if (action === 'random') { change(randomCharacter(current)); return; }
   if (action === 'undo') { undo(); return; }
   if (action === 'reset') { void reset(); return; }
@@ -242,17 +246,51 @@ function onKeyDown(event: KeyboardEvent): void {
 
 // ---------- Open and close ----------
 
-// The system's «back» closes it, as with the games.
+// The system's «back» closes it, as with the games; with changes to lose, it asks first.
 interface EditorState { character?: boolean }
-window.addEventListener('popstate', () => { if (isCharacterEditorOpen()) hide(); });
+window.addEventListener('popstate', () => {
+  if (!isCharacterEditorOpen()) return;
+  if (isLeaving || !isChanged()) { hide(); return; }
+  // That «back» took the history entry with it: the editor is staying for now.
+  history.pushState({ character: true } satisfies EditorState, '');
+  void askDiscard();
+});
 // Reloaded with the editor open: drop the leftover history entry so the next «back» does something.
 if ((history.state as EditorState | null)?.character) history.back();
+
+const isChanged = (): boolean =>
+  isOwn !== (start !== undefined) || TRAITS.some((trait) => current[trait] !== (start ?? DEFAULT_CHARACTER)[trait]);
+
+function leave(): void {
+  isLeaving = true;
+  if ((history.state as EditorState | null)?.character) history.back();
+  else hide();
+}
+
+function save(): void {
+  if (isLeaving) return;
+  if (isChanged()) options?.onSave(isOwn ? { ...current } : undefined);
+  leave();
+}
+
+async function askDiscard(): Promise<void> {
+  if (isAsking) return;
+  isAsking = true;
+  const answer = await askChoice({
+    title: '¿Descartar los cambios?', detail: 'Tu personaje se quedará como estaba. Para guardarlos, pulsa Listo.',
+    choices: [{ label: 'Seguir editando', value: 'stay' }, { label: 'Descartar', value: 'discard', tone: 'danger' }],
+  });
+  isAsking = false;
+  if (answer === 'discard') leave();
+}
 
 export function openCharacterEditor(next: CharacterEditorOptions): void {
   const root = ensureLayer();
   if (isCharacterEditorOpen()) return;
   options = next;
   isOwn = next.character !== undefined;
+  start = next.character && { ...next.character };
+  isLeaving = false;
   current = { ...(next.character ?? DEFAULT_CHARACTER) };
   past = [];
   tab = TABS[0];
@@ -276,10 +314,11 @@ function hide(): void {
   onClose?.();
 }
 
-// Returns whether it was open.
+// Asks first when there are changes. Returns whether it was open.
 export function closeCharacterEditor(): boolean {
   if (!isCharacterEditorOpen()) return false;
-  if ((history.state as EditorState | null)?.character) history.back();
-  else hide();
+  if (isLeaving) return true;
+  if (isChanged()) void askDiscard();
+  else leave();
   return true;
 }

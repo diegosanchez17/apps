@@ -176,9 +176,9 @@ export function pieces(c: Character, lift = liftOf(c)): Pieces {
       ${hair.ears ? '' : earring}
       <circle cx="100" cy="118" r="16" fill="${skin}" />
       ${faceMarks(c, skin)}${beardArt(c.beard, H, skin)}
-      ${shown(hair.front)}
+      ${isCapped && hair.capFront ? hair.capFront : shown(hair.front)}
       ${hair.ears ? earring : ''}
-      ${headwear(c.head, colorOf(c, 'headColor'), H, sit)}
+      ${headwear(c.head, colorOf(c, 'headColor'), c.hair === 'calvo' ? skin : H, sit, hair.ears)}
       <circle${cheek} cx="89.5" cy="123" r="2.6" fill="#ef4444" opacity="0.22" /><circle${cheek} cx="110.5" cy="123" r="2.6" fill="#ef4444" opacity="0.22" />
       ${freckles}`,
     faceCalm: `${mood?.brows ? '' : restBrows}${calmEyes}${mood?.brows ? brow(mood.brows, H) : ''}
