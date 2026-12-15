@@ -18,7 +18,7 @@ function toHex(rgb: number[]): string {
 }
 
 // Mixes `amount` (0-1) of `color` with the rest of `other`, like CSS color-mix().
-function mix(color: string, other: string, amount: number): string {
+export function mix(color: string, other: string, amount: number): string {
   const a = toRgb(color);
   const b = toRgb(other);
   return toHex(a.map((v, i) => v * amount + b[i] * (1 - amount)));

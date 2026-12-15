@@ -1,0 +1,285 @@
+// «Tu personaje»: a full-screen layer to make one's own character. The character stays on top; below, one tab per part
+// with every option drawn on the person's own character, so each one shows how it would look before choosing it.
+
+import './character.css';
+import { askConfirm } from '../shared/confirm';
+import { icon } from '../shared/icons';
+import { animate } from '../shared/motion';
+import { DEFAULT_CHARACTER, OPTIONS, randomCharacter, TRAITS, type Character, type Option, type Trait } from './character';
+import { characterSvg } from './character-art';
+import { hasHeadColor } from './character-extras';
+import { isSkinHidden, undressed } from './character-skin';
+import { hidesEyes, opensEyes } from './character-mood';
+
+export interface CharacterEditorOptions {
+  character: Character | undefined;
+  // Called on every change; undefined goes back to the original character.
+  onChange(character: Character | undefined): void;
+  onClose?(): void;
+}
+
+// `view` is the part of the drawing each option shows; traits without it are colours, shown as swatches.
+const TRAIT: Record<Trait, { label: string; view?: string }> = {
+  skin: { label: 'Tono de piel' }, mood: { label: 'Expresión', view: '82 106 36 32' }, eyes: { label: 'Ojos', view: '82 106 36 32' }, eyeColor: { label: 'Color de ojos' },
+  brows: { label: 'Cejas', view: '85 103 30 26' }, freckles: { label: 'Pecas', view: '82 108 36 32' }, build: { label: 'Complexión', view: '40 80 120 176' },
+  height: { label: 'Altura', view: '40 80 120 176' }, armInk: { label: 'Tatuaje en el brazo', view: '60 150 36 40' }, bodyInk: { label: 'Tatuaje en el torso', view: '71 137 58 58' },
+  legInk: { label: 'Tatuaje en la pierna', view: '75 206 30 30' }, marks: { label: 'Marcas de la piel', view: '64 102 72 72' },
+  hair: { label: 'Peinado', view: '65 80 70 78' }, hairColor: { label: 'Color de pelo' }, beard: { label: 'Barba', view: '78 108 44 50' },
+  glasses: { label: 'Gafas', view: '80 102 40 38' }, earrings: { label: 'Pendientes', view: '76 106 32 32' }, head: { label: 'En la cabeza', view: '65 80 70 78' },
+  headColor: { label: 'Color del accesorio' }, top: { label: 'Arriba', view: '60 134 80 70' }, topColor: { label: 'Color de arriba' }, item: { label: 'En la mano', view: '84 106 50 50' },
+  bottom: { label: 'Abajo', view: '68 190 64 64' }, bottomColor: { label: 'Color de abajo' },
+  shoes: { label: 'Calzado', view: '74 204 52 52' }, shoesColor: { label: 'Color del calzado' },
+};
+
+const TABS: { id: string; label: string; traits: Trait[] }[] = [
+  { id: 'cara', label: 'Cara', traits: ['skin', 'mood', 'eyes', 'eyeColor', 'brows', 'beard', 'freckles'] },
+  { id: 'pelo', label: 'Pelo', traits: ['hairColor', 'hair'] },
+  { id: 'cuerpo', label: 'Cuerpo', traits: ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk'] },
+  { id: 'extras', label: 'Accesorios', traits: ['glasses', 'earrings', 'head', 'headColor', 'item'] },
+  { id: 'ropa', label: 'Ropa', traits: ['topColor', 'top', 'bottomColor', 'bottom', 'shoesColor', 'shoes'] },
+];
+
+// What would change nothing right now.
+const isIdle = (trait: Trait, c: Character): boolean =>
+  (trait === 'eyes' && hidesEyes(c.mood)) || (trait === 'eyeColor' && (hidesEyes(c.mood) || (c.eyes === 'felices' && !opensEyes(c.mood)))) || (trait === 'headColor' && !hasHeadColor(c.head)) || (trait === 'topColor' && c.top === 'estampada');
+
+let layer: HTMLElement | undefined;
+let options: CharacterEditorOptions | undefined;
+let current: Character = { ...DEFAULT_CHARACTER };
+let isOwn = false;
+// Only while choosing what to hold: the rest of the time it would cover the face.
+let isHolding = false;
+// What there was before each change since the editor opened; undefined is the original character.
+let past: (Character | undefined)[] = [];
+let tab = TABS[0];
+
+const $ = <T extends HTMLElement>(selector: string): T => layer!.querySelector<T>(selector)!;
+
+export const isCharacterEditorOpen = (): boolean => !!layer?.classList.contains('open');
+
+function ensureLayer(): HTMLElement {
+  if (layer) return layer;
+  layer = document.createElement('div');
+  layer.className = 'ce';
+  layer.inert = true;
+  layer.tabIndex = -1;
+  layer.setAttribute('role', 'dialog');
+  layer.setAttribute('aria-modal', 'true');
+  layer.setAttribute('aria-labelledby', 'ce-title');
+  layer.innerHTML = `
+    <header class="ce-top">
+      <div class="ce-bar">
+        <button type="button" class="ce-icon" data-ce="close" aria-label="Volver">${icon('back')}</button>
+        <h2 id="ce-title">Tu personaje</h2>
+        <button type="button" class="ce-done" data-ce="close">Listo</button>
+      </div>
+      <div class="ce-stage"><div class="ce-figure"></div></div>
+      <button type="button" class="ce-undo" data-ce="undo" aria-label="Deshacer" title="Deshacer">${icon('undo')}</button>
+      <button type="button" class="ce-random" data-ce="random">${icon('sparkle')} Al azar</button>
+    </header>
+    <div class="ce-tabs" role="tablist" aria-label="Partes del personaje">
+      ${TABS.map(({ id, label }) => `<button type="button" class="ce-tab" role="tab" id="ce-tab-${id}" data-tab="${id}" aria-controls="ce-panel">${label}</button>`).join('')}
+    </div>
+    <div class="ce-panel" id="ce-panel" role="tabpanel"></div>`;
+  document.body.appendChild(layer);
+  layer.addEventListener('click', onClick);
+  layer.addEventListener('keydown', onKeyDown);
+  return layer;
+}
+
+// ---------- Drawing ----------
+
+const optionArt = (trait: Trait, id: string): string => {
+  const { view } = TRAIT[trait];
+  const look = undressed(trait, { ...current, [trait]: id });
+  // A scarf or a cap would hide the very hair or earrings being chosen, and sunglasses the eyes.
+  if (trait === 'hair' || trait === 'earrings') look.head = 'nada';
+  if (trait === 'mood' || trait === 'eyes' || trait === 'brows') look.glasses = 'ninguna';
+  // Some expressions bring their own eyes or eyebrows: each option is seen as it is.
+  if (trait === 'eyes' || trait === 'brows') look.mood = 'sonrisa';
+  return characterSvg(look, { view, shake: trait === 'item', print: trait === 'top', stature: trait === 'height' || trait === 'build' ? 1 : 0 });
+};
+
+function groupHtml(trait: Trait): string {
+  const { label, view } = TRAIT[trait];
+  const items = (OPTIONS[trait] as readonly Option[]).map((option) => {
+    const attrs = `type="button" role="radio" data-trait="${trait}" data-id="${option.id}"`;
+    return view ? `<button ${attrs} class="ce-option"><span class="ce-art"></span><span class="ce-name">${option.label}</span></button>`
+      : `<button ${attrs} class="ce-swatch" style="--c:${option.color}" aria-label="${option.label}" title="${option.label}"></button>`;
+  }).join('');
+  return `<section class="ce-group" data-group="${trait}"><h3 id="ce-${trait}">${label}</h3>
+    <p class="ce-note" role="status" hidden>Ahora te lo tapa la ropa.</p>
+    <div class="${view ? 'ce-options' : OPTIONS[trait].length > 10 ? 'ce-swatches is-strip' : 'ce-swatches'}" role="radiogroup" aria-labelledby="ce-${trait}">${items}</div></section>`;
+}
+
+function renderTab(): void {
+  layer!.querySelectorAll<HTMLElement>('.ce-tab').forEach((button) => {
+    const isOn = button.dataset.tab === tab.id;
+    button.setAttribute('aria-selected', String(isOn));
+    button.tabIndex = isOn ? 0 : -1;
+    if (isOn) button.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
+  const panel = $('.ce-panel');
+  panel.setAttribute('aria-labelledby', `ce-tab-${tab.id}`);
+  panel.innerHTML = tab.traits.map(groupHtml).join('')
+    + (tab.id === 'ropa' ? '<button type="button" class="ce-reset" data-ce="reset">Volver al personaje original</button>' : '');
+  panel.scrollTop = 0;
+  frame(tab.traits[0]);
+  refresh();
+  // Only sideways: scrollIntoView would also move the panel.
+  panel.querySelectorAll<HTMLElement>('.is-strip').forEach((strip) => {
+    const swatch = strip.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (swatch) strip.scrollLeft += swatch.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - swatch.offsetWidth) / 2;
+  });
+}
+
+// Clothes and build are seen whole; everything else, from the waist up.
+const WHOLE: Trait[] = ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
+function frame(trait: Trait): void {
+  layer!.classList.toggle('is-whole', WHOLE.includes(trait));
+  isHolding = trait === 'item';
+  drawFigure();
+}
+function drawFigure(): void { $('.ce-figure').innerHTML = characterSvg(current, { shake: isHolding, stature: layer!.classList.contains('is-whole') ? 1 : 0 }); }
+
+// Redraws in place, so focus and scroll stay where they were.
+function refresh(): void {
+  // Not `disabled`: undoing the last change would drop the focus.
+  $('.ce-undo').setAttribute('aria-disabled', String(!past.length));
+  drawFigure();
+  for (const trait of tab.traits) {
+    const group = $(`[data-group="${trait}"]`);
+    group.hidden = isIdle(trait, current);
+    group.querySelector<HTMLElement>('.ce-note')!.hidden = !isSkinHidden(trait, current);
+    group.querySelectorAll<HTMLElement>('[role="radio"]').forEach((button) => {
+      const isOn = button.dataset.id === current[trait];
+      button.setAttribute('aria-checked', String(isOn));
+      button.tabIndex = isOn ? 0 : -1;
+      const art = button.querySelector('.ce-art');
+      if (art) art.innerHTML = optionArt(trait, button.dataset.id!);
+    });
+  }
+  const reset = layer!.querySelector<HTMLElement>('.ce-reset');
+  if (reset) reset.hidden = !isOwn;
+}
+
+// ---------- Changes ----------
+
+function apply(next: Character | undefined): void {
+  isOwn = next !== undefined;
+  current = { ...(next ?? DEFAULT_CHARACTER) };
+  options?.onChange(next && { ...next });
+  refresh();
+  animate($('.ce-figure .chr'), [{ transform: 'scale(1.03, .97)' }, { transform: 'scale(.99, 1.015)', offset: 0.45 }, { transform: 'none' }], { duration: 320 });
+}
+
+function choose(button: HTMLElement): void {
+  const trait = button.dataset.trait as Trait;
+  frame(trait);
+  if (current[trait] === button.dataset.id) return;
+  change({ ...current, [trait]: button.dataset.id! });
+}
+
+// Every change made by the person goes through here, so it can be undone.
+function change(next: Character | undefined): void {
+  past.push(isOwn ? current : undefined);
+  apply(next);
+}
+
+function undo(): void {
+  if (!past.length) return;
+  const after = current;
+  const before = past.pop();
+  // A single thing changed, in another tab: go there, so it is seen coming back.
+  const changed = TRAITS.filter((trait) => after[trait] !== (before ?? DEFAULT_CHARACTER)[trait]);
+  apply(before);
+  if (changed.length === 1 && !tab.traits.includes(changed[0])) {
+    tab = TABS.find(({ traits }) => traits.includes(changed[0])) ?? tab;
+    renderTab();
+  }
+  if (changed.length === 1) frame(changed[0]);
+}
+
+async function reset(): Promise<void> {
+  if (await askConfirm({
+    title: '¿Volver al personaje original?', detail: 'Se borra el tuyo de este móvil.', action: 'Borrar el mío',
+  })) change(undefined);
+}
+
+function onClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement;
+  const action = target.closest<HTMLElement>('[data-ce]')?.dataset.ce;
+  if (action === 'close') { closeCharacterEditor(); return; }
+  if (action === 'random') { change(randomCharacter(current)); return; }
+  if (action === 'undo') { undo(); return; }
+  if (action === 'reset') { void reset(); return; }
+  const tabButton = target.closest<HTMLElement>('[data-tab]');
+  if (tabButton) {
+    tab = TABS.find(({ id }) => id === tabButton.dataset.tab) ?? tab;
+    renderTab();
+    return;
+  }
+  const option = target.closest<HTMLElement>('[data-trait]');
+  if (option) choose(option);
+}
+
+// Arrows move inside the tabs and inside each group of options, choosing as they go.
+function onKeyDown(event: KeyboardEvent): void {
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    undo();
+    return;
+  }
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  const item = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"], [role="radio"]');
+  if (!step || !item) return;
+  event.preventDefault();
+  const items = [...item.parentElement!.querySelectorAll<HTMLElement>(`[role="${item.getAttribute('role')}"]`)];
+  const next = items[(items.indexOf(item) + step + items.length) % items.length];
+  next.focus();
+  next.click();
+}
+
+// ---------- Open and close ----------
+
+// The system's «back» closes it, as with the games.
+interface EditorState { character?: boolean }
+window.addEventListener('popstate', () => { if (isCharacterEditorOpen()) hide(); });
+// Reloaded with the editor open: drop the leftover history entry so the next «back» does something.
+if ((history.state as EditorState | null)?.character) history.back();
+
+export function openCharacterEditor(next: CharacterEditorOptions): void {
+  const root = ensureLayer();
+  if (isCharacterEditorOpen()) return;
+  options = next;
+  isOwn = next.character !== undefined;
+  current = { ...(next.character ?? DEFAULT_CHARACTER) };
+  past = [];
+  tab = TABS[0];
+  document.getElementById('app')!.inert = true;
+  document.documentElement.classList.add('ce-open');
+  root.inert = false;
+  root.classList.add('open');
+  renderTab();
+  history.pushState({ character: true } satisfies EditorState, '');
+  root.focus({ preventScroll: true });
+}
+
+function hide(): void {
+  if (!layer) return;
+  layer.classList.remove('open');
+  layer.inert = true;
+  document.documentElement.classList.remove('ce-open');
+  document.getElementById('app')!.inert = false;
+  const { onClose } = options ?? {};
+  options = undefined;
+  onClose?.();
+}
+
+// Returns whether it was open.
+export function closeCharacterEditor(): boolean {
+  if (!isCharacterEditorOpen()) return false;
+  if ((history.state as EditorState | null)?.character) history.back();
+  else hide();
+  return true;
+}

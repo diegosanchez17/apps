@@ -3,6 +3,7 @@
 
 import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
 import { GAME_IDS, type GameId } from './games/state';
+import { fixCharacter, type Character } from './character';
 import { SHOP_IDS } from './shop';
 
 export interface SetLog {
@@ -73,6 +74,8 @@ export interface GymData {
   routines: Routine[];
   activeRoutineId: string;
   shop: { owned: string[] };
+  // Only once the person has made theirs; without it the app shows the original one.
+  character?: Character;
 }
 
 export const draftKey = (routineId: string, dayId: string): string => `${routineId}:${dayId}`;
@@ -104,6 +107,7 @@ interface RawData {
   routines?: Routine[];
   activeRoutineId?: string;
   shop?: unknown;
+  character?: unknown;
 }
 
 const seedDay = (dayId: string | undefined) => SEED_ROUTINE.days.find((day) => day.id === dayId);
@@ -168,6 +172,10 @@ function fixShop(raw: unknown): { owned: string[] } {
   return { owned: [...new Set(owned.filter((id): id is string => typeof id === 'string' && SHOP_IDS.has(id)))] };
 }
 
+// Backups from before characters existed do not take away the one on this phone.
+export const keepCharacter = (imported: GymData, previous: GymData): GymData =>
+  (imported.character || !previous.character ? imported : { ...imported, character: previous.character });
+
 export function migrate(input: unknown): GymData {
   const raw = (input && typeof input === 'object' ? input : {}) as RawData;
   const isV2 = raw.version === 2 && Array.isArray(raw.routines) && raw.routines.length > 0;
@@ -201,7 +209,8 @@ export function migrate(input: unknown): GymData {
   const referenced = [...sessions, ...Object.values(drafts)].flatMap((session) => Object.keys(session.entries));
   for (const id of referenced) exercises[id] ??= { id, name: id };
 
-  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop) };
+  const character = fixCharacter(raw.character);
+  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(character && { character }) };
 }
 
 // ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----

@@ -32,7 +32,7 @@ const THEME_PREVIEW: Record<string, { bg: string; surface: string; text: string;
   trainer: { bg: '#0f1d45', surface: '#1b2e66', text: '#ffcb05', image: 'pokemon-bg.png' },
 };
 
-const coins = (n: number): string => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
+export const coins = (n: number): string => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
 
 function preview(item: ShopItem): string {
   switch (item.kind) {

@@ -11,6 +11,10 @@ import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock 
 import { BLOCK_SIZE, GAME_IDS, pickBlock, type GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { coinsFor, recordGame, shopItem } from './shop';
+import { drawerHead, drawerNotes } from './drawer';
+import { DRAWER_ICONS } from './drawer-icons';
+import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
+import { syncSplash } from './character-splash';
 import { openBuySheet, renderShop } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
@@ -30,7 +34,7 @@ import { closeSheet, commitFocusedField } from './sheet';
 import { adoptBankNames, bankIfLoaded, bankSheetFor, loadBank } from './bank';
 import { openBankSheet } from './bank-sheet';
 import {
-  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, formatDuration, hasProgress, markSetDone, markSetUndone, migrate, nextDayId,
+  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, formatDuration, hasProgress, keepCharacter, markSetDone, markSetUndone, migrate, nextDayId,
   sessionDuration, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
@@ -58,20 +62,21 @@ let restTimer = 0;
 const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
-// Each section has its own tint in the side menu, as in Mis Viajes; Entreno takes the colour of the day.
+// Each section has its own tint in the side menu, as in Mis Viajes; Entreno takes the red of the opening screen.
 // «Progreso» holds two tabs, the summary (`stats`) and the list of workouts (`history`).
 const VIEWS = {
-  workout: { label: 'Entreno', icon: icon('dumbbell'), tint: 'var(--day-from)' },
-  routines: { label: 'Rutinas', icon: icon('list'), tint: '#6b8fa8' },
-  stats: { label: 'Progreso', icon: icon('chart'), tint: '#ff8a5b' },
-  shop: { label: 'Tienda', icon: icon('coin'), tint: '#d4a017' },
-  settings: { label: 'Ajustes', icon: icon('settings'), tint: 'var(--muted)' },
+  workout: { label: 'Entreno', icon: DRAWER_ICONS.workout, tint: 'var(--brand)' },
+  routines: { label: 'Rutinas', icon: DRAWER_ICONS.routines, tint: '#6b8fa8' },
+  stats: { label: 'Progreso', icon: DRAWER_ICONS.stats, tint: '#ff8a5b' },
+  shop: { label: 'Tienda', icon: DRAWER_ICONS.shop, tint: '#d4a017' },
+  settings: { label: 'Ajustes', icon: DRAWER_ICONS.settings, tint: 'var(--muted)' },
 };
 
 applyTheme(data);
 
-const drawerItem = (id: string, item: { label: string; icon: string; tint: string }) => `
-  <button class="drawer-item" data-view="${id}" style="--tint:${item.tint}"><span class="drawer-icon">${item.icon}</span>${item.label}</button>`;
+const drawerItem = (id: string, item: { label: string; icon: string; tint: string }, index: number) => `
+  <button class="drawer-item" data-view="${id}" style="--tint:${item.tint}; --i:${index}"><span class="drawer-icon">${item.icon}</span>
+    <span class="drawer-text">${item.label}<small data-note="${id}"></small></span></button>`;
 
 // Side menu with the views; «Ajustes» sits apart at the bottom. It lives outside #app so re-renders never cut its slide animation.
 const drawer = document.createElement('div');
@@ -80,8 +85,9 @@ drawer.inert = true;
 drawer.innerHTML = `
   <div class="drawer-backdrop" data-close></div>
   <nav class="drawer-panel" id="drawer-panel" role="dialog" aria-modal="true" aria-label="Secciones" tabindex="-1">
-    ${Object.entries(VIEWS).filter(([id]) => id !== 'settings').map(([id, item]) => drawerItem(id, item)).join('')}
-    <div class="drawer-foot">${drawerItem('settings', VIEWS.settings)}</div>
+    <section class="drawer-head" aria-label="Tu semana"></section>
+    ${Object.entries(VIEWS).filter(([id]) => id !== 'settings').map(([id, item], index) => drawerItem(id, item, index)).join('')}
+    <div class="drawer-foot">${drawerItem('settings', VIEWS.settings, 4)}</div>
   </nav>`;
 document.body.appendChild(drawer);
 
@@ -107,6 +113,10 @@ function updateDrawer(): void {
 }
 
 function openDrawer(): void {
+  // Filled on every open: ticking a set or buying something does not redraw the menu.
+  drawer.querySelector('.drawer-head')!.innerHTML = drawerHead(data);
+  const notes = drawerNotes(data, picking ? undefined : currentDay());
+  drawer.querySelectorAll<HTMLElement>('[data-note]').forEach((note) => { note.innerHTML = notes[note.dataset.note!] ?? ''; });
   drawer.inert = false;
   drawer.classList.add('open');
   app.querySelector('.menu-btn')?.setAttribute('aria-expanded', 'true');
@@ -127,6 +137,11 @@ drawer.addEventListener('click', (event) => {
     closeDrawer();
     return;
   }
+  if (target.closest('[data-character]')) {
+    closeDrawer();
+    editCharacter();
+    return;
+  }
   const item = target.closest<HTMLElement>('[data-view]');
   if (!item) return;
   // Choosing «Rutinas» again from the editor goes back to the list.
@@ -142,11 +157,32 @@ drawer.addEventListener('click', (event) => {
   closeDrawer();
 });
 
+// Every change is kept at once, also for the opening screen of the next visit.
+function editCharacter(): void {
+  openCharacterEditor({
+    character: data.character,
+    onChange(character) {
+      if (character) data.character = character;
+      else delete data.character;
+      persist();
+      syncSplash(data.character);
+    },
+    onClose() {
+      if (view === 'settings') render();
+      app.querySelector<HTMLElement>(view === 'settings' ? '[data-action="character"]' : '.menu-btn')?.focus({ preventScroll: true });
+    },
+  });
+}
+
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  // A question on top closes by itself, and only it.
+  if (document.querySelector('dialog[open]')) return;
   // One layer per press, topmost first: rest games, drawer, then bottom sheet, then the ⋯ menu of a routine.
   if (isGamesOpen()) {
     closeGames();
+  } else if (isCharacterEditorOpen()) {
+    closeCharacterEditor();
   } else if (drawer.classList.contains('open')) {
     closeDrawer();
   } else if (closeSheet()) {
@@ -666,7 +702,9 @@ function render(animateEntry = false): void {
   commitFocusedField(app);
   applyDayColor();
   const suggested = settings.markToday ? nextDayId(data) : undefined;
-  const days = activeRoutine(data).days;
+  const routine = activeRoutine(data);
+  const routineName = escapeHtml(routine.name);
+  const days = routine.days;
   const dayTabs = days.map((day) => `
     <button class="day-tab ${day.id === selectedDayId ? 'active' : ''}" style="--c:${escapeHtml(day.color)}" data-day="${escapeHtml(day.id)}"
             aria-pressed="${day.id === selectedDayId}">
@@ -689,7 +727,10 @@ function render(animateEntry = false): void {
         <div class="top-row">
           <button class="menu-btn" data-action="menu" aria-label="Abrir menú" aria-haspopup="dialog"
                   aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}</button>
-          <h1 class="top-title">${VIEWS[menuView()].label}</h1>
+          <div class="top-titles">
+            <h1 class="top-title">${VIEWS[menuView()].label}</h1>
+            ${view === 'workout' ? `<p class="top-routine"><span class="sr-only">Rutina activa: </span>${routineName}</p>` : ''}
+          </div>
         </div>
         ${view === 'stats' || view === 'history' ? progressTabs() : ''}
         ${view === 'stats' && days.length ? `<div class="days">${dayTabs}</div>` : ''}
@@ -958,6 +999,7 @@ async function wipeData(): Promise<void> {
     action: 'Borrar todo',
   })) return;
   data = withBankNames(migrate({}));
+  syncSplash(undefined);
   applyTheme(data);
   resetDay();
   stopRest();
@@ -1105,11 +1147,14 @@ app.addEventListener('click', async (event) => {
     toggleSetting(target);
   } else if (target.dataset.action === 'wipe') {
     void wipeData();
+  } else if (target.dataset.action === 'character') {
+    editCharacter();
   } else if (target.dataset.action === 'export') {
     store.exportJson(data);
   } else if (target.dataset.action === 'import') {
     try {
-      data = withBankNames(migrate(await store.importJson()));
+      data = withBankNames(keepCharacter(migrate(await store.importJson()), data));
+      syncSplash(data.character);
       applyTheme(data);
       resetDay();
       persist();
@@ -1136,6 +1181,8 @@ void loadBank().then((bank) => {
 registerServiceWorker();
 
 // The opening screen (index.html) animates on its own; once it has faded, take it out of the page. A tap skips it.
+// The drawing may have changed with an update of the app: the next opening screen gets the current one.
+syncSplash(data.character);
 const splash = document.getElementById('splash');
 if (splash) {
   splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });

@@ -4,6 +4,8 @@
 import { createStore } from '../shared/storage';
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
+import { DEFAULT_CHARACTER } from './character';
+import { characterSvg } from './character-art';
 import type { GymData } from './data';
 import { effective, owns, SHOP_ITEMS, type Looks, type ShopKind } from './shop';
 
@@ -150,6 +152,11 @@ export function renderSettings(data: GymData): string {
       <section class="st-section" aria-labelledby="st-look">
         <h2 class="st-title" id="st-look">Apariencia</h2>
         <div class="st-group">
+          <button type="button" class="pref pref-character" data-action="character">
+            ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '71 88 58 58', shake: false, print: false })}
+            <span class="pref-text"><b>Tu personaje</b><span>${data.character ? 'Sale en la intro y en el menú' : 'Crea el tuyo para la intro y el menú'}</span></span>
+            ${icon('chevron')}
+          </button>
           <label class="pref">
             <span class="pref-text"><b>Tema</b><span>${themes.length > 3 ? 'Incluye los de la Tienda' : 'Fondo claro u oscuro'}</span></span>
             ${select('theme', 'Tema', themes, current.theme)}

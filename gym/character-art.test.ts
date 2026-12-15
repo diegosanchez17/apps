@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
+import { characterSvg, LAYERS, liftOf, pieces } from './character-art';
+import { isSkinHidden, undressed } from './character-skin';
+import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
+import { keepCharacter, migrate } from './data';
+import html from './index.html?raw';
+
+const squash = (text: string): string => text.replace(/\s+/g, '');
+const open = (text: string, tag: string): number => (text.match(new RegExp(`<${tag}[\\s>]`, 'g')) ?? []).length;
+const close = (text: string, tag: string): number => (text.match(new RegExp(`</${tag}>`, 'g')) ?? []).length;
+
+function expectSound(character: Character): void {
+  for (const [layer, markup] of Object.entries(pieces(character))) {
+    // The bitmap of the hoodie is left out: any letters may turn up in it.
+    expect(markup.replace(/base64,[^"]+/, ''), layer).not.toMatch(/undefined|NaN|null|\[object/);
+    for (const tag of ['g', 'svg']) expect(open(markup, tag), layer).toBe(close(markup, tag));
+  }
+}
+
+describe('Character drawing', () => {
+  it('draws every option of every trait', () => {
+    for (const trait of TRAITS) for (const { id } of OPTIONS[trait]) expectSound({ ...DEFAULT_CHARACTER, [trait]: id });
+  });
+
+  it('draws every hairstyle with every headwear', () => {
+    for (const hair of OPTIONS.hair) for (const head of OPTIONS.head) expectSound({ ...DEFAULT_CHARACTER, hair: hair.id, head: head.id });
+  });
+
+  it('draws every top with every bottom, and every shoe with both', () => {
+    for (const top of OPTIONS.top) for (const bottom of OPTIONS.bottom) for (const shoes of OPTIONS.shoes) {
+      expectSound({ ...DEFAULT_CHARACTER, top: top.id, bottom: bottom.id, shoes: shoes.id });
+    }
+  });
+
+  it('every garment has a drawing of its own', () => {
+    for (const [trait, layer] of [['top', 'torso'], ['bottom', 'legs'], ['shoes', 'legs']] as const) {
+      const drawings = OPTIONS[trait].map(({ id }) => pieces({ ...DEFAULT_CHARACTER, [trait]: id })[layer]);
+      expect(new Set(drawings).size, trait).toBe(drawings.length);
+    }
+  });
+
+  it('the bare waist goes under the trousers, never over them', () => {
+    const belly = 'L119.6 200H80.4';
+    for (const top of ['top', 'tirantes', 'bandana']) {
+      const p = pieces({ ...DEFAULT_CHARACTER, top, bottomColor: 'amarillo' });
+      expect(p.torso).not.toContain(belly);
+      expect(p.legs.indexOf(belly)).toBeGreaterThan(-1);
+      expect(p.legs.indexOf(belly)).toBeLessThan(p.legs.indexOf('#e6b422'));
+    }
+  });
+
+  it('only the foot of a boot shows under long trousers', () => {
+    const legs = (bottom: string): string => pieces({ ...DEFAULT_CHARACTER, bottom, shoes: 'peludas' }).legs;
+    expect(legs('corto')).toContain('M81.4 225H96.8');
+    expect(legs('campana')).not.toContain('M81.4 225H96.8');
+  });
+
+  it('legs, socks and shoes share their axis in every build', () => {
+    for (const [build, shift] of [['delgada', '0.94'], ['ancha', '-1.36']]) {
+      expect(pieces({ ...DEFAULT_CHARACTER, build }).legs).toMatch(new RegExp(`translate\\(${shift.slice(0, -1)}`));
+    }
+  });
+
+  it('the three kinds of eyebrows have their own shape', () => {
+    const faces = ['sin', 'finas', 'normales', 'gruesas'].map((brows) => pieces({ ...DEFAULT_CHARACTER, brows }).faceCalm.match(/d="M103\.[^"]+(?=" fill="none" stroke="#(?!1b1d22))/)?.[0]);
+    expect(faces[0]).toBeUndefined();
+    expect(new Set(faces).size).toBe(4);
+  });
+
+  it('every expression has a face of its own, and lets go of it to sip', () => {
+    const faces = OPTIONS.mood.map(({ id }) => pieces({ ...DEFAULT_CHARACTER, mood: id }).faceCalm);
+    expect(new Set(faces).size).toBe(faces.length);
+    for (const face of faces) {
+      expect(face).toContain('sip-smile');
+      expect(face).toContain('sip-lips');
+    }
+    for (const { id: mood } of OPTIONS.mood) for (const { id: eyes } of OPTIONS.eyes) for (const item of ['batido', 'nada']) expectSound({ ...DEFAULT_CHARACTER, mood, eyes, item, brows: 'gruesas' });
+  });
+
+  it('every thing to hold is drawn in the hand and on the kettlebell', () => {
+    const held = OPTIONS.item.filter(({ id }) => id !== 'nada').map(({ id }) => pieces({ ...DEFAULT_CHARACTER, item: id }));
+    expect(new Set(held.map((p) => p.item)).size).toBe(held.length);
+    for (const p of held) {
+      expect(p.item).not.toBe('');
+      expect(p.itemTop).not.toBe('');
+      expect(p.itemTop).not.toContain('sip-');
+    }
+  });
+
+  it('with nothing in the hand both arms hang, and nobody sips', () => {
+    const p = pieces({ ...DEFAULT_CHARACTER, item: 'nada', eyes: 'grandes' });
+    expect([p.item, p.itemTop, p.sipArm, p.sipHand]).toEqual(['', '', '', '']);
+    expect(p.armCalm.match(/cy="193"/g)).toHaveLength(2);
+    expect(p.faceCalm + p.head).not.toContain('sip-');
+    expect(pieces({ ...DEFAULT_CHARACTER, item: 'mancuerna' }).faceCalm).not.toContain('sip-');
+    expect(pieces({ ...DEFAULT_CHARACTER, item: 'helado' }).faceCalm).toContain('sip-lips');
+  });
+
+  it('every hairstyle, pair of glasses, earring and headwear has a drawing of its own', () => {
+    for (const [trait, layer] of [['hair', 'head'], ['head', 'head'], ['earrings', 'head'], ['glasses', 'faceCalm']] as const) {
+      const drawings = OPTIONS[trait].map(({ id }) => { const p = pieces({ ...DEFAULT_CHARACTER, [trait]: id }); return p.back + p[layer]; });
+      expect(new Set(drawings).size, trait).toBe(drawings.length);
+    }
+  });
+
+  it('the «!» clears tall hair and tall hats', () => {
+    const lift = (look: Partial<Character>): number => Number(/translate\(0 (-?[\d.]+)\)/.exec(pieces({ ...DEFAULT_CHARACTER, ...look }).alarm)![1]);
+    expect(lift({ hair: 'afro' })).toBe(-12);
+    expect(lift({ hair: 'afro', head: 'corona' })).toBe(-15);
+    expect(lift({ hair: 'afro', head: 'vaquero' })).toBe(-5);
+    expect(lift({ hair: 'calvo' })).toBeCloseTo(0);
+  });
+
+  it('a scarf hides the hair and the earrings', () => {
+    const scarf = { ...DEFAULT_CHARACTER, head: 'panuelo', hair: 'afro', earrings: 'aros' };
+    expect(pieces(scarf).back).toBe('');
+    expect(pieces(scarf).head).toBe(pieces({ ...scarf, hair: 'lisa', earrings: 'ninguno' }).head);
+  });
+
+  it('every tattoo and mark has a drawing of its own', () => {
+    for (const trait of ['armInk', 'bodyInk', 'legInk', 'marks'] as const) {
+      const drawings = OPTIONS[trait].map(({ id }) => JSON.stringify(pieces({ ...DEFAULT_CHARACTER, top: 'top', bottom: 'corto', [trait]: id })));
+      expect(new Set(drawings).size, trait).toBe(OPTIONS[trait].length);
+    }
+  });
+
+  it('says a tattoo is hidden exactly when the arms and the neck do not show it', () => {
+    const hasInk = (c: Character, trait: 'armInk' | 'bodyInk', layer: 'armCalm' | 'torso'): boolean =>
+      pieces(c)[layer] !== pieces({ ...c, [trait]: 'nada' })[layer];
+    for (const { id: top } of OPTIONS.top) {
+      const arm = { ...DEFAULT_CHARACTER, top, armInk: 'rosa' };
+      expect(isSkinHidden('armInk', arm), top).toBe(!hasInk(arm, 'armInk', 'armCalm'));
+      const neck = { ...DEFAULT_CHARACTER, top, bodyInk: 'cuello' };
+      expect(isSkinHidden('bodyInk', neck), top).toBe(!hasInk(neck, 'bodyInk', 'torso'));
+    }
+  });
+
+  it('the options of the editor never show a hidden tattoo', () => {
+    for (const trait of ['armInk', 'bodyInk', 'legInk'] as const) for (const { id } of OPTIONS[trait]) {
+      expect(isSkinHidden(trait, undressed(trait, { ...DEFAULT_CHARACTER, [trait]: id })), id).toBe(false);
+    }
+  });
+
+  it('the height only moves what is over the hips, and only where it is asked for', () => {
+    const tall = { ...DEFAULT_CHARACTER, height: 'alta' };
+    expect([liftOf(tall), liftOf(DEFAULT_CHARACTER), liftOf({ ...tall, height: 'baja' })]).toEqual([-10, 0, 10]);
+    expect(pieces(tall).torso).toBe(pieces(DEFAULT_CHARACTER).torso);
+    expect(pieces(tall).legs).not.toBe(pieces(DEFAULT_CHARACTER).legs);
+    expect(characterSvg(tall)).toBe(characterSvg(DEFAULT_CHARACTER));
+    expect(characterSvg(tall, { stature: 1 })).toContain('translate(0 -10)');
+  });
+
+  it('sleeves follow the garment under the kettlebell too', () => {
+    expect(pieces({ ...DEFAULT_CHARACTER, top: 'sudadera', topColor: 'azul' }).thumbSleeve).toContain('#3566b8');
+    expect(pieces({ ...DEFAULT_CHARACTER, top: 'camiseta', topColor: 'azul' }).thumbSleeve).not.toContain('#3566b8');
+  });
+
+  it('never carries text from a tampered backup', () => {
+    const character = fixCharacter({ hair: '<script>', topColor: '" onload="x' })!;
+    expect(characterSvg(character)).not.toMatch(/script|onload/);
+  });
+});
+
+describe('Opening screen', () => {
+  it('animates every landing the objects use', () => {
+    const used = new Set(OPTIONS.item.flatMap(({ id }) => pieces({ ...DEFAULT_CHARACTER, item: id }).itemTop.match(/\bld-[a-z]+/g) ?? []));
+    expect(used.size).toBeGreaterThan(10);
+    for (const name of used) expect(html, name).toMatch(new RegExp(`\\.${name}\\b`));
+  });
+
+  it('has one slot per layer, holding the original character', () => {
+    const slots = [...html.matchAll(/data-cp="(\w+)"/g)].map((match) => match[1]);
+    expect(slots.sort()).toEqual([...LAYERS].sort());
+    const page = squash(html);
+    for (const [layer, markup] of Object.entries(pieces(DEFAULT_CHARACTER))) expect(page.includes(squash(markup)), layer).toBe(true);
+  });
+
+  it('reads the key and version the app writes', () => {
+    expect(html).toContain(`localStorage.getItem('${SPLASH_KEY}')`);
+    expect(html).toContain(`saved.v === ${SPLASH_VERSION} `);
+  });
+});
+
+describe('Importing a backup', () => {
+  const mine = migrate({ character: { hair: 'afro' } });
+  it('keeps the character of the phone when the backup has none', () => {
+    expect(keepCharacter(migrate({}), mine).character?.hair).toBe('afro');
+  });
+  it('takes the one of the backup when it has one', () => {
+    expect(keepCharacter(migrate({ character: { hair: 'mono' } }), mine).character?.hair).toBe('mono');
+  });
+  it('stays without one when nobody has', () => {
+    expect(keepCharacter(migrate({}), migrate({})).character).toBeUndefined();
+  });
+});

@@ -37,7 +37,7 @@ const HEIGHT = 132;
 const PAD = { top: 16, right: 16, bottom: 24, left: 44 };
 
 // One workout per day of the active routine each week (at least 1, so an empty routine still draws a goal).
-const weeklyGoal = (data: GymData): number => Math.max(1, activeRoutine(data).days.length);
+export const weeklyGoal = (data: GymData): number => Math.max(1, activeRoutine(data).days.length);
 
 // "2:30" for 150 seconds.
 export function formatRestLabel(seconds: number): string {
@@ -323,17 +323,22 @@ const WEEK_DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábad
 // X for miércoles, as Spanish calendars write it, so it does not clash with martes.
 const WEEK_INITIALS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
-// «Esta semana»: one dot per day, the workouts against the weekly goal, the time trained and the streak.
-function renderThisWeek(data: GymData): string {
-  const week = thisWeek(data, Date.now());
-  const goal = weeklyGoal(data);
-  const streak = weekStreak(data.sessions);
-  const dots = week.days.map((day, index) => {
+// The seven days of this week as list items, each trained one carrying its colour. Also used by the side menu.
+export function weekDots(data: GymData, now: number): string {
+  return thisWeek(data, now).days.map((day, index) => {
     const state = day.color ? 'entrenado' : day.isFuture ? 'por llegar' : 'sin entreno';
     const classes = [day.color && 'is-done', day.isToday && 'is-today', day.isFuture && 'is-future'].filter(Boolean).join(' ');
     return `<li class="${classes}"${day.color ? ` style="${escapeHtml(paintStyle(day.color))}"` : ''}>
       <span aria-hidden="true">${WEEK_INITIALS[index]}</span><span class="sr-only">${WEEK_DAYS[index]}${day.isToday ? ' (hoy)' : ''}: ${state}</span></li>`;
   }).join('');
+}
+
+// «Esta semana»: one dot per day, the workouts against the weekly goal, the time trained and the streak.
+function renderThisWeek(data: GymData): string {
+  const now = Date.now();
+  const week = thisWeek(data, now);
+  const goal = weeklyGoal(data);
+  const streak = weekStreak(data.sessions);
   const time = week.seconds !== undefined
     ? `<p class="wn-time"><span><b>${formatDuration(week.seconds)}</b> entrenados</span> · <span>media ${formatDuration(week.averageSeconds!)}</span></p>`
     : '';
@@ -343,7 +348,7 @@ function renderThisWeek(data: GymData): string {
         <h3 id="wn-title">Esta semana</h3>
         ${streak ? `<span class="wn-streak">${streak} ${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span>` : ''}
       </div>
-      <ol class="wn-days">${dots}</ol>
+      <ol class="wn-days">${weekDots(data, now)}</ol>
       <p class="wn-count"><b>${week.count}</b> de ${goal} ${goal === 1 ? 'entreno' : 'entrenos'}</p>
       ${time}
       <p class="wn-total">${data.sessions.length} ${data.sessions.length === 1 ? 'entreno' : 'entrenos'} en total</p>
