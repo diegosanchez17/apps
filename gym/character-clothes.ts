@@ -38,7 +38,7 @@ export interface Sleeve {
 }
 
 interface Top {
-  // The waist shows: the bottoms need their waistband.
+  // The belly shows, so the bare body is drawn.
   isCropped?: boolean;
   sleeve(color: string): Sleeve;
   art(color: string, skin: string): string;
@@ -47,13 +47,14 @@ interface Top {
 const neck = (skin: string): string => `<rect x="95" y="130" width="10" height="13" rx="3" fill="${skin}" />`;
 const roundNeck = (skin: string, edge: string, width = 1.6): string =>
   `${neck(skin)}${fill('M92 140.2Q100 150.5 108 140.2Z', skin)}${line('M91.6 140.4Q100 151.5 108.4 140.4', edge, width)}`;
+// Long tops end at the waistband (y 191), so the trousers are seen whole.
 const teeBody = (color: string): string =>
-  fill('M77.5 156Q77.5 142 92 140.2H108Q122.5 142 122.5 156L121.6 195Q121 200 115 200H85Q79 200 78.4 195Z', color);
+  fill('M77.5 156Q77.5 142 92 140.2H108Q122.5 142 122.5 156L121.4 187Q120.8 191.6 115 191.6H85Q79.2 191.6 78.6 187Z', color);
 const cropBody = (color: string, bottom: number): string =>
   fill(`M77.5 156Q77.5 142 92 140.2H108Q122.5 142 122.5 156L120.4 ${bottom}H79.6Z`, color);
 const jacketBody = (color: string): string =>
-  fill('M76.5 157Q76 142 92 140H108Q124 142 123.5 157Q125 176 122.5 192Q121.5 199 115 199.5H85Q78.5 199 77.5 192Q75 176 76.5 157Z', color);
-const band = (y: number, color: string): string => `<rect x="78.5" y="${y}" width="43" height="7" rx="3" fill="${color}" />`;
+  fill('M76.5 157Q76 142 92 140H108Q124 142 123.5 157Q125 172 122.5 184.5Q121.5 191 115 191.4H85Q78.5 191 77.5 184.5Q75 172 76.5 157Z', color);
+const band = (y: number, color: string): string => `<rect x="78.5" y="${y}" width="43" height="6.8" rx="3" fill="${color}" />`;
 const star = (x: number, y: number, size: number, color: string): string =>
   `<path transform="translate(${x} ${y}) scale(${size})" d="M0-5L1.5-1.6L5-1.3L2.3 1L3.2 4.6L0 2.6L-3.2 4.6L-2.3 1L-5-1.3L-1.5-1.6Z" fill="${color}" />`;
 
@@ -63,10 +64,10 @@ const none = (color: string): Sleeve => ({ length: 'nada', color });
 
 function hoodie(color: string, skin: string, print: string): string {
   const [hem, pocket, seam] = color === BLACK_HOODIE ? ['#141519', '#17181c', '#2e3138'] : [darker(color, 0.22), darker(color, 0.1), darker(color, 0.3)];
-  return `<path d="M76.5 157Q76 142 92 140H108Q124 142 123.5 157Q126 175 122.5 192Q121.5 199 115 199.5H85Q78.5 199 77.5 192Q74 175 76.5 157Z" fill="${color}" />
-      <rect x="78.5" y="194" width="43" height="7" rx="3.5" fill="${hem}" />
-      <path d="M87.5 176H112.5L115 190H85Z" fill="${pocket}" />
-      <path d="M88.4 177.5L86.2 188.5M111.6 177.5L113.8 188.5" stroke="${seam}" stroke-width="1" />
+  return `<path d="M76.5 157Q76 142 92 140H108Q124 142 123.5 157Q126 171 122.5 184.5Q121.5 191 115 191.4H85Q78.5 191 77.5 184.5Q74 171 76.5 157Z" fill="${color}" />
+      <rect x="78.5" y="185" width="43" height="6.6" rx="3.3" fill="${hem}" />
+      <path d="M87.5 174H112.5L114.6 184H85.4Z" fill="${pocket}" />
+      <path d="M88.4 175.2L86.6 183M111.6 175.2L113.4 183" stroke="${seam}" stroke-width="1" />
       ${print}
       ${neck(skin)}
       <path d="M91.5 141Q100 151.5 108.5 141Q108 148.5 100 150.5Q92 148.5 91.5 141Z" fill="${hem}" />`;
@@ -75,10 +76,10 @@ function hoodie(color: string, skin: string, print: string): string {
 const TOPS: Record<string, Top> = {
   estampada: { sleeve: long, art: (c, skin) => hoodie(c, skin, `<image href="${HOODIE_PRINT}" x="88" y="155" width="24" height="18.67" />`) },
   sudadera: { sleeve: long, art: (c, skin) => hoodie(c, skin, '') },
-  camiseta: { sleeve: short, art: (c, skin) => `${teeBody(c)}${roundNeck(skin, darker(c, 0.25))}${line('M79.4 196.4h41.2', darker(c, 0.25), 1, 'opacity=".6"')}` },
+  camiseta: { sleeve: short, art: (c, skin) => `${teeBody(c)}${roundNeck(skin, darker(c, 0.25))}${line('M79.6 188.2h40.8', darker(c, 0.25), 1, 'opacity=".6"')}` },
   tirantes: {
     sleeve: none,
-    art: (c, skin) => `${neck(skin)}${fill('M87 141.6L91.4 141Q92 154 100 154Q108 154 108.6 141L113 141.6Q113.4 156 121.2 160.6L121.4 195Q121 200 115 200H85Q79 200 78.6 195L78.8 160.6Q86.6 156 87 141.6Z', c)}
+    art: (c, skin) => `${neck(skin)}${fill('M87 141.6L91.4 141Q92 154 100 154Q108 154 108.6 141L113 141.6Q113.4 156 121.2 160.6L121.4 187Q121 191.6 115 191.6H85Q79 191.6 78.6 187L78.8 160.6Q86.6 156 87 141.6Z', c)}
       ${line('M91.4 141Q92 154 100 154Q108 154 108.6 141', darker(c, 0.25), 1.2)}`,
   },
   top: {
@@ -92,15 +93,15 @@ const TOPS: Record<string, Top> = {
     sleeve: (color) => ({ length: 'codo', color }),
     art: (c, skin) => {
       const ink = contrast(c);
-      return `${fill('M75.4 158Q75.4 142 91 140H109Q124.6 142 124.6 158L125 202Q124.6 206 119 206H81Q75.4 206 75 202Z', c)}${roundNeck(skin, darker(c, 0.2), 2.4)}
+      return `${fill('M75.4 158Q75.4 142 91 140H109Q124.6 142 124.6 158L124.8 187.4Q124.4 191.6 119 191.6H81Q75.6 191.6 75.2 187.4Z', c)}${roundNeck(skin, darker(c, 0.2), 2.4)}
       <circle cx="100" cy="167" r="7" fill="${ink}" />${line('M94 165.4h12M93.4 168.4h13.2M94.8 171.4h10.4', c, 1.1)}
-      ${line('M91 178.4h18M94 181.6h12', ink, 1.3)}${line('M77 202.4h46', darker(c, 0.25), 1, 'opacity=".6"')}`;
+      ${line('M91 178.4h18M94 181.6h12', ink, 1.3)}${line('M77 188.4h46', darker(c, 0.25), 1, 'opacity=".6"')}`;
     },
   },
   compresion: {
     sleeve: long,
-    art: (c, skin) => `${neck(skin)}${fill('M78.2 156Q78.2 142 92 140.4H108Q121.8 142 121.8 156L118.9 180L120.2 200H79.8L81.1 180Z', c)}
-      ${both(line('M82 160Q88 174 87 199', darker(c, 0.22), 1.1))}
+    art: (c, skin) => `${neck(skin)}${fill('M78.2 156Q78.2 142 92 140.4H108Q121.8 142 121.8 156L118.9 176L119.9 191.6H80.1L81.1 176Z', c)}
+      ${both(line('M82 160Q88 172 87 191', darker(c, 0.22), 1.1))}
       <rect x="93.6" y="135.6" width="12.8" height="7.4" rx="2.4" fill="${darker(c, 0.14)}" />
       ${line('M91 141.4Q89 156 79.4 162M109 141.4Q111 156 120.6 162', contrast(c), 0.9, 'opacity=".75"')}${line('M97.4 152l2.6-2.4 2.6 2.4', contrast(c), 1.4)}`,
   },
@@ -119,11 +120,11 @@ const TOPS: Record<string, Top> = {
   // --- 2000s ---
   chandal: {
     sleeve: (c) => ({ ...long(c), stripes: contrast(c) }),
-    art: (c, skin) => `${jacketBody(c)}${band(194, darker(c, 0.2))}${neck(skin)}
+    art: (c, skin) => `${jacketBody(c)}${band(184.8, darker(c, 0.2))}${neck(skin)}
       ${both(fill('M77 154Q78 142 92 140L94 146Q86 150 77 154Z', contrast(c), 'opacity=".95"'))}
       ${both(fill('M100 152L91 141.6Q90.6 137.4 93.4 136.6Q95.6 142 100 146Z', darker(c, 0.2)))}
-      ${line('M100 148V200', contrast(c), 1.2)}<rect x="98.9" y="154" width="2.2" height="5" rx="1" fill="#cfd4dc" />
-      ${line('M84 180l3.6 8M116 180l-3.6 8', darker(c, 0.3), 1.2)}${star(111, 163, 0.75, contrast(c))}`,
+      ${line('M100 148V191.4', contrast(c), 1.2)}<rect x="98.9" y="154" width="2.2" height="5" rx="1" fill="#cfd4dc" />
+      ${line('M84 173l3.6 8M116 173l-3.6 8', darker(c, 0.3), 1.2)}${star(111, 163, 0.75, contrast(c))}`,
   },
   terciopelo: {
     isCropped: true, sleeve: long,
@@ -145,7 +146,7 @@ const TOPS: Record<string, Top> = {
   },
   superpuesta: {
     sleeve: (c) => ({ ...short(c), under: contrast(c), rings: darker(contrast(c), 0.32) }),
-    art: (c, skin) => `${teeBody(c)}<rect x="80" y="198" width="40" height="4.6" rx="2" fill="${contrast(c)}" />${roundNeck(skin, contrast(c), 2.6)}
+    art: (c, skin) => `${teeBody(c)}<rect x="79.4" y="187.6" width="41.2" height="4.2" rx="2" fill="${contrast(c)}" />${roundNeck(skin, contrast(c), 2.6)}
       ${line('M91 143Q100 155 109 143', darker(c, 0.25), 1.2)}${star(100, 171, 2, contrast(c))}${star(100, 171, 1.15, c)}`,
   },
   bandana: {
@@ -162,8 +163,8 @@ const TOPS: Record<string, Top> = {
     sleeve: none,
     art: (c, skin) => {
       const ink = contrast(c);
-      return `${neck(skin)}${fill('M84.6 141.8L91 141Q93 154 100 156Q107 154 109 141L115.4 141.8Q115 155 122 161L123 200Q122.6 204 117 204H83Q77.4 204 77 200L78 161Q85 155 84.6 141.8Z', c)}
-      ${both(fill('M78 161Q81 159 82.4 157.4Q86.6 166 86.4 204H83Q77.4 204 77 200Z', ink))}${line('M91 141Q93 154 100 156Q107 154 109 141', ink, 1.8)}
+      return `${neck(skin)}${fill('M84.6 141.8L91 141Q93 154 100 156Q107 154 109 141L115.4 141.8Q115 155 122 161L122.8 187.6Q122.4 191.6 117 191.6H83Q77.6 191.6 77.2 187.6L78 161Q85 155 84.6 141.8Z', c)}
+      ${both(fill('M78 161Q81 159 82.4 157.4Q86.6 166 86.4 191.6H83Q77.6 191.6 77.2 187.6Z', ink))}${line('M91 141Q93 154 100 156Q107 154 109 141', ink, 1.8)}
       ${line('M84.8 142Q85 155 78.4 160.8M115.2 142Q115 155 121.6 160.8', ink, 1.4)}
       ${line('M90.6 168.6Q90.6 165.6 93.4 165.6H94.4Q97.2 165.6 97.2 168.6V179.4Q97.2 182.4 94.4 182.4H93.4Q90.6 182.4 90.6 179.4ZM107 165.6L102 177.4H110M107.6 172V182.4', ink, 2.6)}`;
     },
@@ -174,26 +175,26 @@ const TOPS: Record<string, Top> = {
     sleeve: (c) => ({ length: 'larga', color: contrast(c), cuff: c }),
     art: (c, skin) => {
       const ink = contrast(c);
-      return `${jacketBody(c)}${band(194, darker(c, 0.14))}${line('M80 196.4h40M80 198.8h40', ink, 0.9)}${neck(skin)}
+      return `${jacketBody(c)}${band(184.8, darker(c, 0.14))}${line('M80 187h40M80 189.4h40', ink, 0.9)}${neck(skin)}
       ${line('M91 140.6Q100 152 109 140.6', darker(c, 0.2), 3.4)}${line('M91.4 141Q100 151.6 108.6 141', ink, 0.9)}
-      ${line('M100 148.6V194', darker(c, 0.3), 1.1)}<g fill="${ink}">${[155, 164, 173, 182, 190].map((y) => `<circle cx="102.6" cy="${y}" r="1.1" />`).join('')}</g>
+      ${line('M100 148.6V184.8', darker(c, 0.3), 1.1)}<g fill="${ink}">${[155, 163.4, 171.8, 180.2].map((y) => `<circle cx="102.6" cy="${y}" r="1.1" />`).join('')}</g>
       ${line('M96 160.4Q94.8 158.4 92.4 158.4Q88.6 158.4 88.6 163.2Q88.6 168 92.6 168Q96 168 96 164.4H93.2', ink, 2.6)}
-      ${line('M82.6 180l5 5M117.4 180l-5 5', ink, 1.4)}`;
+      ${line('M82.6 173l5 5M117.4 173l-5 5', ink, 1.4)}`;
     },
   },
   rugby: {
     sleeve: (c) => ({ ...long(c), rings: contrast(c), cuff: CREAM }),
-    art: (c, skin) => `${teeBody(c)}<g fill="${contrast(c)}"><path d="M77.6 157H122.4L122.2 165H77.8Z" /><path d="M78 173H122L121.8 181H78.2Z" /><path d="M78.2 189H121.7L121.6 195L121.2 197H78.8L78.4 195Z" /></g>
+    art: (c, skin) => `${teeBody(c)}<g fill="${contrast(c)}"><path d="M77.6 156H122.4L122.2 163H77.8Z" /><path d="M78 169.5H122L121.8 176.5H78.2Z" /><path d="M78.4 183H121.6L121.4 187L120.8 189.4H79.2L78.6 187Z" /></g>
       ${neck(skin)}${fill('M93.6 141L100 151L106.4 141Z', skin)}<rect x="97.8" y="149" width="4.4" height="13" rx="1" fill="#fbfaf5" />
       ${both(fill('M100 150.4L92 139.4L88.4 142.4L94.6 152.6Z', '#fbfaf5'))}${line('M100 150.4L94.6 152.6M100 150.4l5.4 2.2', '#cfcabb', 0.8)}<circle cx="100" cy="155" r=".8" fill="#8b8778" /><circle cx="100" cy="159" r=".8" fill="#8b8778" />`,
   },
   vaquera: {
     sleeve: long,
     art: (c, skin) => `${teeBody('#f6f5f1')}${roundNeck(skin, '#d8d5cb', 1.4)}
-      ${both(`${fill('M76.5 157Q76 142 92 140L95.6 152L94.8 194H79Q77.4 190 77.4 186Q75.4 172 76.5 157Z', c)}
-      ${fill('M92.4 138.6L96.4 151L88.4 153.6L86.4 141.6Z', darker(c, 0.14))}<rect x="78" y="192.4" width="17" height="6" rx="1.4" fill="${darker(c, 0.14)}" />
-      ${line('M79 161H94.4M85.4 168L84 191M91.6 168L92 191', STITCH, 0.8, 'stroke-dasharray="1.8 1.3"')}
-      ${fill('M82 161.6H92V166.4L87 168.6L82 166.4Z', darker(c, 0.18))}<circle cx="87" cy="165" r=".9" fill="${STITCH}" /><circle cx="93.4" cy="158" r=".8" fill="${STITCH}" /><circle cx="93.2" cy="176" r=".8" fill="${STITCH}" /><circle cx="93.2" cy="186" r=".8" fill="${STITCH}" />`)}`,
+      ${both(`${fill('M76.5 157Q76 142 92 140L95.6 152L94.8 187H79Q77.4 183 77.4 180Q75.4 169 76.5 157Z', c)}
+      ${fill('M92.4 138.6L96.4 151L88.4 153.6L86.4 141.6Z', darker(c, 0.14))}<rect x="78" y="185.6" width="17" height="6" rx="1.4" fill="${darker(c, 0.14)}" />
+      ${line('M79 161H94.4M85.4 168L84 184.4M91.6 168L92 184.4', STITCH, 0.8, 'stroke-dasharray="1.8 1.3"')}
+      ${fill('M82 161.6H92V166.4L87 168.6L82 166.4Z', darker(c, 0.18))}<circle cx="87" cy="165" r=".9" fill="${STITCH}" /><circle cx="93.4" cy="158" r=".8" fill="${STITCH}" /><circle cx="93.2" cy="173" r=".8" fill="${STITCH}" /><circle cx="93.2" cy="181.6" r=".8" fill="${STITCH}" />`)}`,
   },
   rombos: {
     sleeve: (c) => ({ length: 'larga', color: isLight(c) ? '#a9c4e0' : '#f4f5f7', cuff: isLight(c) ? '#8fb0d2' : '#d9dce2' }),
@@ -201,10 +202,10 @@ const TOPS: Record<string, Top> = {
       const shirt = isLight(c) ? '#a9c4e0' : '#f4f5f7';
       const ink = contrast(c);
       const diamond = (x: number, y: number, color: string): string => fill(`M${x} ${y - 8}L${x + 4.75} ${y}L${x} ${y + 8}L${x - 4.75} ${y}Z`, color);
-      return `${teeBody(shirt)}${neck(skin)}${fill('M85 141.6L91 140.6L100 158L109 140.6L115 141.6Q114.6 155 121.6 160.4L121.6 195Q121 200 115 200H85Q79 200 78.4 195L78.4 160.4Q85.4 155 85 141.6Z', c)}
-      ${[90.5, 100, 109.5].map((x) => diamond(x, 180, x === 100 ? lighter(c, 0.3) : ink)).join('')}
-      ${line('M85.75 164L104.75 196M104.75 164L85.75 196M95.25 164L114.25 196M114.25 164L95.25 196', darker(c, 0.35), 0.7, 'stroke-dasharray="1.6 1.2"')}
-      ${line('M91 141L100 158L109 141', ink, 1.6)}<rect x="79" y="196" width="42" height="5" rx="2.4" fill="${darker(c, 0.2)}" />
+      return `${teeBody(shirt)}${neck(skin)}${fill('M85 141.6L91 140.6L100 158L109 140.6L115 141.6Q114.6 155 121.6 160.4L121.4 187Q120.8 191.6 115 191.6H85Q79.2 191.6 78.6 187L78.4 160.4Q85.4 155 85 141.6Z', c)}
+      ${[90.5, 100, 109.5].map((x) => diamond(x, 174.5, x === 100 ? lighter(c, 0.3) : ink)).join('')}
+      ${line('M88.1 162.5L102.4 186.5M102.4 162.5L88.1 186.5M97.6 162.5L111.9 186.5M111.9 162.5L97.6 186.5', darker(c, 0.35), 0.7, 'stroke-dasharray="1.6 1.2"')}
+      ${line('M91 141L100 158L109 141', ink, 1.6)}<rect x="79" y="187" width="42" height="4.8" rx="2.4" fill="${darker(c, 0.2)}" />
       ${both(fill('M100 150L93 139L89.6 141.6L95.4 152Z', shirt))}${line('M100 150L95.4 152L92 146M100 150L104.6 152L108 146', '#b9bec8', 0.7)}`;
     },
   },
@@ -226,8 +227,7 @@ interface Bottom {
   legs?: 'bajo' | 'todo';
   // Long and wide: it falls over the shoes, boots included.
   isLong?: boolean;
-  // `isWaistShown`: under a long top, a belt or a drawstring would only peep out below its hem.
-  art(color: string, isWaistShown: boolean): string;
+  art(color: string): string;
 }
 
 // Left leg, centred like the sock and the shoe on x 89.5.
@@ -277,9 +277,9 @@ const BOTTOMS: Record<string, Bottom> = {
   },
   jogger: {
     isLong: true,
-    art: (c, isWaistShown) => `${trousers(c, 118.6, 104.6, 234)}${waistband(darker(c, 0.14))}
+    art: (c) => `${trousers(c, 118.6, 104.6, 234)}${waistband(darker(c, 0.14))}
       ${both(`<rect x="82.6" y="231.6" width="12.6" height="6.4" rx="2" fill="${darker(c, 0.2)}" />${line('M81.6 197L80.6 207', darker(c, 0.3), 1.2)}${line('M88 222l4-2', darker(c, 0.2), 1)}`)}
-      ${isWaistShown ? line('M98 195v7M102 195v5.4', contrast(c), 1.2) : ''}${line('M100 204v6', darker(c, 0.24), 1)}${star(112.6, 208, 0.55, contrast(c))}`,
+      ${line('M98 195v7M102 195v5.4', contrast(c), 1.2)}${line('M100 204v6', darker(c, 0.24), 1)}${star(112.6, 208, 0.55, contrast(c))}`,
   },
   ciclista: {
     legs: 'todo', art: (c) => `${fill('M80.4 191H119.6L120.6 203L117 221H103.6L100 209L96.4 221H83L79.4 203Z', c)}${waistband(darker(c, 0.16))}
@@ -290,9 +290,9 @@ const BOTTOMS: Record<string, Bottom> = {
   campana: {
     isLong: true,
     // Low waist, narrow knee and a wide hem over the shoe.
-    art: (c, isWaistShown) => `${fill('M79.6 195.6H120.4L121.2 203L116.6 221L125.4 244H102L104.4 221L100 209L95.6 221L98 244H74.6L83.4 221L78.8 203Z', c)}
+    art: (c) => `${fill('M79.6 195.6H120.4L121.2 203L116.6 221L125.4 244H102L104.4 221L100 209L95.6 221L98 244H74.6L83.4 221L78.8 203Z', c)}
       ${both(`${worn(c)}${line('M79.6 242H97', darker(c, 0.3), 1.1)}${line('M84.6 224L80 240', darker(c, 0.2), 0.9)}${line('M81 204Q87 204 88.4 199.8', STITCH, 0.8, 'stroke-dasharray="1.8 1.3"')}`)}
-      ${fly(darker(c, 0.34))}${isWaistShown ? BELT : ''}`,
+      ${fly(darker(c, 0.34))}${BELT}`,
   },
   baggy: {
     isLong: true,
@@ -301,8 +301,8 @@ const BOTTOMS: Record<string, Bottom> = {
   },
   'pantalon-chandal': {
     isLong: true,
-    art: (c, isWaistShown) => `${trousers(c, 122.6, 103, 242)}${waistband(darker(c, 0.16))}
-      ${both(`${line('M81.6 196L80.4 205L79.6 240.6', contrast(c), 1.5)}${line('M84.4 196L83.4 205L82.8 240.6', contrast(c), 1.5)}`)}${isWaistShown ? line('M98 195v7M102 195v5.4', contrast(c), 1.2) : ''}${line('M100 204v6', darker(c, 0.24), 1)}`,
+    art: (c) => `${trousers(c, 122.6, 103, 242)}${waistband(darker(c, 0.16))}
+      ${both(`${line('M81.6 196L80.4 205L79.6 240.6', contrast(c), 1.5)}${line('M84.4 196L83.4 205L82.8 240.6', contrast(c), 1.5)}`)}${line('M98 195v7M102 195v5.4', contrast(c), 1.2)}${line('M100 204v6', darker(c, 0.24), 1)}`,
   },
   piratas: {
     legs: 'todo', art: (c) => `${trousers(c, 118.8, 104, 223)}${denim(c)}
@@ -399,11 +399,13 @@ export function lowerArt(o: Outfit, skin: string, scale: number, widen: (markup:
   const shoes = both(pair);
   const legs = `${both(`${bottom.legs ? fill(LEG[bottom.legs], skin) : ''}${shoe.isBoot || shoe.isBare ? '' : SOCK}`)}${onSkin.leg}`;
   const isUnder = !shoe.isBoot || bottom.isLong;
-  // The first three garments start at the hip: with the waist in sight they need the rest.
-  const needsWaist = isCropped(o.top) && (o.bottom === 'bolsillos' || o.bottom === 'corto' || o.bottom === 'mallas');
+  // The first three garments start at the hip and need the rest up to the waist.
+  const needsWaist = o.bottom === 'bolsillos' || o.bottom === 'corto' || o.bottom === 'mallas';
   const waist = needsWaist ? `${fill('M80.2 191H119.8L121 199H79Z', o.bottomColor)}${waistband(darker(o.bottomColor, 0.2))}` : '';
+  // Tucked under a long top, so no height or low waist leaves a gap at its hem.
+  const tuck = isCropped(o.top) ? '' : fill('M81.6 184H118.4L119.8 191V197H80.2V191Z', o.bottomColor);
   const body = bodyArt(o.top, skin, onSkin.body);
   const stretch = (markup: string): string => (lift ? `<g transform="matrix(1 0 0 ${1 - lift / 50} 0 ${lift * 5})">${markup}</g>` : markup);
   const raised = lift && body ? `<g transform="translate(0 ${lift})">${body}</g>` : body;
-  return `${widen(raised + stretch(legs))}${isUnder ? shoes : ''}${stretch(widen(waist + bottom.art(o.bottomColor, isCropped(o.top))))}${isUnder ? '' : shoes}`;
+  return `${widen(raised + stretch(legs))}${isUnder ? shoes : ''}${stretch(widen(tuck + waist + bottom.art(o.bottomColor)))}${isUnder ? '' : shoes}`;
 }
