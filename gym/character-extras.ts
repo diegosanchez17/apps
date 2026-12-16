@@ -209,9 +209,10 @@ export const isDarkGlasses = (style: string): boolean => !!GLASSES[style]?.isDar
 // ---------- Earrings ----------
 
 const GOLD = '#f2c94c';
+const bigHoop = (color: string): string => `<circle cx="82.6" cy="126" r="4" fill="none" stroke="${color}" stroke-width="1.1" />`;
 // On the left ear, whose lobe is at 83.6,122.
 const EARRINGS: Record<string, string> = {
-  'aros-grandes': `<circle cx="82.6" cy="126" r="4" fill="none" stroke="${GOLD}" stroke-width="1.1" />`,
+  'aros-grandes': bigHoop(GOLD), 'aros-grandes-plata': bigHoop('#cfd4dc'),
   varios: '<circle cx="83.8" cy="123.6" r="1.8" fill="none" stroke="#cfd4dc" stroke-width=".8" /><circle cx="81.8" cy="121" r="1.4" fill="none" stroke="#cfd4dc" stroke-width=".7" /><circle cx="81.2" cy="118" r="1.2" fill="none" stroke="#cfd4dc" stroke-width=".7" />',
   dilatacion: '<circle cx="83.4" cy="121.4" r="2" fill="#16181d" stroke="#cfd4dc" stroke-width=".6" />',
   perla: '<circle cx="83.2" cy="123" r="2" fill="#f8f3ea" /><circle cx="82.6" cy="122.4" r=".6" fill="#fff" /><path d="M81.6 124.2q1.4 1.2 3 .2" fill="none" stroke="#cdbfae" stroke-width=".5" stroke-linecap="round" />',

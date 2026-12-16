@@ -1,4 +1,4 @@
-// Which exercise the workout screen keeps open, and which set comes next. Pure, so it is tested on its own.
+// Which exercise the workout screen keeps open, and which exercise comes next. Pure, so it is tested on its own.
 
 type Logged = { done: boolean };
 
@@ -8,11 +8,6 @@ const complete = (sets: Logged[] | undefined): boolean => !!sets && sets.length 
 export function openExercise(order: string[], entries: Record<string, Logged[] | undefined>, chosen?: string): string | undefined {
   if (chosen && order.includes(chosen)) return chosen;
   return order.find((id) => !complete(entries[id]));
-}
-
-// The first set still to do, or -1 when they are all done.
-export function nextSet(sets: Logged[]): number {
-  return sets.findIndex((set) => !set.done);
 }
 
 // After finishing `from`: the next incomplete exercise below it, wrapping round to the top; undefined when none is left.

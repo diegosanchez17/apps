@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextPending, nextSet, openExercise } from './focus';
+import { nextPending, openExercise } from './focus';
 
 const sets = (...done: boolean[]) => done.map((value) => ({ done: value }));
 
@@ -25,15 +25,6 @@ describe('openExercise', () => {
 
   it('treats an exercise with no logged sets yet as not complete', () => {
     expect(openExercise(order, { a: sets(true) })).toBe('b');
-  });
-});
-
-describe('nextSet', () => {
-  it('is the first set not done, or -1', () => {
-    expect(nextSet(sets(true, false, false))).toBe(1);
-    expect(nextSet(sets(false))).toBe(0);
-    expect(nextSet(sets(true, true))).toBe(-1);
-    expect(nextSet([])).toBe(-1);
   });
 });
 

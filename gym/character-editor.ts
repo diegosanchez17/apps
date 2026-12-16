@@ -2,19 +2,23 @@
 // with every option drawn on the person's own character, so each one shows how it would look before choosing it.
 
 import './character.css';
-import { askChoice, askConfirm } from '../shared/confirm';
+import { askConfirm } from '../shared/confirm';
 import { icon } from '../shared/icons';
 import { animate } from '../shared/motion';
-import { DEFAULT_CHARACTER, OPTIONS, randomCharacter, TRAITS, type Character, type Option, type Trait } from './character';
+import { DEFAULT_CHARACTER, fixName, NAME_LENGTH, OPTIONS, TRAITS, type Character, type Option, type Trait } from './character';
 import { characterSvg } from './character-art';
 import { hasHeadColor } from './character-extras';
 import { isSkinHidden, undressed } from './character-skin';
 import { hidesEyes, opensEyes } from './character-mood';
+import { editorExit } from './editor-exit';
 
 export interface CharacterEditorOptions {
   character: Character | undefined;
+  name: string | undefined;
+  // Opens with the cursor in the name.
+  naming?: boolean;
   // Called by «Listo» when something changed; undefined goes back to the original character.
-  onSave(character: Character | undefined): void;
+  onSave(character: Character | undefined, name: string | undefined): void;
   onClose?(): void;
 }
 
@@ -49,15 +53,17 @@ let current: Character = { ...DEFAULT_CHARACTER };
 let isOwn = false;
 // As it was when the editor opened, to know whether leaving would lose something.
 let start: Character | undefined;
-let isLeaving = false;
-let isAsking = false;
 // Only while choosing what to hold: the rest of the time it would cover the face.
 let isHolding = false;
 // What there was before each change since the editor opened; undefined is the original character.
 let past: (Character | undefined)[] = [];
 let tab = TABS[0];
+// What the person asked to see with the zoom button, until they go to another tab; otherwise each part frames itself.
+let zoom: 'face' | 'body' | undefined;
 
 const $ = <T extends HTMLElement>(selector: string): T => layer!.querySelector<T>(selector)!;
+
+const nameInput = (): HTMLInputElement => $<HTMLInputElement>('.ce-called');
 
 export const isCharacterEditorOpen = (): boolean => !!layer?.classList.contains('open');
 
@@ -73,15 +79,17 @@ function ensureLayer(): HTMLElement {
   layer.innerHTML = `
     <header class="ce-top">
       <div class="ce-bar">
-        <button type="button" class="ce-icon" data-ce="close" aria-label="Volver">${icon('back')}</button>
-        <h2 id="ce-title">Tu personaje</h2>
+        <button type="button" class="ce-icon" data-ce="close" aria-label="Salir sin guardar">${icon('close')}</button>
+        <h2 class="sr-only" id="ce-title">Tu Minimí</h2>
+        <input class="ce-called" type="text" maxlength="${NAME_LENGTH}" placeholder="Ponle nombre" aria-label="Nombre de tu Minimí"
+               autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
         <button type="button" class="ce-done" data-ce="done">Listo</button>
       </div>
       <div class="ce-stage"><div class="ce-figure"></div></div>
       <button type="button" class="ce-undo" data-ce="undo" aria-label="Deshacer" title="Deshacer">${icon('undo')}</button>
-      <button type="button" class="ce-random" data-ce="random">${icon('sparkle')} Al azar</button>
+      <button type="button" class="ce-zoom" data-ce="zoom"></button>
     </header>
-    <div class="ce-tabs" role="tablist" aria-label="Partes del personaje">
+    <div class="ce-tabs" role="tablist" aria-label="Partes del Minimí">
       ${TABS.map(({ id, label }) => `<button type="button" class="ce-tab" role="tab" id="ce-tab-${id}" data-tab="${id}" aria-controls="ce-panel">${label}</button>`).join('')}
     </div>
     <div class="ce-panel" id="ce-panel" role="tabpanel"></div>`;
@@ -126,8 +134,9 @@ function renderTab(): void {
   const panel = $('.ce-panel');
   panel.setAttribute('aria-labelledby', `ce-tab-${tab.id}`);
   panel.innerHTML = tab.traits.map(groupHtml).join('')
-    + (tab.id === 'ropa' ? '<button type="button" class="ce-reset" data-ce="reset">Volver al personaje original</button>' : '');
+    + (tab.id === 'ropa' ? '<button type="button" class="ce-reset" data-ce="reset">Volver al Minimí original</button>' : '');
   panel.scrollTop = 0;
+  zoom = undefined;
   frame(tab.traits[0]);
   refresh();
   // Only sideways: scrollIntoView would also move the panel.
@@ -137,12 +146,25 @@ function renderTab(): void {
   });
 }
 
-// Clothes and build are seen whole; everything else, from the waist up.
+// Clothes and build are seen whole; everything else, from the waist up. The zoom button overrules both.
 const WHOLE: Trait[] = ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
 function frame(trait: Trait): void {
-  layer!.classList.toggle('is-whole', WHOLE.includes(trait));
   isHolding = trait === 'item';
+  setFrame(zoom ? zoom === 'body' : WHOLE.includes(trait));
+}
+function setFrame(isWhole: boolean): void {
+  const isFace = zoom === 'face';
+  layer!.classList.toggle('is-whole', isWhole);
+  layer!.classList.toggle('is-face', isFace);
+  const button = $('.ce-zoom');
+  button.innerHTML = icon(isFace ? 'zoomOut' : 'zoomIn');
+  button.title = isFace ? 'Ver el cuerpo entero' : 'Acercar a la cara';
+  button.setAttribute('aria-label', button.title);
   drawFigure();
+}
+function toggleZoom(): void {
+  zoom = zoom === 'face' ? 'body' : 'face';
+  setFrame(zoom === 'body');
 }
 function drawFigure(): void { $('.ce-figure').innerHTML = characterSvg(current, { shake: isHolding, stature: layer!.classList.contains('is-whole') ? 1 : 0 }); }
 
@@ -205,7 +227,7 @@ function undo(): void {
 
 async function reset(): Promise<void> {
   if (await askConfirm({
-    title: '¿Volver al personaje original?', detail: 'El tuyo se borra de este móvil cuando pulses Listo.', action: 'Usar original',
+    title: '¿Volver al Minimí original?', detail: 'El tuyo se borra de este móvil cuando pulses Listo.', action: 'Usar original',
   })) change(undefined);
 }
 
@@ -214,7 +236,7 @@ function onClick(event: MouseEvent): void {
   const action = target.closest<HTMLElement>('[data-ce]')?.dataset.ce;
   if (action === 'close') { closeCharacterEditor(); return; }
   if (action === 'done') { save(); return; }
-  if (action === 'random') { change(randomCharacter(current)); return; }
+  if (action === 'zoom') { toggleZoom(); return; }
   if (action === 'undo') { undo(); return; }
   if (action === 'reset') { void reset(); return; }
   const tabButton = target.closest<HTMLElement>('[data-tab]');
@@ -229,6 +251,11 @@ function onClick(event: MouseEvent): void {
 
 // Arrows move inside the tabs and inside each group of options, choosing as they go.
 function onKeyDown(event: KeyboardEvent): void {
+  // Writing the name has its own undo.
+  if (event.target === nameInput()) {
+    if (event.key === 'Enter') nameInput().blur();
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
@@ -246,42 +273,20 @@ function onKeyDown(event: KeyboardEvent): void {
 
 // ---------- Open and close ----------
 
-// The system's «back» closes it, as with the games; with changes to lose, it asks first.
-interface EditorState { character?: boolean }
-window.addEventListener('popstate', () => {
-  if (!isCharacterEditorOpen()) return;
-  if (isLeaving || !isChanged()) { hide(); return; }
-  // That «back» took the history entry with it: the editor is staying for now.
-  history.pushState({ character: true } satisfies EditorState, '');
-  void askDiscard();
-});
-// Reloaded with the editor open: drop the leftover history entry so the next «back» does something.
-if ((history.state as EditorState | null)?.character) history.back();
-
 const isChanged = (): boolean =>
-  isOwn !== (start !== undefined) || TRAITS.some((trait) => current[trait] !== (start ?? DEFAULT_CHARACTER)[trait]);
+  fixName(nameInput().value) !== options?.name || isOwn !== (start !== undefined) || TRAITS.some((trait) => current[trait] !== (start ?? DEFAULT_CHARACTER)[trait]);
 
-function leave(): void {
-  isLeaving = true;
-  if ((history.state as EditorState | null)?.character) history.back();
-  else hide();
-}
+const exit = editorExit('character', {
+  isOpen: isCharacterEditorOpen,
+  isChanged,
+  detail: () => 'Tu Minimí se quedará como estaba. Para guardarlos, pulsa Listo.',
+  hide,
+});
 
 function save(): void {
-  if (isLeaving) return;
-  if (isChanged()) options?.onSave(isOwn ? { ...current } : undefined);
-  leave();
-}
-
-async function askDiscard(): Promise<void> {
-  if (isAsking) return;
-  isAsking = true;
-  const answer = await askChoice({
-    title: '¿Descartar los cambios?', detail: 'Tu personaje se quedará como estaba. Para guardarlos, pulsa Listo.',
-    choices: [{ label: 'Seguir editando', value: 'stay' }, { label: 'Descartar', value: 'discard', tone: 'danger' }],
-  });
-  isAsking = false;
-  if (answer === 'discard') leave();
+  if (exit.isLeaving()) return;
+  if (isChanged()) options?.onSave(isOwn ? { ...current } : undefined, fixName(nameInput().value));
+  exit.leave();
 }
 
 export function openCharacterEditor(next: CharacterEditorOptions): void {
@@ -290,17 +295,17 @@ export function openCharacterEditor(next: CharacterEditorOptions): void {
   options = next;
   isOwn = next.character !== undefined;
   start = next.character && { ...next.character };
-  isLeaving = false;
   current = { ...(next.character ?? DEFAULT_CHARACTER) };
   past = [];
+  nameInput().value = next.name ?? '';
   tab = TABS[0];
   document.getElementById('app')!.inert = true;
   document.documentElement.classList.add('ce-open');
   root.inert = false;
   root.classList.add('open');
   renderTab();
-  history.pushState({ character: true } satisfies EditorState, '');
-  root.focus({ preventScroll: true });
+  exit.opened();
+  (next.naming ? nameInput() : root).focus({ preventScroll: true });
 }
 
 function hide(): void {
@@ -317,8 +322,6 @@ function hide(): void {
 // Asks first when there are changes. Returns whether it was open.
 export function closeCharacterEditor(): boolean {
   if (!isCharacterEditorOpen()) return false;
-  if (isLeaving) return true;
-  if (isChanged()) void askDiscard();
-  else leave();
+  exit.close();
   return true;
 }

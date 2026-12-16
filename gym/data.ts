@@ -3,13 +3,15 @@
 
 import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
 import { GAME_IDS, type GameId } from './games/state';
-import { fixCharacter, type Character } from './character';
+import { fixCharacter, fixName, type Character } from './character';
 import { SHOP_IDS } from './shop';
+import { isSideNote, isUnilateral, syncRows, type SideOrder } from './sides';
 
 export interface SetLog {
   weight: string;
   reps: string;
   done: boolean;
+  side?: 'L' | 'R';  // Only in one-sided exercises, always in pairs (see gym/sides.ts).
 }
 
 export interface Session {
@@ -26,6 +28,7 @@ export interface Session {
   coins?: 1 | 2;
   // The rest games picked for this workout (see pickBlock); passing them all earns the second coin.
   block?: GameId[];
+  blockAt?: string;
   // When the first and the latest set were ticked (ISO), and the length saved with the workout.
   startedAt?: string;
   lastSetAt?: string;
@@ -37,6 +40,8 @@ export interface ExerciseDef {
   name: string;
   hidden?: boolean;  // Hidden from the picker only; never affects history.
   bankId?: string;   // Exercise of the bank (gym/bank.ts) it was picked from.
+  unilateral?: boolean;  // Chosen by the person; without it the app tells from the name or the note (gym/sides.ts).
+  sideOrder?: SideOrder;  // How its sides were last done; alternating without it.
 }
 
 export interface RoutineExercise {
@@ -74,8 +79,12 @@ export interface GymData {
   routines: Routine[];
   activeRoutineId: string;
   shop: { owned: string[] };
+  // The last draws of rest games, newest last (see gym/blocks.ts).
+  blocks?: { at: string; games: GameId[] }[];
   // Only once the person has made theirs; without it the app shows the original one.
   character?: Character;
+  // Apart from it: the original one can have a name too.
+  characterName?: string;
 }
 
 export const draftKey = (routineId: string, dayId: string): string => `${routineId}:${dayId}`;
@@ -107,7 +116,9 @@ interface RawData {
   routines?: Routine[];
   activeRoutineId?: string;
   shop?: unknown;
+  blocks?: unknown;
   character?: unknown;
+  characterName?: unknown;
 }
 
 const seedDay = (dayId: string | undefined) => SEED_ROUTINE.days.find((day) => day.id === dayId);
@@ -117,13 +128,14 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
   const day = raw.day ?? (routineId === SEED_ROUTINE.id && seedDay(dayId)
     ? { name: seedDay(dayId)!.name, color: seedDay(dayId)!.color }
     : undefined);
-  const { coins, games, block, startedAt, lastSetAt, durationSeconds, ...rest } = raw;
+  const { coins, games, block, blockAt, startedAt, lastSetAt, durationSeconds, ...rest } = raw;
   const fixedGames = Array.isArray(games) ? GAME_IDS.filter((id) => games.includes(id)) : [];
   const fixedBlock = Array.isArray(block) ? GAME_IDS.filter((id) => block.includes(id)) : [];
   return {
     ...rest, id: raw.id ?? '', date: raw.date ?? '', routineId, dayId, entries: raw.entries ?? {}, ...(day && { day }),
     ...(fixedGames.length > 0 && { games: fixedGames }),
     ...(fixedBlock.length > 0 && { block: fixedBlock }),
+    ...(isTime(blockAt) && { blockAt }),
     ...((coins === 1 || coins === 2) && { coins }),
     ...(isTime(startedAt) && { startedAt }),
     ...(isTime(lastSetAt) && { lastSetAt }),
@@ -172,9 +184,18 @@ function fixShop(raw: unknown): { owned: string[] } {
   return { owned: [...new Set(owned.filter((id): id is string => typeof id === 'string' && SHOP_IDS.has(id)))] };
 }
 
+function fixBlocks(raw: unknown): GymData['blocks'] {
+  if (!Array.isArray(raw)) return undefined;
+  const blocks = raw.flatMap((item: { at?: unknown; games?: unknown } | null) => {
+    const games = item?.games;
+    return isTime(item?.at) && Array.isArray(games) ? [{ at: item.at, games: GAME_IDS.filter((id) => games.includes(id)) }] : [];
+  });
+  return blocks.length ? blocks : undefined;
+}
+
 // Backups from before characters existed do not take away the one on this phone.
 export const keepCharacter = (imported: GymData, previous: GymData): GymData =>
-  (imported.character || !previous.character ? imported : { ...imported, character: previous.character });
+  ({ ...(previous.character && { character: previous.character }), ...(previous.characterName && { characterName: previous.characterName }), ...imported });
 
 export function migrate(input: unknown): GymData {
   const raw = (input && typeof input === 'object' ? input : {}) as RawData;
@@ -210,7 +231,10 @@ export function migrate(input: unknown): GymData {
   for (const id of referenced) exercises[id] ??= { id, name: id };
 
   const character = fixCharacter(raw.character);
-  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(character && { character }) };
+  const characterName = fixName(raw.characterName);
+  const blocks = fixBlocks(raw.blocks);
+  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(blocks && { blocks }), ...(character && { character }),
+    ...(characterName && { characterName }) };
 }
 
 // ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----
@@ -292,11 +316,15 @@ export function removeRoutine(data: GymData, id: string): 'archived' | 'deleted'
   return 'deleted';
 }
 
-export function addDay(data: GymData, routineId: string): RoutineDay {
+// The next day of a routine, with a name and a free colour, not added yet.
+export function suggestDay(data: GymData, routineId: string): RoutineDay {
   const routine = needRoutine(data, routineId);
   const color = DAY_COLORS.find((c) => !routine.days.some((d) => d.color === c)) ?? DAY_COLORS[routine.days.length % DAY_COLORS.length];
-  const day = newDay(`Día ${routine.days.length + 1}`, color);
-  routine.days.push(day);
+  return newDay(`Día ${routine.days.length + 1}`, color);
+}
+
+export function addDay(data: GymData, routineId: string, day = suggestDay(data, routineId)): RoutineDay {
+  needRoutine(data, routineId).days.push(day);
   return day;
 }
 
@@ -345,6 +373,7 @@ export function replaceExercise(data: GymData, routineId: string, dayId: string,
   const day = needDay(data, routineId, dayId);
   checkIndex(day.exercises, index);
   if (day.exercises.some((e, i) => i !== index && e.exerciseId === exerciseId)) throw new Error(`Exercise already in day: ${exerciseId}`);
+  if (day.exercises[index].exerciseId !== exerciseId && isSideNote(day.exercises[index].notes)) delete day.exercises[index].notes;
   day.exercises[index].exerciseId = exerciseId;
 }
 
@@ -375,6 +404,12 @@ export function renameExercise(data: GymData, id: string, name: string): void {
   def.name = name.trim();
 }
 
+export function setUnilateral(data: GymData, id: string, unilateral: boolean): void {
+  const def = data.exercises[id];
+  if (!def) throw new Error(`Unknown exercise: ${id}`);
+  def.unilateral = unilateral;
+}
+
 export function setExerciseHidden(data: GymData, id: string, hidden: boolean): void {
   const def = data.exercises[id];
   if (!def) throw new Error(`Unknown exercise: ${id}`);
@@ -402,12 +437,9 @@ export const routineHasDraftProgress = (data: GymData, routineId: string): boole
   Object.values(data.drafts).some((draft) => draft.routineId === routineId && hasProgress(draft));
 
 // Brings an in-progress draft in line with an edited day: new exercises get rows, and each exercise is
-// padded up to `sets` rows or trimmed down to it, dropping only empty rows from the end.
-export function syncDraft(draft: Session, day: RoutineDay): void {
-  const isEmpty = (row: SetLog) => !row.weight && !row.reps && !row.done;
-  for (const { exerciseId, sets } of day.exercises) {
-    const rows = draft.entries[exerciseId] ?? (draft.entries[exerciseId] = []);
-    while (rows.length > sets && isEmpty(rows[rows.length - 1])) rows.pop();
-    while (rows.length < sets) rows.push({ weight: '', reps: '', done: false });
+// padded up to `sets` rows (per side in one-sided ones) or trimmed down to it, dropping only empty rows from the end.
+export function syncDraft(draft: Session, day: RoutineDay, catalog: Record<string, ExerciseDef> = {}): void {
+  for (const { exerciseId, sets, notes } of day.exercises) {
+    syncRows(draft.entries[exerciseId] ??= [], sets, isUnilateral(catalog[exerciseId], notes));
   }
 }

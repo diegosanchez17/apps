@@ -1,4 +1,4 @@
-// Device preferences of the gym app (theme, rest alerts, screen) and the «Ajustes» view.
+// Device preferences of the gym app (theme, celebration, suggested day) and the «Ajustes» view.
 // They live apart from GymData: they belong to this phone, not to the training log a backup moves around.
 
 import { createStore } from '../shared/storage';
@@ -13,16 +13,13 @@ export type Theme = 'system' | 'light' | 'dark' | 'midnight' | 'sand' | 'forest'
 
 export interface GymSettings {
   theme: Theme;
-  vibrate: boolean;
-  sound: boolean;
-  keepAwake: boolean;
   // «Hoy» on the day that follows the last one trained (off: the routine is not done in a fixed order).
   markToday: boolean;
   // Bought in «Tienda»; `effective` sends anything not owned back to the default.
   celebration: string;
 }
 
-const DEFAULTS: GymSettings = { theme: 'system', vibrate: true, sound: false, keepAwake: true, markToday: false, celebration: 'fireworks' };
+const DEFAULTS: GymSettings = { theme: 'system', markToday: false, celebration: 'fireworks' };
 const THEMES: Record<Theme, string> = { system: 'Como el móvil', light: 'Claro', dark: 'Oscuro', midnight: 'Medianoche', sand: 'Arena', forest: 'Bosque',
   lavender: 'Lavanda', peach: 'Melocotón', carbon: 'Carbón', abyss: 'Abismo', vino: 'Vino', kawaii: 'Hello Kitty', trainer: 'Pokémon',
 };
@@ -46,39 +43,10 @@ export function applyTheme(data: GymData): void {
   else root.dataset.theme = theme;
 }
 
-const canVibrate = 'vibrate' in navigator;
-const canWakeLock = 'wakeLock' in navigator;
-
-// ---- Rest alerts ----
-
-let audio: AudioContext | undefined;
-
-// Called from the tap that starts a rest: browsers only let sound play from a context a gesture unlocked.
-export function primeSound(): void {
-  if (!settings.sound) return;
-  audio ??= new AudioContext();
-  if (audio.state === 'suspended') void audio.resume();
-}
-
-function beep(): void {
-  if (!audio) return;
-  const start = audio.currentTime;
-  [0, 0.22].forEach((offset) => {
-    const osc = audio!.createOscillator();
-    const gain = audio!.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.0001, start + offset);
-    gain.gain.exponentialRampToValueAtTime(0.25, start + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.16);
-    osc.connect(gain).connect(audio!.destination);
-    osc.start(start + offset);
-    osc.stop(start + offset + 0.18);
-  });
-}
+// ---- End of a rest ----
 
 export function restFinished(): void {
-  if (settings.vibrate) navigator.vibrate?.([200, 100, 200]);
-  if (settings.sound) beep();
+  navigator.vibrate?.([200, 100, 200]);
 }
 
 // ---- Screen awake while training ----
@@ -87,7 +55,7 @@ let lock: WakeLockSentinel | null = null;
 let wanted = false;
 
 export async function keepScreenOn(want: boolean): Promise<void> {
-  wanted = want && settings.keepAwake && canWakeLock;
+  wanted = want && 'wakeLock' in navigator;
   if (wanted && !lock && document.visibilityState === 'visible') {
     try {
       const sentinel = await navigator.wakeLock.request('screen');
@@ -112,13 +80,12 @@ document.addEventListener('visibilitychange', () => {
 
 // ---- View ----
 
-export type ToggleKey = 'vibrate' | 'sound' | 'keepAwake' | 'markToday';
+export type ToggleKey = 'markToday';
 
-function toggleRow(key: ToggleKey, title: string, detail: string, supported = true): string {
-  const on = supported && settings[key];
+function toggleRow(key: ToggleKey, title: string, detail: string): string {
   return `
-    <button class="pref pref-toggle" role="switch" aria-checked="${on}" data-setting="${key}" ${supported ? '' : 'disabled'}>
-      <span class="pref-text"><b>${title}</b><span>${supported ? detail : 'Este navegador no lo permite'}</span></span>
+    <button class="pref pref-toggle" role="switch" aria-checked="${settings[key]}" data-setting="${key}">
+      <span class="pref-text"><b>${title}</b><span>${detail}</span></span>
       <span class="switch" aria-hidden="true"></span>
     </button>`;
 }
@@ -154,7 +121,7 @@ export function renderSettings(data: GymData): string {
         <div class="st-group">
           <button type="button" class="pref pref-character" data-action="character">
             ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '71 88 58 58', shake: false, print: false })}
-            <span class="pref-text"><b>Tu personaje</b><span>${data.character ? 'Sale en la intro y en el menú' : 'Crea el tuyo para la intro y el menú'}</span></span>
+            <span class="pref-text"><b>Tu Minimí</b><span>${data.characterName ? escapeHtml(data.characterName) : data.character ? 'Sale en la intro y en el menú' : 'Crea el tuyo para la intro y el menú'}</span></span>
             ${icon('chevron')}
           </button>
           <label class="pref">
@@ -171,9 +138,6 @@ export function renderSettings(data: GymData): string {
       <section class="st-section" aria-labelledby="st-train">
         <h2 class="st-title" id="st-train">Entreno</h2>
         <div class="st-group">
-          ${toggleRow('vibrate', 'Vibrar al acabar el descanso', 'Dos toques cortos', canVibrate)}
-          ${toggleRow('sound', 'Pitido al acabar el descanso', 'Suena aunque el móvil no vibre')}
-          ${toggleRow('keepAwake', 'Pantalla siempre encendida', 'Solo mientras estás en Entreno', canWakeLock)}
           ${toggleRow('markToday', 'Marcar el día que toca', 'Etiqueta «Toca hoy» en el día siguiente al último que entrenaste')}
         </div>
       </section>

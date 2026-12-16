@@ -1,49 +1,27 @@
-// What the side menu says each time it opens: the person's character next to this week, and one live fact per section.
+// What the side menu says each time it opens: the person's character with its name and something to say, and this week.
 
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
-import { activeRoutine, draftKey, type GymData, type RoutineDay } from './data';
-import { lastTrainedLabel, thisWeek, weekDots, weeklyGoal } from './progress';
-import { balance } from './shop';
-import { coins } from './shop-view';
+import type { GymData, RoutineDay } from './data';
+import { minimiSays } from './minimi-says';
+import { weekDots } from './progress';
 
-// The painted card at the top of the menu.
-export function drawerHead(data: GymData, now = Date.now()): string {
-  const { count } = thisWeek(data, now);
-  const goal = weeklyGoal(data);
+// The painted card at the top of the menu. `turn` goes up each time it opens, so the character does not repeat itself.
+export function drawerHead(data: GymData, day?: RoutineDay, now = Date.now(), turn = 0): string {
+  const name = data.characterName;
   return `
     <div class="dw-top">
       <div class="dw-text">
-        <p class="dw-count"><b>${count}</b> de ${goal}</p>
-        <p class="dw-label">${goal === 1 ? 'entreno' : 'entrenos'} esta semana</p>
+        ${name ? `<p class="dw-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>` : ''}
+        <p class="dw-says">${escapeHtml(minimiSays(data, day, now, turn))}</p>
+        ${data.character && !name ? '<button type="button" class="dw-call" data-character="name">Ponle nombre</button>' : ''}
       </div>
-      <button type="button" class="dw-me" data-character aria-label="${data.character ? 'Editar tu personaje' : 'Crear tu personaje'}">
+      <button type="button" class="dw-me" data-character aria-label="${data.character || data.characterName ? 'Editar tu Minimí' : 'Crear tu Minimí'}">
         ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '65 87 75 99', className: 'dw-guy', stature: 0.5 })}
       </button>
     </div>
     <ol class="wn-days dw-days">${weekDots(data, now)}</ol>
-    ${data.character ? '' : `<button type="button" class="dw-create" data-character>Crea tu personaje ${icon('chevron')}</button>`}`;
-}
-
-// The line under each section's name, as HTML. `day` is the workout on screen; undefined while choosing one.
-export function drawerNotes(data: GymData, day: RoutineDay | undefined, now = Date.now()): Record<string, string> {
-  const routine = activeRoutine(data);
-  const last = data.sessions.reduce<string | undefined>((latest, { date }) => (!latest || date > latest ? date : latest), undefined);
-  const ago = lastTrainedLabel(last, now);
-
-  let workout = ago === 'Hoy' ? 'Hoy ya has entrenado' : 'Elige qué entrenas hoy';
-  if (day) {
-    const entries = data.drafts[draftKey(routine.id, day.id)]?.entries;
-    const sets = day.exercises.flatMap((exercise) => entries?.[exercise.exerciseId] ?? []);
-    const done = sets.filter((set) => set.done).length;
-    workout = done ? `${day.name} · ${done}/${sets.length}` : day.name;
-  }
-  return {
-    workout: escapeHtml(workout),
-    routines: escapeHtml(routine.name),
-    stats: last ? `Último entreno: ${ago.toLowerCase()}` : ago,
-    shop: coins(balance(data)),
-  };
+    ${data.character || data.characterName ? '' : `<button type="button" class="dw-create" data-character>Crea tu Minimí ${icon('chevron')}</button>`}`;
 }

@@ -6,13 +6,14 @@ import { animate, dragToDismiss, navigate, pop, prefersReducedMotion, type NavKi
 import { enableSwipeRows } from './swipe';
 import { askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
-import { nextPending, nextSet, openExercise } from './focus';
+import { nextPending, openExercise } from './focus';
+import { formatSets, isSided, nextRow, previousSet, restsAfter, rowOrder, shouldRaiseWeight, type SideOrder } from './sides';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
-import { BLOCK_SIZE, GAME_IDS, pickBlock, type GameId } from './games/state';
+import { syncBlock } from './blocks';
+import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { coinsFor, recordGame, shopItem } from './shop';
-import { drawerHead, drawerNotes } from './drawer';
-import { DRAWER_ICONS } from './drawer-icons';
+import { drawerHead } from './drawer';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
 import { openBuySheet, renderShop } from './shop-view';
@@ -20,30 +21,35 @@ import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import {
-  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, renderConsistency, renderProgress, sessionDay, showChartTip, type WeekMetric,
+  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, renderByDay, renderConsistency, renderGeneral, sessionDay, showChartTip, type WeekMetric,
 } from './progress';
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
 import { createStore } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import {
-  closeRoutinesMenu, handleRoutinesClick, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
+  closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
-import { closeSheet, commitFocusedField } from './sheet';
-import { adoptBankNames, bankIfLoaded, bankSheetFor, loadBank } from './bank';
+import { commitFocusedField, dismissSheet } from './sheet';
+import { editorExit } from './editor-exit';
+import { saveRoutine } from './working-copy';
+import { adoptBankNames, bankIfLoaded, bankSheetFor, loadBank, type BankExercise } from './bank';
 import { openBankSheet } from './bank-sheet';
+import { openBankBrowser } from './bank-browser';
+import { openExerciseSheet } from './exercise-sheet';
 import {
   activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, formatDuration, hasProgress, keepCharacter, markSetDone, markSetUndone, migrate, nextDayId,
   sessionDuration, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
-import { applyTheme, keepScreenOn, looks, primeSound, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
+import { applyTheme, keepScreenOn, looks, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
 
 const store = createStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
-let view: 'workout' | 'history' | 'stats' | 'routines' | 'shop' | 'settings' = 'workout';
-const routinesState: RoutinesState = { screen: 'list' };
+type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'settings';
+let view: View = 'workout';
+const routinesState = { screen: 'list' } as RoutinesState;
 // The day picked in «¿Qué entrenas hoy?», kept on this phone until midnight so reopening the app goes straight to it.
 const todayStore = createStore<{ routineId?: string; dayId?: string; date?: string }>('gym-today', {});
 let selectedDayId: string | undefined;
@@ -62,23 +68,21 @@ let restTimer = 0;
 const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
-// Each section has its own tint in the side menu, as in Mis Viajes; Entreno takes the red of the opening screen.
+// The sections of the side menu.
 // «Progreso» holds two tabs, the summary (`stats`) and the list of workouts (`history`).
 const VIEWS = {
-  workout: { label: 'Entreno', icon: DRAWER_ICONS.workout, tint: 'var(--brand)' },
-  routines: { label: 'Rutinas', icon: DRAWER_ICONS.routines, tint: '#6b8fa8' },
-  stats: { label: 'Progreso', icon: DRAWER_ICONS.stats, tint: '#ff8a5b' },
-  shop: { label: 'Tienda', icon: DRAWER_ICONS.shop, tint: '#d4a017' },
-  settings: { label: 'Ajustes', icon: DRAWER_ICONS.settings, tint: 'var(--muted)' },
+  workout: { label: 'Entreno' },
+  routines: { label: 'Rutinas' },
+  stats: { label: 'Progreso' },
+  shop: { label: 'Tienda' },
 };
 
 applyTheme(data);
 
-const drawerItem = (id: string, item: { label: string; icon: string; tint: string }, index: number) => `
-  <button class="drawer-item" data-view="${id}" style="--tint:${item.tint}; --i:${index}"><span class="drawer-icon">${item.icon}</span>
-    <span class="drawer-text">${item.label}<small data-note="${id}"></small></span></button>`;
+const drawerItem = (id: string, item: { label: string }, index: number) => `
+  <button class="drawer-item" data-view="${id}" style="--i:${index}">${item.label}</button>`;
 
-// Side menu with the views; «Ajustes» sits apart at the bottom. It lives outside #app so re-renders never cut its slide animation.
+// Side menu with the views; «Ajustes» has its own button in the top bar. It lives outside #app so re-renders never cut its slide animation.
 const drawer = document.createElement('div');
 drawer.className = 'drawer';
 drawer.inert = true;
@@ -86,8 +90,7 @@ drawer.innerHTML = `
   <div class="drawer-backdrop" data-close></div>
   <nav class="drawer-panel" id="drawer-panel" role="dialog" aria-modal="true" aria-label="Secciones" tabindex="-1">
     <section class="drawer-head" aria-label="Tu semana"></section>
-    ${Object.entries(VIEWS).filter(([id]) => id !== 'settings').map(([id, item], index) => drawerItem(id, item, index)).join('')}
-    <div class="drawer-foot">${drawerItem('settings', VIEWS.settings, 4)}</div>
+    ${Object.entries(VIEWS).map(([id, item], index) => drawerItem(id, item, index)).join('')}
   </nav>`;
 document.body.appendChild(drawer);
 
@@ -103,7 +106,11 @@ dragToDismiss({
 });
 
 // The side-menu entry the current view belongs to: History is a tab of «Progreso».
-const menuView = (): Exclude<typeof view, 'history'> => (view === 'history' ? 'stats' : view);
+const PROGRESS_TABS = { stats: 'General', days: 'Por entreno', history: 'Historial' } as const;
+type ProgressTab = keyof typeof PROGRESS_TABS;
+const isProgress = (id: string): id is ProgressTab => id in PROGRESS_TABS;
+const menuView = (): keyof typeof VIEWS | undefined => (view === 'settings' ? undefined : isProgress(view) ? 'stats' : view);
+const viewTitle = (): string => { const id = menuView(); return id ? VIEWS[id].label : 'Ajustes'; };
 
 function updateDrawer(): void {
   drawer.querySelectorAll<HTMLElement>('[data-view]').forEach((item) => {
@@ -112,15 +119,16 @@ function updateDrawer(): void {
   });
 }
 
+// Where the Minimí starts talking today.
+let drawerTurn = Math.floor(Math.random() * 60);
 function openDrawer(): void {
   // Filled on every open: ticking a set or buying something does not redraw the menu.
-  drawer.querySelector('.drawer-head')!.innerHTML = drawerHead(data);
-  const notes = drawerNotes(data, picking ? undefined : currentDay());
-  drawer.querySelectorAll<HTMLElement>('[data-note]').forEach((note) => { note.innerHTML = notes[note.dataset.note!] ?? ''; });
+  const day = picking ? undefined : currentDay();
+  drawer.querySelector('.drawer-head')!.innerHTML = drawerHead(data, day, Date.now(), drawerTurn++);
   drawer.inert = false;
   drawer.classList.add('open');
   app.querySelector('.menu-btn')?.setAttribute('aria-expanded', 'true');
-  drawer.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+  (drawer.querySelector<HTMLElement>('[aria-current="page"]') ?? drawer.querySelector<HTMLElement>('.drawer-panel'))?.focus();
 }
 
 function closeDrawer(): void {
@@ -137,33 +145,40 @@ drawer.addEventListener('click', (event) => {
     closeDrawer();
     return;
   }
-  if (target.closest('[data-character]')) {
+  const edit = target.closest<HTMLElement>('[data-character]');
+  if (edit) {
     closeDrawer();
-    editCharacter();
+    editCharacter(edit.dataset.character === 'name');
     return;
   }
   const item = target.closest<HTMLElement>('[data-view]');
   if (!item) return;
   // Choosing «Rutinas» again from the editor goes back to the list.
   const changed = item.dataset.view !== view || (view === 'routines' && routinesState.screen !== 'list');
-  view = item.dataset.view as typeof view;
-  // Back in Entreno: the workout in progress or picked today, else the question again (Resumen may have moved the day).
-  if (changed && view === 'workout') resetDay();
-  if (changed) {
+  closeDrawer();
+  if (!changed) return;
+  leaveRoutine(() => {
+    view = item.dataset.view as typeof view;
+    // Back in Entreno: the workout in progress or picked today, else the question again («Por entreno» may have moved the day).
+    if (view === 'workout') resetDay();
     resetRoutines(routinesState);
     render(true);
     window.scrollTo(0, 0);
-  }
-  closeDrawer();
+    app.querySelector<HTMLElement>('.menu-btn')?.focus({ preventScroll: true });
+  });
 });
 
 // Kept with «Listo», also for the opening screen of the next visit.
-function editCharacter(): void {
+function editCharacter(naming = false): void {
   openCharacterEditor({
     character: data.character,
-    onSave(character) {
+    name: data.characterName,
+    naming,
+    onSave(character, name) {
       if (character) data.character = character;
       else delete data.character;
+      if (name) data.characterName = name;
+      else delete data.characterName;
       persist();
       syncSplash(data.character);
     },
@@ -185,7 +200,7 @@ document.addEventListener('keydown', (event) => {
     closeCharacterEditor();
   } else if (drawer.classList.contains('open')) {
     closeDrawer();
-  } else if (closeSheet()) {
+  } else if (dismissSheet()) {
     // Closed.
   } else if (view === 'routines') {
     const menuRoutineId = closeRoutinesMenu();
@@ -207,7 +222,7 @@ function pickedToday(): string | undefined {
   return draft?.dayId;
 }
 
-// Entreno goes to that workout, or asks which one; the selection (also used by «Resumen») falls back to the next day.
+// Entreno goes to that workout, or asks which one; the selection (also used by «Por entreno») falls back to the next day.
 function resetDay(): void {
   const picked = pickedToday();
   picking = picked === undefined;
@@ -295,19 +310,9 @@ function ensureDraft(day: RoutineDay): Session {
     entries: {},
   };
   // Make sure every exercise of the day has its rows, also for drafts saved before a routine change.
-  syncDraft(draft, day);
-  // This workout's 6 rest games, also for drafts saved before blocks existed.
-  // Saved at once, so a reload keeps the same games.
-  if (!draft.block?.length) {
-    draft.block = pickBlock(createRng(randomSeed()), data.sessions.at(-1)?.block);
-    persist();
-  } else if (draft.block.length < BLOCK_SIZE) {
-    // A game of the block was taken out of the app: another one fills its place.
-    const kept = draft.block;
-    const extra = pickBlock(createRng(randomSeed()), kept).filter((id) => !kept.includes(id));
-    draft.block = GAME_IDS.filter((id) => kept.includes(id) || extra.slice(0, BLOCK_SIZE - kept.length).includes(id));
-    persist();
-  }
+  syncDraft(draft, day, data.exercises);
+  // This workout's 6 rest games, different from one day to the next. Saved at once, so a reload keeps them.
+  if (syncBlock(data, draft, createRng(randomSeed()), new Date())) persist();
   return draft;
 }
 
@@ -324,22 +329,6 @@ function persist(): void {
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
-}
-
-// "60 kg · 8/8/7" when every set used the same weight, "60×8 · 55×8" otherwise.
-function formatSets(sets: SetLog[]): string {
-  const filled = sets.filter((set) => set.weight || set.reps);
-  const weights = new Set(filled.map((set) => set.weight));
-  if (weights.size === 1 && filled[0].weight) {
-    return `${filled[0].weight} kg · ${filled.map((set) => set.reps || '–').join('/')}`;
-  }
-  return filled.map((set) => `${set.weight || '–'}×${set.reps || '–'}`).join(' · ');
-}
-
-// Double progression: every set at the top of the rep range means it is time to add weight.
-function shouldRaiseWeight(exercise: RoutineExercise, previous?: SetLog[]): boolean {
-  const top = Number(exercise.reps.split('-').at(-1));
-  return !!previous && previous.length >= exercise.sets && previous.every((set) => Number(set.reps) >= top);
 }
 
 function dayProgress(): { done: number; total: number } {
@@ -397,14 +386,15 @@ function renderHero(day: RoutineDay): string {
     </section>`;
 }
 
-// Small «ficha técnica» button for an exercise that stands for one of the bank, once the bank has loaded.
-function bankInfoButton(exerciseId: string): string {
+// The name of the open exercise. Once the bank has loaded it is a button that opens its «ficha técnica».
+function exerciseTitle(exerciseId: string): string {
   const bank = bankIfLoaded();
   const def = data.exercises[exerciseId];
+  const name = escapeHtml(exerciseName(data, exerciseId));
   const linked = bank && def ? bankSheetFor(def, bank) : undefined;
-  if (!linked) return '';
+  if (!linked) return name;
   return `<button type="button" class="ex-tech" data-action="bank-info" data-bank="${escapeHtml(linked.id)}"
-            aria-label="Ficha técnica: ${escapeHtml(linked.name)}">${icon('info')}</button>`;
+            aria-label="${name}. Ver ficha técnica" aria-haspopup="dialog">${name}</button>`;
 }
 
 function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous: SetLog[] | undefined, open: boolean): string {
@@ -423,13 +413,73 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
       <span class="ex-fold-count">${done}/${sets.length}</span>
     </button>`;
   }
-  const next = nextSet(sets);
-  const rows = sets.map((set, index) => {
-    const prev = previous?.[index];
-    const label = `serie ${index + 1} de ${escapeHtml(name)}`;
-    return `
+  const sided = isSided(sets);
+  const order = sideOrder(exercise.exerciseId);
+  const choice = (value: SideOrder, label: string): string =>
+    `<button type="button" class="metric-btn" data-action="side-order" data-ex-id="${exId}" data-order="${value}" aria-pressed="${order === value}">${label}</button>`;
+
+  return `
+    <section class="card exercise is-open ${complete ? 'complete' : ''}" style="--i:${position + 1}" aria-current="step">
+      <div class="ex-head">
+        <span class="ex-num" data-num="${number}">${complete ? icon('check') : number}</span>
+        <div class="ex-title">
+          <h3 tabindex="-1">${exerciseTitle(exercise.exerciseId)}</h3>
+          <p>${escapeHtml(exercise.notes ?? '')}</p>
+        </div>
+        <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
+      </div>
+      <div class="ex-tags">
+        <span class="tag">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
+        ${sided ? '<span class="tag">Unilateral</span>' : ''}
+        <button type="button" class="ex-edit" data-action="edit-exercise" data-ex-id="${exId}" aria-label="Editar ${escapeHtml(name)} en la rutina">${icon('edit')}</button>
+        ${previous ? `<span class="tag">Última: ${escapeHtml(formatSets(previous))}</span>` : ''}
+        ${shouldRaiseWeight(exercise, previous) ? `<span class="tag tag-raise">${icon('arrowUp')} Sube el peso</span>` : ''}
+      </div>
+      ${sided ? `<div class="metric-seg side-seg" role="group" aria-label="Orden de los lados">${choice('alternate', 'Alternando')}${choice('block', 'Un lado entero')}</div>` : ''}
+      <div class="sets ${sided ? 'is-sided' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous)}</div>
+    </section>`;
+}
+
+// The exercise as it is in the routine, edited over the workout: closing the sheet comes back to the same card.
+function editExercise(exerciseId: string): void {
+  const day = currentDay();
+  const index = day?.exercises.findIndex((exercise) => exercise.exerciseId === exerciseId) ?? -1;
+  if (!day || index < 0) return;
+  openExerciseSheet({
+    ...routinesContext(),
+    rerender() {
+      // Swapped for another one: that one stays open in its place.
+      const now = currentDay()?.exercises[index];
+      if (now) chosen = { dayId: day.id, exerciseId: now.exerciseId };
+      render();
+    },
+  }, activeRoutine(data).id, day.id, index);
+}
+
+// The technique sheet, with the way to the bank and back.
+const openTechnique = (exercise: BankExercise): void =>
+  openBankSheet(exercise, () => openBankBrowser({ exercise, back: () => openTechnique(exercise) }));
+
+const sideOrder = (exerciseId: string): SideOrder => data.exercises[exerciseId]?.sideOrder ?? 'alternate';
+
+// The rows of the open exercise, in the order they are done. `data-set` is always the position in the draft.
+function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | undefined): string {
+  const name = escapeHtml(exerciseName(data, exerciseId));
+  const exId = escapeHtml(exerciseId);
+  const sided = isSided(sets);
+  const order = sideOrder(exerciseId);
+  const next = nextRow(sets, order);
+  const head = (title = ''): string => `<div class="set set-head"><span class="set-side">${title}</span><span>kg</span><span>reps</span><span></span></div>`;
+  const rows = rowOrder(sets, order).map((index, at) => {
+    const set = sets[index];
+    const prev = previousSet(previous, sets, index);
+    const number = sided ? Math.floor(index / 2) + 1 : index + 1;
+    const right = set.side === 'R';
+    const label = `serie ${number}${sided ? (right ? ' derecha' : ' izquierda') : ''} de ${name}`;
+    const title = sided && order === 'block' && (at === 0 || at === sets.length / 2) ? head(right ? 'Derecha' : 'Izquierda') : '';
+    return `${title}
       <div class="set ${set.done ? 'done' : ''} ${index === next ? 'next' : ''}">
-        <span class="set-num">${index + 1}</span>
+        <span class="set-num">${sided && order === 'alternate' ? `${number} ${right ? 'Der' : 'Izq'}` : number}</span>
         <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
                data-ex="${exId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
         <input inputmode="numeric" placeholder="${escapeHtml(prev?.reps || 'reps')}" value="${escapeHtml(set.reps)}"
@@ -437,25 +487,20 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
         <button class="set-check" data-check="${exId}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
       </div>`;
   }).join('');
+  return sided && order === 'block' ? rows : head() + rows;
+}
 
-  return `
-    <section class="card exercise is-open ${complete ? 'complete' : ''}" style="--i:${position + 1}" aria-current="step">
-      <div class="ex-head">
-        <span class="ex-num" data-num="${number}">${complete ? icon('check') : number}</span>
-        <div class="ex-title">
-          <div class="ex-name"><h3 tabindex="-1">${escapeHtml(name)}</h3>${bankInfoButton(exercise.exerciseId)}</div>
-          <p>${escapeHtml(exercise.notes ?? '')}</p>
-        </div>
-        <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
-      </div>
-      <div class="ex-tags">
-        <span class="tag">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
-        ${previous ? `<span class="tag">Última: ${escapeHtml(formatSets(previous))}</span>` : ''}
-        ${shouldRaiseWeight(exercise, previous) ? `<span class="tag tag-raise">${icon('arrowUp')} Sube el peso</span>` : ''}
-      </div>
-      <div class="set set-head"><span></span><span>kg</span><span>reps</span><span></span></div>
-      ${rows}
-    </section>`;
+// Only the rows are redrawn: what is logged stays, and the choice is remembered for this exercise.
+function setSideOrder(button: HTMLElement): void {
+  const day = currentDay();
+  const id = button.dataset.exId!;
+  const def = data.exercises[id];
+  const rows = button.closest('.exercise')?.querySelector<HTMLElement>('.sets');
+  if (!day || !def || !rows) return;
+  def.sideOrder = button.dataset.order === 'block' ? 'block' : 'alternate';
+  persist();
+  button.parentElement!.querySelectorAll('.metric-btn').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+  rows.innerHTML = setRowsHtml(id, ensureDraft(day).entries[id], lastSetsFor(id));
 }
 
 function exercisesHtml(day: RoutineDay, draft: ReturnType<typeof ensureDraft>): string {
@@ -516,21 +561,19 @@ function renderWorkout(): string {
     <div class="exercises">${exercisesHtml(day, draft)}</div>`;
 }
 
-// «Resumen | Historial» under the title of «Progreso».
+// «General | Por entreno | Historial» under the title of «Progreso».
 function progressTabs(): string {
-  const tab = (id: 'stats' | 'history', label: string): string =>
-    `<button type="button" class="seg-tab" role="tab" data-action="progress-tab" data-tab="${id}" aria-selected="${view === id}">${label}</button>`;
-  return `<div class="seg" role="tablist" aria-label="Progreso">${tab('stats', 'Resumen')}${tab('history', 'Historial')}</div>`;
+  const tabs = Object.entries(PROGRESS_TABS).map(([id, label]) =>
+    `<button type="button" class="seg-tab" role="tab" data-action="progress-tab" data-tab="${id}" aria-selected="${view === id}">${label}</button>`);
+  return `<div class="seg" role="tablist" aria-label="Progreso">${tabs.join('')}</div>`;
 }
 
-// Resumen remembers, while the app is open, which weekly chart is shown and which exercises are unfolded.
+// Progreso remembers, while the app is open, which weekly chart is shown and which exercises are unfolded.
 let chartMetric: WeekMetric = 'count';
 const openExercises = new Set<string>();
 
-function renderStats(): string {
-  return `
-    <div class="history stats-view">${renderProgress(data, currentDay(), { metric: chartMetric, openExercises })}</div>`;
-}
+const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric)}</div>`;
+const renderDays = (): string => `<div class="history stats-day">${renderByDay(data, currentDay(), openExercises)}</div>`;
 
 // Sessions whose exercises are unfolded in «Historial». Kept across re-renders, forgotten on reload.
 const openSessions = new Set<string>();
@@ -548,7 +591,7 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
   const rows = items.map((item) => {
     const record = records?.has(item.id);
     return `<li${record ? ' class="is-record"' : ''}><span>${escapeHtml(item.name)}</span>
-      <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets))}</span></li>`;
+      <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets)).replace(' · Der ', '<br>Der ')}</span></li>`;
   }).join('');
   const meta = [
     `<span>${plural(series, 'serie', 'series')}</span>`,
@@ -701,20 +744,11 @@ function render(animateEntry = false): void {
   // A routine-name field still focused would lose its edit when the markup below replaces it.
   commitFocusedField(app);
   applyDayColor();
-  const suggested = settings.markToday ? nextDayId(data) : undefined;
-  const routine = activeRoutine(data);
-  const routineName = escapeHtml(routine.name);
-  const days = routine.days;
-  const dayTabs = days.map((day) => `
-    <button class="day-tab ${day.id === selectedDayId ? 'active' : ''}" style="--c:${escapeHtml(day.color)}" data-day="${escapeHtml(day.id)}"
-            aria-pressed="${day.id === selectedDayId}">
-      ${day.id === suggested ? '<span class="today-badge">Hoy</span>' : ''}
-      <strong>${escapeHtml(day.shortName ?? day.name)}</strong>
-    </button>`).join('');
+  const routineName = escapeHtml(activeRoutine(data).name);
 
   const content = {
-    workout: renderWorkout, history: renderHistory, stats: renderStats,
-    routines: () => renderRoutines(routinesState, data),
+    workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
+    routines: () => renderRoutines(routinesState, routinesContext().data),
     shop: () => renderShop(data),
     settings: () => renderSettings(data),
   }[view]();
@@ -728,12 +762,12 @@ function render(animateEntry = false): void {
           <button class="menu-btn" data-action="menu" aria-label="Abrir menú" aria-haspopup="dialog"
                   aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}</button>
           <div class="top-titles">
-            <h1 class="top-title">${VIEWS[menuView()].label}</h1>
+            <h1 class="top-title">${viewTitle()}</h1>
             ${view === 'workout' ? `<p class="top-routine"><span class="sr-only">Rutina activa: </span>${routineName}</p>` : ''}
           </div>
+          <button class="menu-btn ${view === 'settings' ? 'is-on' : ''}" data-action="settings" aria-label="${view === 'settings' ? 'Cerrar ajustes' : 'Ajustes'}">${icon('gear')}</button>
         </div>
-        ${view === 'stats' || view === 'history' ? progressTabs() : ''}
-        ${view === 'stats' && days.length ? `<div class="days">${dayTabs}</div>` : ''}
+        ${isProgress(view) ? progressTabs() : ''}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
@@ -747,6 +781,28 @@ function render(animateEntry = false): void {
   void keepScreenOn(view === 'workout');
 }
 
+// Another day in «Por entreno»: redrawn in place, with the focus back on its button.
+function showStatsDay(dayId: string): void {
+  selectedDayId = dayId;
+  window.clearTimeout(refocusTimer);
+  render();
+  app.querySelector<HTMLElement>('.stats-day .day-tab.active')?.focus({ preventScroll: true });
+}
+
+// The gear of the top bar opens «Ajustes» and, from there, goes back to the screen it was opened on.
+let beforeSettings: View = 'workout';
+function toggleSettings(): void {
+  const isOpen = view === 'settings';
+  if (!isOpen) beforeSettings = view;
+  navigate(isOpen ? 'pop' : 'push', (animated) => {
+    resetRoutines(routinesState);
+    view = isOpen ? beforeSettings : 'settings';
+    render(!animated);
+    window.scrollTo(0, 0);
+    app.querySelector<HTMLElement>('[data-action="settings"]')?.focus({ preventScroll: true });
+  });
+}
+
 // Moves to another screen with an iOS-style transition; without View Transitions it falls back to the entry animation.
 function go(kind: NavKind, change: () => void, scrollTop = true): void {
   navigate(kind, (animated) => {
@@ -756,8 +812,53 @@ function go(kind: NavKind, change: () => void, scrollTop = true): void {
   });
 }
 
+// ---- Editor of a routine: works on a copy until «Listo» ----
+
+const isEditingRoutine = (): boolean => view === 'routines' && routinesState.screen === 'edit';
+const editedRoutine = (): string | undefined => (routinesState.screen === 'edit' ? routinesState.routineId : undefined);
+// Where to go once the editor is left; by default, back to the list.
+let afterRoutine: (() => void) | undefined;
+const routineExit = editorExit('routine', {
+  isOpen: isEditingRoutine,
+  isChanged: () => isRoutineChanged(routinesState),
+  detail: () => (!data.routines.some(({ id }) => id === editedRoutine())
+    ? 'La rutina no se añadirá. Para guardarla, pulsa Listo.' : 'La rutina se quedará como estaba. Para guardarlos, pulsa Listo.'),
+  hide() {
+    const next = afterRoutine ?? (() => go('pop', () => resetRoutines(routinesState)));
+    afterRoutine = undefined;
+    next();
+  },
+  onStay() { afterRoutine = undefined; },
+});
+
+// Anything that moves to another screen goes through here: with changes in the routine, it asks first.
+function leaveRoutine(next: () => void): void {
+  if (!isEditingRoutine()) { next(); return; }
+  if (routineExit.isLeaving()) return;
+  commitFocusedField(app);
+  afterRoutine = next;
+  routineExit.close();
+}
+
+function keepRoutine(): void {
+  if (routinesState.screen !== 'edit' || routineExit.isLeaving()) return;
+  const { copy, routineId } = routinesState;
+  if (isRoutineChanged(routinesState) || !data.routines.some(({ id }) => id === routineId)) {
+    saveRoutine(copy, routineId, data);
+    persist();
+  }
+  routineExit.leave();
+}
+
 function routinesContext(): RoutinesContext {
-  return { data, state: routinesState, persist, rerender: render, goWorkout };
+  const copy = routinesState.screen === 'edit' ? routinesState.copy : undefined;
+  return {
+    data: copy?.data ?? data,
+    state: routinesState,
+    // What is being edited is not saved yet. A «Deshacer» tapped after «Listo» is.
+    persist() { if (!copy || routinesState.screen !== 'edit' || routinesState.copy !== copy) persist(); },
+    rerender: render, goWorkout, opened: routineExit.opened, leave: routineExit.close, save: keepRoutine,
+  };
 }
 
 function startRest(seconds: number): void {
@@ -804,7 +905,8 @@ function toggleSet(button: HTMLElement): void {
   const index = Number(button.dataset.set);
   const sets = ensureDraft(day).entries[exercise.exerciseId];
   const log = sets[index];
-  const previous = lastSetsFor(exercise.exerciseId)?.[index];
+  const order = sideOrder(exercise.exerciseId);
+  const previous = previousSet(lastSetsFor(exercise.exerciseId), sets, index);
   // Ticking an empty set copies last session's values: the usual "same as last time" case.
   if (!log.done && !log.weight && !log.reps && previous) {
     log.weight = previous.weight;
@@ -829,8 +931,8 @@ function toggleSet(button: HTMLElement): void {
   if (log.done) pop(button);
 
   const card = button.closest('.exercise')!;
-  const next = nextSet(sets);
-  card.querySelectorAll('.set:not(.set-head)').forEach((setRow, i) => setRow.classList.toggle('next', i === next));
+  const next = nextRow(sets, order);
+  card.querySelectorAll<HTMLElement>('.set-check').forEach((check) => check.closest('.set')!.classList.toggle('next', Number(check.dataset.set) === next));
   const complete = sets.every((set) => set.done);
   const finishedOpen = complete && log.done && card.classList.contains('is-open');
   if (card.classList.contains('complete') !== complete) {
@@ -842,8 +944,8 @@ function toggleSet(button: HTMLElement): void {
 
   updateRing();
   if (log.done) {
-    primeSound();
-    startRest(exercise.restSeconds);
+    // Alternating sides, the rest waits for the other one.
+    if (restsAfter(sets, index, order)) startRest(exercise.restSeconds); else refreshBottom();
   }
   else refreshBottom();
   // The open exercise is complete: fold it and open the next one, after a beat so the tick is seen.
@@ -858,11 +960,10 @@ function toggleSet(button: HTMLElement): void {
 // Rest games this workout already finished, or undefined with no workout open (then nothing locks).
 const gamesDone = (): GameId[] | undefined => {
   const day = currentDay();
-  const draft = day && data.drafts[draftKey(activeRoutine(data).id, day.id)];
-  return draft ? draft.games ?? [] : undefined;
+  return day && data.drafts[draftKey(activeRoutine(data).id, day.id)] ? ensureDraft(day).games ?? [] : undefined;
 };
 
-// The 6 games of the open workout's block, picked when its draft started.
+// The 6 games of the open workout's block (see gym/blocks.ts).
 const gamesBlock = (): GameId[] | undefined => {
   const day = currentDay();
   return day && data.drafts[draftKey(activeRoutine(data).id, day.id)] ? ensureDraft(day).block : undefined;
@@ -912,7 +1013,7 @@ function finishWorkout(): void {
   });
   // A finished workout deserves fireworks: the day's colour leads, the rest of the routine joins in.
   celebrate([day.color, day.color, ...activeRoutine(data).days.map((item) => item.color)], { style: celebrationStyle() });
-  if (settings.vibrate) navigator.vibrate?.([30, 60, 30, 60, 60]);
+  navigator.vibrate?.([30, 60, 30, 60, 60]);
   const cheer = pickCheer();
   showCheer(cheer, day.color);
   showToast(coins === 2 ? '¡Entreno y bloque completos!' : 'Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
@@ -949,8 +1050,6 @@ function toggleSetting(button: HTMLElement): void {
   settings[key] = !settings[key];
   saveSettings();
   button.setAttribute('aria-checked', String(settings[key]));
-  if (key === 'vibrate' && settings.vibrate) navigator.vibrate?.(40);
-  if (key === 'sound' && settings.sound) primeSound();
 }
 
 // Takes a session out of the history, with «Deshacer» in the toast to put it back where it was.
@@ -1036,9 +1135,10 @@ app.addEventListener('change', (event) => {
   const { ex, set } = input.dataset;
   if (!ex || set === undefined || !input.dataset.field) return;
   const day = currentDay();
-  const log = day && ensureDraft(day).entries[ex]?.[Number(set)];
-  if (!log || log.done || !log.reps.trim()) return;
-  const lastWeight = lastSetsFor(ex)?.[Number(set)]?.weight;
+  const sets = day && ensureDraft(day).entries[ex];
+  const log = sets?.[Number(set)];
+  if (!sets || !log || log.done || !log.reps.trim()) return;
+  const lastWeight = previousSet(lastSetsFor(ex), sets, Number(set))?.weight;
   if (!log.weight.trim() && lastWeight) return;
   const button = input.closest('.set')?.querySelector<HTMLElement>('.set-check');
   if (button && button !== pressedCheck) toggleSet(button);
@@ -1066,17 +1166,24 @@ app.addEventListener('click', async (event) => {
 
   if (target.dataset.action === 'edit-routine') {
     go('push', () => {
-      resetRoutines(routinesState, { screen: 'edit', routineId: activeRoutine(data).id });
+      resetRoutines(routinesState, editRoutine(data, activeRoutine(data).id));
       view = 'routines';
     });
+    routineExit.opened();
+  } else if (target.dataset.action === 'edit-exercise') {
+    editExercise(target.dataset.exId!);
+  } else if (target.dataset.action === 'side-order') {
+    setSideOrder(target);
   } else if (target.dataset.action === 'progress-tab') {
-    const tab = target.dataset.tab === 'history' ? 'history' : 'stats';
-    if (tab !== view) { view = tab; render(); }
+    const tab = target.dataset.tab!;
+    if (isProgress(tab) && tab !== view) { view = tab; render(); window.scrollTo(0, 0); }
+  } else if (target.dataset.action === 'settings') {
+    leaveRoutine(toggleSettings);
   } else if (target.dataset.action === 'menu') {
     openDrawer();
   } else if (target.dataset.action === 'bank-info') {
     const exercise = bankIfLoaded()?.byId.get(target.dataset.bank!);
-    if (exercise) openBankSheet(exercise);
+    if (exercise) openTechnique(exercise);
   } else if (target.dataset.action === 'shop-buy') {
     openBuySheet(data, target.dataset.id!, (item) => {
       persist();
@@ -1091,6 +1198,7 @@ app.addEventListener('click', async (event) => {
     const palette = shopItem(target.dataset.id!)?.kind === 'palette';
     go('push', () => {
       resetRoutines(routinesState);
+      beforeSettings = view;
       view = palette ? 'routines' : 'settings';
     });
   } else if (target.dataset.open) {
@@ -1103,12 +1211,7 @@ app.addEventListener('click', async (event) => {
     changeDay();
   } else if (target.dataset.day) {
     if (target.dataset.day === selectedDayId) return;
-    // Days are siblings: the new one slides in from the side of its tab.
-    const days = activeRoutine(data).days;
-    const from = days.findIndex((day) => day.id === selectedDayId);
-    const to = days.findIndex((day) => day.id === target.dataset.day);
-    const dayId = target.dataset.day;
-    go(to > from ? 'next' : 'prev', () => { selectedDayId = dayId; window.clearTimeout(refocusTimer); }, false);
+    showStatsDay(target.dataset.day);
   } else if (target.dataset.check) {
     toggleSet(target);
   } else if (target.dataset.action === 'rest-add') {
@@ -1120,7 +1223,7 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'delete-session') {
     void deleteSession(target);
   } else if (target.dataset.action === 'toggle-session' || target.dataset.action === 'toggle-exercise') {
-    // History sessions and Resumen exercises fold the same way; each remembers its own open rows.
+    // History sessions and «Por entreno» exercises fold the same way; each remembers its own open rows.
     const set = target.dataset.action === 'toggle-session' ? openSessions : openExercises;
     const id = target.dataset.id!;
     const open = !set.delete(id);
@@ -1168,16 +1271,16 @@ app.addEventListener('click', async (event) => {
 
 enableSwipeRows(app, '.swipe', '.swipe-card');
 render();
-// The bank is its own chunk: once it arrives, the exercise in progress gets its «ficha técnica» button in place.
+// The bank is its own chunk: once it arrives, the name of the exercise in progress opens its «ficha técnica».
 void loadBank().then((bank) => {
   // Exercises of the bank take its name (ids stay, so history and records keep going).
   if (adoptBankNames(data, bank)) { persist(); render(); return; }
-  for (const name of document.querySelectorAll<HTMLElement>('.exercise.is-open .ex-name')) {
-    if (name.querySelector('.ex-tech')) continue;
-    const id = name.closest('.exercise')?.querySelector<HTMLElement>('[data-check]')?.dataset.check;
-    if (id) name.insertAdjacentHTML('beforeend', bankInfoButton(id));
+  for (const title of document.querySelectorAll<HTMLElement>('.exercise.is-open h3')) {
+    if (title.querySelector('.ex-tech')) continue;
+    const id = title.closest('.exercise')?.querySelector<HTMLElement>('[data-check]')?.dataset.check;
+    if (id) title.innerHTML = exerciseTitle(id);
   }
-}, () => { /* Offline before the chunk was cached: no technique buttons. */ });
+}, () => { /* Offline before the chunk was cached: plain names. */ });
 registerServiceWorker();
 
 // The opening screen (index.html) animates on its own; once it has faded, take it out of the page. A tap skips it.

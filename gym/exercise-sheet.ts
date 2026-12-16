@@ -12,6 +12,7 @@ import { formatRestLabel } from './progress';
 import { askConfirm } from '../shared/confirm';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
+import { isUnilateral } from './sides';
 import {
   BANK_GROUPS, bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, type BankExercise, type BankIndex,
 } from './bank';
@@ -19,9 +20,10 @@ import { bankInfoBody, watchBankPhotos } from './bank-sheet';
 import { groupStyle, mainMuscle, watchThumbs } from './bank-rows';
 import {
   addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, normalizeName,
-  renameExercise, replaceExercise, setExerciseHidden, updateExercise,
+  renameExercise, replaceExercise, setExerciseHidden, setUnilateral, updateExercise,
   type ExerciseDef, type RoutineExercise,
 } from './data';
+import { changedDefs, saveDefs, workingCopy } from './working-copy';
 
 export const REST_CHOICES = [60, 90, 120, 150, 180];
 export const MIN_SETS = 1;
@@ -38,13 +40,14 @@ const addButton = (): HTMLElement | null => document.querySelector<HTMLElement>(
 
 // `start` is the row index to edit, or undefined to add a new exercise.
 export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId: string, start?: number): void {
-  const { data } = ctx;
+  // Everything here changes a copy; «Listo» takes it to the real one.
+  const copy = workingCopy(ctx.data);
+  const { data } = copy;
   const opened = findDay(data, routineId, dayId);
   if (!opened || (start !== undefined && !opened.exercises[start])) return;
-  // The row is tracked by its exercise, not by its position: an undo from a toast (or any insert) can shift
-  // positions under the open sheet, and edits must still land on the exercise it shows.
   let exerciseId = start === undefined ? undefined : opened.exercises[start].exerciseId;
-  // Where focus goes on close once the row is gone (it was removed from the sheet).
+  const startId = exerciseId;
+  const startRow = start === undefined ? '' : JSON.stringify(opened.exercises[start]);
   let view: View = exerciseId === undefined ? { kind: 'picker' } : { kind: 'fields' };
   let query = '';
   // Muscle group shown in the picker; undefined is the person's own catalog.
@@ -55,8 +58,6 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   let restOptions: number[] = [];
   // While adding: ticked rows in the order they were picked («c:» catalog entry, «b:» bank exercise).
   const selected: string[] = [];
-  // Entries created from «Crear» while adding; removed on close if they were never added.
-  const createdHere = new Set<string>();
   let body!: HTMLElement;
   const adding = (): boolean => exerciseId === undefined;
 
@@ -71,24 +72,51 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const at = position();
     return at === undefined ? undefined : day()!.exercises[at];
   };
-  // Position of the row for an edit; closes the sheet if the exercise left the day meanwhile.
-  const target = (): number | undefined => {
-    const at = position();
-    if (at === undefined && exerciseId !== undefined) closeSheet();
-    return at;
+  // ---- Saving ----
+
+  const isChanged = (): boolean => {
+    if (adding()) return selected.length > 0;
+    return startId === undefined || JSON.stringify(current()) !== startRow || changedDefs(copy).length > 0;
   };
+
+  // Takes the row being edited, or the ones just added, to the real day, and closes.
+  function save(rows: (RoutineExercise | undefined)[]): void {
+    commitFocusedField(body);
+    if (isChanged()) {
+      saveDefs(copy, ctx.data);
+      const real = findDay(ctx.data, routineId, dayId);
+      for (const row of rows) {
+        if (!real || !row) continue;
+        const at = findExerciseIndex(real, startId ?? row.exerciseId);
+        if (at >= 0) real.exercises[at] = row;
+        else if (startId === undefined) real.exercises.push(row);
+      }
+      saveEdit(ctx);
+    }
+    closeSheet();
+  }
+
+  // Renaming or hiding from the list has its own button and is about the catalog, not this exercise: it applies at once.
+  function saveDefNow(id: string): void {
+    const real = ctx.data.exercises[id];
+    const def = data.exercises[id];
+    if (!real || !def) return;
+    real.name = def.name;
+    if (def.hidden) real.hidden = true; else delete real.hidden;
+    copy.catalog.set(id, JSON.stringify(def));
+    saveEdit(ctx, false);
+  }
 
   // ---- Views ----
 
-  const head = (title: string, back: boolean, done = 'Listo'): string => `
+  // Only the first view can be left or saved; the others just go back to it.
+  const head = (title: string, back: boolean, done = false): string => `
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
-      ${back ? `<button type="button" class="ex-back" data-ex-action="back" aria-label="Volver">${icon('back')}</button>` : ''}
-      <div class="ex-titles">
-        <h2 id="sheet-title">${title}</h2>
-        <p class="sheet-status" role="status"></p>
-      </div>
-      <button type="button" class="btn sheet-done" data-sheet-close>${done}</button>
+      ${back ? `<button type="button" class="ex-back" data-ex-action="back" aria-label="Volver">${icon('back')}</button>`
+        : `<button type="button" class="ex-back" data-sheet-close aria-label="Salir sin guardar">${icon('close')}</button>`}
+      <div class="ex-titles"><h2 id="sheet-title">${title}</h2></div>
+      ${done ? '<button type="button" class="btn sheet-done" data-ex-action="save">Listo</button>' : ''}
     </div>`;
 
   function fieldsHtml(ex: RoutineExercise): string {
@@ -102,7 +130,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
                 data-rest="${seconds}">${formatRestLabel(seconds)}</button>`;
     }).join('');
     return `
-      ${head('Editar ejercicio', false)}
+      ${head(startId === undefined ? 'Añadir ejercicio' : 'Editar ejercicio', false, true)}
       <div class="field">
         <span id="ex-name-label">Ejercicio</span>
         <div class="ex-name-row">
@@ -121,6 +149,10 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           <button type="button" class="ex-step" data-step="1" aria-label="Una serie más" ${ex.sets >= MAX_SETS ? 'disabled' : ''}>+</button>
         </div>
       </div>
+      <button type="button" class="pref pref-toggle ex-sides" role="switch" aria-checked="${isUnilateral(data.exercises[ex.exerciseId], ex.notes)}" data-ex-action="sides">
+        <span class="pref-text"><b>Unilateral</b><span>Las series son por cada pierna o brazo</span></span>
+        <span class="switch" aria-hidden="true"></span>
+      </button>
       <label class="field">
         <span>Repeticiones</span>
         <input data-ex-field="reps" value="${escapeHtml(ex.reps)}" inputmode="text" maxlength="12" autocomplete="off"
@@ -204,7 +236,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       const id = escapeHtml(def.id);
       const { isCurrent, taken } = state(def.id);
       // Custom exercises no routine uses can be renamed or hidden from here; the rest via the pencil.
-      const free = bank !== undefined && !isExerciseInUse(data, def.id);
+      const free = bank !== undefined && !isExerciseInUse(data, def.id) && !isExerciseInUse(ctx.data, def.id);
       // Its muscle map is the one of the closest bank exercise, when there is one.
       const like = bankOf(def.id);
       const thumb = like ? `<span class="bb-thumb" data-bb-thumb="${escapeHtml(like.id)}" style="${groupStyle(like.group)}"></span>` : `<span class="bb-thumb">${icon('dumbbell')}</span>`;
@@ -289,7 +321,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   function pickerHtml(): string {
     const adding = exerciseId === undefined;
     return `
-      ${head(adding ? 'Añadir ejercicios' : 'Cambiar ejercicio', !adding, adding ? 'Cancelar' : 'Listo')}
+      ${head(adding ? 'Añadir ejercicios' : 'Cambiar ejercicio', !adding)}
       <div class="ex-top bb-top">
         <div class="ex-search">
           ${icon('search')}
@@ -318,7 +350,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       : exerciseId === undefined
         ? `<button type="button" class="btn-finish ex-confirm" data-ex-action="info-toggle" data-key="${escapeHtml(key)}">${selected.includes(key) ? 'Quitar de la selección' : 'Añadir a la selección'}</button>`
       : `<button type="button" class="btn-finish ex-confirm" data-bank-choose="${escapeHtml(bankId)}">${exerciseId === undefined ? 'Añadir a este día' : 'Cambiar por este ejercicio'}</button>`;
-    return head(escapeHtml(exercise.name), true) + bankInfoBody(exercise, action);
+    return head(escapeHtml(exercise.name), true) + bankInfoBody(exercise, { action });
   }
 
   function renameHtml(id: string): string {
@@ -336,10 +368,10 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
 
   // Draws the current view. `direction` slides it in from the side it comes from.
   function show(direction?: 'forward' | 'back'): void {
-    // A field still focused (reps, note, name) saves via its change event before its markup goes away.
+    // A field still focused (reps, note) is kept via its change event before its markup goes away.
     commitFocusedField(body);
     const ex = current();
-    if (view.kind === 'fields' && !ex) { closeSheet(); return; }
+    if (view.kind === 'fields' && !ex) return;
     body.innerHTML = view.kind === 'picker' ? pickerHtml() : view.kind === 'rename' ? renameHtml(view.id)
       : view.kind === 'info' ? infoHtml(view.bankId, view.back) : fieldsHtml(ex!);
     body.classList.toggle('is-picker', view.kind === 'picker');
@@ -396,7 +428,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       if (exerciseId === undefined) {
         addExercise(data, routineId, dayId, { exerciseId: chosen, ...NEW_EXERCISE });
       } else if (chosen !== exerciseId) {
-        const at = target();
+        const at = position();
         if (at === undefined) return;
         // The draft keeps rows only for the day's exercises: replacing drops what was logged today for this one.
         if (!confirmed && hasDraftProgress(data, routineId, dayId, exerciseId)) {
@@ -415,7 +447,6 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     }
     restOptions = [];
     query = '';
-    saveEdit(ctx);
     go({ kind: 'fields' }, 'back');
   }
 
@@ -454,7 +485,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     return (existing ?? createExerciseDef(data, exercise.name, id)).id;
   }
 
-  // Adds every ticked exercise in the order picked. One goes on to its fields, as before; several close the sheet.
+  // Adds every ticked exercise in the order picked. One goes on to its fields first; several are saved as they are.
   function addSelected(): void {
     const d = day();
     if (!d || !selected.length) return;
@@ -470,9 +501,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     exerciseId = added[added.length - 1];
     restOptions = [];
     query = '';
-    saveEdit(ctx);
     if (added.length === 1) { go({ kind: 'fields' }, 'back'); return; }
-    closeSheet();
+    save(d.exercises.filter((row) => added.includes(row.exerciseId)));
     showToast(`${added.length} ejercicios añadidos`, d.name, { color: d.color });
   }
 
@@ -493,10 +523,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       choose(createExerciseDef(data, name).id);
       return;
     }
-    // While adding, the new entry joins the list ticked; it is dropped again if the sheet closes without adding it.
-    const before = new Set(Object.keys(data.exercises));
+    // While adding, the new entry joins the list ticked.
     const def = createExerciseDef(data, name);
-    if (!before.has(def.id)) createdHere.add(def.id);
     query = '';
     const search = body.querySelector<HTMLInputElement>('[data-ex-search]');
     if (search) search.value = '';
@@ -505,7 +533,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     updateBar();
   }
 
-  // Saves the name typed in the rename view. Returns false (and says why) when it clashes with another entry.
+  // Takes the name typed in the rename view. Returns false (and says why) when it clashes with another entry.
   function commitRename(id: string, report: (message: string) => void): boolean {
     const input = body.querySelector<HTMLInputElement>('[data-ex-rename]');
     const def = data.exercises[id];
@@ -527,7 +555,6 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       return false;
     }
     renameExercise(data, id, name);
-    saveEdit(ctx);
     return true;
   }
 
@@ -536,7 +563,9 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       body.querySelector('.ex-error')!.textContent = message;
       body.querySelector<HTMLElement>('[data-ex-rename]')?.focus();
     });
-    if (ok) go({ kind: back }, 'back');
+    if (!ok) return;
+    if (back === 'picker') saveDefNow(id);
+    go({ kind: back }, 'back');
   }
 
   async function hide(id: string): Promise<void> {
@@ -545,7 +574,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     if (!await askConfirm({ title: `¿Ocultar «${def.name}»?`, detail: 'Deja de salir en el catálogo. Puedes deshacerlo justo después.', action: 'Ocultar' })) return;
     if (!body.isConnected || isExerciseInUse(data, id)) return;
     setExerciseHidden(data, id, true);
-    saveEdit(ctx, false);
+    saveDefNow(id);
     refreshResults();
     focusView();
     showToast('Ejercicio oculto', def.name, {
@@ -554,7 +583,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         label: 'Deshacer',
         onClick() {
           setExerciseHidden(data, id, false);
-          saveEdit(ctx, false);
+          saveDefNow(id);
           if (body.isConnected && view.kind === 'picker') refreshResults();
         },
       },
@@ -586,13 +615,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   }
 
   function stepSets(button: HTMLElement): void {
-    const at = target();
+    const at = position();
     const ex = current();
     if (!ex || at === undefined) return;
     const sets = Math.min(MAX_SETS, Math.max(MIN_SETS, ex.sets + Number(button.dataset.step)));
     if (sets === ex.sets) return;
     updateExercise(data, routineId, dayId, at, { sets });
-    saveEdit(ctx);
     const output = body.querySelector<HTMLElement>('.ex-sets')!;
     output.textContent = String(sets);
     pop(output);
@@ -603,8 +631,26 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     if ((button as HTMLButtonElement).disabled) (button === minus ? plus : minus).focus();
   }
 
+  function toggleSides(button: HTMLElement): void {
+    const ex = current();
+    if (!ex) return;
+    const on = !isUnilateral(data.exercises[ex.exerciseId], ex.notes);
+    setUnilateral(data, ex.exerciseId, on);
+    // Back to what the app tells by itself: as if it had not been touched.
+    const def = data.exercises[ex.exerciseId];
+    const was = JSON.parse(copy.catalog.get(def.id) ?? '{}') as Partial<ExerciseDef>;
+    if (was.unilateral === undefined && isUnilateral({ ...def, unilateral: undefined }, ex.notes) === on) delete def.unilateral;
+    button.setAttribute('aria-checked', String(on));
+  }
+
+  // A note such as «Por pierna» decides too, until the person uses the switch.
+  function refreshSides(): void {
+    const ex = current();
+    if (ex) body.querySelector('.ex-sides')?.setAttribute('aria-checked', String(isUnilateral(data.exercises[ex.exerciseId], ex.notes)));
+  }
+
   function setRest(chip: HTMLElement): void {
-    const at = target();
+    const at = position();
     if (at === undefined) return;
     const restSeconds = Number(chip.dataset.rest);
     body.querySelectorAll<HTMLElement>('.ex-chip').forEach((item) => {
@@ -614,7 +660,6 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     });
     if (current()?.restSeconds === restSeconds) return;
     updateExercise(data, routineId, dayId, at, { restSeconds });
-    saveEdit(ctx);
   }
 
   // ---- Sheet ----
@@ -622,20 +667,16 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   openSheet('', {
     returnFocus: () => {
       const at = position();
-      return (at === undefined ? null : rowButton(at)) ?? addButton();
+      return (at === undefined ? null : rowButton(at)) ?? addButton() ?? document.querySelector<HTMLElement>('[data-action="edit-exercise"]');
     },
     // No text field takes focus on open, so the keyboard stays down until the person taps one.
     initialFocus: () => (view.kind === 'fields' ? body.querySelector<HTMLElement>('.ex-pick') : null),
-    // Closing from the rename view (Listo, backdrop, Escape) saves the typed name, like every other field.
-    onClose() {
-      thumbs?.disconnect();
-      // Entries made with «Crear» that never reached a routine do not stay in the catalog.
-      const unused = [...createdHere].filter((id) => data.exercises[id] && !isExerciseInUse(data, id));
-      unused.forEach((id) => delete data.exercises[id]);
-      if (unused.length) ctx.persist();
-      if (view.kind !== 'rename') return;
-      commitRename(view.id, (message) => showToast('Nombre sin cambiar', message, { icon: icon('close'), color: '#d6422b' }));
+    draft: {
+      isChanged,
+      detail: () => (startId !== undefined ? 'El ejercicio se quedará como estaba. Para guardarlos, pulsa Listo.'
+        : adding() ? 'Los ejercicios que has marcado no se añadirán.' : 'El ejercicio no se añadirá. Para guardarlo, pulsa Listo.'),
     },
+    onClose: () => thumbs?.disconnect(),
     setup(element) {
       body = element;
       // The sheet is painted with the colour of the day being edited, not the page's active day.
@@ -668,7 +709,9 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
 
         const button = target.closest<HTMLElement>('[data-ex-action]');
         const action = button?.dataset.exAction;
-        if (action === 'pick') {
+        if (action === 'save') {
+          save([current()]);
+        } else if (action === 'pick') {
           query = '';
           go({ kind: 'picker' }, 'forward');
         } else if (action === 'back') {
@@ -679,6 +722,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           go({ kind: 'rename', id: button!.dataset.id!, back: view.kind === 'picker' ? 'picker' : 'fields' }, 'forward');
         } else if (action === 'rename-save' && view.kind === 'rename') {
           rename(view.id, view.back);
+        } else if (action === 'sides') {
+          toggleSides(button!);
         } else if (action === 'hide') {
           void hide(button!.dataset.id!);
         } else if (action === 'add-selected') {
@@ -699,12 +744,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         }
       });
 
-      // Fields save when they are committed (blur or Enter), never while typing.
+      // Fields count when they are committed (blur or Enter), never while typing.
       body.addEventListener('change', (event) => {
         const input = event.target as HTMLInputElement;
         const field = input.dataset.exField;
         if (!field) return;
-        const at = target();
+        const at = position();
         const ex = current();
         if (!ex || at === undefined) return;
         const value = input.value.trim();
@@ -715,9 +760,9 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         } else {
           if (value === (ex.notes ?? '')) { input.value = value; return; }
           updateExercise(data, routineId, dayId, at, { notes: value || undefined });
+          refreshSides();
         }
         input.value = value;
-        saveEdit(ctx);
       });
 
       body.addEventListener('keydown', (event) => {

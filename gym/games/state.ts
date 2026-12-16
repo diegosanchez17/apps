@@ -259,11 +259,14 @@ export function saveGames(state: GamesState): void {
 
 export const BLOCK_SIZE = 6;
 
-// Six at random, the games the last workout left out first, so the mix keeps changing. In the picker's order.
-export function pickBlock(rng: Rng, previous: readonly GameId[] = []): GameId[] {
-  const fresh = shuffle(rng, GAME_IDS.filter((id) => !previous.includes(id)));
-  const again = shuffle(rng, GAME_IDS.filter((id) => previous.includes(id)));
-  const picked = [...fresh, ...again].slice(0, BLOCK_SIZE);
+// Six at random from the games the `recent` blocks (newest first) left out; if those run short, the ones
+// played longest ago come back first. In the picker's order.
+export function pickBlock(rng: Rng, recent: readonly (readonly GameId[])[] = []): GameId[] {
+  const age = (id: GameId): number => {
+    const index = recent.findIndex((block) => block.includes(id));
+    return index < 0 ? recent.length : index;
+  };
+  const picked = shuffle(rng, GAME_IDS).sort((a, b) => age(b) - age(a)).slice(0, BLOCK_SIZE);
   return GAME_IDS.filter((id) => picked.includes(id));
 }
 

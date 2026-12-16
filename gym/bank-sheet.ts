@@ -25,8 +25,11 @@ function focusList(focus: string[]): string {
   return `<h3 class="bank-title">Qué trabaja</h3>${muscleMapSvg(focus)}<ul class="bank-focus">${focus.map(item).join('')}</ul>`;
 }
 
+const BROWSE = `<button type="button" class="bank-browse" data-bank-browse>${icon('library')}<span>Ver en el banco de ejercicios</span>${icon('chevron')}</button>`;
+
 // Everything under the sheet header. `action` is optional markup placed after the technique (an «Añadir» button).
-export function bankInfoBody(exercise: BankExercise, action = ''): string {
+// `browse` adds the way to the bank, only for a sheet opened from outside it: the bank, adding and editing are already there.
+export function bankInfoBody(exercise: BankExercise, { action = '', browse = false } = {}): string {
   const name = escapeHtml(exercise.name);
   const [start, end] = bankImages(exercise);
   return `
@@ -45,6 +48,7 @@ export function bankInfoBody(exercise: BankExercise, action = ''): string {
       <li class="bank-muscle is-main">${escapeHtml(exercise.group)}</li>
       ${exercise.equipment === 'Otro' ? '' : `<li class="bank-equipment">${icon('dumbbell')}${escapeHtml(exercise.equipment)}</li>`}
     </ul>
+    ${browse ? BROWSE : ''}
     ${focusList(exercise.focus)}
     <h3 class="bank-title">Técnica</h3>
     <ol class="bank-steps">${exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
@@ -97,18 +101,19 @@ export function watchBankPhotos(body: HTMLElement): void {
   }, PHASE_MS);
 }
 
-export function openBankSheet(exercise: BankExercise): void {
+export function openBankSheet(exercise: BankExercise, browse: () => void): void {
   openSheet(`
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
       <div class="ex-titles"><h2 id="sheet-title">${escapeHtml(exercise.name)}</h2></div>
       <button type="button" class="btn sheet-done" data-sheet-close>Listo</button>
     </div>
-    ${bankInfoBody(exercise)}`, {
+    ${bankInfoBody(exercise, { browse: true })}`, {
     initialFocus: (body) => body.querySelector<HTMLElement>('[data-sheet-close]'),
     setup(body) {
       body.classList.add('is-info');
       watchBankPhotos(body);
+      body.querySelector('[data-bank-browse]')?.addEventListener('click', browse);
     },
   });
 }

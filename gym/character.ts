@@ -101,7 +101,7 @@ export const OPTIONS = {
   ],
   earrings: [
     { id: 'ninguno', label: 'Sin pendientes' }, { id: 'aros', label: 'Aros' }, { id: 'boton', label: 'De botón' },
-    { id: 'aros-grandes', label: 'Aros grandes' }, { id: 'varios', label: 'Varios aros' }, { id: 'perla', label: 'Perlas' }, { id: 'largos', label: 'Largos' },
+    { id: 'aros-grandes', label: 'Aros grandes dorados' }, { id: 'aros-grandes-plata', label: 'Aros grandes plateados' }, { id: 'varios', label: 'Varios aros' }, { id: 'perla', label: 'Perlas' }, { id: 'largos', label: 'Largos' },
     { id: 'cruz', label: 'Cruz' }, { id: 'estrella', label: 'Estrella' }, { id: 'corazon', label: 'Corazón' }, { id: 'cerezas', label: 'Cerezas' },
     { id: 'dilatacion', label: 'Dilatación' },
   ],
@@ -171,16 +171,7 @@ export function fixCharacter(raw: unknown): Character | undefined {
   return Object.fromEntries(TRAITS.map((trait) => [trait, known(trait, from[trait]) ? from[trait] : DEFAULT_CHARACTER[trait]])) as Character;
 }
 
-// Surprise: everything but the body and the skin, which are the person's own.
-const OWN: readonly Trait[] = ['skin', 'build', 'height', 'marks'];
-const INKS: readonly Trait[] = ['armInk', 'bodyInk', 'legInk'];
-export function randomCharacter(current: Character, random: () => number = Math.random): Character {
-  const next = { ...current };
-  for (const trait of TRAITS) {
-    if (OWN.includes(trait)) continue;
-    const options = OPTIONS[trait];
-    // Half of the times without each tattoo: otherwise nearly everyone would come out covered in them.
-    next[trait] = INKS.includes(trait) && random() < 0.5 ? 'nada' : options[Math.floor(random() * options.length)].id;
-  }
-  return next;
-}
+// The name given to the Minimí: one short line, or none.
+export const NAME_LENGTH = 12;
+export const fixName = (raw: unknown): string | undefined =>
+  (typeof raw === 'string' && [...raw.replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim()) || undefined;

@@ -9,18 +9,24 @@ import { animate, navigate } from '../shared/motion';
 import { paintFor, paintStyle } from '../shared/color';
 import { dayColors } from './shop';
 import { dayTimeLabel, formatRestLabel } from './progress';
-import { openSheet, saveEdit } from './sheet';
+import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
+import { changedDefs, workingCopy, type WorkingCopy } from './working-copy';
+import { isUnilateral } from './sides';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
 import { BANK_COLOR } from './bank-rows';
 import { askConfirm } from '../shared/confirm';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
-  findDay, findRoutine, hasDraftProgress, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, updateDay, updateExercise, removeExercise, insertExercise,
+  findDay, findRoutine, hasDraftProgress, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, setUnilateral, suggestDay, updateDay, updateExercise, removeExercise, insertExercise,
   type GymData, type Routine, type RoutineDay,
 } from './data';
 
-export type RoutinesState = { screen: 'list' } | { screen: 'edit'; routineId: string; dayId?: string };
+export type RoutinesState = { screen: 'list' } | {
+  screen: 'edit'; routineId: string; dayId?: string;
+  // What is being edited, apart from the real data until «Listo», and the routine as it was (a new one, as created).
+  copy: WorkingCopy; start: string;
+};
 type EditState = Extract<RoutinesState, { screen: 'edit' }>;
 
 export interface RoutinesContext {
@@ -29,7 +35,21 @@ export interface RoutinesContext {
   persist(): void;
   rerender(animate?: boolean): void;
   goWorkout(): void;
+  // The editor of a routine: just opened, left by its cross, saved by «Listo».
+  opened(): void;
+  leave(): void;
+  save(): void;
 }
+
+// The editor on a routine, or on a new one, which is not added until «Listo».
+export function editRoutine(data: GymData, id?: string): RoutinesState {
+  const copy = workingCopy(data);
+  const routine = id === undefined ? createRoutine(copy.data, 'Rutina nueva') : findRoutine(copy.data, id);
+  return { screen: 'edit', routineId: routine?.id ?? '', copy, start: JSON.stringify(routine) ?? '' };
+}
+
+export const isRoutineChanged = (state: RoutinesState): boolean => state.screen === 'edit'
+  && ((JSON.stringify(findRoutine(state.copy.data, state.routineId)) ?? '') !== state.start || changedDefs(state.copy).length > 0);
 
 // UI state that must survive the re-renders triggered by the view itself.
 let menuId: string | undefined;
@@ -55,6 +75,7 @@ export function resetRoutines(state: RoutinesState, next: RoutinesState = { scre
   for (const key of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[key];
   Object.assign(state, next);
   menuId = undefined;
+  openRow = undefined;
   tabsScroll = 0;
 }
 
@@ -163,11 +184,11 @@ function renderEdit(data: GymData, state: EditState): string {
   const day = selectedDay(routine, state);
   const isActive = activeRoutine(data).id === routine.id;
   const dayCount = `${routine.days.length} ${routine.days.length === 1 ? 'día' : 'días'}`;
-  // A slim bar to go back and see the autosave, then the name as the page title: tap it to rename.
+  // A slim bar to leave or save, always in sight, then the name as the page title: tap it to rename.
   const head = `
     <div class="rt-edit-bar">
-      <button class="rt-back-btn" data-action="rt-back" aria-label="Volver a Rutinas">${icon('back')}<span>Rutinas</span></button>
-      <span class="rt-status" role="status">${icon('check')}Guardado</span>
+      <button class="rt-leave" data-action="rt-back" aria-label="Salir sin guardar">${icon('close')}</button>
+      <button class="btn rt-save" data-action="rt-save">Listo</button>
     </div>
     <header class="rt-edit-title">
       <p class="rt-eyebrow">${isActive ? '<span class="rt-badge">Activa</span>' : '<span class="rt-badge is-off">Inactiva</span>'}<span>Rutina · ${dayCount}</span></p>
@@ -203,23 +224,28 @@ function renderEdit(data: GymData, state: EditState): string {
     const open = openRow?.dayId === day.id && openRow.exerciseId === exercise.exerciseId;
     const name = escapeHtml(exerciseName(data, exercise.exerciseId));
     const number = String(index + 1).padStart(2, '0');
+    const sided = isUnilateral(data.exercises[exercise.exerciseId], exercise.notes);
     const summary = `
         <span class="rt-ex-num">${number}</span>
         <span class="rt-ex-text"><b>${name}</b></span>
-        <span class="rt-ex-tags"><i>${exercise.sets} × ${escapeHtml(exercise.reps)}</i><i>${icon('timer')}${formatRestLabel(exercise.restSeconds)}</i></span>
+        <span class="rt-ex-tags"><i>${exercise.sets} × ${escapeHtml(exercise.reps)}</i>${sided ? '<i>Unilateral</i>' : ''}<i>${icon('timer')}${formatRestLabel(exercise.restSeconds)}</i></span>
         ${icon('chevron')}`;
     const rests = REST_CHOICES.includes(exercise.restSeconds) ? REST_CHOICES : [...REST_CHOICES, exercise.restSeconds].sort((x, y) => x - y);
-    // Open: the usual changes right here; «Más opciones» keeps the sheet for swapping, notes and removing.
+    // Open: the usual changes right here; the button below opens the sheet to swap it or write a note.
     const editor = !open ? '' : `
       <div class="rt-quick" id="rt-quick-${index}">
         <div class="rt-quick-row">
-          <span class="rt-quick-label" id="rt-sets-${index}">Series</span>
+          <span class="rt-quick-label" id="rt-sets-${index}">${sided ? 'Series por lado' : 'Series'}</span>
           <div class="ex-stepper" role="group" aria-labelledby="rt-sets-${index}">
             <button type="button" class="ex-step" data-action="rt-sets" data-index="${index}" data-step="-1" aria-label="Una serie menos" ${exercise.sets <= MIN_SETS ? 'disabled' : ''}>−</button>
             <output class="ex-sets" aria-live="polite">${exercise.sets}</output>
             <button type="button" class="ex-step" data-action="rt-sets" data-index="${index}" data-step="1" aria-label="Una serie más" ${exercise.sets >= MAX_SETS ? 'disabled' : ''}>+</button>
           </div>
         </div>
+        <button type="button" class="rt-quick-row rt-sides" role="switch" aria-checked="${sided}" data-action="rt-sides" data-index="${index}">
+          <span class="rt-quick-label">Unilateral</span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
         <label class="rt-quick-row">
           <span class="rt-quick-label">Repeticiones</span>
           <input class="rt-reps" data-rt-reps="${index}" value="${escapeHtml(exercise.reps)}" inputmode="text" maxlength="12"
@@ -233,7 +259,7 @@ function renderEdit(data: GymData, state: EditState): string {
           </div>
         </div>
         <div class="rt-quick-foot">
-          <button type="button" class="btn rt-more-options" data-action="rt-exercise" data-index="${index}">${icon('more')} Más opciones</button>
+          <button type="button" class="btn rt-more-options" data-action="rt-exercise" data-index="${index}">${icon('edit')} Cambiar ejercicio o nota</button>
           <button type="button" class="btn rt-ex-remove" data-action="rt-ex-remove" data-index="${index}" aria-label="Quitar ${name} del día" title="Quitar del día">${icon('trash')}</button>
         </div>
       </div>`;
@@ -248,7 +274,7 @@ function renderEdit(data: GymData, state: EditState): string {
   }).join('');
 
   const count = day.exercises.length;
-  const sets = day.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+  const sets = day.exercises.reduce((sum, ex) => sum + ex.sets * (isUnilateral(data.exercises[ex.exerciseId], ex.notes) ? 2 : 1), 0);
   const time = dayTimeLabel(data, routine.id, day);
   const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series${time ? ` · ${time}` : ''}` : 'Sin ejercicios todavía';
   // The whole editor wears the colour of the day on screen (rows, steppers, rest chips), like its title card;
@@ -352,7 +378,11 @@ export function mountRoutines(root: HTMLElement | null, ctx: RoutinesContext): v
       if (!exercise) return;
       if (!value || value === exercise.reps) { reps.value = exercise.reps; return; }
       updateExercise(ctx.data, routine.id, day.id, index, { reps: value });
-      saveEdit(ctx);
+      reps.value = value;
+      // In place: redrawing the list here would swallow the tap (on «Listo», say) that took the focus away.
+      const summary = reps.closest('.rt-ex-row')?.querySelector('.rt-ex-tags i');
+      if (summary) summary.textContent = `${exercise.sets} × ${value}`;
+      ctx.persist();
     });
     reps.addEventListener('keydown', (event) => { if (event.key === 'Enter') reps.blur(); });
   }
@@ -402,10 +432,11 @@ async function removeDayAsk(ctx: RoutinesContext, routineId: string, dayId: stri
   showToast('Día quitado', current.name, { color: current.color });
 }
 
-// `fresh`: the day was just added, so its placeholder name comes selected, ready to be typed over.
-function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fresh = false): void {
-  const day = findDay(ctx.data, routineId, dayId);
+// Without `dayId`, a new day: added with «Listo», and its placeholder name comes selected, ready to be typed over.
+function openDaySheet(ctx: RoutinesContext, routineId: string, dayId?: string): void {
+  const day = dayId === undefined ? suggestDay(ctx.data, routineId) : findDay(ctx.data, routineId, dayId);
   if (!day) return;
+  let picked = day.color;
   const palette = dayColors(ctx.data);
   const colors = palette.includes(day.color) ? palette : [...palette, day.color];
   const chip = (color: string): string => {
@@ -416,9 +447,9 @@ function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fr
   const html = `
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
-      <h2 id="sheet-title">Editar día</h2>
-      <p class="sheet-status" role="status"></p>
-      <button type="button" class="btn sheet-done" data-sheet-close>Listo</button>
+      <button type="button" class="ex-back" data-sheet-close aria-label="Salir sin guardar">${icon('close')}</button>
+      <h2 id="sheet-title">${dayId === undefined ? 'Añadir día' : 'Editar día'}</h2>
+      <button type="button" class="btn sheet-done" data-day-save>Listo</button>
     </div>
     <label class="field">
       <span>Nombre</span>
@@ -446,37 +477,43 @@ function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fr
       item.setAttribute('aria-checked', String(checked));
       item.tabIndex = checked ? 0 : -1;
     });
-    if (findDay(ctx.data, routineId, dayId)?.color === color) return;
-    updateDay(ctx.data, routineId, dayId, { color });
+    picked = color;
     body.style.setProperty('--day', color);
-    saveEdit(ctx);
+  };
+  // The form as it stands. The name is required: clearing it keeps the one it had.
+  const read = () => {
+    const value = (field: string): string => body.querySelector<HTMLInputElement>(`[data-day-field="${field}"]`)!.value.trim();
+    return { name: value('name') || day.name, shortName: value('shortName') || undefined, focus: value('focus'), color: picked };
+  };
+  const isChanged = (): boolean => {
+    const now = read();
+    return now.name !== day.name || (now.shortName ?? '') !== (day.shortName ?? '') || now.focus !== day.focus || now.color !== day.color;
+  };
+  const save = (): void => {
+    if (dayId === undefined) {
+      addDay(ctx.data, routineId, { ...day, ...read() });
+      if (ctx.state.screen === 'edit') ctx.state.dayId = day.id;
+      saveEdit(ctx);
+    } else if (isChanged()) {
+      updateDay(ctx.data, routineId, dayId, read());
+      saveEdit(ctx);
+    }
+    closeSheet();
   };
 
-  const body = openSheet(html, {
+  const body: HTMLElement = openSheet(html, {
     returnFocus: activeTab,
+    draft: {
+      isChanged,
+      detail: () => (dayId === undefined ? 'El día no se añadirá. Para guardarlo, pulsa Listo.' : 'El día se quedará como estaba. Para guardarlos, pulsa Listo.'),
+    },
     setup(body) {
       // Field focus rings take the colour of the day being edited.
       body.style.setProperty('--day', day.color);
-      body.addEventListener('change', (event) => {
+      body.addEventListener('input', (event) => {
         const input = event.target as HTMLInputElement;
-        const field = input.dataset.dayField;
-        const current = findDay(ctx.data, routineId, dayId);
-        if (!field || !current) return;
-        const value = input.value.trim();
-        if (field === 'name') {
-          // The name is required: clearing it keeps the previous one.
-          if (!value || value === current.name) { input.value = current.name; return; }
-          updateDay(ctx.data, routineId, dayId, { name: value });
-          body.querySelector<HTMLInputElement>('[data-day-field="shortName"]')!.placeholder = value;
-        } else if (field === 'shortName') {
-          if (value === (current.shortName ?? '')) return;
-          updateDay(ctx.data, routineId, dayId, { shortName: value || undefined });
-        } else {
-          if (value === current.focus) return;
-          updateDay(ctx.data, routineId, dayId, { focus: value });
-        }
-        input.value = value;
-        saveEdit(ctx);
+        if (input.dataset.dayField !== 'name') return;
+        body.querySelector<HTMLInputElement>('[data-day-field="shortName"]')!.placeholder = input.value.trim() || day.name;
       });
       body.addEventListener('keydown', (event) => {
         const target = event.target as HTMLElement;
@@ -495,10 +532,11 @@ function openDaySheet(ctx: RoutinesContext, routineId: string, dayId: string, fr
         const target = event.target as HTMLElement;
         const color = target.closest<HTMLElement>('.rt-color');
         if (color) setColor(body, color);
+        else if (target.closest('[data-day-save]')) save();
       });
     },
   });
-  if (fresh) body.querySelector<HTMLInputElement>('[data-day-field="name"]')?.select();
+  if (dayId === undefined) body.querySelector<HTMLInputElement>('[data-day-field="name"]')?.select();
 }
 
 // ---------- Clicks ----------
@@ -569,7 +607,7 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
   } else if (action === 'rt-day-edit') {
     const day = selectedDay(routine, state);
     if (day) openDaySheet(ctx, routine.id, day.id);
-  } else if (action === 'rt-toggle' || action === 'rt-sets' || action === 'rt-rest') {
+  } else if (action === 'rt-toggle' || action === 'rt-sets' || action === 'rt-sides' || action === 'rt-rest') {
     const day = selectedDay(routine, state);
     const index = Number(button.dataset.index);
     const exercise = day?.exercises[index];
@@ -588,6 +626,8 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
       const sets = Math.min(MAX_SETS, Math.max(MIN_SETS, exercise.sets + Number(button.dataset.step)));
       if (sets === exercise.sets) return true;
       updateExercise(ctx.data, routine.id, day.id, index, { sets });
+    } else if (action === 'rt-sides') {
+      setUnilateral(ctx.data, exercise.exerciseId, !isUnilateral(ctx.data.exercises[exercise.exerciseId], exercise.notes));
     } else {
       const restSeconds = Number(button.dataset.rest);
       if (restSeconds === exercise.restSeconds) return true;
@@ -595,15 +635,12 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
     }
     saveEdit(ctx);
     // The list was redrawn: keep the focus on the same control.
-    const selector = action === 'rt-sets' ? `[data-action="rt-sets"][data-step="${button.dataset.step}"]` : `[data-action="rt-rest"][data-rest="${button.dataset.rest}"]`;
+    const selector = action === 'rt-sets' ? `[data-action="rt-sets"][data-step="${button.dataset.step}"]`
+      : action === 'rt-sides' ? '[data-action="rt-sides"]' : `[data-action="rt-rest"][data-rest="${button.dataset.rest}"]`;
     const again = document.querySelector<HTMLElement>(`.rt-ex-row.is-open ${selector}`);
     (again && !(again as HTMLButtonElement).disabled ? again : document.querySelector<HTMLElement>('.rt-ex-row.is-open .ex-stepper button:not(:disabled)'))?.focus({ preventScroll: true });
   } else if (action === 'rt-add-day') {
-    const day = addDay(ctx.data, routine.id);
-    state.dayId = day.id;
-    saveEdit(ctx);
-    // A new day starts with a placeholder name, so its sheet opens to name it straight away.
-    openDaySheet(ctx, routine.id, day.id, true);
+    openDaySheet(ctx, routine.id);
   } else if (action === 'rt-exercise' || action === 'rt-add-exercise') {
     const day = selectedDay(routine, state);
     if (!day) return true;
@@ -621,8 +658,10 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
   const { action, id } = button.dataset;
   const { data, state } = ctx;
 
-  if (action === 'rt-back') {
-    setScreen(ctx, { screen: 'list' });
+  if (action === 'rt-back' || action === 'rt-save') {
+    // A name or reps still being typed count too.
+    commitFocusedField(document.getElementById('app'));
+    if (action === 'rt-save') ctx.save(); else ctx.leave();
     return true;
   }
   if (state.screen === 'edit' && handleEditorClick(button, ctx, state)) return true;
@@ -633,17 +672,15 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
   }
   const routine = id ? findRoutine(data, id) : undefined;
   if (action === 'rt-new') {
-    const created = createRoutine(data, 'Rutina nueva');
-    ctx.persist();
-    setScreen(ctx, { screen: 'edit', routineId: created.id });
+    openEditor(ctx, editRoutine(data));
   } else if (!routine) {
     return false;
   } else if (action === 'rt-edit') {
-    setScreen(ctx, { screen: 'edit', routineId: routine.id });
+    openEditor(ctx, editRoutine(data, routine.id));
   } else if (action === 'rt-dup') {
     const copy = duplicateRoutine(data, routine.id);
     ctx.persist();
-    setScreen(ctx, { screen: 'edit', routineId: copy.id });
+    openEditor(ctx, editRoutine(data, copy.id));
   } else if (action === 'rt-menu') {
     menuId = menuId === routine.id ? undefined : routine.id;
     ctx.rerender();
@@ -679,10 +716,11 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
 }
 
 // The editor is a level below the list: it pushes in from the right and pops back out, as on iOS.
-function setScreen(ctx: RoutinesContext, next: RoutinesState): void {
-  navigate(next.screen === 'edit' ? 'push' : 'pop', (animated) => {
+function openEditor(ctx: RoutinesContext, next: RoutinesState): void {
+  navigate('push', (animated) => {
     resetRoutines(ctx.state, next);
     ctx.rerender(!animated);
     window.scrollTo(0, 0);
   });
+  ctx.opened();
 }

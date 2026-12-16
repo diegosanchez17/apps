@@ -1,6 +1,7 @@
-// Generic bottom sheet of the routine editor (day sheet, exercise sheet) and its autosave feedback.
+// Generic bottom sheet (day, exercise, bank, shop). The ones that edit something pass `draft`, so leaving asks first.
 
-import { animate, dragToDismiss } from '../shared/motion';
+import { editorExit } from './editor-exit';
+import { dragToDismiss } from '../shared/motion';
 
 export interface SheetOptions {
   // Attaches the sheet's own listeners; the body element is new on every open.
@@ -10,6 +11,8 @@ export interface SheetOptions {
   // Where focus goes on close when the element that opened the sheet was re-rendered away.
   returnFocus?(): HTMLElement | null | undefined;
   onClose?(): void;
+  // An editor: nothing is saved until its «Listo», and leaving with changes asks first.
+  draft?: { isChanged(): boolean; detail(): string };
 }
 
 let sheet: HTMLElement | undefined;
@@ -26,7 +29,7 @@ function ensureSheet(): HTMLElement {
     <div class="sheet-backdrop" data-sheet-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></div>`;
   sheet.addEventListener('click', (event) => {
-    if ((event.target as HTMLElement).closest('[data-sheet-close]')) closeSheet();
+    if ((event.target as HTMLElement).closest('[data-sheet-close]')) dismissSheet();
   });
   // Pull the sheet down by its grabber or title bar to dismiss it, like an iOS sheet.
   dragToDismiss({
@@ -36,7 +39,7 @@ function ensureSheet(): HTMLElement {
     axis: 'y',
     direction: 1,
     isOpen: isSheetOpen,
-    onDismiss: () => { closeSheet(); },
+    onDismiss: () => { dismissSheet(); },
     canStart: (event) => {
       const target = event.target as HTMLElement;
       return !!target.closest('.sheet-grab, .sheet-head') && !target.closest('input, textarea, select');
@@ -67,6 +70,7 @@ export function openSheet(html: string, options: SheetOptions = {}): HTMLElement
   if (app) app.inert = true;
   root.inert = false;
   root.classList.add('open');
+  if (options.draft) exit.opened();
   // The panel itself by default: a text field focused on open would bring up the keyboard unasked.
   const first = options.initialFocus?.(body) ?? panel;
   first.focus({ preventScroll: true });
@@ -87,9 +91,28 @@ export function commitFocusedField(root: Element | null | undefined): void {
   try { active.blur(); } finally { committing = false; }
 }
 
-// Returns whether the sheet was open.
-export function closeSheet(): boolean {
-  if (!sheet || !isSheetOpen()) return false;
+const exit = editorExit('sheet', {
+  isOpen: () => isSheetOpen() && !!sheetOptions.draft,
+  isChanged() { commitFocusedField(sheet); return !!sheetOptions.draft?.isChanged(); },
+  detail: () => sheetOptions.draft?.detail() ?? '',
+  hide: hideSheet,
+});
+
+// The person leaves it (cross, backdrop, drag, Escape): an editor with changes asks first. Returns whether it was open.
+export function dismissSheet(): boolean {
+  if (!isSheetOpen()) return false;
+  if (sheetOptions.draft) exit.close(); else hideSheet();
+  return true;
+}
+
+// Closes it without asking, once the work is done.
+export function closeSheet(): void {
+  if (!isSheetOpen()) return;
+  if (sheetOptions.draft) exit.leave(); else hideSheet();
+}
+
+function hideSheet(): void {
+  if (!sheet || !isSheetOpen()) return;
   // Blurring first commits a field being edited (its change event) before the sheet goes inert.
   if (sheet.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   sheet.classList.remove('open');
@@ -102,24 +125,10 @@ export function closeSheet(): boolean {
   const target = sheetOpener?.isConnected ? sheetOpener : options.returnFocus?.();
   target?.focus({ preventScroll: true });
   sheetOpener = null;
-  return true;
 }
 
-// Shows the autosave status: the editor header pops, the sheet (if open) announces it.
-export function flashSaved(): void {
-  const status = document.querySelector<HTMLElement>('.rt-status');
-  animate(status, [{ opacity: 0.2, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
-  const sheetStatus = sheet?.querySelector<HTMLElement>('.sheet-status');
-  if (sheetStatus) {
-    sheetStatus.textContent = '';
-    // Emptied first so screen readers announce it again on every save.
-    setTimeout(() => { sheetStatus.textContent = 'Guardado'; }, 60);
-  }
-}
-
-// Saves an edit: persists, refreshes the editor behind the sheet (unless told not to) and flashes «Guardado».
+// Saves an edit and refreshes the screen behind (unless told not to).
 export function saveEdit(ctx: { persist(): void; rerender(animate?: boolean): void }, rerender = true): void {
   ctx.persist();
   if (rerender) ctx.rerender();
-  flashSaved();
 }

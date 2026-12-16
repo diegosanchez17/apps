@@ -1,5 +1,5 @@
 // The exercise bank on its own, to look things up: search, filter by muscle group and open any exercise's sheet
-// (photos, muscle map, technique). Opened from «Rutinas»; it changes nothing, so it has no «Añadir».
+// (photos, muscle map, technique). Opened from «Rutinas»; or from any technique sheet; it changes nothing, so it has no «Añadir».
 // With nothing typed and no group picked it reads like a catalogue, one section per muscle group. Each row shows
 // a small muscle map, drawn only once the row scrolls into view (there are hundreds).
 
@@ -14,22 +14,22 @@ import { normalizeName } from './data';
 
 type View = { kind: 'list' } | { kind: 'info'; bankId: string };
 
-export function openBankBrowser(): void {
+// `start`: opened from the sheet of an exercise, so the list shows its muscle group, at its row, and can go back.
+export function openBankBrowser(start?: { exercise: BankExercise; back: () => void }): void {
   let bank: BankIndex | undefined = bankIfLoaded();
   let view: View = { kind: 'list' };
   let query = '';
-  let group: string | undefined;
+  let group: string | undefined = start?.exercise.group;
   // Scroll of the list, so coming back from an exercise lands where it was.
   let listScroll = 0;
   let body!: HTMLElement;
 
-  const head = (title: string, back: boolean): string => `
+  const head = (title: string, back?: string): string => `
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
-      ${back ? `<button type="button" class="ex-back" data-bb-back aria-label="Volver al banco">${icon('back')}</button>` : ''}
+      ${back ? `<button type="button" class="ex-back" data-bb-back aria-label="${back}">${icon('back')}</button>` : ''}
       <div class="ex-titles">
         <h2 id="sheet-title">${title}</h2>
-        <p class="sheet-status" role="status"></p>
       </div>
       <button type="button" class="btn sheet-done" data-sheet-close>Listo</button>
     </div>`;
@@ -85,7 +85,7 @@ export function openBankBrowser(): void {
     const chip = (value: string | undefined, label: string): string =>
       `<button type="button" class="ex-group bb-chip" data-bb-group="${escapeHtml(value ?? '')}" aria-pressed="${group === value}" style="${groupStyle(value)}">${escapeHtml(label)}<small>${total(value)}</small></button>`;
     return `
-      ${head('Banco de ejercicios', false)}
+      ${head('Banco de ejercicios', start && `Volver a ${escapeHtml(start.exercise.name)}`)}
       <div class="ex-top bb-top">
         <div class="ex-search">
           ${icon('search')}
@@ -109,7 +109,7 @@ export function openBankBrowser(): void {
 
   function infoHtml(bankId: string): string {
     const exercise = bank?.byId.get(bankId);
-    return exercise ? head(escapeHtml(exercise.name), true) + bankInfoBody(exercise) : head('Ejercicio', true);
+    return exercise ? head(escapeHtml(exercise.name), 'Volver al banco') + bankInfoBody(exercise) : head('Ejercicio', 'Volver al banco');
   }
 
   function show(direction?: 'forward' | 'back'): void {
@@ -128,6 +128,14 @@ export function openBankBrowser(): void {
 
   const scroller = (): HTMLElement | null => body.closest<HTMLElement>('.sheet-panel');
 
+  // The row of an exercise in the middle of the list.
+  function reveal(bankId: string): void {
+    const row = body.querySelector<HTMLElement>(`[data-bb-open="${CSS.escape(bankId)}"]`);
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+    body.querySelector('[data-bb-group][aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
   function refresh(): void {
     const list = body.querySelector('.ex-results');
     if (list) list.innerHTML = resultsHtml();
@@ -138,11 +146,13 @@ export function openBankBrowser(): void {
   }
 
   openSheet('', {
+    initialFocus: () => (start ? body.querySelector<HTMLElement>(`[data-bb-open="${CSS.escape(start.exercise.id)}"]`) : null),
     onClose: () => thumbs?.disconnect(),
     setup(element) {
       body = element;
       paintBank(body);
-      show();
+      show(start && 'forward');
+      if (start) reveal(start.exercise.id);
       if (!bank) {
         void loadBank().then((index) => { bank = index; if (view.kind === 'list') show(); }, () => {
           const list = body.querySelector('.ex-results');
@@ -163,12 +173,12 @@ export function openBankBrowser(): void {
           return;
         }
         if (target.closest('[data-bb-back]')) {
-          const from = view.kind === 'info' ? view.bankId : undefined;
+          if (view.kind === 'list') { start?.back(); return; }
+          const from = view.bankId;
           view = { kind: 'list' };
           show('back');
           scroller()?.scrollTo({ top: listScroll });
-          const row = from ? body.querySelector<HTMLElement>(`[data-bb-open="${CSS.escape(from)}"]`) : null;
-          row?.focus({ preventScroll: true });
+          body.querySelector<HTMLElement>(`[data-bb-open="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
           return;
         }
         const chip = target.closest<HTMLElement>('[data-bb-group]');

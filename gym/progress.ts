@@ -259,9 +259,9 @@ export function dayAverageSeconds(data: GymData, routineId: string, dayId: strin
 }
 
 // Consecutive weeks with at least one workout, ending this week (or last week, while this one is still empty).
-export function weekStreak(sessions: Session[]): number {
+export function weekStreak(sessions: Session[], now = Date.now()): number {
   const counts = weeklyCounts(sessions);
-  let week = weekStart(Date.now());
+  let week = weekStart(now);
   if (!counts.get(week)) week = weekStart(week - DAY_MS);
   let streak = 0;
   while (counts.get(week)) {
@@ -492,8 +492,8 @@ function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<st
   }
 
   const averageSeconds = dayAverageSeconds(data, activeRoutine(data).id, day.id);
-  const title = `<div class="section-head"><h2 class="section-title">Progreso de ${escapeHtml(day.name)}</h2>
-    ${averageSeconds !== undefined ? `<span>media ${formatDuration(averageSeconds)}</span>` : ''}</div>`;
+  const title = `<div class="section-head"><h2>${escapeHtml(day.name)}</h2>
+    ${averageSeconds !== undefined ? `<span>duración media ${formatDuration(averageSeconds)}</span>` : ''}</div>`;
   if (withData.length === 0) {
     return `${title}<div class="card empty">${icon('dumbbell')}Cuando guardes entrenos de ${escapeHtml(day.name)}
       con el peso apuntado, aquí verás cómo progresa cada ejercicio.</div>`;
@@ -504,10 +504,17 @@ function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<st
   return title + renderVolume(data, day) + `<div class="exp-list">${withData.join('')}</div>` + pending;
 }
 
-// This week, consistency and records cover the whole routine; the day tabs pick whose progress is shown below them.
-export function renderProgress(data: GymData, day: RoutineDay | undefined, view: { metric: WeekMetric; openExercises: Set<string> }): string {
-  return renderThisWeek(data) + renderConsistency(data, view.metric) + renderRecords(data)
-    + (day ? renderDayProgress(data, day, view.openExercises) : '');
+// «General»: what covers every workout.
+export const renderGeneral = (data: GymData, metric: WeekMetric): string =>
+  renderThisWeek(data) + renderConsistency(data, metric) + renderRecords(data);
+
+// «Por entreno»: the day buttons and, below, the progress of the chosen one.
+export function renderByDay(data: GymData, day: RoutineDay | undefined, openExercises: Set<string>): string {
+  if (!day) return `<div class="card empty">${icon('dumbbell')}Añade un día a tu rutina para ver aquí cómo progresa.</div>`;
+  const tabs = activeRoutine(data).days.map((item) => `
+    <button type="button" class="day-tab ${item.id === day.id ? 'active' : ''}" style="--c:${escapeHtml(item.color)}" data-day="${escapeHtml(item.id)}"
+            aria-pressed="${item.id === day.id}"><strong>${escapeHtml(item.shortName ?? item.name)}</strong></button>`).join('');
+  return `<div class="days" role="group" aria-label="Elige el entreno">${tabs}</div>${renderDayProgress(data, day, openExercises)}`;
 }
 
 // Moves the tooltip (and, on line charts, the crosshair) to the mark nearest to the finger or the mouse.

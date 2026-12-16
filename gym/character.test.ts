@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CHARACTER, fixCharacter, OPTIONS, randomCharacter, TRAITS } from './character';
-import { migrate } from './data';
+import { DEFAULT_CHARACTER, fixCharacter, fixName, OPTIONS, TRAITS } from './character';
+import { keepCharacter, migrate } from './data';
 
 describe('Character', () => {
   it('has no repeated ids and valid defaults', () => {
@@ -27,10 +27,12 @@ describe('Character', () => {
     expect(migrate(JSON.parse(JSON.stringify(data))).character).toEqual(data.character);
   });
 
-  it('randomCharacter leaves the body and the skin alone', () => {
-    const start = { ...DEFAULT_CHARACTER, skin: 'ebano', build: 'ancha', height: 'baja', marks: 'vitiligo' };
-    const next = randomCharacter(start, () => 0.999);
-    expect(next).toMatchObject({ skin: 'ebano', build: 'ancha', height: 'baja', marks: 'vitiligo', hair: OPTIONS.hair.at(-1)!.id });
-    expect(fixCharacter(next)).toEqual(next);
+  it('has a short name of its own, kept when a backup brings none', () => {
+    expect(fixName('  Kiko \n el  Grande y fuerte ')).toBe('Kiko el Gran');
+    for (const raw of ['   ', '', 3, null, undefined]) expect(fixName(raw)).toBeUndefined();
+    const mine = migrate({ characterName: 'Kiko', character: { hair: 'afro' } });
+    expect(migrate(JSON.parse(JSON.stringify(mine))).characterName).toBe('Kiko');
+    expect(keepCharacter(migrate({}), mine)).toMatchObject({ characterName: 'Kiko', character: { hair: 'afro' } });
+    expect(keepCharacter(migrate({ characterName: 'Lola' }), mine).characterName).toBe('Lola');
   });
 });

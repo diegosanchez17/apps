@@ -115,7 +115,7 @@ describe('block of 6 per workout', () => {
       expect(first).toHaveLength(BLOCK_SIZE);
       expect(new Set(first).size).toBe(BLOCK_SIZE);
       expect(first).toEqual(GAME_IDS.filter((id) => first.includes(id)));
-      const second = pickBlock(rng, first);
+      const second = pickBlock(rng, [first]);
       // The ones left out the first time come first in the second: all of them, or only them when they are more.
       const left = GAME_IDS.filter((g) => !first.includes(g));
       if (left.length >= BLOCK_SIZE) for (const id of second) expect(left).toContain(id);
