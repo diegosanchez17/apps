@@ -14,6 +14,7 @@ import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { coinsFor, recordGame, shopItem } from './shop';
 import { drawerHead } from './drawer';
+import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
 import { openBuySheet, renderShop } from './shop-view';
@@ -119,12 +120,9 @@ function updateDrawer(): void {
   });
 }
 
-// Where the Minimí starts talking today.
-let drawerTurn = Math.floor(Math.random() * 60);
 function openDrawer(): void {
-  // Filled on every open: ticking a set or buying something does not redraw the menu.
-  const day = picking ? undefined : currentDay();
-  drawer.querySelector('.drawer-head')!.innerHTML = drawerHead(data, day, Date.now(), drawerTurn++);
+  // Filled on every open: nothing else redraws the menu.
+  drawer.querySelector('.drawer-head')!.innerHTML = drawerHead(data);
   drawer.inert = false;
   drawer.classList.add('open');
   app.querySelector('.menu-btn')?.setAttribute('aria-expanded', 'true');
@@ -423,16 +421,17 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
       <div class="ex-head">
         <span class="ex-num" data-num="${number}">${complete ? icon('check') : number}</span>
         <div class="ex-title">
-          <h3 tabindex="-1">${exerciseTitle(exercise.exerciseId)}</h3>
+          <div class="ex-name">
+            <h3 tabindex="-1">${exerciseTitle(exercise.exerciseId)}</h3>
+            <button type="button" class="ex-edit" data-action="edit-exercise" data-ex-id="${exId}" aria-label="Editar ${escapeHtml(name)} en la rutina">${icon('edit')}</button>
+          </div>
           <p>${escapeHtml(exercise.notes ?? '')}</p>
         </div>
-        <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
       </div>
       <div class="ex-tags">
+        <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
         <span class="tag">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
         ${sided ? '<span class="tag">Unilateral</span>' : ''}
-        <button type="button" class="ex-edit" data-action="edit-exercise" data-ex-id="${exId}" aria-label="Editar ${escapeHtml(name)} en la rutina">${icon('edit')}</button>
-        ${previous ? `<span class="tag">Última: ${escapeHtml(formatSets(previous))}</span>` : ''}
         ${shouldRaiseWeight(exercise, previous) ? `<span class="tag tag-raise">${icon('arrowUp')} Sube el peso</span>` : ''}
       </div>
       ${sided ? `<div class="metric-seg side-seg" role="group" aria-label="Orden de los lados">${choice('alternate', 'Alternando')}${choice('block', 'Un lado entero')}</div>` : ''}
@@ -1015,7 +1014,10 @@ function finishWorkout(): void {
   celebrate([day.color, day.color, ...activeRoutine(data).days.map((item) => item.color)], { style: celebrationStyle() });
   navigator.vibrate?.([30, 60, 30, 60, 60]);
   const cheer = pickCheer();
-  showCheer(cheer, day.color);
+  // Going up a level takes the title of the card: a toast would stay hidden behind it.
+  const { level } = levelFor(data.sessions.length);
+  const levelUp = level > levelFor(data.sessions.length - 1).level;
+  showCheer(levelUp ? { ...cheer, title: `¡Subes al nivel ${level}!` } : cheer, day.color);
   showToast(coins === 2 ? '¡Entreno y bloque completos!' : 'Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
 
   const records = findRecords(data).filter((record) => record.sessionId === draft.id);

@@ -259,9 +259,9 @@ export function dayAverageSeconds(data: GymData, routineId: string, dayId: strin
 }
 
 // Consecutive weeks with at least one workout, ending this week (or last week, while this one is still empty).
-export function weekStreak(sessions: Session[], now = Date.now()): number {
+export function weekStreak(sessions: Session[]): number {
   const counts = weeklyCounts(sessions);
-  let week = weekStart(now);
+  let week = weekStart(Date.now());
   if (!counts.get(week)) week = weekStart(week - DAY_MS);
   let streak = 0;
   while (counts.get(week)) {

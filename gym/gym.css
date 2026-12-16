@@ -142,15 +142,19 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   width: 100%; font-family: var(--display); font-size: clamp(15px, calc(200px / var(--len)), 28px); font-weight: 900; font-stretch: 125%;
   line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere;
 }
-/* Its bubble, with the tail towards the face. */
-.dw-says {
-  position: relative; max-width: calc(100% - 4px); padding: 8px 11px; border-radius: 14px; background: var(--brand-on); color: #3a1414;
-  font-size: 13px; font-weight: 600; line-height: 1.3; text-wrap: balance; transform-origin: 100% 18px;
-}
-.dw-says::after { content: ""; position: absolute; left: calc(100% - 1px); top: 11px; border: 7px solid transparent; border-right: 0; border-left-color: var(--brand-on); }
-.dw-name + .dw-says { margin-top: 8px; }
-.drawer.open .dw-says { animation: dw-says 380ms var(--spring) 520ms backwards; }
-@keyframes dw-says { from { opacity: 0; transform: scale(.6); } }
+/* The level: how far to the next one. */
+.dw-level { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.dw-level b { font-weight: 800; }
+.dw-level span::before { content: "· "; }
+.dw-name + .dw-level { margin-top: 8px; }
+.dw-text > .dw-level:first-child b { font-family: var(--display); font-size: 24px; font-weight: 900; font-stretch: 118%; }
+.dw-text > .dw-level:first-child span { display: block; }
+.dw-text > .dw-level:first-child span::before { content: none; }
+.dw-bar { width: calc(100% - 8px); height: 8px; margin: 8px 0 6px; border-radius: 999px; background: rgb(0 0 0 / .26); overflow: hidden; }
+.dw-bar i { display: block; height: 100%; border-radius: inherit; background: var(--brand-on); transform: translateX(calc((var(--done) - 1) * 100%)); }
+.dw-next { font-size: 12px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.drawer.open .dw-bar i { animation: dw-fill 700ms var(--ease-out) 320ms backwards; }
+@keyframes dw-fill { from { transform: translateX(-100%); } }
 .dw-call {
   position: relative; margin-top: 8px; padding: 6px 12px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .2); color: inherit;
   font-size: 13px; font-weight: 700;
@@ -305,8 +309,8 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .ex-tech:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 3px; border-radius: 4px; }
 .ex-title p { margin: 0; font-size: 13px; color: var(--muted); }
 .ex-target {
-  flex: none; font-weight: 800; font-size: 13px; white-space: nowrap;
-  color: var(--day-ink); background: var(--day-soft); padding: 5px 10px; border-radius: 999px;
+  flex: none; font-weight: 800; font-size: 12px; white-space: nowrap;
+  color: var(--day-ink); background: var(--day-soft); padding: 4px 9px; border-radius: 999px;
 }
 
 .ex-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 10px; }
@@ -314,9 +318,11 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
   background: var(--surface-2); color: var(--muted);
 }
-/* Opens the exercise of the routine: a quiet pencil at the end of the tags, on the same grey. */
+/* Opens the exercise of the routine: a quiet pencil right after the name. */
+.ex-name { display: flex; align-items: flex-start; gap: 8px; }
+.ex-name h3 { min-width: 0; text-wrap: wrap; }
 .ex-edit {
-  position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -1px 0; padding: 0;
+  position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -3px 0; padding: 0;
   border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted);
 }
 .ex-edit::before { content: ""; position: absolute; inset: -8px; }
@@ -1270,7 +1276,7 @@ body .toast-region { z-index: 50; }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  .drawer.open :is(.drawer-item, .dw-says, .dw-me, .dw-me *) { animation: none; }
+  .drawer.open :is(.drawer-item, .dw-bar i, .dw-me, .dw-me *) { animation: none; }
 }
 
 /* Fireworks when a workout is saved: over everything, never in the way of a tap. */
