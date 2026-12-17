@@ -497,10 +497,7 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
     </button>`;
   }
   const sided = isSided(sets);
-  const order = sideOrder(exercise.exerciseId);
   const next = progression(exercise, previous);
-  const choice = (value: SideOrder, label: string): string =>
-    `<button type="button" class="metric-btn" data-action="side-order" data-ex-id="${exId}" data-order="${value}" aria-pressed="${order === value}">${label}</button>`;
 
   return `
     <section class="card exercise is-open ${complete ? 'complete' : ''}" style="--i:${position + 1}" aria-current="step">
@@ -518,11 +515,7 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
           <span class="ex-rest" aria-label="Descanso ${formatRestLabel(exercise.restSeconds)} min">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
         </div>
       </div>
-      <div class="ex-tags">${[
-        sided ? '<span class="tag">Unilateral</span>' : '',
-        next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : '',
-      ].join('')}</div>
-      ${sided ? `<div class="metric-seg side-seg" role="group" aria-label="Orden de los lados">${choice('alternate', 'Alternando')}${choice('block', 'Un lado entero')}</div>` : ''}
+      <div class="ex-tags">${next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : ''}</div>
       <div class="sets ${sided ? 'is-sided' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous, next?.weight)}</div>
       ${exerciseToolsHtml(exercise, sets, draft)}
     </section>`;
@@ -576,21 +569,6 @@ function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | un
       </div>`;
   }).join('');
   return sided && order === 'block' ? rows : head() + rows;
-}
-
-// Only the rows are redrawn: what is logged stays, and the choice is remembered for this exercise.
-function setSideOrder(button: HTMLElement): void {
-  const day = currentDay();
-  const id = button.dataset.exId!;
-  const def = data.exercises[id];
-  const rows = button.closest('.exercise')?.querySelector<HTMLElement>('.sets');
-  if (!day || !def || !rows) return;
-  def.sideOrder = button.dataset.order === 'block' ? 'block' : 'alternate';
-  persist();
-  button.parentElement!.querySelectorAll('.metric-btn').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
-  const exercise = day.exercises.find((item) => item.exerciseId === id);
-  const previous = lastSetsFor(id);
-  rows.innerHTML = setRowsHtml(id, ensureDraft(day).entries[id], previous, exercise && progression(exercise, previous)?.weight);
 }
 
 function exercisesHtml(day: RoutineDay, draft: ReturnType<typeof ensureDraft>): string {
@@ -1467,8 +1445,6 @@ app.addEventListener('click', async (event) => {
     routineExit.opened();
   } else if (target.dataset.action === 'edit-exercise') {
     editExercise(target.dataset.exId!);
-  } else if (target.dataset.action === 'side-order') {
-    setSideOrder(target);
   } else if (target.dataset.action === 'progress-tab') {
     const tab = target.dataset.tab!;
     if (isProgress(tab) && tab !== view) { view = tab; render(); window.scrollTo(0, 0); }

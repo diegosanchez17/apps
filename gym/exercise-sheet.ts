@@ -12,7 +12,7 @@ import { formatRestLabel } from './progress';
 import { askConfirm } from '../shared/confirm';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
-import { isUnilateral } from './sides';
+import { isUnilateral, sideOrderHtml, type SideOrder } from './sides';
 import {
   BANK_GROUPS, bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, type BankExercise, type BankIndex,
 } from './bank';
@@ -153,6 +153,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         <span class="pref-text"><b>Unilateral</b><span>Las series son por cada pierna o brazo</span></span>
         <span class="switch" aria-hidden="true"></span>
       </button>
+      ${sideOrderHtml(data.exercises[ex.exerciseId]?.sideOrder, !isUnilateral(data.exercises[ex.exerciseId], ex.notes))}
       <label class="field">
         <span>Repeticiones</span>
         <input data-ex-field="reps" value="${escapeHtml(ex.reps)}" inputmode="text" maxlength="12" autocomplete="off"
@@ -641,12 +642,33 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const was = JSON.parse(copy.catalog.get(def.id) ?? '{}') as Partial<ExerciseDef>;
     if (was.unilateral === undefined && isUnilateral({ ...def, unilateral: undefined }, ex.notes) === on) delete def.unilateral;
     button.setAttribute('aria-checked', String(on));
+    showSideOrder(on);
+  }
+
+  // How the sides are done in the workout: only for one-sided exercises.
+  function showSideOrder(on: boolean): void {
+    const seg = body.querySelector<HTMLElement>('.ex-side-order');
+    if (seg) seg.hidden = !on;
+  }
+
+  function setSideOrder(button: HTMLElement): void {
+    const ex = current();
+    if (!ex) return;
+    const def = data.exercises[ex.exerciseId];
+    const was = JSON.parse(copy.catalog.get(def.id) ?? '{}') as Partial<ExerciseDef>;
+    const order: SideOrder = button.dataset.order === 'block' ? 'block' : 'alternate';
+    // Alternating is the default: back to it as if it had not been touched.
+    if (order === 'alternate' && was.sideOrder === undefined) delete def.sideOrder; else def.sideOrder = order;
+    button.parentElement!.querySelectorAll('.metric-btn').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
   }
 
   // A note such as «Por pierna» decides too, until the person uses the switch.
   function refreshSides(): void {
     const ex = current();
-    if (ex) body.querySelector('.ex-sides')?.setAttribute('aria-checked', String(isUnilateral(data.exercises[ex.exerciseId], ex.notes)));
+    if (!ex) return;
+    const on = isUnilateral(data.exercises[ex.exerciseId], ex.notes);
+    body.querySelector('.ex-sides')?.setAttribute('aria-checked', String(on));
+    showSideOrder(on);
   }
 
   function setRest(chip: HTMLElement): void {
@@ -724,6 +746,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           rename(view.id, view.back);
         } else if (action === 'sides') {
           toggleSides(button!);
+        } else if (action === 'side-order') {
+          setSideOrder(button!);
         } else if (action === 'hide') {
           void hide(button!.dataset.id!);
         } else if (action === 'add-selected') {

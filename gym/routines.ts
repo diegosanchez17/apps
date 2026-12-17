@@ -11,7 +11,7 @@ import { dayColors } from './shop';
 import { dayTimeLabel, formatRestLabel } from './progress';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import { changedDefs, workingCopy, type WorkingCopy } from './working-copy';
-import { isUnilateral } from './sides';
+import { isUnilateral, sideOrderHtml } from './sides';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
 import { BANK_COLOR } from './bank-rows';
@@ -182,8 +182,6 @@ function renderEdit(data: GymData, state: EditState): string {
       </div>`;
   }
   const day = selectedDay(routine, state);
-  const isActive = activeRoutine(data).id === routine.id;
-  const dayCount = `${routine.days.length} ${routine.days.length === 1 ? 'día' : 'días'}`;
   // A slim bar to leave or save, always in sight, then the name as the page title: tap it to rename.
   const head = `
     <div class="rt-edit-bar">
@@ -191,11 +189,9 @@ function renderEdit(data: GymData, state: EditState): string {
       <button class="btn rt-save" data-action="rt-save">Listo</button>
     </div>
     <header class="rt-edit-title">
-      <p class="rt-eyebrow">${isActive ? '<span class="rt-badge">Activa</span>' : '<span class="rt-badge is-off">Inactiva</span>'}<span>Rutina · ${dayCount}</span></p>
       <label class="rt-name-wrap">
         <input class="rt-name" data-field="routine-name" value="${escapeHtml(routine.name)}" maxlength="60"
                autocomplete="off" enterkeyhint="done" aria-label="Nombre de la rutina" />
-        <span class="rt-name-pen" aria-hidden="true">${icon('edit')}</span>
       </label>
     </header>`;
 
@@ -215,7 +211,7 @@ function renderEdit(data: GymData, state: EditState): string {
     return `
       <button class="day-tab ${active ? 'active' : ''}" style="${tabStyle(d.color, active)}" data-action="rt-day" data-day-id="${escapeHtml(d.id)}"
               ${active ? `aria-current="true" aria-label="Editar día ${escapeHtml(d.name)}"` : `aria-label="${escapeHtml(d.name)}"`}>
-        <strong>${label}</strong>
+        ${routine.days.length > 1 ? `<span class="tab-grip" aria-hidden="true">${icon('grip')}</span>` : ''}<strong>${label}</strong>
       </button>`;
   }).join('');
 
@@ -246,6 +242,7 @@ function renderEdit(data: GymData, state: EditState): string {
           <span class="rt-quick-label">Unilateral</span>
           <span class="switch" aria-hidden="true"></span>
         </button>
+        ${sided ? sideOrderHtml(data.exercises[exercise.exerciseId]?.sideOrder, false, `data-action="rt-side-order" data-index="${index}"`) : ''}
         <label class="rt-quick-row">
           <span class="rt-quick-label">Repeticiones</span>
           <input class="rt-reps" data-rt-reps="${index}" value="${escapeHtml(exercise.reps)}" inputmode="text" maxlength="12"
@@ -607,7 +604,7 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
   } else if (action === 'rt-day-edit') {
     const day = selectedDay(routine, state);
     if (day) openDaySheet(ctx, routine.id, day.id);
-  } else if (action === 'rt-toggle' || action === 'rt-sets' || action === 'rt-sides' || action === 'rt-rest') {
+  } else if (action === 'rt-toggle' || action === 'rt-sets' || action === 'rt-sides' || action === 'rt-side-order' || action === 'rt-rest') {
     const day = selectedDay(routine, state);
     const index = Number(button.dataset.index);
     const exercise = day?.exercises[index];
@@ -628,6 +625,10 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
       updateExercise(ctx.data, routine.id, day.id, index, { sets });
     } else if (action === 'rt-sides') {
       setUnilateral(ctx.data, exercise.exerciseId, !isUnilateral(ctx.data.exercises[exercise.exerciseId], exercise.notes));
+    } else if (action === 'rt-side-order') {
+      const def = ctx.data.exercises[exercise.exerciseId];
+      if (!def) return true;
+      if (button.dataset.order === 'block') def.sideOrder = 'block'; else delete def.sideOrder;
     } else {
       const restSeconds = Number(button.dataset.rest);
       if (restSeconds === exercise.restSeconds) return true;
@@ -636,7 +637,8 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
     saveEdit(ctx);
     // The list was redrawn: keep the focus on the same control.
     const selector = action === 'rt-sets' ? `[data-action="rt-sets"][data-step="${button.dataset.step}"]`
-      : action === 'rt-sides' ? '[data-action="rt-sides"]' : `[data-action="rt-rest"][data-rest="${button.dataset.rest}"]`;
+      : action === 'rt-sides' ? '[data-action="rt-sides"]'
+      : action === 'rt-side-order' ? `[data-action="rt-side-order"][data-order="${button.dataset.order}"]` : `[data-action="rt-rest"][data-rest="${button.dataset.rest}"]`;
     const again = document.querySelector<HTMLElement>(`.rt-ex-row.is-open ${selector}`);
     (again && !(again as HTMLButtonElement).disabled ? again : document.querySelector<HTMLElement>('.rt-ex-row.is-open .ex-stepper button:not(:disabled)'))?.focus({ preventScroll: true });
   } else if (action === 'rt-add-day') {

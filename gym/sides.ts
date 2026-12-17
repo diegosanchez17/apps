@@ -5,6 +5,13 @@
 import type { ExerciseDef, SetLog } from './data';
 
 export type SideOrder = 'alternate' | 'block';
+
+// The choice in the exercise editors (sheet and routine list); `attrs` names the action of its buttons.
+export function sideOrderHtml(order: SideOrder | undefined, hidden: boolean, attrs = 'data-ex-action="side-order"'): string {
+  const choice = (value: SideOrder, label: string): string =>
+    `<button type="button" class="metric-btn" ${attrs} data-order="${value}" aria-pressed="${(order ?? 'alternate') === value}">${label}</button>`;
+  return `<div class="metric-seg side-seg ex-side-order" role="group" aria-label="Orden de los lados"${hidden ? ' hidden' : ''}>${choice('alternate', 'Alternando')}${choice('block', 'Un lado entero')}</div>`;
+}
 type Side = NonNullable<SetLog['side']>;
 
 const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
