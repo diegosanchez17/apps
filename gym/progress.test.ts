@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { migrate, removeDay, activeRoutine, type GymData, type Session } from './data';
-import { dayAverageSeconds, findRecords, formatRestLabel, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, sessionDay, thisWeek, volumeSeries, weekSeries } from './progress';
+import { dayAverageSeconds, estimatedMax, findRecords, formatRestLabel, formatSet, progressMode, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, sessionDay, thisWeek, volumeSeries, weekSeries } from './progress';
 
 const sets = (...weights: string[]) => weights.map((weight) => ({ weight, reps: '8', done: true }));
 
@@ -141,6 +141,58 @@ describe('findRecords', () => {
     expect(records[0].sessionId).toBe('b');
     expect(records[0].exercise).toEqual({ id: 'bench', name: 'Press banca plano con barra' });
     expect(records[0].day).toEqual({ name: 'Pecho', color: '#3b82f6' });
+  });
+});
+
+describe('records by kind of exercise', () => {
+  const log = (weight: string, reps: string) => ({ weight, reps, done: true });
+  const withLogs = (id: string, ...logs: { weight: string; reps: string; done: boolean }[][]) => {
+    const data = base();
+    data.exercises[id] ??= { id, name: id };
+    logs.forEach((entry, i) => data.sessions.push(session(`s${i}`, `2026-12-0${i + 1}T10:00:00.000Z`, 'rutina-03', 'pull', { [id]: entry })));
+    return data;
+  };
+
+  it('in assisted exercises less help is the record, and no help beats any', () => {
+    const data = withLogs('assisted-pullup', [log('30', '8')], [log('35', '10')], [log('25', '6')], [log('0', '3')]);
+    expect(progressMode(data, 'assisted-pullup')).toBe('assisted');
+    const records = findRecords(data);
+    expect(records.map((r) => r.sessionId)).toEqual(['s2', 's3']);
+    expect(formatSet(records[0].point, records[0].mode)).toBe('25 kg de ayuda × 6');
+    expect(formatSet(records[1].point, records[1].mode)).toBe('Sin ayuda × 3');
+  });
+
+  it('with the body\'s own weight, more reps is the record', () => {
+    const data = withLogs('pullup', [log('', '6'), log('', '5')], [log('', '8')], [log('', '7')]);
+    expect(progressMode(data, 'pullup')).toBe('reps');
+    const records = findRecords(data);
+    expect(records.map((r) => r.sessionId)).toEqual(['s1']);
+    expect(formatSet(records[0].point, 'reps')).toBe('8 reps');
+  });
+
+  it('once a set has weight, kilos lead again', () => {
+    const data = withLogs('dip', [log('', '12')], [log('10', '6')]);
+    expect(progressMode(data, 'dip')).toBe('weight');
+    expect(findRecords(data)).toHaveLength(0);
+  });
+});
+
+describe('records by estimated max', () => {
+  it('estimates the one-rep max with Epley, capped at 12 reps', () => {
+    expect(estimatedMax(100, 1)).toBe(100);
+    expect(estimatedMax(80, 10)).toBe(106.5);
+    expect(estimatedMax(80, 20)).toBe(estimatedMax(80, 12));
+  });
+
+  it('counts more reps at a lower weight as a record when it estimates higher', () => {
+    const data = base();
+    const at = (weight: string, reps: string) => [{ weight, reps, done: true }];
+    data.sessions.push(
+      session('a', '2026-12-01T10:00:00.000Z', 'rutina-03', 'push', { bench: at('85', '3') }),
+      session('b', '2026-12-08T10:00:00.000Z', 'rutina-03', 'push', { bench: at('80', '10') }),
+      session('c', '2026-12-15T10:00:00.000Z', 'rutina-03', 'push', { bench: at('90', '1') }),
+    );
+    expect(findRecords(data).map((r) => r.sessionId)).toEqual(['b']);
   });
 });
 

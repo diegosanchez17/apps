@@ -72,6 +72,8 @@ export const restsAfter = (sets: readonly SetLog[], index: number, order: SideOr
 function formatSide(sets: readonly SetLog[]): string {
   const filled = sets.filter((set) => set.weight || set.reps);
   const weights = new Set(filled.map((set) => set.weight));
+  // With the body's own weight: just the reps.
+  if (weights.size === 1 && !filled[0].weight) return `${filled.map((set) => set.reps).join('/')} reps`;
   if (weights.size === 1 && filled[0].weight) return `${filled[0].weight} kg · ${filled.map((set) => set.reps || '–').join('/')}`;
   return filled.map((set) => `${set.weight || '–'}×${set.reps || '–'}`).join(' · ');
 }
@@ -89,4 +91,16 @@ export function formatSets(sets: readonly SetLog[]): string {
 export function shouldRaiseWeight({ sets, reps }: { sets: number; reps: string }, previous?: readonly SetLog[]): boolean {
   const top = Number(reps.split('-').at(-1));
   return !!previous && previous.length >= sets * (isSided(previous) ? 2 : 1) && previous.every((set) => Number(set.reps) >= top);
+}
+
+const kilos = (text: string): number => Number(text.replace(',', '.'));
+const KG_TEXT = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, useGrouping: false });
+
+// The weight to try once the top of the range is reached: the heaviest of last time plus one step, or, in
+// assisted exercises, the lightest help minus one step (never below no help). Undefined without any weight.
+export function nextWeight(previous: readonly SetLog[], step: number, assisted = false): string | undefined {
+  const weights = previous.filter((set) => set.weight.trim()).map((set) => kilos(set.weight)).filter((value) => Number.isFinite(value) && (assisted ? value >= 0 : value > 0));
+  if (weights.length === 0) return undefined;
+  const next = assisted ? Math.max(0, Math.min(...weights) - step) : Math.max(...weights) + step;
+  return KG_TEXT.format(next);
 }

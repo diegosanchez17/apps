@@ -113,3 +113,86 @@ html.ce-open { overflow: hidden; }
 .pref-character > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
 .pref-character:active { background: var(--sand); transform: none; }
 .pref-character:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -2px; }
+
+/* ---------- Out of the menu (gym/buddy.ts) ---------- */
+
+/* The figure as it is, no frame: it can hop out of its box without being cut. */
+.buddy { flex: none; display: block; padding: 0; border: 0; border-radius: 12px; background: transparent; overflow: visible; -webkit-tap-highlight-color: transparent; }
+.buddy .chr { width: 100%; height: 100%; overflow: visible; transform-origin: 50% 100%; }
+.buddy:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
+/* Touched: a hop, the same as on the opening screen. */
+.buddy.is-hop .chr { animation: buddy-hop 560ms both; }
+/* Crouch, jump, land: squashes at the feet so the whole body moves together. */
+@keyframes buddy-hop {
+  0% { transform: none; }
+  18% { transform: scale(1.06, .92); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  50% { transform: translateY(var(--hop, -16%)) scale(.97, 1.04); animation-timing-function: cubic-bezier(.5, 0, 1, .5); }
+  80% { transform: scale(1.04, .95); }
+  100% { transform: none; }
+}
+
+/* «¿Qué entrenas hoy?»: around the cards, in a different pose each time it is touched (buddy.ts places it).
+   The title leaves room on the right to sit on the second card, and there is room below the last row to hang. */
+.chooser-title { max-width: calc(100% - 150px); }
+.chooser-list { position: relative; isolation: isolate; padding-bottom: 140px; }
+.chooser-list .pick-day { z-index: 1; }
+.perch {
+  position: absolute; z-index: 2; padding: 0; border: 0; background: none; color: var(--muted);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.perch:not([data-placed]) { visibility: hidden; }
+.perch.is-behind { z-index: 0; }
+.perch .chr { display: block; width: 100%; height: 100%; overflow: visible; }
+.perch:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; border-radius: 12px; }
+.enter .perch { animation: enter 380ms var(--ease-out) 270ms both; }
+
+/* Alive while it waits: swinging its shins, swaying from the edge, snoring. */
+.perch .shin { transform-box: view-box; animation: perch-shin 1.6s ease-in-out infinite alternate; }
+.perch .shin-l { transform-origin: 89px 197px; }
+.perch .shin-r { transform-origin: 111px 197px; animation-delay: -.8s; }
+@keyframes perch-shin { from { transform: rotate(14deg); } to { transform: rotate(-10deg); } }
+.perch .swing { transform-box: view-box; transform-origin: 100px 104px; animation: perch-swing 2.4s ease-in-out infinite alternate; }
+@keyframes perch-swing { from { transform: rotate(4deg); } to { transform: rotate(-4deg); } }
+.perch .zz text { animation: perch-z 2.4s ease-out infinite both; }
+.perch .zz text:nth-child(2) { animation-delay: .8s; }
+.perch .zz text:nth-child(3) { animation-delay: 1.6s; }
+@keyframes perch-z { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+
+/* What it says, only when touched: beside its head, pointing at it. */
+.perch-say {
+  position: absolute; z-index: 3; max-width: min(60%, 220px); margin: 0; padding: 9px 13px; border-radius: 16px;
+  background: var(--text); color: var(--bg); font-size: 14px; font-weight: 700; line-height: 1.3;
+  box-shadow: 0 8px 20px -10px rgb(0 0 0 / .5); pointer-events: none;
+  opacity: 0; transform: scale(.85); transform-origin: left center;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+.perch-say.is-left { transform-origin: right center; }
+.perch-say.is-below { transform-origin: var(--tail) top; }
+.perch-say.is-on { opacity: 1; transform: none; transition: opacity 200ms ease-out, transform 320ms cubic-bezier(.34, 1.56, .64, 1); }
+.perch-say::before {
+  content: ""; position: absolute; top: 12px; left: -5px; width: 12px; height: 12px; border-radius: 2px;
+  background: inherit; transform: rotate(45deg);
+}
+.perch-say.is-left::before { left: auto; right: -5px; }
+.perch-say.is-below::before { top: -5px; left: calc(var(--tail) - 6px); }
+@media (prefers-reduced-motion: reduce) {
+  .perch .shin, .perch .swing, .perch .zz text { animation: none; }
+  .perch-say, .perch-say.is-on { transform: none; transition: opacity 160ms; }
+}
+
+/* The rest bar: a sip every few seconds while the clock runs (the opening screen's sip, spread over 4 s),
+   and it stands up for the last three. */
+.buddy-rest { --hop: -7%; width: 42px; height: 98px; margin: 0 4px -4px 0; }
+/* Inside the bar, which clips at its rounded edge: a lower hop, so the hat stays in. */
+.buddy-rest .sip { animation: buddy-sip 4s 400ms infinite; }
+.buddy-rest .sip-smile { animation: buddy-smile 4s 400ms infinite; }
+.buddy-rest .sip-lips { animation: buddy-lips 4s 400ms infinite; }
+.buddy-rest .sip-straw { animation: buddy-straw 4s 400ms infinite; }
+@keyframes buddy-sip { 0% { transform: rotate(26deg); } 8%, 21% { transform: none; } 29%, 100% { transform: rotate(26deg); } }
+@keyframes buddy-smile { 0%, 7.5% { opacity: 1; } 8.5%, 20.5% { opacity: 0; } 21.5%, 100% { opacity: 1; } }
+@keyframes buddy-lips { 0%, 7.5% { opacity: 0; } 8.5%, 20.5% { opacity: 1; } 21.5%, 100% { opacity: 0; } }
+@keyframes buddy-straw { 0%, 8% { stroke-dashoffset: 1; } 10%, 20% { stroke-dashoffset: 0; } 21.5%, 100% { stroke-dashoffset: 1; } }
+.bottom.is-ready .buddy-rest .chr { animation: buddy-hop 560ms infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .buddy-rest .sip, .buddy-rest .sip-smile, .buddy-rest .sip-lips, .buddy-rest .sip-straw, .bottom.is-ready .buddy-rest .chr { animation: none; }
+}

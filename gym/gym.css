@@ -19,6 +19,8 @@ html:root {
   --chart-shade: 28%;
   --chart: color-mix(in srgb, var(--day), #000 var(--chart-shade));
   --danger: #dc2626; --ok: #16a34a;
+  /* Bars of «Series por músculo» short of the band, and past it. Light: ≥3:1 on the beige card; dark: lighter. */
+  --warn: #b45309; --over: #2563eb;
   --font: "Archivo Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --display: "Archivo Variable", system-ui, sans-serif;
   /* iOS motion: the sheet/navigation curve, and a spring with a slight overshoot for things that land. */
@@ -73,9 +75,9 @@ button:active:not(:disabled) { transition-duration: 90ms; transition-timing-func
 /* On dark surfaces coloured text gets lighter instead, so red stays above 4.5:1 too.
    Same tokens twice: once when following the phone, once when «Ajustes» forces dark. */
 @media (prefers-color-scheme: dark) {
-  html:root:not([data-theme="light"]) { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; }
+  html:root:not([data-theme="light"]) { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; --warn: #fbbf24; --over: #60a5fa; }
 }
-html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; }
+html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; --warn: #fbbf24; --over: #60a5fa; }
 
 /* Room for the scroll bar also on short screens, so centred titles do not shift from one to another. */
 html { scrollbar-gutter: stable; }
@@ -85,13 +87,30 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 /* ---------- Top bar ---------- */
 
+:root { --hairline: color-mix(in srgb, var(--text) 12%, transparent); }
 .top {
   position: sticky; top: 0; z-index: 5;
   padding: 6px 12px 10px;
   background: color-mix(in srgb, var(--bg) 86%, transparent);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hairline);
 }
 .top-inner { max-width: 560px; margin: 0 auto; }
+/* During a workout: «Cambiar entreno» on the left; the day in brief on the right once its card is out of sight. */
+.top-day { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-top: 4px; }
+.top-day-mini {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0 0 0 auto;
+  font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 13px; text-transform: uppercase; color: var(--day-ink);
+  opacity: 0; transform: translateY(4px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.top-day-mini span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-day-mini b { flex: none; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+/* The day's progress takes the place of the hairline. */
+.top-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; opacity: 0; transition: opacity 200ms var(--ease-out); }
+.top-progress i { display: block; width: var(--pct); height: 100%; background: var(--day); transition: width .5s var(--ease-out); }
+.is-hero-gone .top-day-mini { opacity: 1; transform: none; }
+.is-hero-gone .top-progress { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .top-day-mini { transform: none; } }
 /* Equal sides keep the title centred. */
 /* Under «Entreno», the active routine, on one line. */
 .top-titles { min-width: 0; text-align: center; }
@@ -268,6 +287,29 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 /* ---------- Exercises ---------- */
 
 .exercises { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+/* «Terminar con lo hecho»: a quiet way out of a half-done workout, under the list. */
+.finish-early { display: flex; justify-content: center; margin-top: 18px; }
+.finish-early[hidden] { display: none; }
+.finish-early-btn {
+  min-height: 44px; padding: 10px 18px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700;
+  transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+@media (hover: hover) { .finish-early-btn:hover { color: var(--text); border-color: var(--muted); } }
+.finish-early-btn:active { transform: scale(.97); }
+/* «Terminar entreno»: the end of the day, big and in its colour. */
+.finish-main { margin-top: 18px; }
+.finish-main[hidden] { display: none; }
+.finish-main-btn {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 58px;
+  border: 0; border-radius: 999px; background: var(--day-from); color: var(--day-on);
+  font: inherit; font-size: 17px; font-weight: 800; letter-spacing: -.01em;
+  box-shadow: 0 10px 24px -12px var(--day);
+  transition: transform 140ms var(--ease-out), filter 160ms var(--ease-out);
+}
+@media (hover: hover) { .finish-main-btn:hover { filter: brightness(1.06); } }
+.finish-main-btn:active { transform: scale(.97); }
+.backup-due { color: var(--danger, #dc2626); font-weight: 700; }
 
 /* One exercise open at a time: it alone gets the day's colour. The rest are single lines that open on tap. */
 .exercise {
@@ -308,16 +350,15 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .ex-tech:active { opacity: .6; }
 .ex-tech:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 3px; border-radius: 4px; }
 .ex-title p { margin: 0; font-size: 13px; color: var(--muted); }
-.ex-target {
-  flex: none; font-weight: 800; font-size: 12px; white-space: nowrap;
-  color: var(--day-ink); background: var(--day-soft); padding: 4px 9px; border-radius: 999px;
-}
-
-.ex-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 10px; }
-.tag {
-  font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
-  background: var(--surface-2); color: var(--muted);
-}
+.ex-meta { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; margin-top: 3px; }
+.ex-rest { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ex-rest .icon { width: 13px; height: 13px; }
+.ex-tags:empty { margin: 0 0 12px; }
+/* Shapes tell what can be pressed: round pills (filled or outlined) are buttons. What only informs is
+   plain text, or, for a short status, a small square-cornered label. */
+.ex-target { flex: none; font-weight: 800; font-size: 14px; white-space: nowrap; color: var(--day-ink); font-variant-numeric: tabular-nums; }
+.ex-tags { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 12px 0 10px; }
+.tag { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 /* Opens the exercise of the routine: a quiet pencil right after the name. */
 .ex-name { display: flex; align-items: flex-start; gap: 8px; }
 .ex-name h3 { min-width: 0; text-wrap: wrap; }
@@ -328,9 +369,130 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .ex-edit::before { content: ""; position: absolute; inset: -8px; }
 .ex-edit:active { transform: scale(.92); }
 .ex-edit .icon { width: 14px; height: 14px; }
-.tag-raise {
-  background: #15803d; color: #fff;
+.tag-raise { color: var(--ok); font-weight: 800; }
+/* Under the sets: one set more or less today, a note, and the plates. Quiet chips, 36px tall with a 44px hit area. */
+.ex-tools { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.ex-sets-today { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.ex-sets-count { margin-right: 4px; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ex-sets-count.is-changed { color: var(--day-ink); }
+.ex-sets-count small { font-size: inherit; font-weight: 600; }
+.set-step {
+  position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 50%; background: transparent; color: var(--text);
+  transition: transform 120ms var(--ease-out), opacity 160ms var(--ease-out);
 }
+.set-step::before { content: ""; position: absolute; inset: -7px -3px; }
+.set-step .icon { width: 14px; height: 14px; }
+.set-step:disabled { opacity: .35; }
+.set-step:active:not(:disabled) { transform: scale(.9); }
+.ex-tool[hidden], .note-view[hidden], .finish-early-btn[hidden] { display: none; }
+/* A written note reads as text with a speech bubble; tapping it edits it. */
+.note-view {
+  display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 10px; padding: 9px 12px;
+  border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: 14px; line-height: 1.35; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.note-view .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--day-ink); }
+.note-view:active { opacity: .7; }
+.ex-tool {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px;
+  border: 1.5px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 999px; background: transparent; color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 700;
+  transition: color 160ms var(--ease-out), transform 120ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.ex-tool::before { content: ""; position: absolute; inset: -5px -2px; }
+.ex-tool .icon { width: 15px; height: 15px; }
+.ex-tool span[aria-hidden] { font-size: 17px; line-height: 1; }
+.ex-tool:disabled { opacity: .4; }
+@media (hover: hover) { .ex-tool:not(:disabled):hover { color: var(--text); } }
+.ex-tool:active:not(:disabled) { transform: scale(.96); }
+.ex-note {
+  display: block; width: 100%; margin-top: 10px; padding: 10px 12px; resize: none; field-sizing: content; min-height: 64px;
+  font: inherit; font-size: 16px; line-height: 1.35; color: var(--text);
+  background: var(--surface-2); border: 1.5px solid transparent; border-radius: 12px;
+}
+.ex-note[hidden] { display: none; }
+.ex-note::placeholder { color: var(--muted); opacity: 1; }
+.ex-note:focus { outline: none; border-color: var(--day); }
+.ex-last-note {
+  display: flex; gap: 6px; align-items: flex-start; margin: 10px 2px 0; font-size: 13px; line-height: 1.35; color: var(--muted);
+}
+.ex-last-note .icon { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+.ex-last-note b { font-weight: 700; color: var(--text); }
+.finish-early-btn { display: inline-flex; align-items: center; gap: 6px; }
+.finish-early-btn .icon { width: 15px; height: 15px; }
+.se-days { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.se-days .day-tab { padding: 10px 4px; background: var(--surface-2); }
+.se-days .day-tab strong { white-space: normal; text-wrap: balance; font-size: 12px; line-height: 1.15; }
+.se-days .day-tab.active { background: var(--day-from); }
+.se-day-name { margin: 0; font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 15px; text-transform: uppercase; color: var(--day-ink); }
+.se-meta { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 12px; align-items: end; }
+.se-when { display: grid; grid-template-columns: auto auto minmax(0, 1fr); width: 100%; }
+.se-when .metric-btn { min-height: 40px; padding: 0 12px; font-size: 13.5px; }
+.se-pick { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; overflow: hidden; }
+.se-pick .icon { flex: none; width: 15px; height: 15px; }
+.se-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The real date field covers the pill, invisible, so a tap opens the phone's own date picker. */
+.se-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.se-pick input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+.se-minutes-box { position: relative; display: block; }
+.field .se-minutes-box input { width: 100%; height: 46px; padding: 0 40px 0 10px; text-align: right; font-size: 16px; font-weight: 700; }
+.se-minutes-box i { position: absolute; right: 12px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 13px; font-weight: 600; color: var(--muted); pointer-events: none; }
+.se-list { display: grid; gap: 10px; margin-top: 18px; }
+.se-fill-all { justify-self: center; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--text); }
+.se-fill-all .icon { width: 15px; height: 15px; }
+.se-ex { padding: 14px 14px 12px; background: var(--surface); }
+.se-ex-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.se-ex-title { flex: 1; min-width: 0; }
+.se-ex-title h3 { margin: 0 0 2px; font-size: 16px; font-weight: 700; line-height: 1.25; }
+.se-ex-title p { margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
+.se-ex-title b { font-weight: 700; color: var(--text); }
+.se-fill { flex: none; min-height: 32px; padding: 0 10px; font-size: 12.5px; }
+.se-sets .set { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); }
+.sets.se-sets.is-sided .set { grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr); }
+.se-sets .set input { height: 44px; background: var(--surface-2); }
+.se-ex .ex-note { margin-top: 10px; }
+.se-delete { display: flex; width: 100%; margin-top: 22px; background: transparent; border: 0; }
+.se-delete .icon { width: 16px; height: 16px; }
+.session-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 0 14px 10px 72px; font-size: 14px; line-height: 1.4; }
+.session-note .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--muted); }
+.session-ex-note { flex-basis: 100%; margin: 2px 0 0; font-size: 12.5px; font-style: italic; color: var(--muted); }
+.history-add { align-self: center; justify-self: center; }
+/* «Series por músculo»: one group per zone (short, in range, over), each bar over the 10–20 band.
+   The zone's colour is on the bar and on the group's dot; the group title says it in words. */
+.mv-window { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.mv-groups { display: grid; gap: 16px; margin-top: 14px; }
+.mv-group { --zone: var(--warn); }
+.mv-group.is-ok { --zone: var(--ok); }
+.mv-group.is-high { --zone: var(--over); }
+.mv-group-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 700; }
+.mv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--zone); }
+.mv-count { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mv-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mv-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 2.4em; gap: 10px; align-items: center; font-size: 13.5px; }
+.mv-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-track {
+  position: relative; height: 10px; border-radius: 999px; overflow: hidden;
+  background: linear-gradient(90deg, transparent var(--mv-low), color-mix(in srgb, var(--ok) 18%, transparent) var(--mv-low) var(--mv-high), transparent var(--mv-high)), var(--surface-2);
+}
+.mv-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--zone); }
+/* Where the routine aims: a thin upright line through the bar. */
+.mv-plan { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: .75; }
+.mv-value { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mv-row.is-low .mv-value { color: color-mix(in srgb, var(--warn), var(--text) 20%); }
+/* The routine editor's copy, folded under a summary line. */
+.rt-volume { padding: 0 18px; }
+.rt-volume summary { display: flex; align-items: center; gap: 12px; min-height: 60px; cursor: pointer; list-style: none; }
+.rt-volume summary::-webkit-details-marker { display: none; }
+.rt-volume-text { flex: 1; display: grid; gap: 2px; }
+.rt-volume-text b { font-size: 15px; }
+.rt-volume-text small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.rt-volume summary .icon { width: 18px; height: 18px; color: var(--muted); transition: transform 200ms var(--ease-out); }
+.rt-volume[open] summary .icon { transform: rotate(90deg); }
+.rt-volume[open] { padding-bottom: 16px; }
+.rt-volume .pc-hint { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .rt-volume summary .icon { transition: none; } }
+
 
 .set {
   display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 46px; gap: 8px;
@@ -372,7 +534,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .metric-seg.side-seg { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 10px; }
 .side-seg .metric-btn { min-height: 38px; font-size: 13.5px; }
 .sets.is-sided .set { grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr) 46px; }
-.sets.is-sided .set-num { width: auto; min-width: 26px; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
+.sets.is-sided .set-num { width: auto; min-width: 26px; padding: 0 7px; border-radius: 6px; white-space: nowrap; }
 .sets.is-sided .set-side { text-align: left; white-space: nowrap; }
 .sets .set ~ .set-head { margin-top: 14px; }
 .pref.ex-sides { min-height: 52px; margin-top: 8px; padding: 4px 0; border-radius: 12px; }
@@ -488,17 +650,18 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .exp-body { padding: 0 16px 14px; }
 .exp-body .pc-facts { margin-top: 2px; }
 
-/* Swipe-to-delete: «Borrar» waits behind the card; the card slides left to uncover it. */
+/* Swipe actions: «Editar» and «Borrar» wait behind the card; the card slides left to uncover them. */
 .swipe { position: relative; border-radius: var(--radius); }
 .swipe-card { position: relative; touch-action: pan-y; transition: transform 420ms var(--ease-ios); }
-.swipe.is-open .swipe-card { transform: translateX(-96px); }
+.swipe-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; gap: 6px; }
 .swipe-action {
-  position: absolute; top: 0; right: 0; bottom: 0; width: 88px;
+  position: relative; width: 84px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   border: 0; border-radius: var(--radius); background: #dc2626; color: #fff;
   font-size: 12px; font-weight: 700;
   opacity: 0; transition: opacity 200ms var(--ease-out);
 }
+.swipe-action.is-edit { background: #52525b; }
 .swipe-action .icon { width: 20px; height: 20px; }
 .swipe-action:active { transform: scale(.96); }
 .swipe.is-open .swipe-action, .swipe:has(.swipe-card[style*="translate"]) .swipe-action { opacity: 1; }
@@ -513,6 +676,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .week-list > .swipe { border-radius: 0; }
 .week-list > .swipe + .swipe { box-shadow: 0 -1px 0 var(--hairline); }
 .week-list .swipe-action { border-radius: 0; }
+.week-list .swipe-actions { gap: 0; }
 .week-list .swipe-card { background: var(--surface); z-index: 1; }
 
 /* One row per session: a date tile in the day's colour, the day, what was done, how long it took. */
@@ -551,11 +715,11 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 :is(.session, .exp).is-expanded .session-body { grid-template-rows: 1fr; }
 :is(.session, .exp).is-expanded .session-body > div { visibility: visible; transition-delay: 0s; }
 .session ul { margin: 0; padding: 0 14px 12px 72px; list-style: none; font-size: 13.5px; }
-.session li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; box-shadow: 0 -1px 0 var(--hairline); }
+.session li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 6px 0; box-shadow: 0 -1px 0 var(--hairline); }
 .session li > span:first-child { flex: 1 1 40%; min-width: 0; overflow-wrap: anywhere; }
-.session li > span:last-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-.session li.is-record > span:last-child { color: var(--text); font-weight: 700; }
-@media (max-width: 380px) { .session ul { padding-left: 14px; } }
+.session li > span + span { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.session li.is-record > span + span { color: var(--text); font-weight: 700; }
+@media (max-width: 380px) { .session ul, .session-note { padding-left: 14px; } }
 /* Small phones: a slimmer tile and gaps leave the day's name and its meta line room to breathe. */
 @media (max-width: 360px) {
   .session-row { gap: 8px; padding: 10px 12px; }
@@ -577,10 +741,9 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .pc-head h3 { margin: 0; font-size: 16px; line-height: 1.25; }
 .pc-delta {
   flex: none; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
-  font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
-  background: var(--surface-2); color: var(--text);
+  font-size: 13px; font-weight: 800; color: var(--muted);
 }
-.pc-delta.up { background: var(--day-soft); color: var(--day-ink); }
+.pc-delta.up { color: var(--ok); }
 
 .pc-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 0; }
 .pc-facts div { min-width: 0; }
@@ -671,7 +834,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .rt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rt-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .rt-badge {
-  flex: none; padding: 2px 8px; border-radius: 999px;
+  flex: none; padding: 2px 7px; border-radius: 5px;
   font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   /* Fixed colours, never the day's: green when it is the routine in use, red when it is not. */
   --badge: var(--ok); background: color-mix(in srgb, var(--badge) 16%, transparent); color: color-mix(in srgb, var(--badge) 75%, var(--text));
@@ -833,9 +996,12 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 /* Under the top bar, so «Listo» is there however long the day is. */
 .rt-edit-bar {
   position: sticky; top: 60px; z-index: 4; display: flex; align-items: center; justify-content: space-between;
-  margin: -10px -16px -6px; padding: 4px 16px 6px 8px; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  margin: -10px -16px -6px; padding: 4px 16px 6px 8px; background: var(--bg);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hairline);
 }
+/* Editing a routine, this bar is part of the header: one hairline under both, always there. */
+body:has(.rt-edit-bar) .top { border-bottom-color: transparent; background: var(--bg); }
 .rt-leave { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; }
 .rt-leave .icon { width: 22px; height: 22px; }
 .rt-save { min-height: 44px; padding: 0 18px; border-radius: 12px; font-weight: 700; }
@@ -905,8 +1071,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 /* Series and rest sit to the right of the name, one above the other, so the name keeps the width. */
 .rt-ex-tags { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .rt-ex-tags i {
-  display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 12px; font-weight: 700;
-  padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
+  display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted);
 }
 .rt-ex-tags .icon { width: 12px; height: 12px; }
 @media (max-width: 350px) { .rt-ex-tags i { padding-inline: 5px; } }
@@ -969,6 +1134,8 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   overflow-y: auto; overscroll-behavior: contain;
   padding: 0 16px calc(18px + env(safe-area-inset-bottom));
   background: var(--bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  /* Same colour as the page: a hairline edge keeps it apart, above all in dark mode. */
+  border-top: 1px solid var(--hairline);
   box-shadow: 0 -8px 30px rgb(0 0 0 / .2);
   /* Closed: fully below the screen, shadow included. Enters slower than it leaves. */
   transform: translateY(calc(100% + 40px)); transition: transform 340ms var(--ease-ios);
@@ -1172,12 +1339,10 @@ body .toast-region { z-index: 50; }
 
 /* The exercise's muscle group in the day's tint, then its equipment. */
 .bank-muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
-.bank-muscle, .bank-equipment {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px;
-  font-size: 14px; font-weight: 600; background: var(--surface-2);
-}
-.bank-muscle.is-main { background: var(--day-soft); color: var(--day-ink); font-weight: 800; }
-.bank-equipment { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
+.bank-muscles { align-items: center; }
+.bank-muscle, .bank-equipment { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.bank-muscle.is-main { padding: 3px 8px; border-radius: 6px; background: var(--day-soft); color: var(--day-ink); font-weight: 800; }
+.bank-equipment { color: var(--muted); }
 .bank-equipment .icon { width: 15px; height: 15px; }
 /* From any technique sheet to the bank, at the same muscle group. */
 .bank-browse {
@@ -1207,7 +1372,7 @@ body .toast-region { z-index: 50; }
 .bank-focus li.is-main { background: var(--day-soft); color: var(--day-ink); }
 .bank-focus li.is-main span { color: inherit; opacity: .85; }
 .bank-focus small {
-  margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .02em;
+  margin-left: auto; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 800; letter-spacing: .02em;
   text-transform: uppercase; background: var(--day); color: var(--day-on);
 }
 
@@ -1305,7 +1470,13 @@ body .toast-region { z-index: 50; }
   font-variant-numeric: tabular-nums;
 }
 .sh-balance-label { margin-left: 6px; font-weight: 700; color: var(--muted); }
-.sh-rule { grid-column: 1 / -1; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.sh-earn { display: grid; gap: 2px; margin: 0; padding: 4px 16px; list-style: none; border-radius: var(--radius); background: var(--surface); }
+.sh-earn li { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; font-weight: 600; }
+.sh-earn li + li { border-top: 1px solid var(--hairline); }
+.sh-earn b {
+  flex: none; display: grid; place-items: center; min-width: 34px; height: 26px; padding: 0 6px; border-radius: 999px;
+  background: var(--gold-soft); color: var(--text); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
 
 .sh-note { margin: -4px 4px 2px; font-size: 13px; color: var(--muted); }
 .sh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1380,7 +1551,7 @@ html:root[data-theme="kawaii"] {
   --gold: #e8559a;
 }
 html:root:is([data-theme="sand"], [data-theme="forest"], [data-theme="lavender"], [data-theme="peach"], [data-theme="kawaii"]) {
-  --ok: #16a34a; --ink-shade: 45%; --ink-to: #000; --ink-amt: 45%; --chart-shade: 28%; --danger: #dc2626;
+  --ok: #16a34a; --ink-shade: 45%; --ink-to: #000; --ink-amt: 45%; --chart-shade: 28%; --danger: #dc2626; --warn: #b45309; --over: #2563eb;
   color-scheme: light;
 }
 html:root:is([data-theme="sand"], [data-theme="forest"], [data-theme="lavender"], [data-theme="peach"], [data-theme="kawaii"]) .sheet-panel { --surface-2: var(--surface); }
@@ -1409,7 +1580,7 @@ html:root[data-theme="trainer"] {
 html:root[data-theme="trainer"] .top-title, html:root[data-theme="trainer"] .st-title { color: #ffcb05; }
 html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) {
   --shadow: 0 12px 30px -14px rgb(0 0 0 / .75);
-  --ok: #22c55e; --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171;
+  --ok: #22c55e; --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --warn: #fbbf24; --over: #60a5fa;
   color-scheme: dark;
 }
 html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) .sheet-panel { --surface-2: var(--sand); }
@@ -1479,7 +1650,7 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
 .pick-day-text span { font-size: 12.5px; font-weight: 600; opacity: .85; }
 .pick-day-text .pick-day-when { font-weight: 800; opacity: 1; }
 .pick-day-tag {
-  position: absolute; top: 12px; left: 12px; padding: 3px 9px; border-radius: 999px;
+  position: absolute; top: 12px; left: 12px; padding: 3px 8px; border-radius: 6px;
   font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
   background: var(--on); color: var(--from);
 }
@@ -1499,7 +1670,7 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
 
 /* Back to the question, above the workout's header. */
 .change-day {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 6px 0 2px -6px; padding: 0 10px 0 4px;
+  flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 0 0 0 -6px; padding: 0 10px 0 4px;
   border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 700; color: var(--muted);
 }
 .change-day .icon { width: 20px; height: 20px; }

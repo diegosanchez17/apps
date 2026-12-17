@@ -2,7 +2,9 @@
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { paintStyle } from '../shared/color';
-import { activeRoutine, exerciseName, findDay, formatDuration, type GymData, type RoutineDay, type Session, type SetLog } from './data';
+import type { BankIndex } from './bank';
+import { renderMuscleVolume } from './muscles';
+import { activeRoutine, exerciseName, findDay, formatDuration, normalizeName, type ExerciseDef, type GymData, type RoutineDay, type Session, type SetLog } from './data';
 
 interface Point {
   date: string;
@@ -22,6 +24,7 @@ export interface RecordEvent {
   exercise: { id: string; name: string };
   day: { name: string; color: string };
   point: Point;
+  mode: ProgressMode;
 }
 
 const KG = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
@@ -70,45 +73,85 @@ function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
-export function formatSet(point: Point): string {
-  return point.reps ? `${KG.format(point.weight)} kg × ${point.reps}` : `${KG.format(point.weight)} kg`;
+// How an exercise's progress is measured:
+// - weight: the usual case, more kilos is better.
+// - assisted: the kilos are help from the machine (assisted pull-ups, dips), so fewer is better and 0 is none.
+// - reps: no set of it ever had a weight (pull-ups, push-ups with the body's own weight), so more reps is better.
+export type ProgressMode = 'weight' | 'assisted' | 'reps';
+
+const ASSISTED = /asistid|assisted/;
+
+export const isAssisted = (def: ExerciseDef | undefined): boolean =>
+  !!def && (ASSISTED.test(normalizeName(def.name)) || ASSISTED.test((def.bankId ?? '').toLowerCase()));
+
+export function progressMode(data: GymData, exerciseId: string): ProgressMode {
+  if (isAssisted(data.exercises[exerciseId])) return 'assisted';
+  const weighted = data.sessions.some((session) => session.entries[exerciseId]?.some((set) => parseNumber(set.weight) > 0));
+  return weighted ? 'weight' : 'reps';
 }
 
-function isBetter(a: { weight: number; reps: number }, b: { weight: number; reps: number }): boolean {
-  return a.weight > b.weight || (a.weight === b.weight && a.reps > b.reps);
+export function formatSet(point: Pick<Point, 'weight' | 'reps'>, mode: ProgressMode = 'weight'): string {
+  if (mode === 'reps') return `${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`;
+  const load = mode === 'assisted'
+    ? (point.weight > 0 ? `${KG.format(point.weight)} kg de ayuda` : 'Sin ayuda')
+    : `${KG.format(point.weight)} kg`;
+  return point.reps ? `${load} × ${point.reps}` : load;
 }
 
-function parsedSets(session: Session, exerciseId: string): { weight: number; reps: number }[] {
-  return (session.entries[exerciseId] ?? [])
-    .map((set) => ({ weight: parseNumber(set.weight), reps: parseNumber(set.reps) || 0 }))
-    .filter((set) => set.weight > 0);
+// Estimated one-rep max (Epley): what the set says you could lift once. It lets 80 kg × 10 beat 85 kg × 3.
+// Past 12 reps the formula overshoots, so longer sets count as 12. Rounded to half a kilo.
+export function estimatedMax(weight: number, reps: number): number {
+  const value = reps > 1 ? weight * (1 + Math.min(reps, 12) / 30) : weight;
+  return Math.round(value * 2) / 2;
 }
 
-// The heaviest set of a session for one exercise, and the most reps done at that weight.
-function topSet(session: Session, exerciseId: string): Point | undefined {
-  const sets = parsedSets(session, exerciseId);
+function isBetter(a: { weight: number; reps: number }, b: { weight: number; reps: number }, mode: ProgressMode = 'weight'): boolean {
+  if (mode === 'reps') return a.reps > b.reps;
+  if (mode === 'assisted') return a.weight < b.weight || (a.weight === b.weight && a.reps > b.reps);
+  const ea = estimatedMax(a.weight, a.reps);
+  const eb = estimatedMax(b.weight, b.reps);
+  return ea > eb || (ea === eb && a.weight > b.weight);
+}
+
+// The sets that count for an exercise's progress. Assisted ones need the help typed in (0 is fine: no help);
+// with the body's own weight, any set with reps counts.
+function parsedSets(session: Session, exerciseId: string, mode: ProgressMode = 'weight'): { weight: number; reps: number }[] {
+  return (session.entries[exerciseId] ?? []).flatMap((set) => {
+    const weight = parseNumber(set.weight);
+    const reps = parseNumber(set.reps) || 0;
+    if (mode === 'reps') return reps > 0 ? [{ weight: 0, reps }] : [];
+    if (mode === 'assisted') return set.weight.trim() !== '' && weight >= 0 ? [{ weight, reps }] : [];
+    return weight > 0 ? [{ weight, reps }] : [];
+  });
+}
+
+// The best set of a session for one exercise: the highest estimated max (or the least helped, or the most reps).
+function topSet(session: Session, exerciseId: string, mode: ProgressMode): Point | undefined {
+  const sets = parsedSets(session, exerciseId, mode);
   if (sets.length === 0) return undefined;
-  const top = sets.reduce((best, set) => (isBetter(set, best) ? set : best));
+  const top = sets.reduce((best, set) => (isBetter(set, best, mode) ? set : best));
   return { date: session.date, ...top };
 }
 
-function topSets(exerciseId: string, sessions: Session[]): Point[] {
-  return sessions.flatMap((session) => topSet(session, exerciseId) ?? []);
+function topSets(exerciseId: string, sessions: Session[], mode: ProgressMode): Point[] {
+  return sessions.flatMap((session) => topSet(session, exerciseId, mode) ?? []);
 }
 
 // Every time a session's top set beat all earlier ones. The first session of an exercise is the baseline, not a record.
 export function findRecords(data: GymData): RecordEvent[] {
   const best = new Map<string, Point>();
+  const modes = new Map<string, ProgressMode>();
   const events: RecordEvent[] = [];
   for (const session of data.sessions) {
     const day = sessionDay(data, session);
     for (const id of Object.keys(session.entries)) {
-      const top = topSet(session, id);
+      const mode = modes.get(id) ?? modes.set(id, progressMode(data, id)).get(id)!;
+      const top = topSet(session, id, mode);
       if (!top) continue;
       const previous = best.get(id);
-      if (!previous || isBetter(top, previous)) best.set(id, top);
-      if (previous && isBetter(top, previous)) {
-        events.push({ sessionId: session.id, date: session.date, exercise: { id, name: exerciseName(data, id) }, day, point: top });
+      if (!previous || isBetter(top, previous, mode)) best.set(id, top);
+      if (previous && isBetter(top, previous, mode)) {
+        events.push({ sessionId: session.id, date: session.date, exercise: { id, name: exerciseName(data, id) }, day, point: top, mode });
       }
     }
   }
@@ -116,8 +159,10 @@ export function findRecords(data: GymData): RecordEvent[] {
 }
 
 // Sum of weight × reps over every set of the day's exercises.
-function sessionVolume(session: Session, day: RoutineDay): number {
+// The help of assisted exercises is not load moved, so they stay out.
+function sessionVolume(data: GymData, session: Session, day: RoutineDay): number {
   return day.exercises
+    .filter((exercise) => !isAssisted(data.exercises[exercise.exerciseId]))
     .flatMap((exercise) => parsedSets(session, exercise.exerciseId))
     .reduce((total, set) => total + set.weight * set.reps, 0);
 }
@@ -126,7 +171,7 @@ function sessionVolume(session: Session, day: RoutineDay): number {
 export function volumeSeries(data: GymData, routineId: string, day: RoutineDay): { date: string; value: number }[] {
   return data.sessions
     .filter((session) => session.routineId === routineId && session.dayId === day.id)
-    .map((session) => ({ date: session.date, value: sessionVolume(session, day) }))
+    .map((session) => ({ date: session.date, value: sessionVolume(data, session, day) }))
     .filter((point) => point.value > 0);
 }
 
@@ -271,14 +316,17 @@ export function weekStreak(sessions: Session[]): number {
   return streak;
 }
 
-function renderDelta(first: number, last: number, format: Intl.NumberFormat = KG): string {
+// The change from the first to the last value, green when it is progress: more kilos or reps, or less help.
+function renderDelta(first: number, last: number, format: Intl.NumberFormat = KG, unit = 'kg', lowerIsBetter = false): string {
   const delta = last - first;
-  if (delta > 0) return `<span class="pc-delta up">${icon('arrowUp')} +${format.format(delta)} kg</span>`;
-  if (delta < 0) return `<span class="pc-delta">−${format.format(-delta)} kg</span>`;
-  return '<span class="pc-delta">Sin cambios</span>';
+  if (delta === 0) return '<span class="pc-delta">Sin cambios</span>';
+  const text = `${delta > 0 ? '+' : '−'}${format.format(Math.abs(delta))} ${unit}`;
+  return (delta < 0) === lowerIsBetter
+    ? `<span class="pc-delta up">${icon('arrowUp')} ${text}</span>`
+    : `<span class="pc-delta">${text}</span>`;
 }
 
-function renderLineChart(title: string, points: ChartPoint[], format: Intl.NumberFormat = KG): string {
+function renderLineChart(title: string, points: ChartPoint[], format: Intl.NumberFormat = KG, unit = 'kg'): string {
   const values = points.map((point) => point.value);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -304,7 +352,7 @@ function renderLineChart(title: string, points: ChartPoint[], format: Intl.Numbe
     <div class="chart">
       <div class="chart-tip" hidden></div>
       <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img"
-           aria-label="${escapeHtml(title)}: de ${format.format(points[0].value)} a ${format.format(last.value)} kg en ${points.length} entrenos">
+           aria-label="${escapeHtml(title)}: de ${format.format(points[0].value)} a ${format.format(last.value)} ${unit} en ${points.length} entrenos">
         ${grid}
         <line class="crosshair" x1="0" x2="0" y1="${PAD.top}" y2="${HEIGHT - PAD.bottom}" />
         <path class="line" d="${line}" />
@@ -427,7 +475,7 @@ function renderRecords(data: GymData): string {
     ? `<ul class="records-list">${recent.map((record) => `
         <li style="--c:${record.day.color}">
           <span><i class="dot"></i>${escapeHtml(record.exercise.name)}</span>
-          <span><b>${formatSet(record.point)}</b> · ${shortDate(record.date)}</span>
+          <span><b>${formatSet(record.point, record.mode)}</b> · ${shortDate(record.date)}</span>
         </li>`).join('')}</ul>`
     : '<p class="pc-hint">Aún no has batido ningún récord. Cuentan a partir del segundo entreno de cada ejercicio.</p>';
   return `
@@ -454,28 +502,34 @@ function renderVolume(data: GymData, day: RoutineDay): string {
     </section>`;
 }
 
-function renderExerciseProgress(id: string, name: string, points: Point[], open: boolean, index: number): string {
+function renderExerciseProgress(id: string, name: string, points: Point[], mode: ProgressMode, open: boolean, index: number): string {
   const first = points[0];
   const last = points.at(-1)!;
-  const best = points.reduce((record, point) => (isBetter(point, record) ? point : record));
-  const chartPoints = points.map((point) => ({ date: point.date, value: point.weight, tip: `${shortDate(point.date)} · ${formatSet(point)}` }));
+  const best = points.reduce((record, point) => (isBetter(point, record, mode) ? point : record));
+  const describe = (point: Point): string => formatSet(point, mode);
+  // The line follows the estimated max with weights, the reps with the body's own weight, the help in assisted ones.
+  const value = (point: Point): number => (mode === 'reps' ? point.reps : mode === 'weight' ? estimatedMax(point.weight, point.reps) : point.weight);
+  const unit = mode === 'reps' ? 'reps' : mode === 'assisted' ? 'kg de ayuda' : 'kg';
+  const maxNote = (point: Point): string => (mode === 'weight' && point.reps > 1 ? ` · 1RM ≈ ${KG.format(value(point))} kg` : '');
+  const chartPoints = points.map((point) => ({ date: point.date, value: value(point), tip: `${shortDate(point.date)} · ${describe(point)}${maxNote(point)}` }));
   const bodyId = `exp-body-${index}`;
   // One row per exercise: the last top set and how the weight moved; tapping it unfolds the facts and the chart.
   return `
     <section class="exp${open ? ' is-expanded' : ''}">
       <button type="button" class="exp-row" data-action="toggle-exercise" data-id="${escapeHtml(id)}" aria-expanded="${open}" aria-controls="${bodyId}">
-        <span class="exp-main"><strong>${escapeHtml(name)}</strong><span class="exp-meta">Último: ${formatSet(last)}</span></span>
-        ${points.length > 1 ? renderDelta(first.weight, last.weight) : ''}
+        <span class="exp-main"><strong>${escapeHtml(name)}</strong><span class="exp-meta">Último: ${describe(last)}</span></span>
+        ${points.length > 1 ? renderDelta(value(first), value(last), KG, mode === 'reps' ? 'reps' : 'kg', mode === 'assisted') : ''}
         <span class="session-chevron" aria-hidden="true">${icon('chevron')}</span>
       </button>
       <div class="session-body" id="${bodyId}"><div class="exp-body">
         <dl class="pc-facts">
-          <div><dt>Inicio</dt><dd>${formatSet(first)}</dd></div>
-          <div><dt>Último</dt><dd>${formatSet(last)}</dd></div>
-          <div><dt>Récord</dt><dd>${formatSet(best)}</dd></div>
+          <div><dt>Inicio</dt><dd>${describe(first)}</dd></div>
+          <div><dt>Último</dt><dd>${describe(last)}</dd></div>
+          <div><dt>Récord</dt><dd>${describe(best)}</dd></div>
         </dl>
+        ${mode === 'weight' ? `<p class="pc-hint">La línea sigue tu 1RM estimado: lo que podrías levantar una vez según peso y repeticiones. Ahora ${KG.format(value(last))} kg; récord ${KG.format(value(best))} kg.</p>` : ''}
         ${points.length > 1
-          ? renderLineChart(name, chartPoints)
+          ? renderLineChart(mode === 'weight' ? `1RM estimado de ${name}` : name, chartPoints, KG, unit)
           : '<p class="pc-hint">Guarda otro entreno de este día para ver la evolución.</p>'}
       </div></div>
     </section>`;
@@ -486,8 +540,9 @@ function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<st
   const withoutData: string[] = [];
   for (const { exerciseId } of day.exercises) {
     const name = exerciseName(data, exerciseId);
-    const points = topSets(exerciseId, data.sessions);
-    if (points.length) withData.push(renderExerciseProgress(exerciseId, name, points, openExercises.has(exerciseId), withData.length));
+    const mode = progressMode(data, exerciseId);
+    const points = topSets(exerciseId, data.sessions, mode);
+    if (points.length) withData.push(renderExerciseProgress(exerciseId, name, points, mode, openExercises.has(exerciseId), withData.length));
     else withoutData.push(escapeHtml(name));
   }
 
@@ -496,7 +551,7 @@ function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<st
     ${averageSeconds !== undefined ? `<span>duración media ${formatDuration(averageSeconds)}</span>` : ''}</div>`;
   if (withData.length === 0) {
     return `${title}<div class="card empty">${icon('dumbbell')}Cuando guardes entrenos de ${escapeHtml(day.name)}
-      con el peso apuntado, aquí verás cómo progresa cada ejercicio.</div>`;
+      con el peso o las repeticiones apuntados, aquí verás cómo progresa cada ejercicio.</div>`;
   }
   const pending = withoutData.length
     ? `<p class="card pc-pending">Sin datos todavía: ${withoutData.join(', ')}.</p>`
@@ -505,8 +560,8 @@ function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<st
 }
 
 // «General»: what covers every workout.
-export const renderGeneral = (data: GymData, metric: WeekMetric): string =>
-  renderThisWeek(data) + renderConsistency(data, metric) + renderRecords(data);
+export const renderGeneral = (data: GymData, metric: WeekMetric, bank?: BankIndex): string =>
+  renderThisWeek(data) + renderMuscleVolume(data, bank) + renderConsistency(data, metric) + renderRecords(data);
 
 // «Por entreno»: the day buttons and, below, the progress of the chosen one.
 export function renderByDay(data: GymData, day: RoutineDay | undefined, openExercises: Set<string>): string {

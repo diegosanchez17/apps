@@ -3,9 +3,10 @@ import {
   activeRoutine, activateRoutine, addDay, addExercise, createExerciseDef, createRoutine, draftKey, duplicateRoutine,
   exerciseName, findDay, findExerciseIndex, formatDuration, insertExercise, isExerciseInUse, markSetDone, markSetUndone, migrate, moveExercise,
   nextDayId, normalizeName, removeExercise, removeRoutine, replaceExercise, sessionDuration,
-  syncDraft,
+  setsToday, syncDraft,
   type GymData, type Session,
 } from './data';
+import { isUnilateral } from './sides';
 
 const set = { weight: '80', reps: '8', done: true };
 
@@ -359,5 +360,29 @@ describe('syncDraft', () => {
     const d = mkDraft({ a: [full] });
     syncDraft(d, mkDay(3, ['a', 'n']));
     expect(d.entries.n).toEqual([empty(), empty(), empty()]);
+  });
+});
+
+describe('workout extras', () => {
+  it('adds or removes sets for one workout only', () => {
+    const data = migrate({});
+    const day = data.routines[0].days[0];
+    const draft = { id: 'x', date: '', routineId: data.routines[0].id, dayId: day.id, entries: {}, extraSets: { [day.exercises[0].exerciseId]: 2 } } as Session;
+    syncDraft(draft, day, data.exercises);
+    const id = day.exercises[0].exerciseId;
+    expect(draft.entries[id]).toHaveLength((day.exercises[0].sets + 2) * (isUnilateral(data.exercises[id]) ? 2 : 1));
+    expect(day.exercises[0].sets).toBe(4);
+    expect(setsToday({ extraSets: { [id]: -9 } }, day.exercises[0])).toBe(1);
+  });
+
+  it('keeps notes and extra sets through a backup, dropping bad values', () => {
+    const data = migrate({ version: 2, routines: migrate({}).routines, activeRoutineId: 'rutina-03',
+      sessions: [{ id: 'a', date: '2026-12-01T10:00:00.000Z', routineId: 'rutina-03', dayId: 'push', entries: {},
+        note: '  Bien  ', notes: { bench: 'Hombro raro', bad: 4 }, extraSets: { bench: 1, ohp: 'x' }, edited: true }] });
+    const [session] = data.sessions;
+    expect(session.note).toBe('Bien');
+    expect(session.notes).toEqual({ bench: 'Hombro raro' });
+    expect(session.extraSets).toEqual({ bench: 1 });
+    expect(session.edited).toBe(true);
   });
 });

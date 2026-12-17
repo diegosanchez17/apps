@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adoptBankNames, bankForDef, bankImages, bankInGroup, bankSheetFor, closestBank, isBankEntry, linkedDef, makeBankIndex, searchBank, type BankExercise } from './bank';
+import { BANK_ALIASES, adoptBankNames, bankForDef, bankImages, bankInGroup, bankSheetFor, closestBank, isBankEntry, linkedDef, makeBankIndex, searchBank, type BankExercise } from './bank';
 import { createExerciseDef, migrate } from './data';
 import bankData from './bank-data.json';
 
@@ -83,6 +83,23 @@ describe('bundled bank data', () => {
     const data = migrate({});
     const linked = Object.values(data.exercises).filter((def) => bankForDef(def, full));
     expect(linked.length).toBeGreaterThanOrEqual(15);
+  });
+
+  it('sends a removed duplicate to the exercise kept, by id and by its old name', () => {
+    for (const [gone, kept] of Object.entries(BANK_ALIASES)) {
+      expect(full.byId.has(gone)).toBe(false);
+      expect(full.byId.has(kept)).toBe(true);
+    }
+    expect(bankForDef({ id: 'a', name: 'Mi press', bankId: 'Seated_Dumbbell_Press' }, full)?.id).toBe('Dumbbell_Shoulder_Press');
+    expect(bankForDef({ id: 'b', name: 'Press de hombro sentado con mancuernas' }, full)?.id).toBe('Dumbbell_Shoulder_Press');
+    expect(bankForDef({ id: 'c', name: 'Rotación externa boca abajo con mancuerna' }, full)?.id).toBe('Dumbbell_Lying_Pronation');
+  });
+
+  it('renames a linked exercise to the one kept, keeping its id and history', () => {
+    const data = migrate({});
+    data.exercises.mine = { id: 'mine', name: 'Press de hombro sentado con mancuernas', bankId: 'Seated_Dumbbell_Press' };
+    expect(adoptBankNames(data, full)).toBe(true);
+    expect(data.exercises.mine).toMatchObject({ id: 'mine', name: 'Press de hombro con mancuernas', bankId: 'Dumbbell_Shoulder_Press' });
   });
 });
 

@@ -15,6 +15,8 @@ import { isUnilateral } from './sides';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
 import { BANK_COLOR } from './bank-rows';
+import { bankIfLoaded } from './bank';
+import { renderPlannedVolume } from './muscles';
 import { askConfirm } from '../shared/confirm';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
@@ -54,6 +56,8 @@ export const isRoutineChanged = (state: RoutinesState): boolean => state.screen 
 // UI state that must survive the re-renders triggered by the view itself.
 let menuId: string | undefined;
 let archivedOpen = false;
+// «Series por semana» under the editor: folded until opened, then kept open while editing.
+let volumeOpen = false;
 let tabsScroll = 0;
 let sortables: Sortable[] = [];
 // The exercise open for quick editing in the list (one at a time); dropped when the day changes.
@@ -61,6 +65,10 @@ let openRow: { dayId: string; exerciseId: string } | undefined;
 
 export function setArchivedOpen(open: boolean): void {
   archivedOpen = open;
+}
+
+export function setVolumeOpen(open: boolean): void {
+  volumeOpen = open;
 }
 
 // Escape closes the open ⋯ menu; returns the id of the routine whose menu was open, if any.
@@ -302,6 +310,7 @@ function renderEdit(data: GymData, state: EditState): string {
       </section>
       ${count ? `<ol class="rt-exercises" aria-label="Ejercicios de ${escapeHtml(day.name)}">${rows}</ol>` : ''}
       <button class="btn rt-new" data-action="rt-add-exercise">${icon('plus')} Añadir ejercicios</button>
+      ${renderPlannedVolume(data, routine, bankIfLoaded(), volumeOpen)}
     </div>`;
 }
 

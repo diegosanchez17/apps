@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { migrate, replaceExercise, syncDraft, type SetLog } from './data';
 import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
 import bankData from './bank-data.json';
-import { formatSets, isUnilateral, nextRow, previousSet, restsAfter, rowOrder, shouldRaiseWeight, syncRows } from './sides';
+import { formatSets, isUnilateral, nextRow, nextWeight, previousSet, restsAfter, rowOrder, shouldRaiseWeight, syncRows } from './sides';
 
 const row = (weight = '', reps = '', done = false, side?: 'L' | 'R'): SetLog => ({ weight, reps, done, ...(side && { side }) });
 const sided = (...reps: string[]): SetLog[] => reps.map((r, i) => row(r && '20', r, !!r, i % 2 ? 'R' : 'L'));
@@ -138,5 +138,20 @@ describe('last time', () => {
     expect(shouldRaiseWeight(goal, sided('10', '10', '10', '9'))).toBe(false);
     expect(shouldRaiseWeight(goal, sided('10', '10'))).toBe(false);
     expect(shouldRaiseWeight(goal, [row('20', '10'), row('20', '10')])).toBe(true);
+  });
+});
+
+describe('nextWeight', () => {
+  const rows = (...weights: string[]) => weights.map((weight) => ({ weight, reps: '10', done: true }));
+  it('adds a step to the heaviest set', () => {
+    expect(nextWeight(rows('60', '57,5'), 2.5)).toBe('62,5');
+    expect(nextWeight(rows('20'), 2)).toBe('22');
+  });
+  it('takes help away in assisted exercises, down to none', () => {
+    expect(nextWeight(rows('30', '25'), 5, true)).toBe('20');
+    expect(nextWeight(rows('2'), 5, true)).toBe('0');
+  });
+  it('has nothing to suggest without weights', () => {
+    expect(nextWeight(rows('', ''), 2.5)).toBeUndefined();
   });
 });

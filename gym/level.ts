@@ -1,4 +1,4 @@
-// The level of the Minimí: it goes up with the workouts saved, so it needs nothing of its own in the data.
+// The level of the Minimi: it goes up with the workouts saved, so it needs nothing of its own in the data.
 
 // Workouts from one level to the next: one, two, three… and from there on always the same, about two weeks' worth.
 const MAX_STEP = 8;

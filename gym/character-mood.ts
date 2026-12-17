@@ -71,6 +71,10 @@ const MOODS: Record<string, Mood> = {
 export const hidesEyes = (mood: string): boolean => !!MOODS[mood]?.eyes;
 export const opensEyes = (mood: string): boolean => !!MOODS[mood]?.isOpen;
 
+// Mouths that open wide, down to about y 131: beards leave them more room (see beardArt).
+const WIDE_MOUTHS = new Set(['carcajada', 'dientes', 'enamorada', 'lengua', 'sorprendida']);
+export const opensMouth = (mood: string): boolean => WIDE_MOUTHS.has(mood);
+
 export interface MoodParts { mouth: string; brows?: string; extra: string; eyes?: string; isWink: boolean; isWide: boolean; lids: string }
 
 // Undefined for the smile everyone starts with.

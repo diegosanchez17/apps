@@ -1,4 +1,4 @@
-// Swipe a row to the left to reveal the action behind it (iOS Mail style). The card follows the finger
+// Swipe a row to the left to reveal the actions behind it (iOS Mail style). The card follows the finger
 // 1:1, snaps open past half the action's width or on a quick flick, and springs shut otherwise.
 // Only one row is open at a time; tapping anywhere else, or scrolling, closes it.
 const OPEN_CLASS = 'is-open';
@@ -15,11 +15,13 @@ export function enableSwipeRows(root: HTMLElement, rowSelector: string, cardSele
   let dragging = false;
   let dragged = false;
 
-  const width = (target: HTMLElement): number => (target.querySelector<HTMLElement>('.swipe-action')?.offsetWidth ?? 88) + 8;
+  // How far the card slides: the actions behind it (one or several), plus a little air.
+  const width = (target: HTMLElement): number =>
+    (target.querySelector<HTMLElement>('.swipe-actions, .swipe-action')?.offsetWidth ?? 88) + 8;
 
   const setOpen = (target: HTMLElement, open: boolean): void => {
     const targetCard = target.querySelector<HTMLElement>(cardSelector);
-    if (targetCard) { targetCard.style.transform = ''; targetCard.style.transition = ''; }
+    if (targetCard) { targetCard.style.transform = open ? `translateX(${-width(target)}px)` : ''; targetCard.style.transition = ''; }
     target.classList.toggle(OPEN_CLASS, open);
   };
 
@@ -82,6 +84,8 @@ export function enableSwipeRows(root: HTMLElement, rowSelector: string, cardSele
     const target = event.target as HTMLElement;
     const openRow = target.closest<HTMLElement>(`${rowSelector}.${OPEN_CLASS}`);
     const onCard = openRow && !target.closest('.swipe-action');
+    // An action that is used shuts its row behind it (the sheet or dialog it opens names the workout).
+    if (openRow && !onCard && !dragged) { setOpen(openRow, false); return; }
     if (!dragged && !onCard) return;
     if (onCard && !dragged) setOpen(openRow, false);
     dragged = false;
@@ -94,7 +98,8 @@ export function enableSwipeRows(root: HTMLElement, rowSelector: string, cardSele
     const action = (event.target as HTMLElement).closest('.swipe-action');
     const target = action?.closest<HTMLElement>(rowSelector);
     closeAll(target);
-    if (target) setOpen(target, true);
+    // Only for the keyboard: focus coming back to the action after its sheet closes must not reopen the row.
+    if (target && action?.matches(':focus-visible')) setOpen(target, true);
   });
 
   window.addEventListener('scroll', () => closeAll(), { passive: true });

@@ -89,10 +89,51 @@ export function searchBank(index: BankIndex, query: string): BankExercise[] {
   return index.list.filter((e) => normalizeName(e.name).includes(key)).sort(byName);
 }
 
-// The bank exercise a catalog entry stands for: its own link, then the starting routine's, then the same name.
+// Exercises the source repeats under another name and photos (the same movement): taken out of the bank,
+// each pointing to the one kept, so entries linked to them, or named like them, keep their sheet and history.
+export const BANK_ALIASES: Record<string, string> = {
+  Seated_Dumbbell_Press: 'Dumbbell_Shoulder_Press',
+  Incline_Dumbbell_Bench_With_Palms_Facing_In: 'Hammer_Grip_Incline_DB_Bench_Press',
+  'Two-Arm_Kettlebell_Jerk': 'Double_Kettlebell_Jerk',
+  Alternating_Hang_Clean: 'Double_Kettlebell_Alternating_Hang_Clean',
+  'Standing_One-Arm_Dumbbell_Triceps_Extension': 'Dumbbell_One-Arm_Triceps_Extension',
+  Lying_Triceps_Press: 'EZ-Bar_Skullcrusher',
+  Barbell_Shoulder_Press: 'Seated_Barbell_Military_Press',
+  Decline_Smith_Press: 'Smith_Machine_Decline_Press',
+  Machine_Bench_Press: 'Leverage_Chest_Press',
+  'Incline_Push-Up_Medium': 'Incline_Push-Up',
+  Rope_Crunch: 'Cable_Crunch',
+};
+
+// Names the bank used before (the removed duplicates, and names corrected since), to the exercise they mean now.
+const OLD_NAMES: Record<string, string> = Object.fromEntries(Object.entries({
+  'Press de hombro sentado con mancuernas': 'Dumbbell_Shoulder_Press',
+  'Press inclinado con mancuernas palmas hacia dentro': 'Hammer_Grip_Incline_DB_Bench_Press',
+  'Press inclinado con mancuernas agarre martillo': 'Hammer_Grip_Incline_DB_Bench_Press',
+  'Jerk doble con kettlebells': 'Double_Kettlebell_Jerk',
+  'Clean alterno desde colgado con kettlebells': 'Double_Kettlebell_Alternating_Hang_Clean',
+  'Extensión de tríceps sobre la cabeza con mancuerna a una mano de pie': 'Dumbbell_One-Arm_Triceps_Extension',
+  'Press de tríceps tumbado con barra Z': 'EZ-Bar_Skullcrusher',
+  'Skull crusher': 'EZ-Bar_Skullcrusher',
+  'Press de hombro con barra': 'Seated_Barbell_Military_Press',
+  'Press declinado en Smith con agarre ancho': 'Smith_Machine_Decline_Press',
+  'Press banca en máquina': 'Leverage_Chest_Press',
+  'Flexiones inclinadas agarre medio': 'Incline_Push-Up',
+  'Crunch con cuerda en polea alta': 'Cable_Crunch',
+  'Crunch en polea': 'Cable_Crunch',
+  'Rotación externa boca abajo con mancuerna': 'Dumbbell_Lying_Pronation',
+  'Rotación externa tumbado de lado con mancuerna': 'Dumbbell_Lying_Supination',
+  'Elevación frontal con mancuerna': 'Front_Dumbbell_Raise',
+  'Floor press con kettlebell a una mano': 'Extended_Range_One-Arm_Kettlebell_Floor_Press',
+}).map(([name, id]) => [normalizeName(name), id]));
+
+// The bank exercise a catalog entry stands for: its own link (or what a removed duplicate became), then the
+// starting routine's, then the same name, then a name the bank used before.
 export function bankForDef(def: ExerciseDef, index: BankIndex): BankExercise | undefined {
-  const linked = typeof def.bankId === 'string' ? index.byId.get(def.bankId) : undefined;
-  return linked ?? index.byId.get(SEED_LINKS[def.id] ?? '') ?? index.byName.get(normalizeName(def.name));
+  const bankId = typeof def.bankId === 'string' ? def.bankId : undefined;
+  const linked = bankId ? index.byId.get(bankId) ?? index.byId.get(BANK_ALIASES[bankId] ?? '') : undefined;
+  const key = normalizeName(def.name);
+  return linked ?? index.byId.get(SEED_LINKS[def.id] ?? '') ?? index.byName.get(key) ?? index.byId.get(OLD_NAMES[key] ?? '');
 }
 
 // Starting-routine exercises the bank lacks, shown with the sheet of the closest variant. Only for the sheet:

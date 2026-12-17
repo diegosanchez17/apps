@@ -80,9 +80,29 @@ export function recordGame(draft: Session | undefined, id: GameId): void {
   if (!games.includes(id)) draft.games = [...games, id];
 }
 
-// One coin per workout; two when every game of its block was passed during it (all of them for an old draft with no block).
-export const coinsFor = (draft: Session): 1 | 2 =>
-  ((draft.block?.length ? draft.block : GAME_IDS).every((id) => draft.games?.includes(id)) ? 2 : 1);
+// Every game of the workout's block was passed during it (all of them for an old draft with no block).
+export const blockPassed = (draft: Session): boolean =>
+  (draft.block?.length ? draft.block : GAME_IDS).every((id) => draft.games?.includes(id));
+
+// What a finished workout earns. The games pay, and so does training well: beating a record,
+// and the workout that reaches the week's goal (only that one, so a sixth workout in a 4-day week does not).
+export type CoinReason = 'workout' | 'block' | 'record' | 'week';
+export const COIN_RULES: readonly { reason: CoinReason; coins: number; label: string }[] = [
+  { reason: 'workout', coins: 1, label: 'Por entreno terminado' },
+  { reason: 'block', coins: 1, label: 'Si completas el bloque de juegos' },
+  { reason: 'record', coins: 1, label: 'Si haces algún récord' },
+  { reason: 'week', coins: 2, label: 'Al completar la semana' },
+];
+export const MAX_COINS = COIN_RULES.reduce((sum, rule) => sum + rule.coins, 0);
+
+export function coinsFor(earned: { block: boolean; records: number; weekDone: boolean }): { coins: number; reasons: CoinReason[] } {
+  const reasons: CoinReason[] = ['workout'];
+  if (earned.block) reasons.push('block');
+  if (earned.records > 0) reasons.push('record');
+  if (earned.weekDone) reasons.push('week');
+  const coins = reasons.reduce((sum, reason) => sum + COIN_RULES.find((rule) => rule.reason === reason)!.coins, 0);
+  return { coins, reasons };
+}
 
 // ---- Using what you bought ----
 

@@ -62,7 +62,7 @@ describe('migrate keeps the wallet safe', () => {
     const raw = {
       ...base,
       sessions: [
-        { ...session(), coins: 5 }, { ...session(), coins: 'x' }, { ...session(), coins: 2, games: ['pairs', 'pairs', 'chess', 'hidden'] },
+        { ...session(), coins: 9 }, { ...session(), coins: 'x' }, { ...session(), coins: 2, games: ['pairs', 'pairs', 'chess', 'hidden'] },
       ],
       shop: { owned: ['neon', 'neon', 'fake', 3] },
     };
@@ -78,15 +78,26 @@ describe('migrate keeps the wallet safe', () => {
 });
 
 describe('earning', () => {
-  it('coinsFor gives 2 only with every game of the block', async () => {
-    const { coinsFor } = await import('./shop');
+  it('blockPassed needs every game of the block', async () => {
+    const { blockPassed } = await import('./shop');
     const block = ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift', 'plates'] as const;
-    expect(coinsFor({ ...session(), block: [...block], games: ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift'] })).toBe(1);
-    expect(coinsFor({ ...session(), block: [...block], games: [...block] })).toBe(2);
-    expect(coinsFor({ ...session(), games: ['wordsearch', 'crossword', 'hidden', 'pairs'] })).toBe(1);
+    expect(blockPassed({ ...session(), block: [...block], games: ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift'] })).toBe(false);
+    expect(blockPassed({ ...session(), block: [...block], games: [...block] })).toBe(true);
+    expect(blockPassed({ ...session(), games: ['wordsearch', 'crossword', 'hidden', 'pairs'] })).toBe(false);
     // An old draft with no block needs all of them.
-    expect(coinsFor({ ...session(), games: ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift', 'plates'] })).toBe(1);
-    expect(coinsFor(session())).toBe(1);
+    expect(blockPassed({ ...session(), games: ['wordsearch', 'crossword', 'hidden', 'pairs', 'lift', 'plates'] })).toBe(false);
+    expect(blockPassed(session())).toBe(false);
+  });
+
+  it('coinsFor pays the workout, the block, a record and the week that reaches its goal', async () => {
+    const { coinsFor, MAX_COINS } = await import('./shop');
+    expect(coinsFor({ block: false, records: 0, weekDone: false })).toEqual({ coins: 1, reasons: ['workout'] });
+    expect(coinsFor({ block: true, records: 0, weekDone: false })).toEqual({ coins: 2, reasons: ['workout', 'block'] });
+    // Several records still earn one coin.
+    expect(coinsFor({ block: false, records: 3, weekDone: false })).toEqual({ coins: 2, reasons: ['workout', 'record'] });
+    expect(coinsFor({ block: false, records: 0, weekDone: true })).toEqual({ coins: 3, reasons: ['workout', 'week'] });
+    expect(coinsFor({ block: true, records: 1, weekDone: true }).coins).toBe(MAX_COINS);
+    expect(MAX_COINS).toBe(5);
   });
 
   it('recordGame adds each game once', async () => {

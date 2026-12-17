@@ -5,10 +5,9 @@ import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { sample, type CelebrationStyle } from './celebrate';
 import type { GymData } from './data';
-import { BLOCK_SIZE } from './games/state';
 import { MASCOTS } from './mascots';
 import { closeSheet, openSheet } from './sheet';
-import { balance, buy, owns, shopFamily, shopItem, type ShopItem, type ShopKind } from './shop';
+import { balance, buy, COIN_RULES, owns, shopFamily, shopItem, type ShopItem, type ShopKind } from './shop';
 
 const FAMILIES: { kind: ShopKind; title: string; note: string }[] = [
   { kind: 'palette', title: 'Paletas', note: 'Colores nuevos para tus días en Rutinas' },
@@ -89,8 +88,13 @@ export function renderShop(data: GymData): string {
           <strong class="sh-balance">${total}</strong>
           <span class="sh-balance-label">${total === 1 ? 'moneda' : 'monedas'}</span>
         </div>
-        <p class="sh-rule">1 por entreno terminado · 2 si además completas los ${BLOCK_SIZE} juegos del bloque</p>
         ${MASCOTS}
+      </section>
+      <section class="st-section" aria-labelledby="sh-earn">
+        <h2 class="st-title" id="sh-earn">Cómo se ganan</h2>
+        <ul class="sh-earn">
+          ${COIN_RULES.map((rule) => `<li><b>+${rule.coins}</b><span>${rule.label}</span></li>`).join('')}
+        </ul>
       </section>
       ${families}
     </div>`;

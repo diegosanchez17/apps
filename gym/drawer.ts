@@ -22,10 +22,10 @@ export function drawerHead(data: GymData, now = Date.now()): string {
         <p class="dw-next">${left} ${left === 1 ? 'entreno' : 'entrenos'} para el ${level + 1}</p>
         ${data.character && !name ? '<button type="button" class="dw-call" data-character="name">Ponle nombre</button>' : ''}
       </div>
-      <button type="button" class="dw-me" data-character aria-label="${data.character || data.characterName ? 'Editar tu Minimí' : 'Crear tu Minimí'}">
+      <button type="button" class="dw-me" data-character aria-label="${data.character || data.characterName ? 'Editar tu Minimi' : 'Crear tu Minimi'}">
         ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '65 87 75 99', className: 'dw-guy', stature: 0.5 })}
       </button>
     </div>
     <ol class="wn-days dw-days">${weekDots(data, now)}</ol>
-    ${data.character || data.characterName ? '' : `<button type="button" class="dw-create" data-character>Crea tu Minimí ${icon('chevron')}</button>`}`;
+    ${data.character || data.characterName ? '' : `<button type="button" class="dw-create" data-character>Crea tu Minimi ${icon('chevron')}</button>`}`;
 }

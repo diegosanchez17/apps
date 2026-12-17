@@ -171,7 +171,13 @@ export function fixCharacter(raw: unknown): Character | undefined {
   return Object.fromEntries(TRAITS.map((trait) => [trait, known(trait, from[trait]) ? from[trait] : DEFAULT_CHARACTER[trait]])) as Character;
 }
 
-// The name given to the Minimí: one short line, or none.
+// The name given to the Minimi: one short line, or none.
+// December and up to Twelfth Night (6 January): whoever wears nothing on the head gets a Christmas hat.
+// Only on the drawings of the app; the character itself and the editor stay as chosen.
+export const isChristmas = (now: Date): boolean => now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+export const dressForSeason = (character: Character, now = new Date()): Character =>
+  (character.head === 'nada' && isChristmas(now) ? { ...character, head: 'navidad' } : character);
+
 export const NAME_LENGTH = 12;
 export const fixName = (raw: unknown): string | undefined =>
   (typeof raw === 'string' && [...raw.replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim()) || undefined;

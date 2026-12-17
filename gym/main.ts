@@ -4,44 +4,48 @@ import '../shared/base.css';
 import './gym.css';
 import { animate, dragToDismiss, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
 import { enableSwipeRows } from './swipe';
-import { askConfirm } from '../shared/confirm';
+import { askChoice, askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
 import { nextPending, openExercise } from './focus';
-import { formatSets, isSided, nextRow, previousSet, restsAfter, rowOrder, shouldRaiseWeight, type SideOrder } from './sides';
+import { formatSets, isSided, nextRow, nextWeight, previousSet, restsAfter, rowOrder, shouldRaiseWeight, type SideOrder } from './sides';
+import { openSessionEditor, type SessionEditorContext } from './session-editor';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
 import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
-import { coinsFor, recordGame, shopItem } from './shop';
+import { blockPassed, coinsFor, recordGame, shopItem } from './shop';
 import { drawerHead } from './drawer';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
+import { enableBuddies, perchHtml, restBuddyHtml } from './buddy';
+import { DEFAULT_CHARACTER } from './character';
 import { openBuySheet, renderShop } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import {
-  findRecords, formatRestLabel, formatSet as formatRecord, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, renderByDay, renderConsistency, renderGeneral, sessionDay, showChartTip, type WeekMetric,
+  findRecords, formatRestLabel, isAssisted, thisWeek, weeklyGoal, formatSet as formatRecord, historyItems, dayTimeLabel, historyWeeks, lastTrainedLabel, renderByDay, renderConsistency, renderGeneral, sessionDay, showChartTip, type WeekMetric,
 } from './progress';
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
-import { createStore } from '../shared/storage';
+import { createStore, keepStorage } from '../shared/storage';
+import { shouldNudge } from './backup';
 import { registerServiceWorker } from '../shared/pwa';
 import {
-  closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
+  closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen, setVolumeOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
-import { commitFocusedField, dismissSheet } from './sheet';
+import { commitFocusedField, dismissSheet, isSheetOpen } from './sheet';
 import { editorExit } from './editor-exit';
 import { saveRoutine } from './working-copy';
-import { adoptBankNames, bankIfLoaded, bankSheetFor, loadBank, type BankExercise } from './bank';
+import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank, type BankExercise } from './bank';
 import { openBankSheet } from './bank-sheet';
 import { openBankBrowser } from './bank-browser';
 import { openExerciseSheet } from './exercise-sheet';
 import {
   activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, formatDuration, hasProgress, keepCharacter, markSetDone, markSetUndone, migrate, nextDayId,
-  sessionDuration, syncDraft,
+  MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sessionDuration, setsToday, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
 import { applyTheme, keepScreenOn, looks, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
@@ -277,7 +281,7 @@ function renderChooser(): string {
   return `
     <section class="chooser">
       <h2 class="chooser-title" style="--i:0">¿Qué entrenas hoy?</h2>
-      <div class="chooser-list">${buttons}</div>
+      <div class="chooser-list">${buttons}${perchHtml(data, now)}</div>
     </section>`;
 }
 
@@ -364,9 +368,7 @@ function openId(day: RoutineDay): string | undefined {
 
 function renderHero(day: RoutineDay): string {
   const { done, total } = dayProgress();
-  const routine = activeRoutine(data);
   return `
-    ${routine.days.length > 1 ? `<button class="change-day" data-action="change-day">${icon('back')}Cambiar entreno</button>` : ''}
     <section class="hero" style="--i:0">
       <div class="hero-row">
         <div class="hero-text">
@@ -395,7 +397,90 @@ function exerciseTitle(exerciseId: string): string {
             aria-label="${name}. Ver ficha técnica" aria-haspopup="dialog">${name}</button>`;
 }
 
-function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous: SetLog[] | undefined, open: boolean): string {
+// The bank's equipment of an exercise, once the bank has loaded.
+function equipmentOf(exerciseId: string): string | undefined {
+  const bank = bankIfLoaded();
+  const def = data.exercises[exerciseId];
+  return bank && def ? bankForDef(def, bank)?.equipment : undefined;
+}
+
+// The smallest jump that gym kit usually allows: dumbbells go in 2 kg, stacks in 5 kg, discs in 2,5 kg.
+function weightStep(exerciseId: string): number {
+  const equipment = equipmentOf(exerciseId);
+  if (equipment === 'Mancuernas' || equipment === 'Kettlebell') return 2;
+  if (equipment === 'Máquina' || equipment === 'Polea') return 5;
+  return 2.5;
+}
+
+// Double progression: every set of last time at the top of the range. With weights, the weight to try now
+// (less help in assisted ones); with the body's own weight, `weight` is undefined and it is time to add some.
+function progression(exercise: RoutineExercise, previous: readonly SetLog[] | undefined): { weight?: string } | undefined {
+  if (!previous || !shouldRaiseWeight(exercise, previous)) return undefined;
+  return { weight: nextWeight(previous, weightStep(exercise.exerciseId), isAssisted(data.exercises[exercise.exerciseId])) };
+}
+
+function progressionLabel(exerciseId: string, next: { weight?: string }): string {
+  if (next.weight === undefined) return 'Añade lastre';
+  return isAssisted(data.exercises[exerciseId]) ? `Prueba con ${next.weight} kg de ayuda` : `Prueba con ${next.weight} kg`;
+}
+
+// What ticking an empty row fills in: last time's set, at the new weight when it is time to go up.
+function copySource(exercise: RoutineExercise, sets: SetLog[], index: number): SetLog | undefined {
+  const previous = lastSetsFor(exercise.exerciseId);
+  const before = previousSet(previous, sets, index);
+  const weight = progression(exercise, previous)?.weight;
+  return before && weight !== undefined ? { ...before, weight } : before;
+}
+
+// The note left on this exercise in the latest workout that has one.
+function lastNoteFor(exerciseId: string): { text: string; date: string } | undefined {
+  for (let i = data.sessions.length - 1; i >= 0; i--) {
+    const text = data.sessions[i].notes?.[exerciseId];
+    if (text) return { text, date: data.sessions[i].date };
+  }
+  return undefined;
+}
+
+// A row (or a pair, one-sided) can go only while the last one is empty, and one set always stays.
+function canRemoveSet(sets: SetLog[], perSet: number): boolean {
+  return sets.length > perSet && sets.slice(-perSet).every((set) => !set.done && !set.weight && !set.reps);
+}
+
+// A note, shown as its text once written. Tapping it (or the button, while there is none) opens the field,
+// which folds back into the text when it loses focus.
+function noteHtml(text: string | undefined, field: string, label: string, placeholder: string): string {
+  return `
+      <button type="button" class="note-view" data-action="note-open" aria-label="${label}: ${escapeHtml(text ?? '')}. Editar"${text === undefined ? ' hidden' : ''}>
+        ${icon('note')}<span>${escapeHtml(text ?? '')}</span></button>
+      <textarea class="ex-note" ${field} rows="2" maxlength="${MAX_NOTE_LENGTH}" placeholder="${placeholder}" aria-label="${label}" hidden>${escapeHtml(text ?? '')}</textarea>`;
+}
+
+// Under the sets: the note on the left; on the right, today's sets with − and + (this workout only).
+function exerciseToolsHtml(exercise: RoutineExercise, sets: SetLog[], draft: Session): string {
+  const id = exercise.exerciseId;
+  const exId = escapeHtml(id);
+  const name = escapeHtml(exerciseName(data, id));
+  const perSet = isSided(sets) ? 2 : 1;
+  const count = sets.length / perSet;
+  const note = draft.notes?.[id];
+  const last = lastNoteFor(id);
+  const extra = draft.extraSets?.[id] ?? 0;
+  return `
+      <div class="ex-tools">
+        <button type="button" class="ex-tool" data-action="note-open"${note === undefined ? '' : ' hidden'}>${icon('note')}Nota</button>
+        <div class="ex-sets-today" role="group" aria-label="Series de hoy">
+          <span class="ex-sets-count${extra ? ' is-changed' : ''}">${count} ${count === 1 ? 'serie' : 'series'}${extra ? ` <small>hoy</small>` : ''}</span>
+          <button type="button" class="set-step" data-action="set-remove" data-ex-id="${exId}" ${canRemoveSet(sets, perSet) ? '' : 'disabled'}
+                  aria-label="Quitar la última serie de ${name}, solo hoy">${icon('minus')}</button>
+          <button type="button" class="set-step" data-action="set-add" data-ex-id="${exId}" ${count >= MAX_SETS_PER_EXERCISE ? 'disabled' : ''}
+                  aria-label="Añadir una serie a ${name}, solo hoy">${icon('plus')}</button>
+        </div>
+      </div>
+      ${noteHtml(note, `data-note="${exId}"`, `Nota de ${name}`, 'Algo para recordar la próxima vez…')}
+      ${last ? `<p class="ex-last-note">${icon('note')}<span><b>${formatDate(last.date)}:</b> ${escapeHtml(last.text)}</span></p>` : ''}`;
+}
+
+function renderExercise(exercise: RoutineExercise, position: number, sets: SetLog[], previous: SetLog[] | undefined, open: boolean, draft: Session): string {
   const name = exerciseName(data, exercise.exerciseId);
   const exId = escapeHtml(exercise.exerciseId);
   const complete = sets.every((set) => set.done);
@@ -413,6 +498,7 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
   }
   const sided = isSided(sets);
   const order = sideOrder(exercise.exerciseId);
+  const next = progression(exercise, previous);
   const choice = (value: SideOrder, label: string): string =>
     `<button type="button" class="metric-btn" data-action="side-order" data-ex-id="${exId}" data-order="${value}" aria-pressed="${order === value}">${label}</button>`;
 
@@ -427,15 +513,18 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
           </div>
           <p>${escapeHtml(exercise.notes ?? '')}</p>
         </div>
+        <div class="ex-meta">
+          <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
+          <span class="ex-rest" aria-label="Descanso ${formatRestLabel(exercise.restSeconds)} min">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
+        </div>
       </div>
-      <div class="ex-tags">
-        <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
-        <span class="tag">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
-        ${sided ? '<span class="tag">Unilateral</span>' : ''}
-        ${shouldRaiseWeight(exercise, previous) ? `<span class="tag tag-raise">${icon('arrowUp')} Sube el peso</span>` : ''}
-      </div>
+      <div class="ex-tags">${[
+        sided ? '<span class="tag">Unilateral</span>' : '',
+        next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : '',
+      ].join('')}</div>
       ${sided ? `<div class="metric-seg side-seg" role="group" aria-label="Orden de los lados">${choice('alternate', 'Alternando')}${choice('block', 'Un lado entero')}</div>` : ''}
-      <div class="sets ${sided ? 'is-sided' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous)}</div>
+      <div class="sets ${sided ? 'is-sided' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous, next?.weight)}</div>
+      ${exerciseToolsHtml(exercise, sets, draft)}
     </section>`;
 }
 
@@ -462,7 +551,7 @@ const openTechnique = (exercise: BankExercise): void =>
 const sideOrder = (exerciseId: string): SideOrder => data.exercises[exerciseId]?.sideOrder ?? 'alternate';
 
 // The rows of the open exercise, in the order they are done. `data-set` is always the position in the draft.
-function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | undefined): string {
+function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | undefined, target?: string): string {
   const name = escapeHtml(exerciseName(data, exerciseId));
   const exId = escapeHtml(exerciseId);
   const sided = isSided(sets);
@@ -479,7 +568,7 @@ function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | un
     return `${title}
       <div class="set ${set.done ? 'done' : ''} ${index === next ? 'next' : ''}">
         <span class="set-num">${sided && order === 'alternate' ? `${number} ${right ? 'Der' : 'Izq'}` : number}</span>
-        <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
+        <input inputmode="decimal" placeholder="${escapeHtml((prev && target) || prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
                data-ex="${exId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
         <input inputmode="numeric" placeholder="${escapeHtml(prev?.reps || 'reps')}" value="${escapeHtml(set.reps)}"
                data-ex="${exId}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
@@ -499,13 +588,15 @@ function setSideOrder(button: HTMLElement): void {
   def.sideOrder = button.dataset.order === 'block' ? 'block' : 'alternate';
   persist();
   button.parentElement!.querySelectorAll('.metric-btn').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
-  rows.innerHTML = setRowsHtml(id, ensureDraft(day).entries[id], lastSetsFor(id));
+  const exercise = day.exercises.find((item) => item.exerciseId === id);
+  const previous = lastSetsFor(id);
+  rows.innerHTML = setRowsHtml(id, ensureDraft(day).entries[id], previous, exercise && progression(exercise, previous)?.weight);
 }
 
 function exercisesHtml(day: RoutineDay, draft: ReturnType<typeof ensureDraft>): string {
   const open = openId(day);
   return day.exercises
-    .map((exercise, position) => renderExercise(exercise, position, draft.entries[exercise.exerciseId], lastSetsFor(exercise.exerciseId), exercise.exerciseId === open))
+    .map((exercise, position) => renderExercise(exercise, position, draft.entries[exercise.exerciseId], lastSetsFor(exercise.exerciseId), exercise.exerciseId === open, draft))
     .join('');
 }
 
@@ -557,7 +648,33 @@ function renderWorkout(): string {
   if (day.exercises.length === 0) return renderHero(day) + empty;
   return `
     ${renderHero(day)}
-    <div class="exercises">${exercisesHtml(day, draft)}</div>`;
+    <div class="exercises">${exercisesHtml(day, draft)}</div>
+    ${finishHtml()}`;
+}
+
+// A way out of a workout left half done (a busy machine, no time): only once something is ticked and
+// while «Terminar» is not there yet. Quiet on purpose: finishing everything stays the main path.
+const canFinishEarly = (): boolean => { const { done, total } = dayProgress(); return done > 0 && done < total; };
+const isDayComplete = (): boolean => { const { done, total } = dayProgress(); return total > 0 && done === total; };
+
+// Under the list: «Terminar con lo hecho» while sets are left, then a big «Terminar» in the day's colour.
+const finishHtml = (): string => `
+    <div class="finish-early"${canFinishEarly() ? '' : ' hidden'}>
+      <button type="button" class="finish-early-btn" data-action="finish-early">Terminar con lo hecho</button>
+    </div>
+    <div class="finish-main"${isDayComplete() ? '' : ' hidden'}>
+      <button type="button" class="finish-main-btn" data-action="finish">Terminar entreno</button>
+    </div>`;
+
+async function finishEarly(): Promise<void> {
+  const { done, total } = dayProgress();
+  const answer = await askChoice({
+    title: '¿Terminar el entreno ya?',
+    detail: `Llevas ${done} de ${total} series. Se guardan solo las marcadas como hechas.`,
+    icon: 'check', danger: false,
+    choices: [{ label: 'Seguir', value: 'cancel' }, { label: 'Terminar', value: 'ok', tone: 'primary' }],
+  });
+  if (answer === 'ok') finishWorkout(true);
 }
 
 // «General | Por entreno | Historial» under the title of «Progreso».
@@ -571,7 +688,7 @@ function progressTabs(): string {
 let chartMetric: WeekMetric = 'count';
 const openExercises = new Set<string>();
 
-const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric)}</div>`;
+const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric, bankIfLoaded())}</div>`;
 const renderDays = (): string => `<div class="history stats-day">${renderByDay(data, currentDay(), openExercises)}</div>`;
 
 // Sessions whose exercises are unfolded in «Historial». Kept across re-renders, forgotten on reload.
@@ -589,14 +706,16 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
   const date = new Date(session.date);
   const rows = items.map((item) => {
     const record = records?.has(item.id);
+    const note = session.notes?.[item.id];
     return `<li${record ? ' class="is-record"' : ''}><span>${escapeHtml(item.name)}</span>
-      <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets)).replace(' · Der ', '<br>Der ')}</span></li>`;
+      <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets)).replace(' · Der ', '<br>Der ')}</span>
+      ${note ? `<p class="session-ex-note">${escapeHtml(note)}</p>` : ''}</li>`;
   }).join('');
   const meta = [
     `<span>${plural(series, 'serie', 'series')}</span>`,
     ...(records?.size ? [`<span class="session-pr">${icon('trophy')}${records.size}<span class="sr-only"> ${records.size === 1 ? 'récord' : 'récords'}</span></span>`] : []),
   ];
-  // Swiping the row to the left uncovers «Borrar» behind it; tapping it unfolds the exercises.
+  // Swiping the row to the left uncovers «Editar» and «Borrar» behind it; tapping it unfolds the exercises.
   return `
     <div class="swipe">
       <section class="session swipe-card${open ? ' is-expanded' : ''}" style="${escapeHtml(paintStyle(day.color))}">
@@ -613,18 +732,31 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
           ${session.durationSeconds !== undefined ? `<span class="session-time">${formatDuration(session.durationSeconds)}</span>` : ''}
           <span class="session-chevron" aria-hidden="true">${icon('chevron')}</span>
         </button>
-        <div class="session-body" id="${bodyId}"><div><ul>${rows}</ul></div></div>
+        <div class="session-body" id="${bodyId}"><div>
+          ${session.note ? `<p class="session-note">${icon('edit')}<span>${escapeHtml(session.note)}</span></p>` : ''}
+          <ul>${rows}</ul>
+        </div></div>
       </section>
-      <!-- After the row, so Tab reaches the session before its «Borrar». -->
-      <button class="swipe-action" data-action="delete-session" data-id="${escapeHtml(session.id)}"
-              aria-label="Borrar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('trash')}<span>Borrar</span></button>
+      <!-- After the row, so Tab reaches the session before its actions. -->
+      <div class="swipe-actions">
+        <button class="swipe-action is-edit" data-action="edit-session" data-id="${escapeHtml(session.id)}" aria-haspopup="dialog"
+                aria-label="Editar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('edit')}<span>Editar</span></button>
+        <button class="swipe-action" data-action="delete-session" data-id="${escapeHtml(session.id)}"
+                aria-label="Borrar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('trash')}<span>Borrar</span></button>
+      </div>
     </div>`;
 }
+
+// For a workout done without the app: it goes into the history on its date.
+const addSessionHtml = `
+      <button type="button" class="finish-early-btn history-add" data-action="add-session" aria-haspopup="dialog">${icon('plus')}Añadir un entreno pasado</button>`;
+
+const sessionEditorContext = (): SessionEditorContext => ({ data, persist, rerender: () => { resetDay(); render(); } });
 
 function renderHistory(): string {
   if (data.sessions.length === 0) {
     return `
-      <div class="history"><div class="card empty">${icon('dumbbell')}Aún no hay entrenos guardados.<br>¡El primero cuenta doble!</div></div>`;
+      <div class="history"><div class="card empty">${icon('dumbbell')}Aún no hay entrenos guardados.<br>¡El primero cuenta doble!</div>${addSessionHtml}</div>`;
   }
   const records = new Map<string, Set<string>>();
   for (const record of findRecords(data)) {
@@ -641,11 +773,11 @@ function renderHistory(): string {
   }).join('');
 
   return `
-    <div class="history">${weeks}</div>`;
+    <div class="history">${addSessionHtml}${weeks}</div>`;
 }
 
 interface BottomState {
-  mode: 'rest' | 'progress' | 'complete';
+  mode: 'rest' | 'progress';
   percent: number;
   html: string;
   time?: string;
@@ -662,6 +794,7 @@ function bottomState(): BottomState {
       time,
       // Resting is the moment to look at the bar: a big clock, its controls, and the games as a wide button.
       html: `<div class="rest-main">
+               ${restBuddyHtml()}
                <div class="rest-clock"><span class="rest-time" role="timer" aria-label="Descanso">${time}</span><span class="rest-label">Descanso</span></div>
                <button class="btn-ghost rest-btn" data-action="rest-add">+15 s</button>
                <button class="btn-ghost rest-btn" data-action="rest-skip">Saltar</button>
@@ -669,13 +802,11 @@ function bottomState(): BottomState {
              <button class="btn-play" data-action="games">Jugar mientras descansas</button>`,
     };
   }
-  // «Terminar» only appears once every set is ticked, so a stray tap cannot close a half-done workout.
-  const complete = total > 0 && done === total;
+  // Outside a rest the bar stays hidden: «Terminar» lives under the list (see finishHtml).
   return {
-    mode: complete ? 'complete' : 'progress',
+    mode: 'progress',
     percent: total ? (done / total) * 100 : 0,
-    html: `<div class="progress"><strong>${escapeHtml(currentDay()?.name ?? '')}</strong><span class="series-count">${done}/${total} series</span></div>
-           ${complete ? '<button class="btn-finish" data-action="finish">Terminar</button>' : ''}`,
+    html: `<div class="progress"><strong>${escapeHtml(currentDay()?.name ?? '')}</strong><span class="series-count">${done}/${total} series</span></div>`,
   };
 }
 
@@ -697,6 +828,7 @@ function refreshBottom(): void {
     const wasHidden = bottomMode === 'progress';
     bottomMode = state.mode;
     footer.classList.toggle('is-rest', state.mode === 'rest');
+    footer.classList.remove('is-ready');
     // Only there while resting, or with every set done (it holds «Terminar»): the hero already counts the sets.
     footer.classList.toggle('is-hidden', state.mode === 'progress');
     inner.innerHTML = state.html;
@@ -710,6 +842,8 @@ function refreshBottom(): void {
   }
 
   if (state.mode === 'rest') {
+    // The last seconds: the character gets up, ready for the next set.
+    footer.classList.toggle('is-ready', restEndsAt - Date.now() <= 3000);
     const time = inner.querySelector('.rest-time');
     if (time && time.textContent !== state.time) {
       time.textContent = state.time!;
@@ -722,9 +856,41 @@ function refreshBottom(): void {
   }
 }
 
+// In the top bar during a workout: «Cambiar entreno», and the day in brief (name, sets, a progress line) that shows
+// once its card has scrolled away, so where you are never leaves the screen.
+function workoutBar(): string {
+  const day = view === 'workout' && !picking ? currentDay() : undefined;
+  if (!day) return '';
+  const { done, total } = dayProgress();
+  const change = activeRoutine(data).days.length > 1;
+  return `
+        <div class="top-day">
+          ${change ? `<button class="change-day" data-action="change-day">${icon('back')}Cambiar entreno</button>` : ''}
+          <p class="top-day-mini" aria-hidden="true"><span>${escapeHtml(day.name)}</span><b class="top-day-count">${done}/${total}</b></p>
+        </div>
+        <div class="top-progress" aria-hidden="true" style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>`;
+}
+
+let heroWatch: IntersectionObserver | undefined;
+function watchHero(): void {
+  heroWatch?.disconnect();
+  const hero = app.querySelector('.hero');
+  const top = app.querySelector<HTMLElement>('.top');
+  top?.classList.remove('is-hero-gone');
+  if (!hero || !top || !('IntersectionObserver' in window)) return;
+  heroWatch = new IntersectionObserver(([entry]) => {
+    // Gone once most of it has passed under the bar (its name with it), not only when the last pixel has.
+    top.classList.toggle('is-hero-gone', entry.intersectionRatio < 0.5 && entry.boundingClientRect.top < top.offsetHeight);
+  }, { rootMargin: `-${top.offsetHeight}px 0px 0px 0px`, threshold: [0, 0.5, 1] });
+  heroWatch.observe(hero);
+}
+
 function updateRing(): void {
   const day = currentDay();
   const { done, total } = dayProgress();
+  app.querySelector<HTMLElement>('.top-progress')?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
+  const mini = app.querySelector('.top-day-count');
+  if (mini) mini.textContent = `${done}/${total}`;
   const bar = app.querySelector<HTMLElement>('.hero-bar');
   bar?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
   bar?.setAttribute('aria-valuenow', String(done));
@@ -737,6 +903,17 @@ function updateRing(): void {
   if (sets) sets.textContent = `${done} de ${total} series`;
   const step = app.querySelector('.hero-step');
   if (step && day) step.textContent = heroStep(day);
+  const early = app.querySelector<HTMLElement>('.finish-early');
+  if (early) early.hidden = !canFinishEarly();
+  const finish = app.querySelector<HTMLElement>('.finish-main');
+  if (finish && finish.hidden === isDayComplete()) {
+    finish.hidden = !isDayComplete();
+    // It arrives with the last tick: a short rise so the eye finds it, and into view once the list folds.
+    if (!finish.hidden && !prefersReducedMotion()) {
+      animate(finish, [{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
+    }
+    if (!finish.hidden) window.setTimeout(() => finish.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }), 500);
+  }
 }
 
 function render(animateEntry = false): void {
@@ -767,6 +944,7 @@ function render(animateEntry = false): void {
           <button class="menu-btn ${view === 'settings' ? 'is-on' : ''}" data-action="settings" aria-label="${view === 'settings' ? 'Cerrar ajustes' : 'Ajustes'}">${icon('gear')}</button>
         </div>
         ${isProgress(view) ? progressTabs() : ''}
+        ${workoutBar()}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
@@ -776,6 +954,7 @@ function render(animateEntry = false): void {
     </footer>`}`;
   bottomMode = '';
   refreshBottom();
+  watchHero();
   mountRoutines(view === 'routines' ? app : null, routinesContext());
   void keepScreenOn(view === 'workout');
 }
@@ -905,7 +1084,7 @@ function toggleSet(button: HTMLElement): void {
   const sets = ensureDraft(day).entries[exercise.exerciseId];
   const log = sets[index];
   const order = sideOrder(exercise.exerciseId);
-  const previous = previousSet(lastSetsFor(exercise.exerciseId), sets, index);
+  const previous = copySource(exercise, sets, index);
   // Ticking an empty set copies last session's values: the usual "same as last time" case.
   if (!log.done && !log.weight && !log.reps && previous) {
     log.weight = previous.weight;
@@ -984,21 +1163,31 @@ function countGame(id: GameId): void {
   persist();
 }
 
-function finishWorkout(): void {
+// `early`: finishing a workout with sets still to do. Those rows are saved blank (rows keep their place,
+// so one-sided pairs stay whole), and weights typed but never ticked do not count.
+function finishWorkout(early = false): void {
   const day = currentDay();
   if (!day) return;
   const routineId = activeRoutine(data).id;
   const draft = ensureDraft(day);
   const { done, total } = dayProgress();
-  if (done < total) return;
+  if (early ? done === 0 : done < total) return;
   const dayExercises = new Set(day.exercises.map((exercise) => exercise.exerciseId));
-  const entries = Object.fromEntries(Object.entries(draft.entries).filter(([id]) => dayExercises.has(id)));
-  const coins = coinsFor(draft);
+  const entries = Object.fromEntries(Object.entries(draft.entries).filter(([id]) => dayExercises.has(id))
+    .map(([id, sets]) => [id, early ? sets.map((set) => (set.done ? set : { ...set, weight: '', reps: '' })) : sets]));
   const durationSeconds = sessionDuration(draft);
-  data.sessions = [...data.sessions, {
-    ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(), coins,
+  const saved: Session = {
+    ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(),
     ...(durationSeconds !== undefined && { durationSeconds }),
-  }];
+  };
+  const weekBefore = thisWeek(data, Date.now()).count;
+  data.sessions = [...data.sessions, saved];
+  // Records and the week are read with the workout already in: what it beat, and whether it is the one that reaches the goal.
+  const records = findRecords(data).filter((record) => record.sessionId === saved.id);
+  const goal = weeklyGoal(data);
+  const weekDone = weekBefore < goal && thisWeek(data, Date.now()).count >= goal;
+  const { coins, reasons } = coinsFor({ block: blockPassed(draft), records: records.length, weekDone });
+  saved.coins = coins;
   delete data.drafts[draftKey(routineId, day.id)];
   chosen = undefined;
   window.clearTimeout(refocusTimer);
@@ -1018,14 +1207,16 @@ function finishWorkout(): void {
   const { level } = levelFor(data.sessions.length);
   const levelUp = level > levelFor(data.sessions.length - 1).level;
   showCheer(levelUp ? { ...cheer, title: `¡Subes al nivel ${level}!` } : cheer, day.color);
-  showToast(coins === 2 ? '¡Entreno y bloque completos!' : 'Entreno guardado', `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
+  const title = reasons.includes('week') ? '¡Semana completa!' : reasons.includes('block') ? '¡Entreno y bloque completos!' : early ? 'Entreno guardado a medias' : 'Entreno guardado';
+  showToast(title, `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
 
-  const records = findRecords(data).filter((record) => record.sessionId === draft.id);
   if (records.length) {
     const title = records.length === 1 ? '¡Nuevo récord!' : `¡${records.length} récords nuevos!`;
-    const detail = records.map((record) => `${record.exercise.name} ${formatRecord(record.point)}`).join(' · ');
+    const detail = records.map((record) => `${record.exercise.name} ${formatRecord(record.point, record.mode)}`).join(' · ');
     showToast(title, detail, { color: day.color, icon: icon('trophy') });
   }
+  nudgeBackup(day.color);
+  void keepStorage();
 }
 
 // Touching or hovering a progress chart shows the value of the nearest session.
@@ -1093,6 +1284,93 @@ async function deleteSession(button: HTMLElement): Promise<void> {
   });
 }
 
+async function exportBackup(): Promise<void> {
+  const result = await store.shareJson(data, 'Copia de Gimnasio');
+  if (result === 'cancelled') return;
+  settings.lastBackupAt = new Date().toISOString();
+  saveSettings();
+  if (view === 'settings') render();
+  showToast(result === 'shared' ? 'Copia guardada' : 'Copia descargada', result === 'shared' ? 'Ya está fuera del móvil' : 'Guárdala fuera del móvil: en la nube o en el ordenador');
+}
+
+// After a workout, once a copy is due: a reminder with the button right there, at most every few days.
+function nudgeBackup(color: string): void {
+  if (!shouldNudge(data.sessions, settings.lastBackupAt, settings.lastNudgeAt, Date.now())) return;
+  settings.lastNudgeAt = new Date().toISOString();
+  saveSettings();
+  showToast('Haz una copia de seguridad', 'Tus entrenos solo están en este móvil', {
+    color, icon: icon('download'), action: { label: 'Guardar copia', onClick: () => { void exportBackup(); } },
+  });
+}
+
+// One set more or less in this workout only. The list is redrawn in place, keeping the open exercise.
+function changeSetsToday(exerciseId: string, change: 1 | -1): void {
+  const day = currentDay();
+  const exercise = day?.exercises.find((item) => item.exerciseId === exerciseId);
+  if (!day || !exercise) return;
+  const draft = ensureDraft(day);
+  const before = setsToday(draft, exercise);
+  const extra = (draft.extraSets?.[exerciseId] ?? 0) + change;
+  if (setsToday({ extraSets: { [exerciseId]: extra } }, exercise) === before) return;
+  if (change < 0 && !canRemoveSet(draft.entries[exerciseId], isSided(draft.entries[exerciseId]) ? 2 : 1)) return;
+  draft.extraSets = { ...draft.extraSets, [exerciseId]: extra };
+  if (extra === 0) delete draft.extraSets[exerciseId];
+  if (Object.keys(draft.extraSets).length === 0) delete draft.extraSets;
+  syncDraft(draft, day, data.exercises);
+  persist();
+  chosen = { dayId: day.id, exerciseId };
+  redrawExercises(exerciseId, change > 0 ? 'set-add' : 'set-remove');
+}
+
+// Redraws the list where it is (no scrolling), then puts focus back on the tool that was used.
+function redrawExercises(exerciseId: string, action: string): void {
+  const day = currentDay();
+  const list = app.querySelector<HTMLElement>('.exercises');
+  if (!day || !list) return;
+  app.querySelector('main')?.classList.remove('enter');
+  list.innerHTML = exercisesHtml(day, ensureDraft(day));
+  updateRing();
+  refreshBottom();
+  const tool = list.querySelector<HTMLButtonElement>(`[data-action="${action}"][data-ex-id="${CSS.escape(exerciseId)}"]`);
+  (tool && !tool.disabled ? tool : list.querySelector<HTMLElement>('.exercise.is-open h3'))?.focus({ preventScroll: true });
+}
+
+// The note's field opens in place of its text (or of the button), and folds back when it loses focus.
+function noteParts(inside: Element): { field?: HTMLTextAreaElement; view?: HTMLElement; opener?: HTMLElement } {
+  const box = inside.closest('.exercise');
+  return {
+    field: box?.querySelector<HTMLTextAreaElement>('.ex-note') ?? undefined,
+    view: box?.querySelector<HTMLElement>('.note-view') ?? undefined,
+    opener: box?.querySelector<HTMLElement>('[data-action="note-open"]:not(.note-view)') ?? undefined,
+  };
+}
+
+function openNote(button: HTMLElement): void {
+  const { field, view, opener } = noteParts(button);
+  if (!field) return;
+  if (view) view.hidden = true;
+  if (opener) opener.hidden = true;
+  field.hidden = false;
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+
+function closeNote(field: HTMLTextAreaElement): void {
+  const { view, opener } = noteParts(field);
+  const text = field.value.trim();
+  field.hidden = true;
+  if (view) {
+    view.hidden = !text;
+    view.querySelector('span')!.textContent = field.value;
+  }
+  if (opener) opener.hidden = Boolean(text);
+}
+
+app.addEventListener('focusout', (event) => {
+  const field = event.target;
+  if (field instanceof HTMLTextAreaElement && field.classList.contains('ex-note') && field.closest('.exercises')) closeNote(field);
+});
+
 async function wipeData(): Promise<void> {
   if (!await askConfirm({
     title: '¿Borrar todos los datos?',
@@ -1116,6 +1394,21 @@ app.addEventListener('input', (event) => {
   const day = currentDay();
   if (!day) return;
   ensureDraft(day).entries[ex][Number(set)][field as 'weight' | 'reps'] = input.value;
+  persist();
+});
+
+// Notes are kept as they are typed, so nothing is lost if the app is closed mid-sentence.
+app.addEventListener('input', (event) => {
+  const field = event.target as HTMLTextAreaElement;
+  const day = currentDay();
+  if (!day || !(field instanceof HTMLTextAreaElement)) return;
+  const draft = ensureDraft(day);
+  const text = field.value.slice(0, MAX_NOTE_LENGTH);
+  if (field.dataset.note) {
+    draft.notes = { ...draft.notes, [field.dataset.note]: text };
+    if (!text.trim()) delete draft.notes[field.dataset.note];
+    if (Object.keys(draft.notes).length === 0) delete draft.notes;
+  } else return;
   persist();
 });
 
@@ -1150,6 +1443,7 @@ app.addEventListener('change', (event) => {
 app.addEventListener('toggle', (event) => {
   const details = event.target as HTMLDetailsElement;
   if (details.classList.contains('rt-archived')) setArchivedOpen(details.open);
+  else if (details.classList.contains('rt-volume')) setVolumeOpen(details.open);
 }, true);
 
 function goWorkout(): void {
@@ -1246,8 +1540,18 @@ app.addEventListener('click', async (event) => {
     app.querySelector('main')?.classList.remove('enter');
     target.closest('.consistency')!.outerHTML = renderConsistency(data, chartMetric);
     app.querySelector<HTMLElement>(`.consistency [data-metric="${chartMetric}"]`)?.focus();
+  } else if (target.dataset.action === 'edit-session') {
+    openSessionEditor(sessionEditorContext(), target.dataset.id);
+  } else if (target.dataset.action === 'add-session') {
+    openSessionEditor(sessionEditorContext());
+  } else if (target.dataset.action === 'set-add' || target.dataset.action === 'set-remove') {
+    changeSetsToday(target.dataset.exId!, target.dataset.action === 'set-add' ? 1 : -1);
+  } else if (target.dataset.action === 'note-open') {
+    openNote(target);
   } else if (target.dataset.action === 'finish') {
     finishWorkout();
+  } else if (target.dataset.action === 'finish-early') {
+    void finishEarly();
   } else if (target.dataset.setting) {
     toggleSetting(target);
   } else if (target.dataset.action === 'wipe') {
@@ -1255,7 +1559,7 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'character') {
     editCharacter();
   } else if (target.dataset.action === 'export') {
-    store.exportJson(data);
+    void exportBackup();
   } else if (target.dataset.action === 'import') {
     try {
       data = withBankNames(keepCharacter(migrate(await store.importJson()), data));
@@ -1272,11 +1576,15 @@ app.addEventListener('click', async (event) => {
 });
 
 enableSwipeRows(app, '.swipe', '.swipe-card');
+enableBuddies(() => data.character ?? DEFAULT_CHARACTER, () => data.characterName);
 render();
 // The bank is its own chunk: once it arrives, the name of the exercise in progress opens its «ficha técnica».
 void loadBank().then((bank) => {
   // Exercises of the bank take its name (ids stay, so history and records keep going).
   if (adoptBankNames(data, bank)) { persist(); render(); return; }
+  // «General» was drawn without the muscles of each exercise: now it can count sets per muscle.
+  // So can the routine editor, for what a routine plans per week.
+  if ((view === 'stats' || isEditingRoutine()) && !isSheetOpen()) { render(); return; }
   for (const title of document.querySelectorAll<HTMLElement>('.exercise.is-open h3')) {
     if (title.querySelector('.ex-tech')) continue;
     const id = title.closest('.exercise')?.querySelector<HTMLElement>('[data-check]')?.dataset.check;
@@ -1284,6 +1592,8 @@ void loadBank().then((bank) => {
   }
 }, () => { /* Offline before the chunk was cached: plain names. */ });
 registerServiceWorker();
+// With workouts saved, ask the browser not to clear them (Safari does after 7 days without a visit).
+if (data.sessions.length) void keepStorage();
 
 // The opening screen (index.html) animates on its own; once it has faded, take it out of the page. A tap skips it.
 // The drawing may have changed with an update of the app: the next opening screen gets the current one.

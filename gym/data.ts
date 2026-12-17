@@ -4,7 +4,7 @@
 import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
 import { GAME_IDS, type GameId } from './games/state';
 import { fixCharacter, fixName, type Character } from './character';
-import { SHOP_IDS } from './shop';
+import { MAX_COINS, SHOP_IDS } from './shop';
 import { isSideNote, isUnilateral, syncRows, type SideOrder } from './sides';
 
 export interface SetLog {
@@ -23,9 +23,9 @@ export interface Session {
   day?: { name: string; color: string };
   entries: Record<string, SetLog[]>;
   demo?: boolean;
-  // Rest games finished while this workout was open, and the coins it earned once saved.
+  // Rest games finished while this workout was open, and the coins it earned once saved (see coinsFor).
   games?: GameId[];
-  coins?: 1 | 2;
+  coins?: number;
   // The rest games picked for this workout (see pickBlock); passing them all earns the second coin.
   block?: GameId[];
   blockAt?: string;
@@ -33,6 +33,13 @@ export interface Session {
   startedAt?: string;
   lastSetAt?: string;
   durationSeconds?: number;
+  // What the person wrote: about the whole workout, and per exercise.
+  note?: string;
+  notes?: Record<string, string>;
+  // Sets added (or taken away, below 0) for this workout only, per exercise; the routine stays as it is.
+  extraSets?: Record<string, number>;
+  // Added or edited by hand from «Historial» (a workout logged later), not ticked live.
+  edited?: boolean;
 }
 
 export interface ExerciseDef {
@@ -128,7 +135,10 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
   const day = raw.day ?? (routineId === SEED_ROUTINE.id && seedDay(dayId)
     ? { name: seedDay(dayId)!.name, color: seedDay(dayId)!.color }
     : undefined);
-  const { coins, games, block, blockAt, startedAt, lastSetAt, durationSeconds, ...rest } = raw;
+  const { coins, games, block, blockAt, startedAt, lastSetAt, durationSeconds, note, notes, extraSets, edited, ...rest } = raw;
+  const fixedNote = fixNote(note);
+  const fixedNotes = fixRecord(notes, fixNote);
+  const fixedExtra = fixRecord(extraSets, (value) => (Number.isInteger(value) && Math.abs(value as number) <= MAX_SETS_PER_EXERCISE ? value as number : undefined));
   const fixedGames = Array.isArray(games) ? GAME_IDS.filter((id) => games.includes(id)) : [];
   const fixedBlock = Array.isArray(block) ? GAME_IDS.filter((id) => block.includes(id)) : [];
   return {
@@ -136,11 +146,37 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
     ...(fixedGames.length > 0 && { games: fixedGames }),
     ...(fixedBlock.length > 0 && { block: fixedBlock }),
     ...(isTime(blockAt) && { blockAt }),
-    ...((coins === 1 || coins === 2) && { coins }),
+    ...(Number.isInteger(coins) && coins! >= 1 && coins! <= MAX_COINS && { coins }),
     ...(isTime(startedAt) && { startedAt }),
     ...(isTime(lastSetAt) && { lastSetAt }),
     ...(Number.isInteger(durationSeconds) && durationSeconds! >= 0 && durationSeconds! <= MAX_DURATION_SECONDS && { durationSeconds }),
+    ...(fixedNote && { note: fixedNote }),
+    ...(fixedNotes && { notes: fixedNotes }),
+    ...(fixedExtra && { extraSets: fixedExtra }),
+    ...(edited === true && { edited }),
   };
+}
+
+export const MAX_NOTE_LENGTH = 500;
+export const MAX_SETS_PER_EXERCISE = 10;
+
+const fixNote = (value: unknown): string | undefined =>
+  (typeof value === 'string' && value.trim() ? value.trim().slice(0, MAX_NOTE_LENGTH) : undefined);
+
+// Only string keys with a valid value; undefined when nothing is left.
+function fixRecord<T>(raw: unknown, fix: (value: unknown) => T | undefined): Record<string, T> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const entries = Object.entries(raw).flatMap(([key, value]) => { const fixed = fix(value); return fixed === undefined ? [] : [[key, fixed] as const]; });
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+// The sets an exercise has in this workout: the routine's, plus or minus the ones changed for today (at least 1).
+export const setsToday = (draft: Pick<Session, 'extraSets'>, exercise: Pick<RoutineExercise, 'exerciseId' | 'sets'>): number =>
+  Math.min(MAX_SETS_PER_EXERCISE, Math.max(1, exercise.sets + (draft.extraSets?.[exercise.exerciseId] ?? 0)));
+
+// Saved workouts stay in date order: records, «last time» and the history all read them oldest first.
+export function sortSessions(data: GymData): void {
+  data.sessions.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
 const isTime = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
@@ -439,7 +475,7 @@ export const routineHasDraftProgress = (data: GymData, routineId: string): boole
 // Brings an in-progress draft in line with an edited day: new exercises get rows, and each exercise is
 // padded up to `sets` rows (per side in one-sided ones) or trimmed down to it, dropping only empty rows from the end.
 export function syncDraft(draft: Session, day: RoutineDay, catalog: Record<string, ExerciseDef> = {}): void {
-  for (const { exerciseId, sets, notes } of day.exercises) {
-    syncRows(draft.entries[exerciseId] ??= [], sets, isUnilateral(catalog[exerciseId], notes));
+  for (const exercise of day.exercises) {
+    syncRows(draft.entries[exercise.exerciseId] ??= [], setsToday(draft, exercise), isUnilateral(catalog[exercise.exerciseId], exercise.notes));
   }
 }

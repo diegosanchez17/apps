@@ -52,6 +52,14 @@ const HEADWEAR: Record<string, Headwear> = {
         ${line('M86.2 105.2v4M90.6 103.8v4M109.4 103.8v4M113.8 105.2v4', dark, 0.8)}<rect x="96.4" y="102.8" width="7.2" height="4.4" rx=".9" fill="#f4efe4" />${line('M98.2 105h3.6', '#8a8172', 0.8)}`;
     },
   },
+  // Not in the list: the season puts it on whoever wears nothing on the head (see dressForSeason).
+  navidad: {
+    covers: true, height: 8, isFixed: true,
+    art: () => `<path d="M83 108Q81.4 92.6 95 88.6Q106.4 85.6 115.2 88.4Q122.6 91.2 124.2 99.4Q120.6 93.6 114.6 94.2Q117.8 100 117 108Z" fill="#d7263d" />
+      ${line('M114.6 94.2Q110.6 95.4 108.4 99.6M96.4 90.6Q90 94 88.4 101', '#a51b2e', 1)}
+      <path d="M81.8 104.4Q100 97.6 118.2 104.4Q119 108 118.2 111.8Q100 105.2 81.8 111.8Q81 108 81.8 104.4Z" fill="#f6f2ea" />
+      ${line('M84 108.6Q100 103 116 108.6', '#ddd5c6', 0.8)}<circle cx="124.2" cy="100" r="3.6" fill="#f6f2ea" /><circle cx="123.2" cy="99" r="1" fill="#fff" />`,
+  },
   pescador: {
     covers: true, height: 1,
     art: (color) => {

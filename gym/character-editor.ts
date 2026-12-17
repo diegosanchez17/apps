@@ -80,8 +80,8 @@ function ensureLayer(): HTMLElement {
     <header class="ce-top">
       <div class="ce-bar">
         <button type="button" class="ce-icon" data-ce="close" aria-label="Salir sin guardar">${icon('close')}</button>
-        <h2 class="sr-only" id="ce-title">Tu Minimí</h2>
-        <input class="ce-called" type="text" maxlength="${NAME_LENGTH}" placeholder="Ponle nombre" aria-label="Nombre de tu Minimí"
+        <h2 class="sr-only" id="ce-title">Tu Minimi</h2>
+        <input class="ce-called" type="text" maxlength="${NAME_LENGTH}" placeholder="Ponle nombre" aria-label="Nombre de tu Minimi"
                autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
         <button type="button" class="ce-done" data-ce="done">Listo</button>
       </div>
@@ -89,7 +89,7 @@ function ensureLayer(): HTMLElement {
       <button type="button" class="ce-undo" data-ce="undo" aria-label="Deshacer" title="Deshacer">${icon('undo')}</button>
       <button type="button" class="ce-zoom" data-ce="zoom"></button>
     </header>
-    <div class="ce-tabs" role="tablist" aria-label="Partes del Minimí">
+    <div class="ce-tabs" role="tablist" aria-label="Partes del Minimi">
       ${TABS.map(({ id, label }) => `<button type="button" class="ce-tab" role="tab" id="ce-tab-${id}" data-tab="${id}" aria-controls="ce-panel">${label}</button>`).join('')}
     </div>
     <div class="ce-panel" id="ce-panel" role="tabpanel"></div>`;
@@ -109,7 +109,7 @@ const optionArt = (trait: Trait, id: string): string => {
   if (trait === 'mood' || trait === 'eyes' || trait === 'brows') look.glasses = 'ninguna';
   // Some expressions bring their own eyes or eyebrows: each option is seen as it is.
   if (trait === 'eyes' || trait === 'brows') look.mood = 'sonrisa';
-  return characterSvg(look, { view, shake: trait === 'item', print: trait === 'top', stature: trait === 'height' || trait === 'build' ? 1 : 0 });
+  return characterSvg(look, { view, shake: trait === 'item', print: trait === 'top', stature: trait === 'height' || trait === 'build' ? 1 : 0, season: false });
 };
 
 function groupHtml(trait: Trait): string {
@@ -134,7 +134,7 @@ function renderTab(): void {
   const panel = $('.ce-panel');
   panel.setAttribute('aria-labelledby', `ce-tab-${tab.id}`);
   panel.innerHTML = tab.traits.map(groupHtml).join('')
-    + (tab.id === 'ropa' ? '<button type="button" class="ce-reset" data-ce="reset">Volver al Minimí original</button>' : '');
+    + (tab.id === 'ropa' ? '<button type="button" class="ce-reset" data-ce="reset">Volver al Minimi original</button>' : '');
   panel.scrollTop = 0;
   zoom = undefined;
   frame(tab.traits[0]);
@@ -166,7 +166,7 @@ function toggleZoom(): void {
   zoom = zoom === 'face' ? 'body' : 'face';
   setFrame(zoom === 'body');
 }
-function drawFigure(): void { $('.ce-figure').innerHTML = characterSvg(current, { shake: isHolding, stature: layer!.classList.contains('is-whole') ? 1 : 0 }); }
+function drawFigure(): void { $('.ce-figure').innerHTML = characterSvg(current, { shake: isHolding, stature: layer!.classList.contains('is-whole') ? 1 : 0, season: false }); }
 
 // Redraws in place, so focus and scroll stay where they were.
 function refresh(): void {
@@ -227,7 +227,7 @@ function undo(): void {
 
 async function reset(): Promise<void> {
   if (await askConfirm({
-    title: '¿Volver al Minimí original?', detail: 'El tuyo se borra de este móvil cuando pulses Listo.', action: 'Usar original',
+    title: '¿Volver al Minimi original?', detail: 'El tuyo se borra de este móvil cuando pulses Listo.', action: 'Usar original',
   })) change(undefined);
 }
 
@@ -279,7 +279,7 @@ const isChanged = (): boolean =>
 const exit = editorExit('character', {
   isOpen: isCharacterEditorOpen,
   isChanged,
-  detail: () => 'Tu Minimí se quedará como estaba. Para guardarlos, pulsa Listo.',
+  detail: () => 'Tu Minimi se quedará como estaba. Para guardarlos, pulsa Listo.',
   hide,
 });
 

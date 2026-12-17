@@ -3,10 +3,10 @@
 // Everything comes from option ids (character.ts), so nothing stored or imported ever reaches the markup.
 
 import { mix } from '../shared/color';
-import { colorOf, DEFAULT_CHARACTER, type Character } from './character';
+import { colorOf, DEFAULT_CHARACTER, dressForSeason, type Character } from './character';
 import { BLACK_HOODIE, lowerArt, sleeveOf, topArt } from './character-clothes';
 import { isHolding, isTasty, itemArt, landedArt } from './character-items';
-import { moodOf, opensEyes } from './character-mood';
+import { moodOf, opensEyes, opensMouth } from './character-mood';
 import { coversHair, earringArt, glassesArt, headwear, isDarkGlasses, topOf } from './character-extras';
 import { armTattoo, bodySkin, faceMarks, legSkin, limbMarks, neckTattoo, type Limb } from './character-skin';
 import { both, darker, hairArt, underCap } from './character-hair';
@@ -40,10 +40,15 @@ const STUBBLE = (() => {
   return hairs.join('');
 })();
 
-function beardArt(style: string, H: string, skin: string): string {
+// The mouth is drawn over the face, so these beards keep clear of it: the bare patch of a full beard is as
+// big as the mouth, and the goatee starts under it. The moustache is apart (moustacheArt): it goes over the mouth.
+// `wide`: the mood opens the mouth down to about y 131 (see opensMouth).
+function beardArt(style: string, H: string, skin: string, wide: boolean): string {
   const full = (bottom: string): string =>
     `M84.4 119Q85.6 122.4 88.4 123.4Q92 125 94.4 123.4Q100 121 105.6 123.4Q108 125 111.6 123.4Q114.4 122.4 115.6 119Q117.4 130 ${bottom}Q82.6 130 84.4 119Z`;
-  const lips = `<ellipse cx="100" cy="126.4" rx="5.2" ry="2.3" fill="${skin}" />`;
+  const lips = wide
+    ? `<ellipse cx="100" cy="127.7" rx="6.6" ry="4.6" fill="${skin}" />`
+    : `<ellipse cx="100" cy="126.6" rx="5.8" ry="2.8" fill="${skin}" />`;
   switch (style) {
     case 'tres-dias': {
       // Three soft shadows, darker towards the jaw, and the hairs on top.
@@ -53,14 +58,19 @@ function beardArt(style: string, H: string, skin: string): string {
       ${shade('M87 127Q93 130.6 100 130.8Q107 130.6 113 127A15.8 15.8 0 0 1 87 127Z', 0.1)}
       <path d="${STUBBLE}" fill="none" stroke="${H}" stroke-width=".36" stroke-linecap="round" opacity=".5" />`;
     }
-    case 'bigote': return `<path d="M100 122.4Q95.6 121 92 124.8Q96.4 126 100 124Q103.6 126 108 124.8Q104.4 121 100 122.4Z" fill="${H}" />`;
-    case 'perilla': return `<path d="M95.6 129.4Q100 128 104.4 129.4Q104.4 136 100 137.4Q95.6 136 95.6 129.4Z" fill="${H}" />`;
+    case 'perilla': return wide
+      ? `<path d="M96 132.8Q100 131.8 104 132.8Q104 137.8 100 139Q96 137.8 96 132.8Z" fill="${H}" />`
+      : `<path d="M95.6 130.4Q100 129 104.4 130.4Q104.4 137 100 138.4Q95.6 137 95.6 130.4Z" fill="${H}" />`;
     case 'corta': return `<path d="${full('109.6 134Q100 138.4 90.4 134')}" fill="${H}" />${lips}`;
     case 'larga': return `<path d="${full('112 139Q106 150 100 151.4Q94 150 88 139')}" fill="${H}" />${lips}
       <path d="M95 135q.6 6 3.4 10.6M105 135q-.6 6-3.4 10.6" fill="none" stroke="${mix(H, '#ffffff', 0.8)}" stroke-width="1" stroke-linecap="round" />`;
     default: return '';
   }
 }
+
+// Drawn after the mouth of every face, so it covers the upper lip as a real one does.
+const moustacheArt = (style: string, H: string): string =>
+  (style === 'bigote' ? `<path d="M100 122.4Q95.6 121 92 124.8Q96.4 126 100 124Q103.6 126 108 124.8Q104.4 121 100 122.4Z" fill="${H}" />` : '');
 
 // Open eyes of the calm pose, centred on 93.5 and 106.5. With a wink, only the first.
 function eyesArt(style: string, iris: string, isWink = false): string {
@@ -123,6 +133,7 @@ export function pieces(c: Character, lift = liftOf(c)): Pieces {
   const brow = (d: string, color = browColor): string => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${kind?.width ?? 1.6}" stroke-linecap="round" />`;
   const restBrows = kind ? both(brow(kind.d)) : '';
   const mood = moodOf(c.mood, mouth, darker(skin, 0.13), LINE);
+  const moustache = moustacheArt(c.beard, H);
   const glasses = glassesArt(c.glasses);
   const shut = `<path d="M90.5 118.5q3-3.2 6 0M103.5 118.5q3-3.2 6 0" fill="none" stroke="${LINE}" stroke-width="1.7" stroke-linecap="round" />`;
   // Open eyes close for the sip: they share the classes, and so the timing, of the smile and the pursed lips.
@@ -175,7 +186,7 @@ export function pieces(c: Character, lift = liftOf(c)): Pieces {
     head: `<circle cx="84" cy="119" r="3" fill="${skin}" /><circle cx="116" cy="119" r="3" fill="${skin}" />
       ${hair.ears ? '' : earring}
       <circle cx="100" cy="118" r="16" fill="${skin}" />
-      ${faceMarks(c, skin)}${beardArt(c.beard, H, skin)}
+      ${faceMarks(c, skin)}${beardArt(c.beard, H, skin, opensMouth(c.mood))}
       ${isCapped && hair.capFront ? hair.capFront : shown(hair.front)}
       ${hair.ears ? earring : ''}
       ${headwear(c.head, colorOf(c, 'headColor'), c.hair === 'calvo' ? skin : H, sit, hair.ears)}
@@ -183,14 +194,14 @@ export function pieces(c: Character, lift = liftOf(c)): Pieces {
       ${freckles}`,
     faceCalm: `${mood?.brows ? '' : restBrows}${calmEyes}${mood?.brows ? brow(mood.brows, H) : ''}
       ${mood ? `<g${tasty ? ' class="sip-smile"' : ''}>${mood.mouth}${mood.extra}</g>` : `<path${tasty ? ' class="sip-smile"' : ''} d="M96 125.5q4 3 8 0" fill="none" stroke="${mouth}" stroke-width="1.5" stroke-linecap="round" />`}
-      ${tasty ? `<ellipse class="sip-lips" cx="100.6" cy="125.6" rx="2" ry="1.7" fill="${mouth}" />` : ''}${glasses}`,
+      ${tasty ? `<ellipse class="sip-lips" cx="100.6" cy="125.6" rx="2" ry="1.7" fill="${mouth}" />` : ''}${moustache}${glasses}`,
     faceLook: `${restBrows}<ellipse cx="94" cy="117.5" rx="3.1" ry="3.7" fill="#fff" /><ellipse cx="106" cy="117.5" rx="3.1" ry="3.7" fill="#fff" />
       <circle cx="94" cy="115.2" r="1.7" fill="${iris}" /><circle cx="106" cy="115.2" r="1.7" fill="${iris}" />${lashes}
-      <path d="M97 126.5h6" stroke="${mouth}" stroke-width="1.5" stroke-linecap="round" />${glasses}`,
+      <path d="M97 126.5h6" stroke="${mouth}" stroke-width="1.5" stroke-linecap="round" />${moustache}${glasses}`,
     faceScared: `<circle cx="93.5" cy="117.5" r="4.7" fill="#fff" /><circle cx="106.5" cy="117.5" r="4.7" fill="#fff" />
       <circle cx="93.5" cy="115" r="1.5" fill="${iris}" /><circle cx="106.5" cy="115" r="1.5" fill="${iris}" />${lashes && `<g transform="translate(0 -.8)">${lashes}</g>`}
       ${brow('M89 111.6l7-2.4M104 109.2l7 2.4')}
-      <ellipse cx="100" cy="127" rx="3.2" ry="4.2" fill="#5b1d16" />
+      <ellipse cx="100" cy="127" rx="3.2" ry="4.2" fill="#5b1d16" />${moustache}
       <path d="M113.6 112.4q-2.6 4.2 0 6q2.6-1.8 0-6Z" fill="#7dd3fc" />${isDarkGlasses(c.glasses) ? `<g transform="translate(0 -12)">${glasses}</g>` : glasses}`,
     sipArm: isEmpty ? '' : limb('M120 151l8 23-15-23', 'M120 151l6 17.2', 'M120 151l3.6 10.4', 'M120 151l4.3 12.4', marked([[120, 151], [128, 174], [113, 151]])),
     item: itemArt(c.item),
@@ -208,9 +219,11 @@ export function pieces(c: Character, lift = liftOf(c)): Pieces {
 }
 
 // The calm pose, whole. `view` is the viewBox; `shake: false` takes away what they hold and hangs both arms, so nothing covers the face; `print: false` skips the bitmap of the hoodie where it would not be seen; `stature` is how much of the height shows, none by default: a close-up frames everyone alike.
-export function characterSvg(character: Character, options: { view?: string; className?: string; print?: boolean; shake?: boolean; stature?: number } = {}): string {
-  const { view = '40 82 120 174', className = '', print = true, shake = true, stature = 0 } = options;
-  const look = shake ? character : { ...character, item: 'nada' };
+// `season: false` (the editor) draws exactly what was chosen, without the hat of the season.
+export function characterSvg(character: Character, options: { view?: string; className?: string; print?: boolean; shake?: boolean; stature?: number; season?: boolean } = {}): string {
+  const { view = '40 82 120 174', className = '', print = true, shake = true, stature = 0, season = true } = options;
+  const dressed = season ? dressForSeason(character) : character;
+  const look = shake ? dressed : { ...dressed, item: 'nada' };
   const lift = liftOf(look) * stature;
   const p = pieces(print || look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, lift);
   const raise = (markup: string): string => (lift ? `<g transform="translate(0 ${lift})">${markup}</g>` : markup);
@@ -225,4 +238,43 @@ export function characterSvg(character: Character, options: { view?: string; cla
       </g>
     </g>` : ''}`)}
   </svg>`;
+}
+
+// ---------- Poses around the screen (buddy.ts) ----------
+
+export type Pose = 'sit' | 'peek' | 'hang' | 'lie';
+
+let clips = 0;
+
+// The figure in a pose, empty-handed. Seat, shoulders or hands at the anchor buddy.ts puts on a card's edge.
+export function poseSvg(character: Character, pose: Pose, view: string): string {
+  const look = { ...dressForSeason(character), item: 'nada' };
+  const p = pieces(look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
+  const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
+  const top = head(p.head + p.faceCalm);
+  let body: string;
+  if (pose === 'sit') {
+    // Thighs towards us, so they look short; the shins hang from the knee over the edge, full length, swinging.
+    const id = `sit${++clips}`;
+    const hip = 184;
+    const knee = 212;
+    const squash = 0.45;
+    const rise = (knee - hip) * (1 - squash);
+    const clip = (name: string, x: number, y: number, w: number, h: number): string =>
+      `<clipPath id="${id}${name}"><rect x="${x}" y="${y}" width="${w}" height="${h}" /></clipPath>`;
+    const shin = (side: string): string => `<g class="shin shin-${side}"><g transform="translate(0 ${-rise})"><g clip-path="url(#${id}${side})">${p.legs}</g></g></g>`;
+    body = `<defs>${clip('u', 0, 0, 200, knee)}${clip('l', 0, knee - 0.5, 100, 99)}${clip('r', 100, knee - 0.5, 100, 99)}</defs>
+      ${head(p.back)}${shin('l')}${shin('r')}
+      <g transform="translate(0 ${hip}) scale(1 ${squash}) translate(0 ${-hip})"><g clip-path="url(#${id}u)">${p.legs}</g></g>
+      ${p.torso}${p.armCalm}${top}`;
+  } else if (pose === 'peek') {
+    body = `${head(p.back)}${p.torso}${p.armsUp}${top}`;
+  } else if (pose === 'hang') {
+    body = `<g class="swing">${head(p.back)}${p.legs}${p.torso}${p.armsUp}${top}</g>`;
+  } else {
+    // Lying on its side for a nap, head to the left.
+    body = `<g transform="rotate(-90 100 167)">${head(p.back)}${p.legs}${p.torso}${p.armCalm}${top}</g>
+      <g class="zz" fill="currentColor" font-weight="800"><text x="22" y="126" font-size="11">z</text><text x="32" y="116" font-size="14">z</text><text x="44" y="104" font-size="17">Z</text></g>`;
+  }
+  return `<svg class="chr pose-${pose}" viewBox="${view}" aria-hidden="true">${body}</svg>`;
 }

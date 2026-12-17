@@ -7,6 +7,7 @@ import { icon } from '../shared/icons';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import type { GymData } from './data';
+import { backupDue, backupLabel } from './backup';
 import { effective, owns, SHOP_ITEMS, type Looks, type ShopKind } from './shop';
 
 export type Theme = 'system' | 'light' | 'dark' | 'midnight' | 'sand' | 'forest' | 'lavender' | 'peach' | 'carbon' | 'abyss' | 'vino' | 'kawaii' | 'trainer';
@@ -17,6 +18,9 @@ export interface GymSettings {
   markToday: boolean;
   // Bought in «Tienda»; `effective` sends anything not owned back to the default.
   celebration: string;
+  // The last backup exported from this phone, and the last reminder to make one (ISO).
+  lastBackupAt?: string;
+  lastNudgeAt?: string;
 }
 
 const DEFAULTS: GymSettings = { theme: 'system', markToday: false, celebration: 'fireworks' };
@@ -121,7 +125,7 @@ export function renderSettings(data: GymData): string {
         <div class="st-group">
           <button type="button" class="pref pref-character" data-action="character">
             ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '71 88 58 58', shake: false, print: false })}
-            <span class="pref-text"><b>Tu Minimí</b><span>${data.characterName ? escapeHtml(data.characterName) : data.character ? 'Sale en la intro y en el menú' : 'Crea el tuyo para la intro y el menú'}</span></span>
+            <span class="pref-text"><b>Tu Minimi</b><span>${data.characterName ? escapeHtml(data.characterName) : data.character ? 'Sale en la intro y en el menú' : 'Crea el tuyo para la intro y el menú'}</span></span>
             ${icon('chevron')}
           </button>
           <label class="pref">
@@ -146,7 +150,7 @@ export function renderSettings(data: GymData): string {
         <h2 class="st-title" id="st-data">Datos</h2>
         <div class="st-group">
           <div class="pref pref-stack">
-            <span class="pref-text"><b>Copia de seguridad</b><span>Tus datos se guardan solo en este móvil. Exporta de vez en cuando.</span></span>
+            <span class="pref-text"><b>Copia de seguridad</b><span>Tus datos se guardan solo en este móvil. Guarda una copia en Archivos o iCloud Drive. ${backupLabel(settings.lastBackupAt, Date.now())}${backupDue(data.sessions, settings.lastBackupAt, Date.now()) ? ' <strong class="backup-due">Toca hacer una.</strong>' : ''}</span></span>
             <div class="backup-actions">
               <button class="btn" data-action="export">${icon('download')} Exportar</button>
               <button class="btn" data-action="import">${icon('upload')} Importar</button>
