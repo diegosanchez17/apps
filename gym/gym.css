@@ -480,18 +480,6 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .mv-plan { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: .75; }
 .mv-value { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mv-row.is-low .mv-value { color: color-mix(in srgb, var(--warn), var(--text) 20%); }
-/* The routine editor's copy, folded under a summary line. */
-.rt-volume { padding: 0 18px; }
-.rt-volume summary { display: flex; align-items: center; gap: 12px; min-height: 60px; cursor: pointer; list-style: none; }
-.rt-volume summary::-webkit-details-marker { display: none; }
-.rt-volume-text { flex: 1; display: grid; gap: 2px; }
-.rt-volume-text b { font-size: 15px; }
-.rt-volume-text small { font-size: 13px; font-weight: 600; color: var(--muted); }
-.rt-volume summary .icon { width: 18px; height: 18px; color: var(--muted); transition: transform 200ms var(--ease-out); }
-.rt-volume[open] summary .icon { transform: rotate(90deg); }
-.rt-volume[open] { padding-bottom: 16px; }
-.rt-volume .pc-hint { margin-top: 0; }
-@media (prefers-reduced-motion: reduce) { .rt-volume summary .icon { transition: none; } }
 
 
 .set {

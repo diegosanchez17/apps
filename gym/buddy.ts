@@ -110,28 +110,55 @@ export function perchHtml(data: GymData, now = Date.now()): string {
     <p class="perch-say" role="status" aria-live="polite"></p>`;
 }
 
+// Where the title's text ends, from the list's left edge: the poses on top of a card go to its right.
+function titleEnd(list: HTMLElement): number {
+  const title = list.parentElement!.querySelector('.chooser-title');
+  if (!title) return 0;
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  return range.getBoundingClientRect().right - list.getBoundingClientRect().left;
+}
+
+// Puts it at the current spot, or at the next one that fits. On top of a card it goes between the end of the
+// title and the card's right edge, a little smaller if it must; a pose too wide for that (the nap, on a narrow
+// phone) is skipped.
 function place(guy: HTMLElement): void {
   const list = guy.parentElement!;
   const cards = [...list.querySelectorAll<HTMLElement>('.pick-day')];
   if (cards.length === 0) return;
   makeRoom(list);
-  const { pose, card, at } = SPOTS[spot];
-  const last = cards[cards.length - 1];
-  const before = cards[cards.length - 2];
-  const target = card === 'second' ? (cards[1]?.offsetTop === cards[0].offsetTop ? cards[1] : cards[0])
-    : card === 'beforeLast' && before?.offsetTop === last.offsetTop ? before : last;
-  const spec = POSES[pose];
-  const [vx, vy, vw, vh] = spec.view;
-  const edge = target.offsetTop + (pose === 'hang' ? target.offsetHeight : 0);
-  const left = target.offsetLeft + target.offsetWidth * at - (spec.anchor[0] - vx) * SCALE;
-  const top = edge - (spec.anchor[1] - vy) * SCALE;
-  guy.innerHTML = poseSvg({ ...character(), mood: spec.mood ?? guy.dataset.mood! }, pose, spec.view.join(' '));
-  guy.className = `perch is-${pose}${spec.behind ? ' is-behind' : ''}`;
-  Object.assign(guy.style, {
-    left: `${left}px`, top: `${top}px`, width: `${vw * SCALE}px`, height: `${vh * SCALE}px`,
-    transformOrigin: `${(spec.anchor[0] - vx) * SCALE}px ${(spec.anchor[1] - vy) * SCALE}px`,
-  });
-  guy.dataset.placed = '';
+  const end = titleEnd(list);
+  for (let tries = 0; tries < SPOTS.length; tries++, spot = (spot + 1) % SPOTS.length) {
+    const { pose, card, at } = SPOTS[spot];
+    const last = cards[cards.length - 1];
+    const before = cards[cards.length - 2];
+    const target = card === 'second' ? (cards[1]?.offsetTop === cards[0].offsetTop ? cards[1] : cards[0])
+      : card === 'beforeLast' && before?.offsetTop === last.offsetTop ? before : last;
+    const spec = POSES[pose];
+    const [vx, vy, vw, vh] = spec.view;
+    const onTop = pose !== 'hang';
+    let scale = SCALE;
+    let middle = target.offsetLeft + target.offsetWidth * at;
+    if (onTop) {
+      const from = Math.max(target.offsetLeft, end + 8);
+      const to = target.offsetLeft + target.offsetWidth;
+      scale = Math.min(SCALE, (to - from) / vw);
+      if (scale < SCALE * 0.8) continue;
+      middle = Math.min(Math.max(middle, from + (vw * scale) / 2), to - (vw * scale) / 2);
+    }
+    const edge = target.offsetTop + (onTop ? 0 : target.offsetHeight);
+    // The figure's own middle is not the anchor's: keep the box centred where it was worked out.
+    const left = middle - (vw * scale) / 2;
+    const top = edge - (spec.anchor[1] - vy) * scale;
+    guy.innerHTML = poseSvg({ ...character(), mood: spec.mood ?? guy.dataset.mood! }, pose, spec.view.join(' '));
+    guy.className = `perch is-${pose}${spec.behind ? ' is-behind' : ''}`;
+    Object.assign(guy.style, {
+      left: `${left}px`, top: `${top}px`, width: `${vw * scale}px`, height: `${vh * scale}px`,
+      transformOrigin: `${(spec.anchor[0] - vx) * scale}px ${(spec.anchor[1] - vy) * scale}px`,
+    });
+    guy.dataset.placed = '';
+    return;
+  }
 }
 
 // What it says, gone after a while: beside it, on whichever side has more room, or under it, on the card, so
@@ -220,7 +247,14 @@ export function enableBuddies(getCharacter: () => Character, getName: () => stri
     const button = target.closest<HTMLElement>('[data-buddy]');
     if (button) react(button);
   });
-  const placeNew = (): void => document.querySelectorAll<HTMLElement>('[data-perch]:not([data-placed])').forEach(place);
+  // Placed as soon as it is on the page, and again once the screen has settled (its entrance, the title's final
+  // width), unless it is already on its way somewhere else.
+  const settle = (guy: HTMLElement): void => { if (guy.isConnected && !guy.dataset.busy) place(guy); };
+  const placeNew = (): void => document.querySelectorAll<HTMLElement>('[data-perch]:not([data-placed])').forEach((guy) => {
+    place(guy);
+    requestAnimationFrame(() => settle(guy));
+    window.setTimeout(() => settle(guy), 500);
+  });
   new MutationObserver(placeNew).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', () => document.querySelectorAll<HTMLElement>('[data-perch]').forEach(place));
   placeNew();

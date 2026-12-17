@@ -33,7 +33,7 @@ import { createStore, keepStorage } from '../shared/storage';
 import { shouldNudge } from './backup';
 import { registerServiceWorker } from '../shared/pwa';
 import {
-  closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen, setVolumeOpen,
+  closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
 import { commitFocusedField, dismissSheet, isSheetOpen } from './sheet';
@@ -1443,7 +1443,6 @@ app.addEventListener('change', (event) => {
 app.addEventListener('toggle', (event) => {
   const details = event.target as HTMLDetailsElement;
   if (details.classList.contains('rt-archived')) setArchivedOpen(details.open);
-  else if (details.classList.contains('rt-volume')) setVolumeOpen(details.open);
 }, true);
 
 function goWorkout(): void {
@@ -1583,8 +1582,7 @@ void loadBank().then((bank) => {
   // Exercises of the bank take its name (ids stay, so history and records keep going).
   if (adoptBankNames(data, bank)) { persist(); render(); return; }
   // «General» was drawn without the muscles of each exercise: now it can count sets per muscle.
-  // So can the routine editor, for what a routine plans per week.
-  if ((view === 'stats' || isEditingRoutine()) && !isSheetOpen()) { render(); return; }
+  if (view === 'stats' && !isSheetOpen()) { render(); return; }
   for (const title of document.querySelectorAll<HTMLElement>('.exercise.is-open h3')) {
     if (title.querySelector('.ex-tech')) continue;
     const id = title.closest('.exercise')?.querySelector<HTMLElement>('[data-check]')?.dataset.check;

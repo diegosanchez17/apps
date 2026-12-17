@@ -2,7 +2,6 @@
 // A set counts whole for the exercise's main muscles and half for the secondary ones, the usual way to count volume.
 // The same counting gives what a routine plans for a week: each day once, with its sets.
 import { escapeHtml } from '../shared/html';
-import { icon } from '../shared/icons';
 import { bankForDef, type BankIndex } from './bank';
 import { activeRoutine, type GymData, type Routine, type Session } from './data';
 
@@ -135,24 +134,4 @@ export function renderMuscleVolume(data: GymData, bank: BankIndex | undefined, n
       ${renderGroups(rows, 'mv')}
       ${unknownNote(unknown, 'cuentan')}
     </section>`;
-}
-
-// The routine editor: what the whole routine plans per week, folded under a one-line summary.
-export function renderPlannedVolume(data: GymData, routine: Routine, bank: BankIndex | undefined, open: boolean): string {
-  if (!bank) return '';
-  const { muscles, unknown } = plannedVolume(data, routine, bank);
-  if (muscles.length === 0) return '';
-  const low = muscles.filter((m) => zoneOf(m.sets) === 'low').length;
-  const high = muscles.filter((m) => zoneOf(m.sets) === 'high').length;
-  const summary = [low && `${low} por debajo`, high && `${high} por encima`].filter(Boolean).join(' · ') || 'Todo en rango';
-  return `
-    <details class="card muscle-volume rt-volume" data-rt-volume ${open ? 'open' : ''}>
-      <summary>
-        <span class="rt-volume-text"><b>Series por semana</b><small>${summary}</small></span>
-        ${icon('chevron')}
-      </summary>
-      <p class="pc-hint">Lo que suma la rutina si haces cada día una vez por semana. La franja marca ${TARGET.low}–${TARGET.high} series, lo habitual para ganar músculo; las de músculos secundarios cuentan media.</p>
-      ${renderGroups(muscles, 'rtv')}
-      ${unknownNote(unknown, 'se cuentan')}
-    </details>`;
 }

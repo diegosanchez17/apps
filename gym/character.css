@@ -132,8 +132,7 @@ html.ce-open { overflow: hidden; }
 }
 
 /* «¿Qué entrenas hoy?»: around the cards, in a different pose each time it is touched (buddy.ts places it).
-   The title leaves room on the right to sit on the second card, and there is room below the last row to hang. */
-.chooser-title { max-width: calc(100% - 150px); }
+   It sits to the right of the title, on the second card, and there is room below the last row to hang. */
 .chooser-list { position: relative; isolation: isolate; padding-bottom: 140px; }
 .chooser-list .pick-day { z-index: 1; }
 .perch {
