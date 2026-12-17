@@ -1,4 +1,4 @@
-// The character out of the menu: it greets you on «¿Qué entrenas hoy?» with a face that follows how the week goes,
+// The character out of the menu: it greets you on «¿Qué toca?» with a face that follows how the week goes,
 // keeps you company in the rest bar, and pulls a face when touched.
 
 import { escapeHtml } from '../shared/html';
@@ -58,7 +58,7 @@ const WHOLE = '62 78 76 178';
 // The rest bar: sipping its drink while the clock runs, jumping up when it is about to end (.is-ready, see main.ts).
 export const restBuddyHtml = (): string => buddy('sonrisa', WHOLE, 'buddy-rest', true);
 
-// ---------- Around «¿Qué entrenas hoy?» ----------
+// ---------- Around «¿Qué toca?» ----------
 
 // Each pose: its box (user units), the point that goes on the card's edge, whether it is behind the card,
 // its face (none: the week's) and what it says.
@@ -66,7 +66,7 @@ interface PoseSpec { view: [number, number, number, number]; anchor: [number, nu
 
 const POSES: Record<Pose, PoseSpec> = {
   sit: { view: [64, 88, 72, 150], anchor: [100, 197], line: '¿Te guardo el sitio?' },
-  peek: { view: [54, 88, 92, 66], anchor: [100, 148], behind: true, mood: 'guino', line: '¡Cucú! ¿Qué toca hoy?' },
+  peek: { view: [54, 88, 92, 66], anchor: [100, 148], behind: true, mood: 'guino', line: '¡Cucú! ¿Empezamos?' },
   hang: { view: [54, 88, 92, 166], anchor: [100, 106], mood: 'dientes', line: 'Esto cuenta como dominada, ¿no?' },
   lie: { view: [16, 82, 172, 116], anchor: [100, 196], mood: 'cansada', line: 'Cinco minutitos más…' },
 };

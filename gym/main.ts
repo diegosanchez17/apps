@@ -55,10 +55,10 @@ let data: GymData = migrate(store.load());
 type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'settings';
 let view: View = 'workout';
 const routinesState = { screen: 'list' } as RoutinesState;
-// The day picked in «¿Qué entrenas hoy?», kept on this phone until midnight so reopening the app goes straight to it.
+// The day picked in «¿Qué toca?», kept on this phone until midnight so reopening the app goes straight to it.
 const todayStore = createStore<{ routineId?: string; dayId?: string; date?: string }>('gym-today', {});
 let selectedDayId: string | undefined;
-// Entreno shows «¿Qué entrenas hoy?» instead of a workout: nothing in progress and nothing picked today.
+// Entreno shows «¿Qué toca?» instead of a workout: nothing in progress and nothing picked today.
 let picking = true;
 resetDay();
 // The exercise open in Entreno when it is not simply the first incomplete one: tapped by the user, or the next
@@ -249,7 +249,7 @@ function changeDay(): void {
   go('zoom', () => { picking = true; });
 }
 
-// «¿Qué entrenas hoy?»: one button per day of the routine, with what helps choose when the order varies.
+// «¿Qué toca?»: one button per day of the routine, with what helps choose when the order varies.
 function renderChooser(): string {
   const routine = activeRoutine(data);
   const suggested = settings.markToday ? nextDayId(data) : undefined;
@@ -280,7 +280,7 @@ function renderChooser(): string {
   }).join('');
   return `
     <section class="chooser">
-      <h2 class="chooser-title" style="--i:0">¿Qué entrenas hoy?</h2>
+      <h2 class="chooser-title" style="--i:0">¿Qué toca?</h2>
       <div class="chooser-list">${buttons}${perchHtml(data, now)}</div>
     </section>`;
 }
