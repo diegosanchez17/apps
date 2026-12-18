@@ -4,7 +4,7 @@
 
 import { mix } from '../shared/color';
 import { colorOf, DEFAULT_CHARACTER, dressForSeason, type Character } from './character';
-import { BLACK_HOODIE, lowerArt, sleeveOf, topArt } from './character-clothes';
+import { BLACK_HOODIE, bodyArt, lowerArt, sleeveOf, topArt } from './character-clothes';
 import { isHolding, isTasty, itemArt, landedArt } from './character-items';
 import { moodOf, opensEyes, opensMouth } from './character-mood';
 import { coversHair, earringArt, glassesArt, headwear, isDarkGlasses, topOf } from './character-extras';
@@ -107,11 +107,11 @@ export const liftOf = (c: Character): number => ({ alta: -10, baja: 10 }[c.heigh
 // The layers over the hips are drawn at the average height: whoever stacks them moves them by `lift`.
 // Only the layers the opening screen stores; the flexing pose of the sign-in screen is drawn apart (flexSvg).
 export function pieces(c: Character, lift = liftOf(c)): Pieces {
-  const { armsFlex: _arms, faceFlex: _face, ...stored } = parts(c, lift);
+  const { armsFlex: _arms, faceFlex: _face, bodyBare: _body, ...stored } = parts(c, lift);
   return stored;
 }
 
-function parts(c: Character, lift: number): Pieces & { armsFlex: string; faceFlex: string } {
+function parts(c: Character, lift: number): Pieces & { armsFlex: string; faceFlex: string; bodyBare: string } {
   const skin = colorOf(c, 'skin');
   const isDeep = c.skin === 'moreno' || c.skin === 'ebano';
   // On deep skin the original brown of the mouth would not be seen.
@@ -250,6 +250,8 @@ function parts(c: Character, lift: number): Pieces & { armsFlex: string; faceFle
       <circle cx="100" cy="87" r="3.3" fill="#fff" /></g>`,
     armsFlex,
     faceFlex,
+    // The skin of the body alone (only under tops without sleeves), for poses that squash the legs layer it lives in.
+    bodyBare: widen(bodyArt(c.top, skin, bodySkin(c, skin)), scale),
   };
 }
 
@@ -284,7 +286,7 @@ let clips = 0;
 // The figure in a pose, empty-handed. Seat, shoulders or hands at the anchor buddy.ts puts on a card's edge.
 export function poseSvg(character: Character, pose: Pose, view: string): string {
   const look = { ...dressForSeason(character), item: 'nada' };
-  const p = pieces(look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
+  const p = parts(look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
   const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
   const top = head(p.head + p.faceCalm);
   let body: string;
@@ -298,8 +300,9 @@ export function poseSvg(character: Character, pose: Pose, view: string): string 
     const clip = (name: string, x: number, y: number, w: number, h: number): string =>
       `<clipPath id="${id}${name}"><rect x="${x}" y="${y}" width="${w}" height="${h}" /></clipPath>`;
     const shin = (side: string): string => `<g class="shin shin-${side}"><g transform="translate(0 ${-rise})"><g clip-path="url(#${id}${side})">${p.legs}</g></g></g>`;
-    body = `<defs>${clip('u', 0, 0, 200, knee)}${clip('l', 0, knee - 0.5, 100, 99)}${clip('r', 100, knee - 0.5, 100, 99)}</defs>
-      ${head(p.back)}${shin('l')}${shin('r')}
+    // The chest and shoulders keep their height: only what is under the hip sits down.
+    body = `<defs>${clip('h', 0, 0, 200, hip)}${clip('u', 0, 0, 200, knee)}${clip('l', 0, knee - 0.5, 100, 99)}${clip('r', 100, knee - 0.5, 100, 99)}</defs>
+      ${head(p.back)}<g clip-path="url(#${id}h)">${p.bodyBare}</g>${shin('l')}${shin('r')}
       <g transform="translate(0 ${hip}) scale(1 ${squash}) translate(0 ${-hip})"><g clip-path="url(#${id}u)">${p.legs}</g></g>
       ${p.torso}${p.armCalm}${top}`;
   } else if (pose === 'peek') {

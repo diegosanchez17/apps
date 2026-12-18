@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
-import { characterSvg, flexSvg, LAYERS, liftOf, pieces } from './character-art';
+import { characterSvg, flexSvg, LAYERS, liftOf, pieces, poseSvg } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
 import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
 import html from './index.html?raw';
@@ -174,6 +174,16 @@ describe('Character drawing', () => {
   it('never carries text from a tampered backup', () => {
     const character = fixCharacter({ hair: '<script>', topColor: '" onload="x' })!;
     expect(characterSvg(character)).not.toMatch(/script|onload/);
+  });
+});
+
+describe('Sitting pose', () => {
+  it('keeps the shoulders and chest at full height under a top without sleeves', () => {
+    // The legs layer carries the skin of the body and is squashed to sit; the part above the hip must not be.
+    const torsoSkin = 'M78.5 156Q78.5 142.4 92 141';
+    const svg = poseSvg({ ...DEFAULT_CHARACTER, top: 'tirantes' }, 'sit', '64 88 72 150');
+    // Drawn on its own before the shins and the squashed thighs, which both carry a clipped copy of the legs layer.
+    expect(svg.slice(0, svg.indexOf('class="shin'))).toContain(torsoSkin);
   });
 });
 
