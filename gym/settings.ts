@@ -111,8 +111,8 @@ function accountSection(account: AccountInfo): string {
         <h2 class="st-title" id="st-account">Cuenta</h2>
         <div class="st-group">
           <div class="pref">
-            <span class="pref-text"><b>${escapeHtml(account.name)}</b>
-              <span class="sync-state ${synced ? 'is-synced' : 'is-pending'}" data-sync-state>${synced ? 'Guardado en la nube' : 'Pendiente de subir'}</span></span>
+            <span class="pref-text"><b>${escapeHtml(account.name)}</b></span>
+            <span class="sync-state ${synced ? 'is-synced' : 'is-pending'}" data-sync-state>${synced ? 'Guardado en la nube' : 'Pendiente de subir'}</span>
           </div>
           <button type="button" class="pref" data-action="change-password">
             <span class="pref-text"><b>Cambiar contraseña</b><span>La que usas para entrar</span></span>

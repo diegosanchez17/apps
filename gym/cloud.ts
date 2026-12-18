@@ -70,3 +70,22 @@ export function authError(message: string): string {
   if (text.includes('fetch') || text.includes('network')) return 'Sin conexión. Prueba otra vez';
   return 'No se pudo. Prueba otra vez';
 }
+
+// As in most apps, the current password first. Supabase does not ask for it, so it is checked by signing in
+// again with it (same account, so the session just renews); only then the new one is saved.
+// Gives the message to show, or null once it is changed.
+export async function changePassword(current: string, next: string, minLength = 8): Promise<string | null> {
+  if (!current) return 'Escribe tu contraseña actual';
+  if (next.length < minLength) return `La contraseña nueva necesita al menos ${minLength} caracteres`;
+  if (next === current) return 'La nueva tiene que ser distinta de la actual';
+  try {
+    const email = (await supabase().auth.getSession()).data.session?.user.email;
+    if (!email) return 'Vuelve a entrar y prueba otra vez';
+    const check = await supabase().auth.signInWithPassword({ email, password: current });
+    if (check.error) return check.error.message.toLowerCase().includes('invalid login credentials') ? 'La contraseña actual no es correcta' : authError(check.error.message);
+    const { error } = await supabase().auth.updateUser({ password: next });
+    return error ? authError(error.message) : null;
+  } catch (failure) {
+    return authError(String((failure as Error)?.message ?? failure));
+  }
+}

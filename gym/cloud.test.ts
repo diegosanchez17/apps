@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { authError, pullAll, setClientForTests } from './cloud';
+import { authError, changePassword, pullAll, setClientForTests } from './cloud';
 
 afterEach(() => {
   setClientForTests(null);
@@ -37,5 +37,47 @@ describe('pullAll', () => {
   it('says offline when the request fails', async () => {
     setClientForTests({ from: () => ({ select: async () => ({ data: null, error: { message: 'Failed to fetch' } }) }) } as never);
     await expect(pullAll(2500)).resolves.toBe('offline');
+  });
+});
+
+describe('changePassword', () => {
+  const fakeAuth = (rightPassword: string) => {
+    const calls = { signIn: [] as unknown[], update: [] as unknown[] };
+    const auth = {
+      getSession: async () => ({ data: { session: { user: { email: 'ana@diegosanchez17.github.io' } } }, error: null }),
+      signInWithPassword: async (credentials: { email: string; password: string }) => {
+        calls.signIn.push(credentials);
+        return credentials.password === rightPassword ? { data: {}, error: null } : { data: {}, error: { message: 'Invalid login credentials' } };
+      },
+      updateUser: async (attributes: unknown) => { calls.update.push(attributes); return { data: {}, error: null }; },
+    };
+    setClientForTests({ auth } as never);
+    return calls;
+  };
+
+  it('asks for the current password first', async () => {
+    const calls = fakeAuth('vieja-123');
+    await expect(changePassword('', 'nueva-456')).resolves.toBe('Escribe tu contraseña actual');
+    expect(calls.signIn).toEqual([]);
+  });
+
+  it('checks the new one before asking Supabase', async () => {
+    const calls = fakeAuth('vieja-123');
+    await expect(changePassword('vieja-123', 'corta')).resolves.toBe('La contraseña nueva necesita al menos 8 caracteres');
+    await expect(changePassword('vieja-123', 'vieja-123')).resolves.toBe('La nueva tiene que ser distinta de la actual');
+    expect(calls.signIn).toEqual([]);
+  });
+
+  it('does not change it when the current one is wrong', async () => {
+    const calls = fakeAuth('vieja-123');
+    await expect(changePassword('otra-cosa', 'nueva-456')).resolves.toBe('La contraseña actual no es correcta');
+    expect(calls.update).toEqual([]);
+  });
+
+  it('changes it once the current one is right', async () => {
+    const calls = fakeAuth('vieja-123');
+    await expect(changePassword('vieja-123', 'nueva-456')).resolves.toBeNull();
+    expect(calls.signIn).toEqual([{ email: 'ana@diegosanchez17.github.io', password: 'vieja-123' }]);
+    expect(calls.update).toEqual([{ password: 'nueva-456' }]);
   });
 });

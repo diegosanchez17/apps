@@ -4,7 +4,7 @@ import './auth.css';
 import { askConfirm } from '../shared/confirm';
 import { showToast } from '../shared/toast';
 import { currentStoreUser, flushPending, onSyncChange, pendingNamespaces, setStoreUser } from '../shared/storage';
-import { authError, supabase } from './cloud';
+import { changePassword, supabase } from './cloud';
 import { dismissSheet, openSheet } from './sheet';
 import type { AccountInfo } from './settings';
 import { displayName } from './username';
@@ -39,8 +39,11 @@ export function openPasswordSheet(): void {
       <button type="button" class="btn sheet-done" data-sheet-close>Cancelar</button>
     </div>
     <form class="pw-form" novalidate>
+      <label class="auth-field"><span>Contraseña actual</span>
+        <input name="current" type="password" autocomplete="current-password" required />
+      </label>
       <label class="auth-field"><span>Contraseña nueva</span>
-        <input name="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required />
+        <input name="next" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required />
       </label>
       <p class="auth-error" role="alert" hidden></p>
       <button type="submit" class="btn auth-submit">Guardar contraseña</button>
@@ -48,21 +51,24 @@ export function openPasswordSheet(): void {
     initialFocus: (body) => body.querySelector<HTMLElement>('input'),
     setup: (body) => {
       const form = body.querySelector<HTMLFormElement>('.pw-form')!;
-      const input = form.querySelector<HTMLInputElement>('input')!;
+      const current = form.elements.namedItem('current') as HTMLInputElement;
+      const next = form.elements.namedItem('next') as HTMLInputElement;
       const error = form.querySelector<HTMLElement>('.auth-error')!;
       const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
       const showError = (text: string): void => { error.textContent = text; error.hidden = !text; };
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (input.value.length < MIN_PASSWORD) { showError(`La contraseña necesita al menos ${MIN_PASSWORD} caracteres`); return; }
+        showError('');
         submit.disabled = true;
         try {
-          const { error: failure } = await supabase().auth.updateUser({ password: input.value });
-          if (failure) { showError(authError(failure.message)); return; }
+          const problem = await changePassword(current.value, next.value, MIN_PASSWORD);
+          if (problem) {
+            showError(problem);
+            (problem.includes('actual') ? current : next).focus();
+            return;
+          }
           dismissSheet();
           showToast('Contraseña cambiada', 'Úsala la próxima vez que entres');
-        } catch (failure) {
-          showError(authError(String((failure as Error)?.message ?? failure)));
         } finally {
           submit.disabled = false;
         }
