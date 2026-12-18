@@ -1,6 +1,6 @@
 {
-  "name": "Gymchop",
-  "short_name": "Gymchop",
+  "name": "Gimchop",
+  "short_name": "Gimchop",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
