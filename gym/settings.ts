@@ -1,13 +1,12 @@
 // Preferences of the gym app (theme, celebration, suggested day) and the «Ajustes» view.
-// They live apart from GymData (a backup does not carry them) but travel with the account like the rest.
+// They live apart from GymData but travel with the account like the rest.
 
-import { createSyncedStore, currentStoreUser } from '../shared/storage';
+import { createSyncedStore } from '../shared/storage';
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import type { GymData } from './data';
-import { backupDue, backupLabel } from './backup';
 import { effective, owns, SHOP_ITEMS, type Looks, type ShopKind } from './shop';
 
 export type Theme = 'system' | 'light' | 'dark' | 'midnight' | 'sand' | 'forest' | 'lavender' | 'peach' | 'carbon' | 'abyss' | 'vino' | 'kawaii' | 'trainer';
@@ -18,9 +17,6 @@ export interface GymSettings {
   markToday: boolean;
   // Bought in «Tienda»; `effective` sends anything not owned back to the default.
   celebration: string;
-  // The last backup exported from this phone, and the last reminder to make one (ISO).
-  lastBackupAt?: string;
-  lastNudgeAt?: string;
 }
 
 const DEFAULTS: GymSettings = { theme: 'system', markToday: false, celebration: 'fireworks' };
@@ -105,12 +101,6 @@ function select(key: 'theme' | 'celebration', label: string, options: Option[], 
   return `<span class="select"><select data-setting="${key}" aria-label="${label}">${items}</select>${icon('chevron')}</span>`;
 }
 
-function storageSize(): string {
-  let bytes = 0;
-  try { bytes = (localStorage.getItem(`apps:u:${currentStoreUser()}:gym`)?.length ?? 0) * 2; } catch { /* Storage blocked. */ }
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 // The account in «Ajustes»: who is signed in and whether this phone's changes are already in the cloud.
 export interface AccountInfo { name: string; pending: number }
 
@@ -128,10 +118,6 @@ function accountSection(account: AccountInfo): string {
             <span class="pref-text"><b>Cambiar contraseña</b><span>La que usas para entrar</span></span>
             ${icon('chevron')}
           </button>
-          <button type="button" class="pref" data-action="logout">
-            <span class="pref-text"><b>Cerrar sesión</b><span>Tus datos se quedan en tu cuenta</span></span>
-            ${icon('chevron')}
-          </button>
         </div>
       </section>`;
 }
@@ -141,12 +127,9 @@ export function renderSettings(data: GymData, account: AccountInfo): string {
   const themes = (Object.entries(THEMES) as [Theme, string][])
     .filter(([value]) => ['system', 'light', 'dark'].includes(value) || owns(data, value))
     .map(([value, label]) => ({ value, label }));
-  const sessions = data.sessions.length;
-  const routines = data.routines.filter((routine) => !routine.archived).length;
 
   return `
     <div class="settings">
-      ${accountSection(account)}
       <section class="st-section" aria-labelledby="st-look">
         <h2 class="st-title" id="st-look">Apariencia</h2>
         <div class="st-group">
@@ -173,22 +156,8 @@ export function renderSettings(data: GymData, account: AccountInfo): string {
         </div>
       </section>
 
-      <section class="st-section" aria-labelledby="st-data">
-        <h2 class="st-title" id="st-data">Datos</h2>
-        <div class="st-group">
-          <div class="pref pref-stack">
-            <span class="pref-text"><b>Copia de seguridad</b><span>Tus datos se guardan en tu cuenta. Una copia extra en Archivos o iCloud Drive nunca sobra. ${backupLabel(settings.lastBackupAt, Date.now())}${backupDue(data.sessions, settings.lastBackupAt, Date.now()) ? ' <strong class="backup-due">Toca hacer una.</strong>' : ''}</span></span>
-            <div class="backup-actions">
-              <button class="btn" data-action="export">${icon('download')} Exportar</button>
-              <button class="btn" data-action="import">${icon('upload')} Importar</button>
-            </div>
-          </div>
-          <div class="pref pref-stack">
-            <span class="pref-text"><b>Borrar todos los datos</b><span>Entrenos, rutinas y ejercicios. No se puede deshacer.</span></span>
-            <button class="btn btn-danger" data-action="wipe">${icon('trash')} Borrar datos</button>
-          </div>
-        </div>
-        <p class="st-note">${sessions} ${sessions === 1 ? 'entreno' : 'entrenos'} · ${routines} ${routines === 1 ? 'rutina' : 'rutinas'} · ${escapeHtml(storageSize())} en este móvil</p>
-      </section>
+      ${accountSection(account)}
+
+      <button type="button" class="st-logout" data-action="logout">Cerrar sesión</button>
     </div>`;
 }

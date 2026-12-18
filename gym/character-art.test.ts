@@ -3,7 +3,6 @@ import { DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from
 import { characterSvg, LAYERS, liftOf, pieces } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
 import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
-import { keepCharacter, migrate } from './data';
 import html from './index.html?raw';
 
 const squash = (text: string): string => text.replace(/\s+/g, '');
@@ -195,18 +194,5 @@ describe('Opening screen', () => {
   it('reads the key and version the app writes', () => {
     expect(html).toContain(`localStorage.getItem('${SPLASH_KEY}')`);
     expect(html).toContain(`saved.v === ${SPLASH_VERSION} `);
-  });
-});
-
-describe('Importing a backup', () => {
-  const mine = migrate({ character: { hair: 'afro' } });
-  it('keeps the character of the phone when the backup has none', () => {
-    expect(keepCharacter(migrate({}), mine).character?.hair).toBe('afro');
-  });
-  it('takes the one of the backup when it has one', () => {
-    expect(keepCharacter(migrate({ character: { hair: 'mono' } }), mine).character?.hair).toBe('mono');
-  });
-  it('stays without one when nobody has', () => {
-    expect(keepCharacter(migrate({}), migrate({})).character).toBeUndefined();
   });
 });

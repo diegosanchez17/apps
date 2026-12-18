@@ -33,7 +33,6 @@ import {
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
 import { createStore, createSyncedStore, keepStorage } from '../shared/storage';
-import { shouldNudge } from './backup';
 import { registerServiceWorker } from '../shared/pwa';
 import { accountInfo, loadAccount, openPasswordSheet, signOut } from './account';
 import {
@@ -48,7 +47,7 @@ import { openBankSheet } from './bank-sheet';
 import { openBankBrowser } from './bank-browser';
 import { openExerciseSheet } from './exercise-sheet';
 import {
-  activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, hasProgress, keepCharacter, markSetDone, markSetUndone, migrate, nextDayId,
+  activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, hasProgress, markSetDone, markSetUndone, migrate, nextDayId,
   MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sessionDuration, setsToday, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
@@ -274,13 +273,6 @@ function ensureDraft(day: RoutineDay): Session {
   // This workout's 6 rest games, different from one day to the next. Saved at once, so a reload keeps them.
   if (syncBlock(data, draft, createRng(randomSeed()), new Date())) persist();
   return draft;
-}
-
-// Fresh or restored data: its bank exercises take the bank names right away (else once the bank loads).
-function withBankNames(fresh: GymData): GymData {
-  const bank = bankIfLoaded();
-  if (bank) adoptBankNames(fresh, bank);
-  return fresh;
 }
 
 function persist(): void {
@@ -1194,7 +1186,6 @@ function finishWorkout(early = false): void {
     showToast(newMedals.length === 1 ? '¡Nuevo logro!' : `¡${newMedals.length} logros nuevos!`,
       `${newMedals.map((medal) => medal.title).join(' · ')} · míralo en tu perfil`, { icon: medalSvg(newMedals.at(-1)!, { size: 'sm', fresh: true }) });
   }
-  nudgeBackup(day.color);
   void keepStorage();
 }
 
@@ -1260,25 +1251,6 @@ async function deleteSession(button: HTMLElement): Promise<void> {
         render();
       },
     },
-  });
-}
-
-async function exportBackup(): Promise<void> {
-  const result = await store.shareJson(data, 'Copia de Gimnasio');
-  if (result === 'cancelled') return;
-  settings.lastBackupAt = new Date().toISOString();
-  saveSettings();
-  if (view === 'settings') render();
-  showToast(result === 'shared' ? 'Copia guardada' : 'Copia descargada', result === 'shared' ? 'Ya está fuera del móvil' : 'Guárdala fuera del móvil: en la nube o en el ordenador');
-}
-
-// After a workout, once a copy is due: a reminder with the button right there, at most every few days.
-function nudgeBackup(color: string): void {
-  if (!shouldNudge(data.sessions, settings.lastBackupAt, settings.lastNudgeAt, Date.now())) return;
-  settings.lastNudgeAt = new Date().toISOString();
-  saveSettings();
-  showToast('Haz una copia de seguridad', 'Tus entrenos solo están en este móvil', {
-    color, icon: icon('download'), action: { label: 'Guardar copia', onClick: () => { void exportBackup(); } },
   });
 }
 
@@ -1349,22 +1321,6 @@ app.addEventListener('focusout', (event) => {
   const field = event.target;
   if (field instanceof HTMLTextAreaElement && field.classList.contains('ex-note') && field.closest('.exercises')) closeNote(field);
 });
-
-async function wipeData(): Promise<void> {
-  if (!await askConfirm({
-    title: '¿Borrar todos los datos?',
-    detail: 'Entrenos, rutinas y ejercicios de tu cuenta, también en la nube. No se puede deshacer: si quieres conservarlos, exporta antes una copia.',
-    action: 'Borrar todo',
-  })) return;
-  data = withBankNames(migrate({}));
-  syncSplash(undefined);
-  applyTheme(data);
-  resetDay();
-  stopRest();
-  persist();
-  render(true);
-  showToast('Datos borrados', 'La app vuelve a empezar de cero');
-}
 
 app.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement;
@@ -1515,8 +1471,6 @@ app.addEventListener('click', async (event) => {
     void finishEarly();
   } else if (target.dataset.setting) {
     toggleSetting(target);
-  } else if (target.dataset.action === 'wipe') {
-    void wipeData();
   } else if (target.dataset.action === 'logout') {
     void signOut();
   } else if (target.dataset.action === 'change-password') {
@@ -1528,25 +1482,6 @@ app.addEventListener('click', async (event) => {
     if (medal) openSheet(medalSheet(medal));
   } else if (target.dataset.character !== undefined) {
     editCharacter(target.dataset.character === 'name');
-  } else if (target.dataset.action === 'export') {
-    void exportBackup();
-  } else if (target.dataset.action === 'import') {
-    if (!await askConfirm({
-      title: '¿Importar una copia?',
-      detail: 'Esto sustituye todos tus datos de la cuenta, también en la nube.',
-      action: 'Importar',
-    })) return;
-    try {
-      data = withBankNames(keepCharacter(migrate(await store.importJson()), data));
-      syncSplash(data.character);
-      applyTheme(data);
-      resetDay();
-      persist();
-      render(true);
-      showToast('Copia importada', `${data.sessions.length} entrenos`);
-    } catch {
-      alert('No se pudo leer el fichero.');
-    }
   }
 });
 

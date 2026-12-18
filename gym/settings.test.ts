@@ -26,3 +26,21 @@ describe('renderSettings: account', () => {
     expect(html).toContain('data-action="logout"');
   });
 });
+
+describe('renderSettings: layout', () => {
+  const data = migrate({});
+  const html = renderSettings(data, { name: 'ana', pending: 0 });
+
+  it('no longer has a «Datos» section: everything is in the account', () => {
+    expect(html).not.toContain('id="st-data"');
+    expect(html).not.toContain('data-action="export"');
+    expect(html).not.toContain('data-action="import"');
+    expect(html).not.toContain('data-action="wipe"');
+  });
+
+  it('puts «Cuenta» after the rest and «Cerrar sesión» last, as a red button', () => {
+    expect(html.indexOf('id="st-account"')).toBeGreaterThan(html.indexOf('id="st-train"'));
+    expect(html.indexOf('data-action="logout"')).toBeGreaterThan(html.indexOf('data-action="change-password"'));
+    expect(html).toMatch(/<button[^>]*class="[^"]*st-logout[^"]*"[^>]*data-action="logout"[^>]*>[^<]*Cerrar sesión<\/button>\s*<\/div>\s*$/);
+  });
+});

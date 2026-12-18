@@ -232,10 +232,6 @@ function fixBlocks(raw: unknown): GymData['blocks'] {
   return blocks.length ? blocks : undefined;
 }
 
-// Backups from before characters existed do not take away the one on this phone.
-export const keepCharacter = (imported: GymData, previous: GymData): GymData =>
-  ({ ...(previous.character && { character: previous.character }), ...(previous.characterName && { characterName: previous.characterName }), ...imported });
-
 export function migrate(input: unknown): GymData {
   const raw = (input && typeof input === 'object' ? input : {}) as RawData;
   const isV2 = raw.version === 2 && Array.isArray(raw.routines) && raw.routines.length > 0;

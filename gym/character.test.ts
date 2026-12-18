@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER, fixCharacter, fixName, OPTIONS, TRAITS } from './character';
-import { keepCharacter, migrate } from './data';
+import { migrate } from './data';
 
 describe('Character', () => {
   it('has no repeated ids and valid defaults', () => {
@@ -27,12 +27,10 @@ describe('Character', () => {
     expect(migrate(JSON.parse(JSON.stringify(data))).character).toEqual(data.character);
   });
 
-  it('has a short name of its own, kept when a backup brings none', () => {
+  it('has a short name of its own, kept through a save', () => {
     expect(fixName('  Kiko \n el  Grande y fuerte ')).toBe('Kiko el Gran');
     for (const raw of ['   ', '', 3, null, undefined]) expect(fixName(raw)).toBeUndefined();
     const mine = migrate({ characterName: 'Kiko', character: { hair: 'afro' } });
     expect(migrate(JSON.parse(JSON.stringify(mine))).characterName).toBe('Kiko');
-    expect(keepCharacter(migrate({}), mine)).toMatchObject({ characterName: 'Kiko', character: { hair: 'afro' } });
-    expect(keepCharacter(migrate({ characterName: 'Lola' }), mine).characterName).toBe('Lola');
   });
 });

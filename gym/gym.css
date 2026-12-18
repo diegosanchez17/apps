@@ -394,7 +394,6 @@ html:has(#app[inert]) { overflow: hidden; }
 }
 @media (hover: hover) { .finish-main-btn:hover { filter: brightness(1.06); } }
 .finish-main-btn:active { transform: scale(.97); }
-.backup-due { color: var(--danger, #dc2626); font-weight: 700; }
 
 /* One exercise open at a time: it alone gets the day's colour. The rest are single lines that open on tap. */
 .exercise {
@@ -810,8 +809,6 @@ html:has(#app[inert]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .session-body, .session-chevron { transition: none; } }
 
-.backup-actions { display: flex; gap: 8px; }
-.backup-actions .btn { flex: 1; font-weight: 700; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .empty { text-align: center; padding: 32px 16px; color: var(--muted); }
 .empty .icon { display: block; width: 32px; height: 32px; margin: 0 auto 10px; color: var(--day-ink); }
 
@@ -1033,8 +1030,16 @@ html:has(#app[inert]) { overflow: hidden; }
 .pref-text { flex: 1; min-width: 0; }
 .pref-text b { display: block; font-size: 15px; line-height: 1.3; }
 .pref-text span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--muted); }
-.pref-stack { flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; }
-.st-note { margin: 2px 4px 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Last in «Ajustes», as in most apps: red so it is never pressed by mistake for something else. Presses in. */
+.st-logout {
+  width: 100%; min-height: 52px; margin-top: 4px; border: 0; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger);
+  font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.st-logout:active { transform: scale(0.97); background: color-mix(in srgb, var(--danger) 22%, var(--surface)); }
+.st-logout:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .st-logout { transition: background-color 160ms var(--ease-out); } .st-logout:active { transform: none; } }
 
 /* The whole row is the switch: a wide target that tints when pressed instead of shrinking. */
 .pref-toggle { transition: background-color 160ms var(--ease-out); }

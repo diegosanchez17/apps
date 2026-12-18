@@ -39,4 +39,4 @@ npm test
 
 Every push to `main` builds and deploys the site (`.github/workflows/deploy.yml`).
 
-Mis Viajes stores data only in each device's browser; the gym app keeps it in each person's account. Both have export/import for backups.
+Mis Viajes stores data only in each device's browser and has export/import for backups; the gym app keeps it in each person's account.
