@@ -1,10 +1,12 @@
-// «Entrar» / «Crear cuenta»: email and password against Supabase Auth. Without emails (see supabase/README.md),
+// «Entrar» / «Crear cuenta»: username and password against Supabase Auth (the username becomes a hidden email, see
+// username.ts). Without emails (see supabase/README.md),
 // a new account goes straight in and a forgotten password is changed by hand in Supabase.
 
 import './auth.css';
 import { characterSvg } from './character-art';
 import { DEFAULT_CHARACTER } from './character';
 import { authError, supabase } from './cloud';
+import { isValidUsername, normalizeUsername, usernameToEmail } from './username';
 
 type Mode = 'signin' | 'signup';
 const MIN_PASSWORD = 8;
@@ -21,8 +23,9 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
         <button type="button" role="tab" class="auth-tab" data-mode="signup" aria-selected="false">Crear cuenta</button>
       </div>
       <form class="auth-form" novalidate>
-        <label class="auth-field"><span>Email</span>
-          <input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required />
+        <label class="auth-field"><span>Usuario</span>
+          <input name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" required />
+          <small class="auth-hint" hidden>De 3 a 20 letras o números; también vale - y _</small>
         </label>
         <label class="auth-field"><span>Contraseña</span>
           <span class="auth-pass">
@@ -37,7 +40,8 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     </main>`;
 
   const form = root.querySelector<HTMLFormElement>('.auth-form')!;
-  const email = form.elements.namedItem('email') as HTMLInputElement;
+  const username = form.elements.namedItem('username') as HTMLInputElement;
+  const hint = root.querySelector<HTMLElement>('.auth-hint')!;
   const password = form.elements.namedItem('password') as HTMLInputElement;
   const error = root.querySelector<HTMLElement>('.auth-error')!;
   const submit = root.querySelector<HTMLButtonElement>('.auth-submit')!;
@@ -52,6 +56,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     for (const other of root.querySelectorAll<HTMLButtonElement>('.auth-tab')) other.setAttribute('aria-selected', String(other === tab));
     submit.textContent = mode === 'signin' ? 'Entrar' : 'Crear cuenta';
     password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+    hint.hidden = mode === 'signin';
     showError('');
   });
 
@@ -65,8 +70,15 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const address = email.value.trim();
-    if (!address || !email.checkValidity()) { showError('Escribe un email válido'); email.focus(); return; }
+    // An account made by hand in Supabase with a real email can still sign in with it.
+    const name = normalizeUsername(username.value);
+    const byEmail = mode === 'signin' && name.includes('@');
+    if (!byEmail && !isValidUsername(name)) {
+      showError(name ? 'Usa de 3 a 20 letras o números; también vale - y _' : 'Escribe tu usuario');
+      username.focus();
+      return;
+    }
+    const address = byEmail ? name : usernameToEmail(name);
     if (password.value.length < MIN_PASSWORD) { showError(`La contraseña necesita al menos ${MIN_PASSWORD} caracteres`); password.focus(); return; }
     showError('');
     submit.disabled = true;

@@ -112,7 +112,7 @@ function storageSize(): string {
 }
 
 // The account in «Ajustes»: who is signed in and whether this phone's changes are already in the cloud.
-export interface AccountInfo { email: string; pending: number }
+export interface AccountInfo { name: string; pending: number }
 
 function accountSection(account: AccountInfo): string {
   const synced = account.pending === 0;
@@ -121,7 +121,7 @@ function accountSection(account: AccountInfo): string {
         <h2 class="st-title" id="st-account">Cuenta</h2>
         <div class="st-group">
           <div class="pref">
-            <span class="pref-text"><b>${escapeHtml(account.email)}</b>
+            <span class="pref-text"><b>${escapeHtml(account.name)}</b>
               <span class="sync-state ${synced ? 'is-synced' : 'is-pending'}" data-sync-state>${synced ? 'Guardado en la nube' : 'Pendiente de subir'}</span></span>
           </div>
           <button type="button" class="pref" data-action="change-password">

@@ -16,6 +16,7 @@ Pasos a mano, una sola vez. Las claves nunca van al repo ni al chat.
 
 ## Contraseña olvidada
 No hay correos: en **Authentication → Users**, busca a la persona y cámbiale la contraseña.
+Cada usuario aparece como `usuario@diegosanchez17.github.io`: la app entra con nombre de usuario y Supabase necesita un email, así que lo inventa (nunca se envía nada ahí; ver `gym/username.ts`).
 
 ## Borrar una cuenta
 **Authentication → Users → Delete user**. Sus filas de `user_stores` se borran solas.

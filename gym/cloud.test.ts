@@ -8,8 +8,10 @@ afterEach(() => {
 
 describe('authError', () => {
   it('translates the messages of Supabase Auth', () => {
-    expect(authError('Invalid login credentials')).toBe('Email o contraseña incorrectos');
-    expect(authError('User already registered')).toBe('Ya hay una cuenta con ese email');
+    expect(authError('Invalid login credentials')).toBe('Usuario o contraseña incorrectos');
+    expect(authError('User already registered')).toBe('Ese usuario ya existe. Elige otro');
+    expect(authError('Unable to validate email address: invalid format')).toBe('Ese usuario no vale. Usa letras, números, - o _');
+    expect(authError('Email address "x@y.z" is invalid')).toBe('Ese usuario no vale. Usa letras, números, - o _');
     expect(authError('Password should be at least 8 characters.')).toBe('La contraseña necesita al menos 8 caracteres');
     expect(authError('Failed to fetch')).toBe('Sin conexión. Prueba otra vez');
     expect(authError('Something unexpected')).toBe('No se pudo. Prueba otra vez');

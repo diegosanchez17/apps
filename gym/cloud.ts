@@ -63,8 +63,9 @@ export function startSync(): void {
 
 export function authError(message: string): string {
   const text = message.toLowerCase();
-  if (text.includes('invalid login credentials')) return 'Email o contraseña incorrectos';
-  if (text.includes('already registered') || text.includes('already been registered')) return 'Ya hay una cuenta con ese email';
+  if (text.includes('invalid login credentials')) return 'Usuario o contraseña incorrectos';
+  if (text.includes('already registered') || text.includes('already been registered')) return 'Ese usuario ya existe. Elige otro';
+  if (text.includes('email') && (text.includes('invalid') || text.includes('validate'))) return 'Ese usuario no vale. Usa letras, números, - o _';
   if (text.includes('password') && (text.includes('at least') || text.includes('weak'))) return 'La contraseña necesita al menos 8 caracteres';
   if (text.includes('fetch') || text.includes('network')) return 'Sin conexión. Prueba otra vez';
   return 'No se pudo. Prueba otra vez';

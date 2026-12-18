@@ -17,7 +17,7 @@ npm test
 
 ## Gimnasio
 
-- Needs an account (email + password). Each person's data lives in Supabase, one JSON row per store (`user_stores`), protected by Row Level Security; only the public key is in the app.
+- Needs an account (username + password; Supabase gets a hidden `username@diegosanchez17.github.io` email). Each person's data lives in Supabase, one JSON row per store (`user_stores`), protected by Row Level Security; only the public key is in the app.
 - The phone keeps a copy per account and works offline; changes go up about 2 s later, or when the connection comes back («Ajustes» shows «Pendiente de subir» until then).
 - One-time setup (project, auth settings, SQL, GitHub variables): [`supabase/README.md`](supabase/README.md). Locally, `.env.local` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - No emails yet: a forgotten password is changed by hand in Supabase → Authentication → Users.

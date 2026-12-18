@@ -27,6 +27,7 @@
   transition: border-color .15s var(--ease-out), box-shadow .15s var(--ease-out);
 }
 .auth-field input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.auth-hint { font-size: 13px; font-weight: 400; color: var(--muted); }
 .auth-pass { position: relative; display: block; }
 .auth-pass input { padding-right: 84px; }
 .auth-eye {

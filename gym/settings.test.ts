@@ -9,19 +9,19 @@ describe('renderSettings: account', () => {
   const data = migrate({});
 
   it('says everything is in the cloud when nothing is pending', () => {
-    const html = renderSettings(data, { email: 'ana@example.com', pending: 0 });
+    const html = renderSettings(data, { name: 'ana', pending: 0 });
     expect(html).toContain('Guardado en la nube');
-    expect(html).toContain('ana@example.com');
+    expect(html).toContain('<b>ana</b>');
   });
 
   it('says there are changes waiting to go up', () => {
-    const html = renderSettings(data, { email: 'ana@example.com', pending: 2 });
+    const html = renderSettings(data, { name: 'ana', pending: 2 });
     expect(html).toContain('Pendiente de subir');
     expect(html).not.toContain('Guardado en la nube');
   });
 
   it('offers to change the password and to sign out', () => {
-    const html = renderSettings(data, { email: 'ana@example.com', pending: 0 });
+    const html = renderSettings(data, { name: 'ana', pending: 0 });
     expect(html).toContain('data-action="change-password"');
     expect(html).toContain('data-action="logout"');
   });

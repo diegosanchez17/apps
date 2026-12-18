@@ -1,4 +1,4 @@
-// «Cuenta» in «Ajustes»: the email signed in, the sync state, changing the password and signing out.
+// «Cuenta» in «Ajustes»: the username signed in, the sync state, changing the password and signing out.
 
 import './auth.css';
 import { askConfirm } from '../shared/confirm';
@@ -7,6 +7,7 @@ import { currentStoreUser, flushPending, onSyncChange, pendingNamespaces, setSto
 import { authError, supabase } from './cloud';
 import { dismissSheet, openSheet } from './sheet';
 import type { AccountInfo } from './settings';
+import { displayName } from './username';
 
 const MIN_PASSWORD = 8;
 let email = '';
@@ -28,7 +29,7 @@ export function loadAccount(onReady: () => void): void {
   });
 }
 
-export const accountInfo = (): AccountInfo => ({ email: email || 'Tu cuenta', pending: pendingNamespaces().length });
+export const accountInfo = (): AccountInfo => ({ name: displayName(email) || 'Tu cuenta', pending: pendingNamespaces().length });
 
 export function openPasswordSheet(): void {
   openSheet(`
