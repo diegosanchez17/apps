@@ -91,6 +91,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+// The bare shapes of an icon, to draw it inside another SVG (the medals of the gym's profile).
+export const iconPaths = (name: IconName): string => PATHS[name];
+
 export function icon(name: IconName): string {
   return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;

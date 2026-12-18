@@ -65,7 +65,7 @@ export function historyItems(data: GymData, session: Session): { id: string; nam
     .map((id) => ({ id, name: exerciseName(data, id), sets: session.entries[id] }));
 }
 
-function parseNumber(text: string): number {
+export function parseNumber(text: string): number {
   return Number(text.replace(',', '.'));
 }
 
@@ -175,7 +175,7 @@ export function volumeSeries(data: GymData, routineId: string, day: RoutineDay):
     .filter((point) => point.value > 0);
 }
 
-function weekStart(time: number): number {
+export function weekStart(time: number): number {
   const date = new Date(time);
   date.setHours(0, 0, 0, 0);
   date.setDate(date.getDate() - ((date.getDay() + 6) % 7));

@@ -49,6 +49,9 @@ export interface ExerciseDef {
   bankId?: string;   // Exercise of the bank (gym/bank.ts) it was picked from.
   unilateral?: boolean;  // Chosen by the person; without it the app tells from the name or the note (gym/sides.ts).
   sideOrder?: SideOrder;  // How its sides were last done; alternating without it.
+  // The exercise it replaced in a routine, when both work the same muscles: until it has a history of its own,
+  // its last sets are that one's, as a guide to the weight (see lastSetsOf).
+  similarTo?: string;
 }
 
 export interface RoutineExercise {
@@ -214,7 +217,7 @@ export function formatDuration(seconds: number): string {
 }
 
 // Only known items, once each; anything else in a backup is dropped.
-function fixShop(raw: unknown): { owned: string[] } {
+function fixShop(raw: unknown): GymData['shop'] {
   const owned = raw && typeof raw === 'object' ? (raw as { owned?: unknown }).owned : undefined;
   if (!Array.isArray(owned)) return { owned: [] };
   return { owned: [...new Set(owned.filter((id): id is string => typeof id === 'string' && SHOP_IDS.has(id)))] };
@@ -405,6 +408,30 @@ export function insertExercise(data: GymData, routineId: string, dayId: string, 
 }
 
 // Swaps the exercise of a row for another one, keeping its sets, reps, rest and notes.
+const loggedSets = (sets: SetLog[] | undefined): boolean => !!sets?.some((set) => set.weight || set.reps);
+
+// Sets of an exercise from the most recent saved session that logged it, in any routine; without any yet, those of
+// the similar exercise it replaced (and so on back). `from` says whose they are.
+export function lastSetsOf(data: GymData, exerciseId: string): { sets: SetLog[]; from: string } | undefined {
+  const visited = new Set<string>();
+  for (let id: string | undefined = exerciseId; id && !visited.has(id); id = data.exercises[id]?.similarTo) {
+    visited.add(id);
+    for (let i = data.sessions.length - 1; i >= 0; i--) {
+      const sets = data.sessions[i].entries[id];
+      if (loggedSets(sets)) return { sets: sets!, from: id };
+    }
+  }
+  return undefined;
+}
+
+// Swapping `fromId` for `toId`, an exercise for the same muscles: the new one leans on the old one's weights until
+// it has its own. One with a history already, or the same exercise, is left as it is.
+export function linkSimilar(data: GymData, fromId: string, toId: string): void {
+  const def = data.exercises[toId];
+  if (!def || fromId === toId || data.sessions.some((session) => loggedSets(session.entries[toId]))) return;
+  def.similarTo = fromId;
+}
+
 export function replaceExercise(data: GymData, routineId: string, dayId: string, index: number, exerciseId: string): void {
   const day = needDay(data, routineId, dayId);
   checkIndex(day.exercises, index);

@@ -14,12 +14,12 @@ import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import { isUnilateral, sideOrderHtml, type SideOrder } from './sides';
 import {
-  BANK_GROUPS, bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, type BankExercise, type BankIndex,
+  BANK_GROUPS, bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, sameMuscles, type BankExercise, type BankIndex,
 } from './bank';
 import { bankInfoBody, watchBankPhotos } from './bank-sheet';
 import { groupStyle, mainMuscle, watchThumbs } from './bank-rows';
 import {
-  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, normalizeName,
+  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, normalizeName,
   renameExercise, replaceExercise, setExerciseHidden, setUnilateral, updateExercise,
   type ExerciseDef, type RoutineExercise,
 } from './data';
@@ -439,6 +439,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           return;
         }
         replaceExercise(data, routineId, dayId, at, chosen);
+        // For the same muscles (it almost always is): its first workout shows the old one's weights as a guide.
+        if (sameMuscles(bankOf(exerciseId), bankOf(chosen))) linkSimilar(data, exerciseId, chosen);
       }
       exerciseId = chosen;
     } catch {

@@ -19,7 +19,7 @@ let sheet: HTMLElement | undefined;
 let sheetOptions: SheetOptions = {};
 let sheetOpener: HTMLElement | null = null;
 
-// Lives outside #app, like the drawer, so re-renders behind it never cut its animation.
+// Lives outside #app, like the tab bar, so re-renders behind it never cut its animation.
 function ensureSheet(): HTMLElement {
   if (sheet) return sheet;
   sheet = document.createElement('div');

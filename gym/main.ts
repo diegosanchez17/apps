@@ -2,7 +2,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/montserrat';
 import '../shared/base.css';
 import './gym.css';
-import { animate, dragToDismiss, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
+import { animate, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
 import { enableSwipeRows } from './swipe';
 import { askChoice, askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
@@ -14,13 +14,16 @@ import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { blockPassed, coinsFor, recordGame, shopItem } from './shop';
-import { drawerHead } from './drawer';
+import { medalSheet, navAvatar, renderProfile } from './profile';
+import { medalsFor } from './achievements';
+import { medalSvg } from './medal-art';
+import { navFor, navHtml, watchKeyboard } from './nav';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
 import { enableBuddies, perchHtml, restBuddyHtml } from './buddy';
 import { DEFAULT_CHARACTER } from './character';
-import { openBuySheet, renderShop } from './shop-view';
+import { openEarnSheet, openItemSheet, renderShop } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
@@ -36,7 +39,7 @@ import {
   closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
-import { commitFocusedField, dismissSheet, isSheetOpen } from './sheet';
+import { commitFocusedField, dismissSheet, isSheetOpen, openSheet } from './sheet';
 import { editorExit } from './editor-exit';
 import { saveRoutine } from './working-copy';
 import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank, type BankExercise } from './bank';
@@ -44,7 +47,7 @@ import { openBankSheet } from './bank-sheet';
 import { openBankBrowser } from './bank-browser';
 import { openExerciseSheet } from './exercise-sheet';
 import {
-  activeRoutine, draftKey, exerciseName, FALLBACK_COLOR, findDay, formatDuration, hasProgress, keepCharacter, markSetDone, markSetUndone, migrate, nextDayId,
+  activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, hasProgress, keepCharacter, markSetDone, markSetUndone, migrate, nextDayId,
   MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sessionDuration, setsToday, syncDraft,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
@@ -52,10 +55,12 @@ import { applyTheme, keepScreenOn, looks, renderSettings, restFinished, saveSett
 
 const store = createStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
-type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'settings';
+type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'profile' | 'settings';
 let view: View = 'workout';
 const routinesState = { screen: 'list' } as RoutinesState;
 // The day picked in «¿Qué toca?», kept on this phone until midnight so reopening the app goes straight to it.
+// The medals already looked at in «Perfil»: the others wear a red dot. Only on this phone.
+const medalsSeen = createStore<string[]>('gym-medals-seen', []);
 const todayStore = createStore<{ routineId?: string; dayId?: string; date?: string }>('gym-today', {});
 let selectedDayId: string | undefined;
 // Entreno shows «¿Qué toca?» instead of a workout: nothing in progress and nothing picked today.
@@ -73,100 +78,54 @@ let restTimer = 0;
 const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
-// The sections of the side menu.
-// «Progreso» holds two tabs, the summary (`stats`) and the list of workouts (`history`).
-const VIEWS = {
-  workout: { label: 'Entreno' },
-  routines: { label: 'Rutinas' },
-  stats: { label: 'Progreso' },
-  shop: { label: 'Tienda' },
-};
+// The title of each section in the top bar; the sections themselves are the tabs of the bottom bar (nav.ts).
+// «Progreso» holds three tabs, the summary (`stats`), each workout day (`days`) and the list of workouts (`history`).
+const TITLES = { workout: 'Entreno', routines: 'Rutinas', stats: 'Progreso', shop: 'Tienda', profile: 'Perfil' } as const;
 
 applyTheme(data);
 
-const drawerItem = (id: string, item: { label: string }, index: number) => `
-  <button class="drawer-item" data-view="${id}" style="--i:${index}">${item.label}</button>`;
-
-// Side menu with the views; «Ajustes» has its own button in the top bar. It lives outside #app so re-renders never cut its slide animation.
-const drawer = document.createElement('div');
-drawer.className = 'drawer';
-drawer.inert = true;
-drawer.innerHTML = `
-  <div class="drawer-backdrop" data-close></div>
-  <nav class="drawer-panel" id="drawer-panel" role="dialog" aria-modal="true" aria-label="Secciones" tabindex="-1">
-    <section class="drawer-head" aria-label="Tu semana"></section>
-    ${Object.entries(VIEWS).map(([id, item], index) => drawerItem(id, item, index)).join('')}
-  </nav>`;
-document.body.appendChild(drawer);
-
-// Swipe the menu back to the left to close it, from the panel or the dimmed area beside it.
-dragToDismiss({
-  panel: drawer.querySelector<HTMLElement>('.drawer-panel')!,
-  handle: drawer,
-  backdrop: drawer.querySelector<HTMLElement>('.drawer-backdrop')!,
-  axis: 'x',
-  direction: -1,
-  isOpen: () => drawer.classList.contains('open'),
-  onDismiss: closeDrawer,
-});
-
-// The side-menu entry the current view belongs to: History is a tab of «Progreso».
 const PROGRESS_TABS = { stats: 'General', days: 'Por entreno', history: 'Historial' } as const;
 type ProgressTab = keyof typeof PROGRESS_TABS;
 const isProgress = (id: string): id is ProgressTab => id in PROGRESS_TABS;
-const menuView = (): keyof typeof VIEWS | undefined => (view === 'settings' ? undefined : isProgress(view) ? 'stats' : view);
-const viewTitle = (): string => { const id = menuView(); return id ? VIEWS[id].label : 'Ajustes'; };
+const viewTitle = (): string => (view === 'settings' ? 'Ajustes' : TITLES[navFor(view)]);
 
-function updateDrawer(): void {
-  drawer.querySelectorAll<HTMLElement>('[data-view]').forEach((item) => {
-    if (item.dataset.view === menuView()) item.setAttribute('aria-current', 'page');
-    else item.removeAttribute('aria-current');
+// Bottom tab bar. It lives outside #app so re-renders never cut its transitions; render() only marks the current tab.
+const tabbar = document.createElement('nav');
+tabbar.className = 'tabbar';
+tabbar.setAttribute('aria-label', 'Secciones');
+document.body.appendChild(tabbar);
+const syncKeyboard = watchKeyboard(document.documentElement);
+// Sheets, the character editor and the rest games switch #app off while they are open: the bar, outside it, follows.
+new MutationObserver(() => { tabbar.inert = app.inert; }).observe(app, { attributes: true, attributeFilter: ['inert'] });
+let tabbarAvatar = '';
+
+// Marks the current tab and swaps the face when the Minimi changes; the buttons stay, so focus is never lost.
+function updateTabbar(): void {
+  const avatar = navAvatar(data);
+  if (!tabbarAvatar) tabbar.innerHTML = navHtml(navFor(view), avatar);
+  else if (avatar !== tabbarAvatar) tabbar.querySelector('.nav-face')!.outerHTML = avatar;
+  tabbarAvatar = avatar;
+  tabbar.querySelectorAll<HTMLElement>('[data-view]').forEach((tab) => {
+    if (tab.dataset.view === navFor(view)) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
   });
+  syncKeyboard();
 }
 
-function openDrawer(): void {
-  // Filled on every open: nothing else redraws the menu.
-  drawer.querySelector('.drawer-head')!.innerHTML = drawerHead(data);
-  drawer.inert = false;
-  drawer.classList.add('open');
-  app.querySelector('.menu-btn')?.setAttribute('aria-expanded', 'true');
-  (drawer.querySelector<HTMLElement>('[aria-current="page"]') ?? drawer.querySelector<HTMLElement>('.drawer-panel'))?.focus();
-}
-
-function closeDrawer(): void {
-  drawer.classList.remove('open');
-  drawer.inert = true;
-  const button = app.querySelector<HTMLElement>('.menu-btn');
-  button?.setAttribute('aria-expanded', 'false');
-  button?.focus();
-}
-
-drawer.addEventListener('click', (event) => {
-  const target = event.target as HTMLElement;
-  if (target.closest('[data-close]')) {
-    closeDrawer();
-    return;
-  }
-  const edit = target.closest<HTMLElement>('[data-character]');
-  if (edit) {
-    closeDrawer();
-    editCharacter(edit.dataset.character === 'name');
-    return;
-  }
-  const item = target.closest<HTMLElement>('[data-view]');
+tabbar.addEventListener('click', (event) => {
+  const item = (event.target as HTMLElement).closest<HTMLElement>('[data-view]');
   if (!item) return;
-  // Choosing «Rutinas» again from the editor goes back to the list.
-  const changed = item.dataset.view !== view || (view === 'routines' && routinesState.screen !== 'list');
-  closeDrawer();
+  const next = item.dataset.view as View;
+  // Tapping «Rutinas» again from the editor goes back to the list; «Perfil» again from «Ajustes», back to the profile.
+  const changed = next !== navFor(view) || (view === 'routines' && routinesState.screen !== 'list') || view === 'settings';
   if (!changed) return;
   leaveRoutine(() => {
-    view = item.dataset.view as typeof view;
+    view = next;
     // Back in Entreno: the workout in progress or picked today, else the question again («Por entreno» may have moved the day).
     if (view === 'workout') resetDay();
     resetRoutines(routinesState);
     render(true);
     window.scrollTo(0, 0);
-    app.querySelector<HTMLElement>('.menu-btn')?.focus({ preventScroll: true });
   });
 });
 
@@ -185,8 +144,9 @@ function editCharacter(naming = false): void {
       syncSplash(data.character);
     },
     onClose() {
-      if (view === 'settings') render();
-      app.querySelector<HTMLElement>(view === 'settings' ? '[data-action="character"]' : '.menu-btn')?.focus({ preventScroll: true });
+      if (view === 'settings' || view === 'profile') render();
+      if (view === 'settings') app.querySelector<HTMLElement>('[data-action="character"]')?.focus({ preventScroll: true });
+      else if (view === 'profile') app.querySelector<HTMLElement>('[data-character]')?.focus({ preventScroll: true });
     },
   });
 }
@@ -195,13 +155,11 @@ document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   // A question on top closes by itself, and only it.
   if (document.querySelector('dialog[open]')) return;
-  // One layer per press, topmost first: rest games, drawer, then bottom sheet, then the ⋯ menu of a routine.
+  // One layer per press, topmost first: rest games, character editor, then bottom sheet, then the ⋯ menu of a routine.
   if (isGamesOpen()) {
     closeGames();
   } else if (isCharacterEditorOpen()) {
     closeCharacterEditor();
-  } else if (drawer.classList.contains('open')) {
-    closeDrawer();
   } else if (dismissSheet()) {
     // Closed.
   } else if (view === 'routines') {
@@ -293,13 +251,12 @@ function currentDay(): RoutineDay | undefined {
   return day;
 }
 
-// Sets of an exercise from the most recent saved session that logged it, in any routine.
-function lastSetsFor(exerciseId: string): SetLog[] | undefined {
-  for (let i = data.sessions.length - 1; i >= 0; i--) {
-    const sets = data.sessions[i].entries[exerciseId];
-    if (sets?.some((set) => set.weight || set.reps)) return sets;
-  }
-  return undefined;
+// Last time's sets of an exercise, or, before its first workout, those of the similar one it replaced (data.ts).
+const lastSetsFor = (exerciseId: string): SetLog[] | undefined => lastSetsOf(data, exerciseId)?.sets;
+// The exercise whose weights are shown as a guide, when they are not this one's own.
+function borrowedFrom(exerciseId: string): string | undefined {
+  const from = lastSetsOf(data, exerciseId)?.from;
+  return from && from !== exerciseId ? from : undefined;
 }
 
 function ensureDraft(day: RoutineDay): Session {
@@ -415,7 +372,8 @@ function weightStep(exerciseId: string): number {
 // Double progression: every set of last time at the top of the range. With weights, the weight to try now
 // (less help in assisted ones); with the body's own weight, `weight` is undefined and it is time to add some.
 function progression(exercise: RoutineExercise, previous: readonly SetLog[] | undefined): { weight?: string } | undefined {
-  if (!previous || !shouldRaiseWeight(exercise, previous)) return undefined;
+  // Another exercise's sets are a guide, not a reason to go up.
+  if (!previous || borrowedFrom(exercise.exerciseId) || !shouldRaiseWeight(exercise, previous)) return undefined;
   return { weight: nextWeight(previous, weightStep(exercise.exerciseId), isAssisted(data.exercises[exercise.exerciseId])) };
 }
 
@@ -424,12 +382,10 @@ function progressionLabel(exerciseId: string, next: { weight?: string }): string
   return isAssisted(data.exercises[exerciseId]) ? `Prueba con ${next.weight} kg de ayuda` : `Prueba con ${next.weight} kg`;
 }
 
-// What ticking an empty row fills in: last time's set, at the new weight when it is time to go up.
+// What ticking an empty row fills in: last time's set as it was. Going up is only suggested by the tag above the
+// rows; the person types the new weight when they take it.
 function copySource(exercise: RoutineExercise, sets: SetLog[], index: number): SetLog | undefined {
-  const previous = lastSetsFor(exercise.exerciseId);
-  const before = previousSet(previous, sets, index);
-  const weight = progression(exercise, previous)?.weight;
-  return before && weight !== undefined ? { ...before, weight } : before;
+  return previousSet(lastSetsFor(exercise.exerciseId), sets, index);
 }
 
 // The note left on this exercise in the latest workout that has one.
@@ -498,6 +454,7 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
   }
   const sided = isSided(sets);
   const next = progression(exercise, previous);
+  const guide = previous ? borrowedFrom(exercise.exerciseId) : undefined;
 
   return `
     <section class="card exercise is-open ${complete ? 'complete' : ''}" style="--i:${position + 1}" aria-current="step">
@@ -515,8 +472,8 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
           <span class="ex-rest" aria-label="Descanso ${formatRestLabel(exercise.restSeconds)} min">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
         </div>
       </div>
-      <div class="ex-tags">${next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : ''}</div>
-      <div class="sets ${sided ? 'is-sided' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous, next?.weight)}</div>
+      <div class="ex-tags">${next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : ''}${guide ? `<span class="tag tag-guide">Pesos de ${escapeHtml(exerciseName(data, guide))}</span>` : ''}</div>
+      <div class="sets ${sided ? 'is-sided' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous)}</div>
       ${exerciseToolsHtml(exercise, sets, draft)}
     </section>`;
 }
@@ -544,7 +501,7 @@ const openTechnique = (exercise: BankExercise): void =>
 const sideOrder = (exerciseId: string): SideOrder => data.exercises[exerciseId]?.sideOrder ?? 'alternate';
 
 // The rows of the open exercise, in the order they are done. `data-set` is always the position in the draft.
-function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | undefined, target?: string): string {
+function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | undefined): string {
   const name = escapeHtml(exerciseName(data, exerciseId));
   const exId = escapeHtml(exerciseId);
   const sided = isSided(sets);
@@ -561,7 +518,7 @@ function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | un
     return `${title}
       <div class="set ${set.done ? 'done' : ''} ${index === next ? 'next' : ''}">
         <span class="set-num">${sided && order === 'alternate' ? `${number} ${right ? 'Der' : 'Izq'}` : number}</span>
-        <input inputmode="decimal" placeholder="${escapeHtml((prev && target) || prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
+        <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
                data-ex="${exId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
         <input inputmode="numeric" placeholder="${escapeHtml(prev?.reps || 'reps')}" value="${escapeHtml(set.reps)}"
                data-ex="${exId}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
@@ -836,17 +793,24 @@ function refreshBottom(): void {
 
 // In the top bar during a workout: «Cambiar entreno», and the day in brief (name, sets, a progress line) that shows
 // once its card has scrolled away, so where you are never leaves the screen.
+// During a workout the header keeps its usual height, so its hairline never moves between screens: «Cambiar entreno»
+// is the arrow of the left slot, and once the day's card scrolls away its name and count take the routine's place
+// under the title, while the day's progress takes the hairline's.
+const workoutDay = (): RoutineDay | undefined => (view === 'workout' && !picking ? currentDay() : undefined);
+
 function workoutBar(): string {
-  const day = view === 'workout' && !picking ? currentDay() : undefined;
+  const day = workoutDay();
   if (!day) return '';
   const { done, total } = dayProgress();
-  const change = activeRoutine(data).days.length > 1;
-  return `
-        <div class="top-day">
-          ${change ? `<button class="change-day" data-action="change-day">${icon('back')}Cambiar entreno</button>` : ''}
-          <p class="top-day-mini" aria-hidden="true"><span>${escapeHtml(day.name)}</span><b class="top-day-count">${done}/${total}</b></p>
-        </div>
-        <div class="top-progress" aria-hidden="true" style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>`;
+  return `<div class="top-progress" aria-hidden="true" style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>`;
+}
+
+function workoutSubtitle(routineName: string): string {
+  const day = workoutDay();
+  const routine = `<p class="top-routine"><span class="sr-only">Rutina activa: </span>${routineName}</p>`;
+  if (!day) return routine;
+  const { done, total } = dayProgress();
+  return `<div class="top-sub">${routine}<p class="top-day-mini" aria-hidden="true"><span>${escapeHtml(day.name)}</span><b class="top-day-count">${done}/${total}</b></p></div>`;
 }
 
 let heroWatch: IntersectionObserver | undefined;
@@ -904,32 +868,36 @@ function render(animateEntry = false): void {
     workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
     routines: () => renderRoutines(routinesState, routinesContext().data),
     shop: () => renderShop(data),
+    profile: () => renderProfile(data, new Set(medalsSeen.load())),
     settings: () => renderSettings(data),
   }[view]();
-  updateDrawer();
+  updateTabbar();
 
-  // The title opens the side menu with the three views; the current one is named on the right.
+  // The title names the section; in «Ajustes», the left slot goes back to the profile it was opened from.
   app.innerHTML = `
     <header class="top">
       <div class="top-inner">
         <div class="top-row">
-          <button class="menu-btn" data-action="menu" aria-label="Abrir menú" aria-haspopup="dialog"
-                  aria-expanded="false" aria-controls="drawer-panel">${icon('menu')}</button>
+          ${view === 'settings' ? `<button class="menu-btn" data-action="settings" aria-label="Volver al perfil">${icon('back')}</button>`
+            : workoutDay() && activeRoutine(data).days.length > 1 ? `<button class="menu-btn change-day" data-action="change-day" aria-label="Cambiar entreno">${icon('back')}</button>`
+            : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Salir sin guardar">${icon('close')}</button>` : '<span></span>'}
           <div class="top-titles">
             <h1 class="top-title">${viewTitle()}</h1>
-            ${view === 'workout' ? `<p class="top-routine"><span class="sr-only">Rutina activa: </span>${routineName}</p>` : ''}
+            ${view === 'workout' ? workoutSubtitle(routineName) : ''}
           </div>
-          <button class="menu-btn ${view === 'settings' ? 'is-on' : ''}" data-action="settings" aria-label="${view === 'settings' ? 'Cerrar ajustes' : 'Ajustes'}">${icon('gear')}</button>
+          ${view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
+            : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>' : '<span></span>'}
         </div>
-        ${isProgress(view) ? progressTabs() : ''}
         ${workoutBar()}
       </div>
     </header>
-    <main class="container ${animateEntry ? 'enter' : ''}">${content}</main>
+    <main class="container ${animateEntry ? 'enter' : ''}">${isProgress(view) ? progressTabs() : ''}${content}</main>
     ${view !== 'workout' || picking ? '' : `<footer class="bottom" id="bottom">
       <div class="bar"><div id="bar-fill"></div></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
+  // Seen once drawn: the red dots stay for this visit and are gone on the next one.
+  if (view === 'profile') medalsSeen.save(medalsFor(data).filter((medal) => medal.unlocked).map((medal) => medal.id));
   bottomMode = '';
   refreshBottom();
   watchHero();
@@ -945,14 +913,12 @@ function showStatsDay(dayId: string): void {
   app.querySelector<HTMLElement>('.stats-day .day-tab.active')?.focus({ preventScroll: true });
 }
 
-// The gear of the top bar opens «Ajustes» and, from there, goes back to the screen it was opened on.
-let beforeSettings: View = 'workout';
+// «Ajustes» opens from «Perfil» and goes back to it.
 function toggleSettings(): void {
   const isOpen = view === 'settings';
-  if (!isOpen) beforeSettings = view;
   navigate(isOpen ? 'pop' : 'push', (animated) => {
     resetRoutines(routinesState);
-    view = isOpen ? beforeSettings : 'settings';
+    view = isOpen ? 'profile' : 'settings';
     render(!animated);
     window.scrollTo(0, 0);
     app.querySelector<HTMLElement>('[data-action="settings"]')?.focus({ preventScroll: true });
@@ -1127,6 +1093,34 @@ const gamesBlock = (): GameId[] | undefined => {
 
 const celebrationStyle = (): CelebrationStyle => looks(data).celebration as CelebrationStyle;
 
+// An item of «Tienda» in its sheet. Using a theme or celebration puts it on right there; a palette's colours are
+// picked per day, so «Usar» takes you to Rutinas.
+function openShopItem(id: string): void {
+  openItemSheet(data, id, {
+    bought(item) {
+      persist();
+      // A choice kept from before (say, after restoring an older backup) applies again as soon as it is owned.
+      applyTheme(data);
+      render();
+      showToast('¡Es tuya!', `${item.name} · ya puedes usarla`, { icon: icon('coin') });
+    },
+    use(item) {
+      if (item.kind === 'palette') {
+        go('push', () => { resetRoutines(routinesState); view = 'routines'; });
+        return;
+      }
+      if (item.kind === 'theme') settings.theme = item.id as GymSettings['theme'];
+      else settings.celebration = item.id;
+      saveSettings();
+      applyTheme(data);
+      render();
+      showToast('Puesta', item.kind === 'theme' ? `Tema ${item.name}` : `${item.name} al terminar el entreno`, { icon: icon('check') });
+    },
+    tryIt: (item) => tryItem(item.id),
+    inUse: (item) => (item.kind === 'theme' ? looks(data).theme : looks(data).celebration) === item.id,
+  });
+}
+
 // «Probar» and «Escuchar» in «Tienda» play the item as it would really run.
 function tryItem(id: string): void {
   const item = shopItem(id);
@@ -1159,6 +1153,7 @@ function finishWorkout(early = false): void {
     ...(durationSeconds !== undefined && { durationSeconds }),
   };
   const weekBefore = thisWeek(data, Date.now()).count;
+  const medalsBefore = new Set(medalsFor(data).filter((medal) => medal.unlocked).map((medal) => medal.id));
   data.sessions = [...data.sessions, saved];
   // Records and the week are read with the workout already in: what it beat, and whether it is the one that reaches the goal.
   const records = findRecords(data).filter((record) => record.sessionId === saved.id);
@@ -1192,6 +1187,11 @@ function finishWorkout(early = false): void {
     const title = records.length === 1 ? '¡Nuevo récord!' : `¡${records.length} récords nuevos!`;
     const detail = records.map((record) => `${record.exercise.name} ${formatRecord(record.point, record.mode)}`).join(' · ');
     showToast(title, detail, { color: day.color, icon: icon('trophy') });
+  }
+  const newMedals = medalsFor(data).filter((medal) => medal.unlocked && !medalsBefore.has(medal.id));
+  if (newMedals.length) {
+    showToast(newMedals.length === 1 ? '¡Nuevo logro!' : `¡${newMedals.length} logros nuevos!`,
+      `${newMedals.map((medal) => medal.title).join(' · ')} · míralo en tu perfil`, { icon: medalSvg(newMedals.at(-1)!, { size: 'sm', fresh: true }) });
   }
   nudgeBackup(day.color);
   void keepStorage();
@@ -1450,28 +1450,13 @@ app.addEventListener('click', async (event) => {
     if (isProgress(tab) && tab !== view) { view = tab; render(); window.scrollTo(0, 0); }
   } else if (target.dataset.action === 'settings') {
     leaveRoutine(toggleSettings);
-  } else if (target.dataset.action === 'menu') {
-    openDrawer();
   } else if (target.dataset.action === 'bank-info') {
     const exercise = bankIfLoaded()?.byId.get(target.dataset.bank!);
     if (exercise) openTechnique(exercise);
-  } else if (target.dataset.action === 'shop-buy') {
-    openBuySheet(data, target.dataset.id!, (item) => {
-      persist();
-      // A choice kept from before (say, after restoring an older backup) applies again as soon as it is owned.
-      applyTheme(data);
-      render();
-      showToast('¡Es tuyo!', `${item.name} · ya puedes usarlo`, { icon: icon('coin') });
-    });
-  } else if (target.dataset.action === 'shop-try') {
-    tryItem(target.dataset.id!);
-  } else if (target.dataset.action === 'shop-use') {
-    const palette = shopItem(target.dataset.id!)?.kind === 'palette';
-    go('push', () => {
-      resetRoutines(routinesState);
-      beforeSettings = view;
-      view = palette ? 'routines' : 'settings';
-    });
+  } else if (target.dataset.action === 'shop-item') {
+    openShopItem(target.dataset.id!);
+  } else if (target.dataset.action === 'shop-earn') {
+    openEarnSheet();
   } else if (target.dataset.open) {
     const day = currentDay();
     if (day) chosen = { dayId: day.id, exerciseId: target.dataset.open };
@@ -1533,6 +1518,11 @@ app.addEventListener('click', async (event) => {
     void wipeData();
   } else if (target.dataset.action === 'character') {
     editCharacter();
+  } else if (target.dataset.medal) {
+    const medal = medalsFor(data).find(({ id }) => id === target.dataset.medal);
+    if (medal) openSheet(medalSheet(medal));
+  } else if (target.dataset.character !== undefined) {
+    editCharacter(target.dataset.character === 'name');
   } else if (target.dataset.action === 'export') {
     void exportBackup();
   } else if (target.dataset.action === 'import') {

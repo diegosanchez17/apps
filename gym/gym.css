@@ -83,7 +83,8 @@ html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; 
 html { scrollbar-gutter: stable; }
 body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
-.container { padding-bottom: 130px; }
+.container { padding-bottom: calc(48px + var(--nav-h) + env(safe-area-inset-bottom)); }
+.container:has(~ .bottom) { padding-bottom: calc(130px + var(--nav-h) + env(safe-area-inset-bottom)); }
 
 /* ---------- Top bar ---------- */
 
@@ -96,13 +97,15 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   border-bottom: 1px solid var(--hairline);
 }
 .top-inner { max-width: 560px; margin: 0 auto; }
-/* During a workout: «Cambiar entreno» on the left; the day in brief on the right once its card is out of sight. */
-.top-day { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-top: 4px; }
+/* Under the title in a workout: the routine, and, once the day's card has scrolled away, the day in brief in its place. */
+.top-sub { display: grid; justify-items: center; }
+.top-sub > * { grid-area: 1 / 1; max-width: 100%; transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 .top-day-mini {
-  display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0 0 0 auto;
-  font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 13px; text-transform: uppercase; color: var(--day-ink);
-  opacity: 0; transform: translateY(4px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  display: flex; align-items: baseline; gap: 6px; min-width: 0; margin: 1px 0 0;
+  font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 12px; line-height: 1.3; text-transform: uppercase; color: var(--day-ink);
+  opacity: 0; transform: translateY(4px);
 }
+.is-hero-gone .top-sub .top-routine { opacity: 0; transform: translateY(-4px); }
 .top-day-mini span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-day-mini b { flex: none; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 /* The day's progress takes the place of the hairline. */
@@ -110,7 +113,7 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .top-progress i { display: block; width: var(--pct); height: 100%; background: var(--day); transition: width .5s var(--ease-out); }
 .is-hero-gone .top-day-mini { opacity: 1; transform: none; }
 .is-hero-gone .top-progress { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .top-day-mini { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .top-day-mini, .top-sub > * { transform: none !important; } }
 /* Equal sides keep the title centred. */
 /* Under «Entreno», the active routine, on one line. */
 .top-titles { min-width: 0; text-align: center; }
@@ -118,7 +121,10 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
   margin: 1px 0 0; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.top-row { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; min-height: 44px; }
+.top-row { display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr); align-items: center; gap: 8px; min-height: 44px; }
+/* The sides hug their edges (a cross and «Listo» in the routine editor, the gear in «Perfil»); the title stays centred. */
+.top-row > :first-child { justify-self: start; }
+.top-row > :last-child { justify-self: end; }
 .top-title {
   margin: 0; min-width: 0; text-align: center; font-size: 15px; font-weight: 650; letter-spacing: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -132,107 +138,186 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .menu-btn:is([aria-expanded="true"], .is-on) { background: var(--sand); }
 @media (hover: hover) { .menu-btn:hover { background: var(--sand); } }
 
-/* ---------- Side menu ---------- */
+/* ---------- Tab bar ---------- */
 
-.drawer { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
-.drawer.open { pointer-events: auto; }
-.drawer-backdrop {
-  position: absolute; inset: 0; background: rgb(0 0 0 / .4);
-  opacity: 0; transition: opacity 300ms var(--ease-ios);
+/* A floating, rounded bar, always there except while typing: then it drops away and the page takes its room.
+   --nav-h is the room it takes from the bottom edge (bar + gap); the safe area is added where it is used. */
+:root { --nav-h: 70px; }
+html.kb-open { --nav-h: 0px; }
+.tabbar {
+  position: fixed; left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 20;
+  max-width: 536px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px;
+  border-radius: 30px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: var(--shadow), 0 0 0 1px var(--hairline);
+  transition: transform 260ms var(--ease-out), opacity 200ms var(--ease-out);
+  view-transition-name: tabbar;
 }
-.drawer.open .drawer-backdrop { opacity: 1; transition-duration: 450ms; }
-.drawer-panel {
-  position: absolute; top: 0; bottom: 0; left: 0; width: min(80vw, 300px);
-  display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  padding: calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));
-  background: var(--bg); border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
-  box-shadow: 12px 0 40px -20px rgb(60 40 48 / .35);
-  transform: translateX(calc(-100% - 40px)); transition: transform 320ms var(--ease-ios);
-  touch-action: pan-y;
+html.kb-open .tabbar { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+/* While a sheet, the character editor or the games are open (#app is inert), the page behind stays still:
+   a swipe on the dimmed area or on a short sheet would otherwise scroll it. */
+html:has(#app[inert]) { overflow: hidden; }
+.sheet-backdrop { touch-action: none; }
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0; height: 54px; padding: 0; border: 0; border-radius: 26px; background: transparent; color: var(--muted);
+  font-size: 11px; font-weight: 650; letter-spacing: .01em;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms var(--ease-out), background-color 200ms var(--ease-out), transform 160ms var(--ease-out);
 }
-/* Opens a little slower than it closes, so dismissing always feels immediate. */
-.drawer.open .drawer-panel { transform: none; transition-duration: 460ms; }
+.tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .icon { width: 24px; height: 24px; }
+.tab:active { transform: scale(.94); }
+.tab[aria-current="page"] { color: var(--brand); background: color-mix(in srgb, var(--brand) 13%, transparent); }
+@media (hover: hover) { .tab:not([aria-current="page"]):hover { color: var(--text); } }
+.tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+/* The face of the Minimi stands in for an icon; a ring in the brand colour marks it as the current tab. */
+.nav-face { width: 26px; height: 26px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1.5px var(--hairline); overflow: hidden; }
+.tab[aria-current="page"] .nav-face { box-shadow: 0 0 0 2px var(--brand); }
+
+/* ---------- Profile ---------- */
+
 /* This week on the red of the opening screen (always the same, whatever the day), with the character of the opening screen standing behind the row of days. */
-.drawer-head { flex: none; margin-bottom: 12px; border-radius: var(--radius); overflow: hidden; background: var(--brand); color: var(--brand-on); }
-.drawer-head p { margin: 0; }
-.dw-top { display: flex; justify-content: space-between; gap: 4px; padding: 12px 8px 0 16px; overflow: hidden; }
-.dw-text { display: flex; flex-direction: column; align-items: flex-start; align-self: center; flex: 1; min-width: 0; padding-bottom: 8px; }
-.dw-name {
+.profile-card { margin: 4px 0 12px; border-radius: var(--radius); overflow: hidden; background: var(--brand); color: var(--brand-on); }
+.profile-card p { margin: 0; }
+.pf-top { display: flex; justify-content: space-between; gap: 4px; padding: 18px 8px 0 18px; overflow: hidden; }
+.pf-text { display: flex; flex-direction: column; align-items: flex-start; align-self: center; flex: 1; min-width: 0; padding-bottom: 8px; }
+.pf-name {
   width: 100%; font-family: var(--display); font-size: clamp(15px, calc(200px / var(--len)), 28px); font-weight: 900; font-stretch: 125%;
   line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere;
 }
 /* The level: how far to the next one. */
-.dw-level { font-size: 13px; font-weight: 600; line-height: 1.3; }
-.dw-level b { font-weight: 800; }
-.dw-level span::before { content: "· "; }
-.dw-name + .dw-level { margin-top: 8px; }
-.dw-text > .dw-level:first-child b { font-family: var(--display); font-size: 24px; font-weight: 900; font-stretch: 118%; }
-.dw-text > .dw-level:first-child span { display: block; }
-.dw-text > .dw-level:first-child span::before { content: none; }
-.dw-bar { width: calc(100% - 8px); height: 8px; margin: 8px 0 6px; border-radius: 999px; background: rgb(0 0 0 / .26); overflow: hidden; }
-.dw-bar i { display: block; height: 100%; border-radius: inherit; background: var(--brand-on); transform: translateX(calc((var(--done) - 1) * 100%)); }
-.dw-next { font-size: 12px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
-.drawer.open .dw-bar i { animation: dw-fill 700ms var(--ease-out) 320ms backwards; }
-@keyframes dw-fill { from { transform: translateX(-100%); } }
-.dw-call {
+.pf-level { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.pf-level b { font-weight: 800; }
+.pf-level span::before { content: "· "; }
+.pf-name + .pf-level { margin-top: 8px; }
+.pf-text > .pf-level:first-child b { font-family: var(--display); font-size: 24px; font-weight: 900; font-stretch: 118%; }
+.pf-text > .pf-level:first-child span { display: block; }
+.pf-text > .pf-level:first-child span::before { content: none; }
+.pf-bar { width: calc(100% - 8px); height: 8px; margin: 8px 0 6px; border-radius: 999px; background: rgb(0 0 0 / .26); overflow: hidden; }
+.pf-bar i { display: block; height: 100%; border-radius: inherit; background: var(--brand-on); transform: translateX(calc((var(--done) - 1) * 100%)); }
+.pf-next { font-size: 12px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.pf-bar i { animation: pf-fill 700ms var(--ease-out) 320ms backwards; }
+@keyframes pf-fill { from { transform: translateX(-100%); } }
+.pf-call {
   position: relative; margin-top: 8px; padding: 6px 12px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .2); color: inherit;
   font-size: 13px; font-weight: 700;
 }
-.dw-call::before { content: ""; position: absolute; inset: -8px -4px; }
-.dw-me { flex: none; align-self: flex-end; padding: 0; border: 0; border-radius: 18px 18px 0 0; background: transparent; }
+.pf-call::before { content: ""; position: absolute; inset: -8px -4px; }
+.pf-me { flex: none; align-self: flex-end; padding: 0; border: 0; border-radius: 18px 18px 0 0; background: transparent; }
 /* Tall hair and crowns rise over its box. */
-.dw-guy { width: 104px; height: 137px; overflow: visible; }
-.dw-me:active .dw-guy { transform: scale(.97); }
-.dw-guy { transform-origin: 50% 100%; transition: transform 460ms var(--spring); }
-.drawer-head button:focus-visible { outline: 2px solid var(--brand-on); outline-offset: -3px; }
-.dw-create {
+.pf-guy { width: 128px; height: 169px; overflow: visible; }
+.pf-me:active .pf-guy { transform: scale(.97); }
+.pf-guy { transform-origin: 50% 100%; transition: transform 460ms var(--spring); }
+.profile-card button:focus-visible { outline: 2px solid var(--brand-on); outline-offset: -3px; }
+.pf-create {
   display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 46px; padding: 0 12px; border: 0;
   background: var(--brand-on); color: var(--brand); font-size: 14px; font-weight: 800;
 }
-.dw-create:active { transform: none; opacity: .86; }
-.dw-create .icon { width: 16px; height: 16px; }
-.drawer-head .dw-days { position: relative; margin: 0; padding: 10px 12px 12px; gap: 4px; background: color-mix(in srgb, var(--brand), #000 12%); }
-/* One colour for every trained day here: its own could be the card's and vanish. */
-.drawer-head .dw-days li { color: var(--brand-on); background: color-mix(in srgb, var(--brand-on) 16%, transparent); }
-.drawer-head .dw-days li.is-done { background: var(--brand-on); color: var(--brand); }
-.drawer-head .dw-days li.is-today { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand), #000 12%), 0 0 0 3.5px var(--brand-on); }
-.drawer-head .dw-days li.is-future { background: transparent; opacity: 1; }
-.drawer-head .dw-days li.is-future:not(.is-today) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand-on) 35%, transparent); }
+.pf-create:active { transform: none; opacity: .86; }
+.pf-create .icon { width: 16px; height: 16px; }
 /* He comes up from behind the days, then takes one sip. */
-.drawer.open .dw-me { animation: dw-rise 620ms var(--spring) 120ms both; }
-.drawer.open .dw-guy .sip { animation: sp-sip 1438ms 700ms both; }
-.drawer.open .dw-guy .sip-smile { animation: sp-smile 1438ms 700ms both; }
-.drawer.open .dw-guy .sip-lips { animation: sp-lips 1438ms 700ms both; }
-.drawer.open .dw-guy .sip-cheek { animation: sp-cheeks 1438ms 700ms both; }
-.drawer.open .dw-guy .sip-level { animation: sp-level 1438ms 700ms both; }
-.drawer.open .dw-guy .sip-straw { animation: sp-straw 1438ms 700ms both; }
+.pf-me { animation: pf-rise 620ms var(--spring) 120ms both; }
+.pf-guy .sip { animation: sp-sip 1438ms 700ms both; }
+.pf-guy .sip-smile { animation: sp-smile 1438ms 700ms both; }
+.pf-guy .sip-lips { animation: sp-lips 1438ms 700ms both; }
+.pf-guy .sip-cheek { animation: sp-cheeks 1438ms 700ms both; }
+.pf-guy .sip-level { animation: sp-level 1438ms 700ms both; }
+.pf-guy .sip-straw { animation: sp-straw 1438ms 700ms both; }
 @media (max-width: 350px) {
-  .dw-guy { width: 80px; height: 106px; }
+  .pf-guy { width: 80px; height: 106px; }
 }
-@keyframes dw-rise { from { transform: translateY(100%); } }
+@keyframes pf-rise { from { transform: translateY(100%); } }
 
-/* Items follow the panel in with a short cascade, like a list settling. */
-.drawer.open .drawer-item { animation: dw-item 360ms var(--ease-out) calc(80ms + var(--i, 0) * 35ms) backwards; }
-@keyframes dw-item { from { opacity: 0; transform: translateX(-14px); } }
-.drawer-item {
-  position: relative; display: flex; align-items: center; flex: none; width: 100%; min-height: 54px; padding: 0 16px;
-  border: 0; border-radius: 18px; background: transparent; text-align: left;
-  font-size: 18px; font-weight: 600; color: var(--text); outline-offset: -2px;
-  transition: transform 460ms var(--spring), background-color 160ms var(--ease-out);
+
+/* Three lifetime numbers under the card. */
+.pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 26px; }
+.pf-stat { padding: 12px 8px 11px; border-radius: 20px; background: var(--surface); text-align: center; }
+.pf-stat b {
+  display: block; font-family: var(--display); font-size: 22px; font-weight: 850; font-stretch: 112%; line-height: 1.1;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.drawer-item:active { background: var(--surface); }
-@media (hover: hover) { .drawer-item:not([aria-current="page"]):hover { background: var(--surface); } }
-/* Where you are: a quiet fill and a bar in the red of the card above, the only mark in the list. */
-.drawer-item[aria-current="page"] { background: var(--surface); }
-.drawer-item[aria-current="page"]::before {
-  content: ""; position: absolute; left: 0; top: 50%; width: 4px; height: 26px; margin-top: -13px; border-radius: 2px; background: var(--brand);
+.pf-stat span { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* ---------- Trophy case ---------- */
+
+.trophies-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.trophies-head h2 { margin: 0; font-family: var(--display); font-size: 22px; font-weight: 900; font-stretch: 118%; }
+.trophies-head span { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.trophies-bar { height: 6px; margin: 8px 4px 6px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+.trophies-bar i {
+  display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #cd8645, #cfd6dc 50%, #f3c233);
+  transform: translateX(calc((var(--done) - 1) * 100%));
 }
+.md-group {
+  margin: 20px 4px 10px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+.md-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
+.md-item {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px 6px;
+  border: 0; border-radius: 18px; background: transparent; color: var(--text); text-align: center;
+  -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--ease-out);
+}
+.md-item:active { transform: scale(.94); }
+.md-item:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
+.md-art { position: relative; display: block; }
+.md-title { font-size: 11.5px; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.md-progress { font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.md-item.is-locked .md-title { color: var(--muted); }
+/* Not looked at yet. */
+.md-new {
+  position: absolute; top: 14px; right: 4px; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--brand); box-shadow: 0 0 0 2.5px var(--bg);
+}
+
+/* The drawing itself (medal-art.ts). */
+.medal { display: block; width: 66px; height: 77px; overflow: visible; }
+.medal-sm { width: 26px; height: 30px; }
+.medal-lg { width: 164px; height: 191px; }
+.medal .md-shadow { fill: rgb(0 0 0 / .2); }
+.medal.is-locked .md-dim-ribbon { fill: color-mix(in srgb, var(--text) 13%, transparent); }
+.medal .md-track { fill: none; stroke: color-mix(in srgb, var(--text) 9%, transparent); stroke-width: 4; }
+.medal .md-arc { fill: none; stroke: var(--brand); stroke-width: 4; stroke-linecap: round; }
+.medal .md-dim-rim { fill: color-mix(in srgb, var(--text) 11%, var(--bg)); stroke: color-mix(in srgb, var(--text) 11%, var(--bg)); }
+.medal .md-dim-disc { fill: color-mix(in srgb, var(--text) 6%, var(--bg)); }
+.medal .md-dim-ring { fill: none; stroke: color-mix(in srgb, var(--text) 12%, transparent); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.medal .md-dim-glyph { stroke: color-mix(in srgb, var(--text) 28%, transparent); }
+.medal .md-lock-bg { fill: var(--text); }
+.medal .md-lock-shackle { fill: none; stroke: var(--bg); stroke-width: 2.4; stroke-linecap: round; }
+.medal .md-lock-body { fill: var(--bg); }
+/* A glint crosses the metal when it shows up, one medal after another. */
+.medal .md-shine { transform: translateX(-30px); }
+.container.enter .md-item:not(.is-locked) .md-shine, .medal.is-fresh .md-shine {
+  animation: md-shine 900ms var(--ease-out) calc(250ms + var(--i, 0) * 45ms) both;
+}
+.container.enter .md-item { animation: md-in 520ms var(--spring) calc(80ms + var(--i, 0) * 30ms) backwards; }
+@keyframes md-shine { from { transform: translateX(-30px); } to { transform: translateX(150px); } }
+@keyframes md-in { from { opacity: 0; transform: translateY(10px) scale(.8); } }
+.toast-icon .medal { width: 24px; height: 28px; }
+
+/* The sheet of one medal: it swings in on its ribbon. */
+.md-sheet { display: flex; flex-direction: column; align-items: center; padding: 6px 8px 4px; text-align: center; }
+.md-sheet-art { margin: 4px 0 6px; transform-origin: 50% 0; animation: md-swing 900ms var(--spring) 120ms both; }
+@keyframes md-swing { from { transform: rotate(-14deg) scale(.7); opacity: 0; } 30% { opacity: 1; } }
+.md-sheet-tier { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.md-sheet-title { margin: 4px 0 6px; font-family: var(--display); font-size: 26px; font-weight: 900; font-stretch: 118%; line-height: 1.1; }
+.md-sheet-detail { margin: 0; max-width: 30ch; font-size: 15px; line-height: 1.45; text-wrap: balance; }
+.md-sheet-when { margin: 10px 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.md-sheet:not(.is-locked) .md-sheet-when { color: var(--brand); }
+.md-sheet-x {
+  position: absolute; top: 10px; right: 10px; z-index: 5; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 999px; background: var(--surface-2, rgba(127, 127, 127, .14)); color: var(--muted);
+}
+.md-sheet-x .icon { width: 20px; height: 20px; }
+.md-sheet-x:active { transform: scale(.94); }
 
 /* ---------- Day selector ---------- */
 
 /* «Resumen | Historial» in Progreso: a sliding pill over two equal halves. */
 .seg {
-  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; padding: 4px;
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 0 16px; padding: 4px;
   border-radius: 999px; background: var(--surface);
 }
 .seg::before {
@@ -370,6 +455,8 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 .ex-edit:active { transform: scale(.92); }
 .ex-edit .icon { width: 14px; height: 14px; }
 .tag-raise { color: var(--ok); font-weight: 800; }
+/* Before its first workout, a swapped-in exercise shows the weights of the one it replaced, and says whose. */
+.tag-guide { color: var(--muted); font-weight: 700; }
 /* Under the sets: one set more or less today, a note, and the plates. Quiet chips, 36px tall with a 44px hit area. */
 .ex-tools { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .ex-sets-today { display: flex; align-items: center; gap: 6px; margin-left: auto; }
@@ -537,13 +624,13 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 /* ---------- Bottom bar ---------- */
 
 .bottom {
-  position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5;
+  position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--nav-h) + env(safe-area-inset-bottom)); z-index: 5;
   max-width: 536px; margin: 0 auto;
   border-radius: var(--radius); overflow: hidden;
   background: color-mix(in srgb, var(--bg) 86%, transparent);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: var(--shadow), 0 0 0 1px var(--hairline);
-  transition: transform 260ms var(--ease-out), opacity 200ms var(--ease-out), visibility 0s;
+  transition: transform 260ms var(--ease-out), opacity 200ms var(--ease-out), visibility 0s, bottom 220ms var(--ease-out);
 }
 /* Out of sight between rests: slides down and leaves the screen free. */
 .bottom.is-hidden {
@@ -575,8 +662,8 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 }
 .bottom .btn-play:active, .rest-btn:active { transform: scale(.97); }
 /* Room for the taller bar, so the last exercise is never hidden behind it. */
-.container:has(~ .bottom.is-rest) { padding-bottom: 200px; }
-.container:has(~ .bottom.is-hidden) { padding-bottom: 48px; }
+.container:has(~ .bottom.is-rest) { padding-bottom: calc(200px + var(--nav-h) + env(safe-area-inset-bottom)); }
+.container:has(~ .bottom.is-hidden) { padding-bottom: calc(48px + var(--nav-h) + env(safe-area-inset-bottom)); }
 .btn-ghost { border: 0; background: var(--surface); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 13px; }
 .btn-finish {
   border: 0; border-radius: 999px; padding: 12px 20px; font-weight: 700; color: var(--day-on);
@@ -987,15 +1074,6 @@ body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 /* minmax(0, …) lets long names ellipsize instead of widening the column. */
 .rt-editor { gap: 10px; grid-template-columns: minmax(0, 1fr); }
-/* Under the top bar, so «Listo» is there however long the day is. */
-.rt-edit-bar {
-  position: sticky; top: 60px; z-index: 4; display: flex; align-items: center; justify-content: space-between;
-  margin: -10px -16px -6px; padding: 4px 16px 6px 8px; background: var(--bg);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--hairline);
-}
-/* Editing a routine, this bar is part of the header: one hairline under both, always there. */
-body:has(.rt-edit-bar) .top { border-bottom-color: transparent; background: var(--bg); }
 .rt-leave { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; }
 .rt-leave .icon { width: 22px; height: 22px; }
 .rt-save { min-height: 44px; padding: 0 18px; border-radius: 12px; font-weight: 700; }
@@ -1118,17 +1196,21 @@ body:has(.rt-edit-bar) .top { border-bottom-color: transparent; background: var(
 }
 .sheet.open .sheet-backdrop { opacity: 1; transition-duration: 500ms; }
 .sheet-panel {
-  position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; max-height: 88dvh; margin: 0 auto;
+  /* Floating, like the tab bar: off the screen's edges, every corner rounded. */
+  --sheet-gap: 10px;
+  position: absolute; left: var(--sheet-gap); right: var(--sheet-gap); bottom: max(var(--sheet-gap), env(safe-area-inset-bottom));
+  max-width: 540px; max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin: 0 auto;
   overflow-y: auto; overscroll-behavior: contain;
-  padding: 0 16px calc(18px + env(safe-area-inset-bottom));
-  background: var(--bg); border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding: 0 16px 18px;
+  background: var(--bg); border-radius: 32px;
   /* Same colour as the page: a hairline edge keeps it apart, above all in dark mode. */
-  border-top: 1px solid var(--hairline);
-  box-shadow: 0 -8px 30px rgb(0 0 0 / .2);
-  /* Closed: fully below the screen, shadow included. Enters slower than it leaves. */
-  transform: translateY(calc(100% + 40px)); transition: transform 340ms var(--ease-ios);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / .45), 0 2px 10px rgb(0 0 0 / .12);
+  /* Closed: fully below the screen, shadow included. Rises with a little settle; leaves quicker, without one. */
+  transform: translateY(calc(100% + 80px)); transition: transform 320ms var(--ease-ios);
 }
-.sheet.open .sheet-panel { transform: none; transition-duration: 500ms; }
+.sheet.open .sheet-panel { transform: none; transition: transform 520ms cubic-bezier(.22, 1.12, .36, 1); }
+@media (prefers-reduced-motion: reduce) { .sheet.open .sheet-panel { transition: transform 300ms var(--ease-ios); } }
 /* In light mode the sheet is white like --surface-2, so its fields, steppers and chips would vanish:
    inside the sheet they take the beige panel tone instead. Dark keeps its lighter --surface-2. */
 html:root .sheet-panel { --surface-2: var(--surface); }
@@ -1187,7 +1269,8 @@ html:root[data-theme="dark"] .sheet-panel { --surface-2: #2b2628; }
   --day-ink: color-mix(in srgb, var(--day), var(--ink-to) var(--ink-amt));
 }
 /* Toasts (such as «Deshacer») sit above the sheet. */
-body .toast-region { z-index: 50; }
+/* Over the tab bar, where it sat over the bottom edge before. */
+body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-area-inset-bottom)); }
 
 .ex-back {
   flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -10px;
@@ -1429,7 +1512,8 @@ body .toast-region { z-index: 50; }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  .drawer.open :is(.drawer-item, .dw-bar i, .dw-me, .dw-me *) { animation: none; }
+  .profile-card :is(.pf-bar i, .pf-me, .pf-me *), .md-item, .md-shine, .md-sheet-art { animation: none !important; }
+  .tabbar, .tab { transition: none; }
 }
 
 /* Fireworks when a workout is saved: over everything, never in the way of a tap. */
@@ -1443,76 +1527,128 @@ body .toast-region { z-index: 50; }
 :root { --gold: #d4a017; }
 .shop { --gold-soft: color-mix(in srgb, var(--gold) 16%, var(--surface)); display: grid; gap: 22px; margin-top: 10px; }
 
+/* Prices: a little gold coin and the figure. */
+.sh-price { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+.sh-price .icon { width: 15px; height: 15px; color: var(--gold); }
+.sh-own { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: var(--gold); }
+.sh-own .icon { width: 14px; height: 14px; }
+
+/* The balance, big: a gold coin and the figure, the coin rules a tap away. */
 .sh-wallet {
-  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px;
-  padding: 18px 18px 16px; border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--gold-soft), var(--surface) 70%);
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px;
+  padding: 18px 16px 18px 18px; border-radius: 24px;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--gold) 26%, var(--surface)), var(--surface) 62%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 20%, transparent);
 }
-.sh-coin {
-  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
-  background: var(--gold); color: #2b1d00;
+.sh-wallet-coin, .sh-earn-hero {
+  display: grid; place-items: center; border-radius: 50%; color: #6b4a00;
+  background: radial-gradient(circle at 35% 30%, #fff1b0, #f2c84b 45%, #c8901a 100%);
+  box-shadow: inset 0 -4px 0 rgb(0 0 0 / .14), inset 0 0 0 3px rgb(255 255 255 / .25), 0 8px 18px -8px rgb(160 110 10 / .7);
 }
-.sh-coin .icon { width: 26px; height: 26px; }
-.sh-balance {
-  font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 40px; line-height: 1;
-  font-variant-numeric: tabular-nums;
+.sh-wallet-coin { width: 64px; height: 64px; }
+.sh-wallet-coin .icon { width: 32px; height: 32px; }
+.sh-wallet-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sh-balance { font-family: var(--display); font-weight: 900; font-stretch: 125%; font-size: 52px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.sh-balance-label { font-size: 16px; font-weight: 700; color: var(--muted); }
+.sh-earn-link {
+  position: relative; justify-self: end; display: inline-flex; align-items: center; gap: 1px; margin: -16px 4px -8px 0; padding: 0;
+  border: 0; background: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap;
 }
-.sh-balance-label { margin-left: 6px; font-weight: 700; color: var(--muted); }
-.sh-earn { display: grid; gap: 2px; margin: 0; padding: 4px 16px; list-style: none; border-radius: var(--radius); background: var(--surface); }
-.sh-earn li { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; font-weight: 600; }
-.sh-earn li + li { border-top: 1px solid var(--hairline); }
-.sh-earn b {
-  flex: none; display: grid; place-items: center; min-width: 34px; height: 26px; padding: 0 6px; border-radius: 999px;
-  background: var(--gold-soft); color: var(--text); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
-}
+/* A comfortable target around the small text. */
+.sh-earn-link::before { content: ""; position: absolute; inset: -10px -8px; }
+.sh-wallet .mascots { position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 84px; height: 84px; pointer-events: none; }
 
-.sh-note { margin: -4px 4px 2px; font-size: 13px; color: var(--muted); }
-.sh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* «Cómo se ganan»: a big coin, then one row per rule with its icon and a gold «+N». */
+.sh-earn-sheet { display: flex; flex-direction: column; align-items: center; padding: 18px 2px 2px; text-align: center; }
+.sh-earn-hero { width: 72px; height: 72px; animation: sh-coin-in 640ms cubic-bezier(.22, 1.3, .36, 1) 80ms backwards; }
+.sh-earn-hero .icon { width: 36px; height: 36px; }
+@keyframes sh-coin-in { from { transform: translateY(10px) rotateY(160deg) scale(.7); opacity: 0; } }
+.sh-earn-title { margin: 12px 0 2px; font-family: var(--display); font-size: 24px; font-weight: 900; font-stretch: 118%; }
+.sh-earn-sub { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+.sh-earn { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+.sh-earn li {
+  display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px 10px 10px;
+  border-radius: 18px; background: var(--surface-2, var(--surface));
+}
+.sh-earn-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); }
+.sh-earn-icon .icon { width: 21px; height: 21px; }
+.sh-earn-label { font-size: 15px; font-weight: 650; line-height: 1.25; }
+.sh-earn-coins {
+  display: inline-flex; align-items: center; gap: 3px; padding: 5px 9px 5px 11px; border-radius: 999px;
+  background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--text); font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums;
+}
+.sh-earn-coins .icon { width: 15px; height: 15px; color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .sh-earn-hero { animation: none; } }
+
+/* One carousel per family, bleeding to the screen's edges and snapping card by card. */
+.sh-family { display: grid; gap: 10px; }
+.sh-family-head { display: grid; gap: 2px; }
+.sh-family-head .st-title { margin: 0; }
+.sh-note { margin: 0 4px; font-size: 13px; color: var(--muted); }
+.sh-row {
+  display: flex; gap: 10px; margin: 0 -16px; padding: 2px 16px 6px; list-style: none;
+  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.sh-row::-webkit-scrollbar { display: none; }
+.sh-row li { flex: none; scroll-snap-align: start; }
 .sh-card {
-  display: grid; grid-template-rows: 76px auto auto; gap: 8px; padding: 12px;
-  border-radius: var(--radius); background: var(--surface);
+  display: grid; gap: 6px; width: 116px; padding: 0; border: 0; background: none; text-align: left; color: var(--text);
+  transition: transform 160ms var(--ease-out);
 }
-.sh-card.is-owned { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent); }
-.sh-preview { display: grid; place-items: center; border-radius: 12px; background: var(--surface-2, var(--sand)); overflow: hidden; }
-.sh-name { margin: 0; font-size: 15px; font-weight: 700; }
-.sh-action { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.sh-card:active { transform: scale(.96); }
+.sh-card .sh-preview { height: 132px; }
+.sh-kind-palette.sh-card .sh-preview, .sh-kind-celebration.sh-card .sh-preview { height: 96px; }
+.sh-name { font-size: 14px; font-weight: 700; line-height: 1.2; }
+/* Not affordable yet: only the price says so; the preview keeps its true colours. */
+.sh-card.is-short .sh-price { color: var(--muted); }
+.sh-card.is-owned .sh-preview { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent); }
 
-.sh-swatches { display: grid; grid-template-columns: repeat(3, 18px); gap: 6px; }
-.sh-swatches i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
+.sh-preview { position: relative; display: grid; place-items: center; border-radius: 16px; background: var(--surface); overflow: hidden; }
 
-.sh-theme { display: grid; grid-template-columns: 1fr; gap: 5px; width: 100%; height: 100%; padding: 10px; background: var(--t-bg); }
-.sh-theme i { border-radius: 6px; background: var(--t-surface); }
-.sh-theme i:first-child { width: 55%; height: 8px; background: var(--t-text); opacity: .8; }
+/* Palette: its six colours as day chips. */
+.sh-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; height: 100%; padding: 14px; }
+.sh-days i { border-radius: 8px; background: var(--c); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .12); }
 
-.sh-try {
-  display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; height: 100%;
-  justify-content: center; border: 0; background: transparent; color: var(--text); font-size: 12px; font-weight: 700;
+/* Theme: the app in miniature, in its colours. */
+.sh-phone {
+  display: grid; grid-template-rows: 6px 34px 16px 16px 16px; align-content: start; gap: 6px;
+  width: 100%; height: 100%; padding: 10px 10px 0; background-color: var(--t-bg);
+}
+.sh-phone i { border-radius: 6px; background: var(--t-surface); }
+.sh-phone .sh-phone-bar { width: 40%; justify-self: center; border-radius: 3px; background: var(--t-text); opacity: .7; }
+.sh-phone .sh-phone-hero { background: var(--t-accent); border-radius: 9px; }
+.sh-phone .sh-phone-short { width: 65%; }
+.sh-preview-lg .sh-phone { grid-template-rows: 8px 54px 26px 26px 26px 26px; gap: 9px; padding: 16px 16px 0; }
+
+/* Celebration: a still of it; in its sheet, tapping the picture plays it. */
+.sh-try { padding: 0; border: 0; color: var(--text); cursor: pointer; transition: transform 160ms var(--ease-out); }
+.sh-try:active { transform: scale(.97); }
+.sh-try-hint {
+  position: absolute; left: 50%; bottom: 10px; translate: -50% 0; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
+  border-radius: 999px; background: color-mix(in srgb, var(--bg) 70%, transparent); font-size: 12px; font-weight: 700; white-space: nowrap;
 }
 .sh-sample { display: block; width: 88px; height: 56px; }
 
-.sh-buy, .sh-use {
-  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 40px; padding: 0 10px; font-size: 14px; font-variant-numeric: tabular-nums;
+/* The item's sheet. */
+.sh-sheet { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 4px; text-align: center; }
+.sh-preview-lg { width: 168px; height: 208px; margin: 4px 0 14px; border-radius: 24px; box-shadow: var(--shadow); }
+.sh-kind-palette .sh-preview-lg, .sh-kind-celebration .sh-preview-lg { width: 220px; height: 150px; }
+.sh-kind-palette .sh-preview-lg .sh-days { gap: 10px; padding: 20px; }
+.sh-kind-celebration .sh-preview-lg .sh-sample { width: 176px; height: 112px; }
+.sh-sheet-kind { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.sh-sheet-title { margin: 2px 0 4px; font-family: var(--display); font-size: 26px; font-weight: 900; font-stretch: 118%; line-height: 1.1; }
+.sh-sheet-note { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+.sh-main { width: 100%; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; }
+.sh-main.is-buy { background: var(--gold); color: #2b1d00; }
+.sh-main.is-buy .sh-price { color: inherit; }
+.sh-main.is-buy .sh-price .icon { color: inherit; }
+.sh-main.is-short {
+  opacity: 1; color: var(--muted);
+  background: linear-gradient(90deg, var(--gold-soft) var(--have), transparent var(--have)), var(--surface);
 }
-/* Affordable: green. Not yet: reddish, filled from the left as far as your coins reach. */
-.sh-buy.is-ready { background: var(--ok); color: #fff; }
-.sh-buy.is-short {
-  --red: var(--danger);
-  flex-direction: column; gap: 0; line-height: 1.15; opacity: 1; font-size: 13px; font-weight: 700;
-  color: color-mix(in srgb, var(--red), var(--text) 25%);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--red) 26%, var(--surface)) var(--have), transparent var(--have)),
-    color-mix(in srgb, var(--red) 12%, var(--surface));
-}
-.sh-buy.is-short small { font-size: 11.5px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
-.sh-buy .icon { width: 17px; height: 17px; }
-.sh-owned { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
-.sh-owned .icon { width: 16px; height: 16px; color: var(--gold); }
+.sh-main .icon { width: 18px; height: 18px; }
 
-.sh-confirm { margin: 4px 0 18px; color: var(--muted); }
-.sh-confirm-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
-.sh-confirm-actions .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.sh-confirm-actions .btn-primary { background: var(--gold); color: #2b1d00; }
+@media (prefers-reduced-motion: reduce) { .sh-card { transition: none; } }
 
 /* ---------- Temas de la Tienda ----------
    They come after every light/dark rule so they win over the phone's own scheme: Arena and Bosque stay light on
@@ -1585,8 +1721,6 @@ html:root[data-theme="kawaii"] .mascots:has(.mascot-img-kawaii) .mascot-mochi,
 html:root[data-theme="trainer"] .mascots:has(.mascot-img-trainer) .mascot-chispa { display: none; }
 html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .mascots { display: block; }
 html:root[data-theme="kawaii"] .mascot-mochi, html:root[data-theme="trainer"] .mascot-chispa { display: block; width: 100%; height: 100%; }
-.sh-wallet { position: relative; }
-.sh-wallet .mascots { position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 84px; height: 84px; pointer-events: none; }
 .sh-wallet .mascots .mascot-chispa { width: 110px; margin-left: -18px; }
 html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding-right: 104px; }
 .games-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
@@ -1656,10 +1790,5 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
 [data-nav="zoom"]::view-transition-new(root) { animation: nav-rise 460ms var(--ease-ios) 120ms both; }
 @keyframes nav-fade-in { from { opacity: 0; } }
 
-/* Back to the question, above the workout's header. */
-.change-day {
-  flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 0 0 0 -6px; padding: 0 10px 0 4px;
-  border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 700; color: var(--muted);
-}
-.change-day .icon { width: 20px; height: 20px; }
+/* Back to the question: the arrow on the left of the header. */
 .change-day:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }

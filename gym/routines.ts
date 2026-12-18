@@ -182,12 +182,8 @@ function renderEdit(data: GymData, state: EditState): string {
       </div>`;
   }
   const day = selectedDay(routine, state);
-  // A slim bar to leave or save, always in sight, then the name as the page title: tap it to rename.
+  // Leaving and saving live in the top bar (main.ts), so its hairline stays put; the name is the page title: tap it to rename.
   const head = `
-    <div class="rt-edit-bar">
-      <button class="rt-leave" data-action="rt-back" aria-label="Salir sin guardar">${icon('close')}</button>
-      <button class="btn rt-save" data-action="rt-save">Listo</button>
-    </div>
     <header class="rt-edit-title">
       <label class="rt-name-wrap">
         <input class="rt-name" data-field="routine-name" value="${escapeHtml(routine.name)}" maxlength="60"

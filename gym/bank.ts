@@ -129,6 +129,10 @@ const OLD_NAMES: Record<string, string> = Object.fromEntries(Object.entries({
 
 // The bank exercise a catalog entry stands for: its own link (or what a removed duplicate became), then the
 // starting routine's, then the same name, then a name the bank used before.
+// Two bank exercises for the same muscles: they share a main one.
+export const sameMuscles = (a: BankExercise | undefined, b: BankExercise | undefined): boolean =>
+  !!a && !!b && a.primary.some((muscle) => b.primary.includes(muscle));
+
 export function bankForDef(def: ExerciseDef, index: BankIndex): BankExercise | undefined {
   const bankId = typeof def.bankId === 'string' ? def.bankId : undefined;
   const linked = bankId ? index.byId.get(bankId) ?? index.byId.get(BANK_ALIASES[bankId] ?? '') : undefined;

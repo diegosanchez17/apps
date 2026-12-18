@@ -125,7 +125,7 @@ export function renderSettings(data: GymData): string {
         <div class="st-group">
           <button type="button" class="pref pref-character" data-action="character">
             ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '71 88 58 58', shake: false, print: false })}
-            <span class="pref-text"><b>Tu Minimi</b><span>${data.characterName ? escapeHtml(data.characterName) : data.character ? 'Sale en la intro y en el menú' : 'Crea el tuyo para la intro y el menú'}</span></span>
+            <span class="pref-text"><b>Tu Minimi</b><span>${data.characterName ? escapeHtml(data.characterName) : data.character ? 'Sale en la intro y en tu perfil' : 'Crea el tuyo para la intro y tu perfil'}</span></span>
             ${icon('chevron')}
           </button>
           <label class="pref">
