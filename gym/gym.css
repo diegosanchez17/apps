@@ -58,13 +58,6 @@ html:root[data-theme="dark"] {
   --text: #f5f1f2; --muted: #b3a6ab; --border: #2d2829; --shadow: 0 12px 30px -14px rgb(0 0 0 / .7);
 }
 
-/* On a dark screen, dark clothes vanish into it and the Minimi looks hollow (only arms and face show). A faint light
-   rim round the whole figure keeps its outline; light screens don't need it. */
-@media (prefers-color-scheme: dark) {
-  html:root:not([data-theme="light"]) svg.chr { filter: drop-shadow(0 0 .6px rgb(255 255 255 / .5)) drop-shadow(0 0 .6px rgb(255 255 255 / .5)); }
-}
-html:root[data-theme="dark"] svg.chr { filter: drop-shadow(0 0 .6px rgb(255 255 255 / .5)) drop-shadow(0 0 .6px rgb(255 255 255 / .5)); }
-
 h1, h2, h3 { text-wrap: balance; letter-spacing: -.01em; }
 ::selection { background: var(--day-soft); color: var(--text); }
 :focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
