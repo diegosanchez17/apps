@@ -23,6 +23,7 @@
     "@fontsource-variable/fraunces": "5.3.0",
     "@fontsource-variable/montserrat": "5.3.0",
     "@maplibre/maplibre-gl-leaflet": "0.1.4",
+    "@supabase/supabase-js": "2.120.1",
     "country-flag-emoji-polyfill": "0.1.10",
     "i18n-iso-countries": "7.14.0",
     "leaflet": "1.9.4",
