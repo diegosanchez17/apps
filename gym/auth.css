@@ -11,6 +11,7 @@
   min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: 380px; margin: 0 auto;
   padding: 32px 24px max(20px, env(safe-area-inset-bottom));
   display: flex; flex-direction: column; justify-content: center; gap: 12px; text-align: center;
+  overflow-x: clip; /* the form slides sideways when switching modes */
 }
 
 /* The Minimi stands on a soft spot of the accent colour: the one picture on the screen, so it gets the room. */
@@ -29,7 +30,6 @@
   animation: auth-in 400ms var(--ease-out) 60ms both;
 }
 .auth-heading { display: grid; gap: 4px; margin-bottom: 10px; animation: auth-in 400ms var(--ease-out) 100ms both; }
-.auth-heading.is-swapping { animation: auth-swap 220ms var(--ease-out) both; }
 .auth-title {
   margin: 0; font-family: var(--display); font-size: 30px; line-height: 1.1; font-weight: 900; font-stretch: 125%;
   letter-spacing: -0.01em; text-wrap: balance;
@@ -91,11 +91,10 @@
 
 @keyframes auth-in { from { opacity: 0; translate: 0 8px; } }
 @keyframes auth-rise { from { opacity: 0; translate: 0 16px; scale: 0.94; } }
-@keyframes auth-swap { from { opacity: 0; translate: 0 4px; } }
 @keyframes auth-shake { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 @keyframes auth-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .auth-hero::before, .auth-guy, .auth-brand, .auth-heading, .auth-heading.is-swapping, .auth-form, .auth-form.is-wrong,
+  .auth-hero::before, .auth-guy, .auth-brand, .auth-heading, .auth-form, .auth-form.is-wrong,
   .auth-switch, .auth-note { animation: none; }
   .auth-submit.is-busy .auth-submit-label::before { animation-duration: 1.6s; }
 }

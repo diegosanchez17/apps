@@ -88,8 +88,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     form.classList.add('is-wrong');
   };
 
-  const setMode = (next: Mode): void => {
-    mode = next;
+  const applyMode = (): void => {
     const copy = COPY[mode];
     main.dataset.mode = mode;
     title.textContent = copy.title;
@@ -99,14 +98,35 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     switchButton.textContent = copy.switchAction;
     hint.hidden = mode === 'signin';
     password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
-    // The new heading fades in where the old one was, instead of just swapping text.
-    heading.classList.remove('is-swapping');
-    void heading.offsetWidth;
-    heading.classList.add('is-swapping');
     showError('');
   };
 
-  switchButton.addEventListener('click', () => setMode(mode === 'signin' ? 'signup' : 'signin'));
+  // Like turning a page: «Crear cuenta» slides the form out to the left and the new one in from the right;
+  // «Entrar» goes back the other way. The Minimi hops along. Fields keep what was typed.
+  const sliding = [heading, form, root.querySelector<HTMLElement>('.auth-switch')!, root.querySelector<HTMLElement>('.auth-note')!];
+  const guy = root.querySelector<HTMLElement>('.auth-guy')!;
+  let turning = false;
+  const setMode = async (next: Mode): Promise<void> => {
+    if (turning || next === mode) return;
+    mode = next;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { applyMode(); return; }
+    turning = true;
+    const way = next === 'signup' ? 1 : -1;
+    guy.animate([{ translate: '0 0' }, { translate: `${way * 10}px -14px` }, { translate: '0 0' }],
+      { duration: 460, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    const out = sliding.map((part) => part.animate(
+      [{ translate: '0 0', opacity: 1 }, { translate: `${-way * 48}px 0`, opacity: 0 }],
+      { duration: 150, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' }));
+    await Promise.all(out.map((animation) => animation.finished.catch(() => {})));
+    applyMode();
+    sliding.forEach((part, index) => part.animate(
+      [{ translate: `${way * 64}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }],
+      { duration: 380, delay: index * 35, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' }));
+    for (const animation of out) animation.cancel();
+    turning = false;
+  };
+
+  switchButton.addEventListener('click', () => { void setMode(mode === 'signin' ? 'signup' : 'signin'); });
   form.addEventListener('animationend', () => form.classList.remove('is-wrong'));
 
   // «Siguiente» on the phone keyboard goes to the password instead of sending a half-filled form.
