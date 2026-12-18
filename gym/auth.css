@@ -46,3 +46,9 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-guy, .auth-title, .auth-lead, .auth-tabs, .auth-form, .auth-note { animation: none; }
 }
+
+/* «Cambiar contraseña» (gym/account.ts) and the sync state in «Ajustes». */
+.pw-form { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
+.sheet-panel .pw-form .auth-submit { background: var(--accent); color: var(--accent-text); }
+.sync-state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 1px; border-radius: 50%; background: var(--ok); }
+.sync-state.is-pending::before { background: #f59e0b; }

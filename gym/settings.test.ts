@@ -1,0 +1,28 @@
+import { describe, expect, it, vi } from 'vitest';
+import { migrate } from './data';
+
+// settings.ts listens to the page on import (screen lock); the view itself is plain HTML.
+vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
+const { renderSettings } = await import('./settings');
+
+describe('renderSettings: account', () => {
+  const data = migrate({});
+
+  it('says everything is in the cloud when nothing is pending', () => {
+    const html = renderSettings(data, { email: 'ana@example.com', pending: 0 });
+    expect(html).toContain('Guardado en la nube');
+    expect(html).toContain('ana@example.com');
+  });
+
+  it('says there are changes waiting to go up', () => {
+    const html = renderSettings(data, { email: 'ana@example.com', pending: 2 });
+    expect(html).toContain('Pendiente de subir');
+    expect(html).not.toContain('Guardado en la nube');
+  });
+
+  it('offers to change the password and to sign out', () => {
+    const html = renderSettings(data, { email: 'ana@example.com', pending: 0 });
+    expect(html).toContain('data-action="change-password"');
+    expect(html).toContain('data-action="logout"');
+  });
+});

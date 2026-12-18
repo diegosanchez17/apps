@@ -1,7 +1,7 @@
-// Device preferences of the gym app (theme, celebration, suggested day) and the «Ajustes» view.
-// They live apart from GymData: they belong to this phone, not to the training log a backup moves around.
+// Preferences of the gym app (theme, celebration, suggested day) and the «Ajustes» view.
+// They live apart from GymData (a backup does not carry them) but travel with the account like the rest.
 
-import { createSyncedStore } from '../shared/storage';
+import { createSyncedStore, currentStoreUser } from '../shared/storage';
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { DEFAULT_CHARACTER } from './character';
@@ -106,11 +106,37 @@ function select(key: 'theme' | 'celebration', label: string, options: Option[], 
 }
 
 function storageSize(): string {
-  const bytes = (localStorage.getItem('apps:gym')?.length ?? 0) * 2;
+  let bytes = 0;
+  try { bytes = (localStorage.getItem(`apps:u:${currentStoreUser()}:gym`)?.length ?? 0) * 2; } catch { /* Storage blocked. */ }
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function renderSettings(data: GymData): string {
+// The account in «Ajustes»: who is signed in and whether this phone's changes are already in the cloud.
+export interface AccountInfo { email: string; pending: number }
+
+function accountSection(account: AccountInfo): string {
+  const synced = account.pending === 0;
+  return `
+      <section class="st-section" aria-labelledby="st-account">
+        <h2 class="st-title" id="st-account">Cuenta</h2>
+        <div class="st-group">
+          <div class="pref">
+            <span class="pref-text"><b>${escapeHtml(account.email)}</b>
+              <span class="sync-state ${synced ? 'is-synced' : 'is-pending'}" data-sync-state>${synced ? 'Guardado en la nube' : 'Pendiente de subir'}</span></span>
+          </div>
+          <button type="button" class="pref" data-action="change-password">
+            <span class="pref-text"><b>Cambiar contraseña</b><span>La que usas para entrar</span></span>
+            ${icon('chevron')}
+          </button>
+          <button type="button" class="pref" data-action="logout">
+            <span class="pref-text"><b>Cerrar sesión</b><span>Tus datos se quedan en tu cuenta</span></span>
+            ${icon('chevron')}
+          </button>
+        </div>
+      </section>`;
+}
+
+export function renderSettings(data: GymData, account: AccountInfo): string {
   const current = looks(data);
   const themes = (Object.entries(THEMES) as [Theme, string][])
     .filter(([value]) => ['system', 'light', 'dark'].includes(value) || owns(data, value))
@@ -120,6 +146,7 @@ export function renderSettings(data: GymData): string {
 
   return `
     <div class="settings">
+      ${accountSection(account)}
       <section class="st-section" aria-labelledby="st-look">
         <h2 class="st-title" id="st-look">Apariencia</h2>
         <div class="st-group">
@@ -150,7 +177,7 @@ export function renderSettings(data: GymData): string {
         <h2 class="st-title" id="st-data">Datos</h2>
         <div class="st-group">
           <div class="pref pref-stack">
-            <span class="pref-text"><b>Copia de seguridad</b><span>Tus datos se guardan solo en este móvil. Guarda una copia en Archivos o iCloud Drive. ${backupLabel(settings.lastBackupAt, Date.now())}${backupDue(data.sessions, settings.lastBackupAt, Date.now()) ? ' <strong class="backup-due">Toca hacer una.</strong>' : ''}</span></span>
+            <span class="pref-text"><b>Copia de seguridad</b><span>Tus datos se guardan en tu cuenta. Una copia extra en Archivos o iCloud Drive nunca sobra. ${backupLabel(settings.lastBackupAt, Date.now())}${backupDue(data.sessions, settings.lastBackupAt, Date.now()) ? ' <strong class="backup-due">Toca hacer una.</strong>' : ''}</span></span>
             <div class="backup-actions">
               <button class="btn" data-action="export">${icon('download')} Exportar</button>
               <button class="btn" data-action="import">${icon('upload')} Importar</button>

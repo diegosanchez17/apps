@@ -35,6 +35,7 @@ import { pickCheer, showCheer } from './cheers';
 import { createStore, createSyncedStore, keepStorage } from '../shared/storage';
 import { shouldNudge } from './backup';
 import { registerServiceWorker } from '../shared/pwa';
+import { accountInfo, loadAccount, openPasswordSheet, signOut } from './account';
 import {
   closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
@@ -869,7 +870,7 @@ function render(animateEntry = false): void {
     routines: () => renderRoutines(routinesState, routinesContext().data),
     shop: () => renderShop(data),
     profile: () => renderProfile(data, new Set(medalsSeen.load())),
-    settings: () => renderSettings(data),
+    settings: () => renderSettings(data, accountInfo()),
   }[view]();
   updateTabbar();
 
@@ -1352,7 +1353,7 @@ app.addEventListener('focusout', (event) => {
 async function wipeData(): Promise<void> {
   if (!await askConfirm({
     title: '¿Borrar todos los datos?',
-    detail: 'Entrenos, rutinas y ejercicios de este móvil. No se puede deshacer: si quieres conservarlos, exporta antes una copia.',
+    detail: 'Entrenos, rutinas y ejercicios de tu cuenta, también en la nube. No se puede deshacer: si quieres conservarlos, exporta antes una copia.',
     action: 'Borrar todo',
   })) return;
   data = withBankNames(migrate({}));
@@ -1516,6 +1517,10 @@ app.addEventListener('click', async (event) => {
     toggleSetting(target);
   } else if (target.dataset.action === 'wipe') {
     void wipeData();
+  } else if (target.dataset.action === 'logout') {
+    void signOut();
+  } else if (target.dataset.action === 'change-password') {
+    openPasswordSheet();
   } else if (target.dataset.action === 'character') {
     editCharacter();
   } else if (target.dataset.medal) {
@@ -1526,6 +1531,11 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'export') {
     void exportBackup();
   } else if (target.dataset.action === 'import') {
+    if (!await askConfirm({
+      title: '¿Importar una copia?',
+      detail: 'Esto sustituye todos tus datos de la cuenta, también en la nube.',
+      action: 'Importar',
+    })) return;
     try {
       data = withBankNames(keepCharacter(migrate(await store.importJson()), data));
       syncSplash(data.character);
@@ -1541,6 +1551,7 @@ app.addEventListener('click', async (event) => {
 });
 
 enableSwipeRows(app, '.swipe', '.swipe-card');
+loadAccount(() => { if (view === 'settings' && !isSheetOpen()) render(); });
 enableBuddies(() => data.character ?? DEFAULT_CHARACTER, () => data.characterName);
 render();
 // The bank is its own chunk: once it arrives, the name of the exercise in progress opens its «ficha técnica».
