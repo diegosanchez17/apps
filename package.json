@@ -22,7 +22,6 @@
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.0",
     "@fontsource-variable/montserrat": "5.3.0",
-    "@fontsource/luckiest-guy": "5.3.1",
     "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "@supabase/supabase-js": "2.120.1",
     "country-flag-emoji-polyfill": "0.1.10",

@@ -2,7 +2,7 @@
    gym/gym.css), so themes apply here too. */
 /* The pink of Mis Viajes (its --done in viajes/viajes.css, the «1 PAÍS» on its home), here and on «Sin conexión».
    Small pink text on a light screen gets a deeper shade so it stays readable. */
-.auth { --accent: #ff7fcb; --accent-text: #ffffff; --accent-ink: #d9479f; --logo-line: #3a1430; }
+.auth { --accent: #ff7fcb; --accent-text: #ffffff; --accent-ink: #d9479f; }
 :root[data-theme="dark"] .auth { --accent: #ff8fd2; --accent-text: #2a0f1f; --accent-ink: #ff8fd2; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .auth { --accent: #ff8fd2; --accent-text: #2a0f1f; --accent-ink: #ff8fd2; } }
 
@@ -25,16 +25,16 @@
 }
 .auth-guy svg { display: block; width: 100%; height: auto; }
 
-/* The name, as a sticker: Luckiest Guy (chunky, a little comic-book), pink with a plum outline and a hard
-   shadow underneath, tilted a touch like a logo stuck on a locker. paint-order keeps the outline outside the
-   letters instead of eating into them. */
+/* The name, quiet: the app's own Archivo in lowercase, «gym» thin and narrow, «chop» black and wide, as if the
+   word put on weight halfway through. One square pink dot is the only colour. */
 .auth-logo {
-  margin: -6px 0 6px; font-family: 'Luckiest Guy', var(--display); font-size: 54px; line-height: 1; letter-spacing: 0.02em;
-  color: var(--accent); -webkit-text-stroke: 7px var(--logo-line); paint-order: stroke fill;
-  text-shadow: 0 5px 0 var(--logo-line), 0 9px 18px color-mix(in srgb, var(--logo-line) 45%, transparent);
-  rotate: -4deg; animation: auth-stamp 560ms var(--spring) 80ms both;
+  display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 4px;
+  font-family: var(--display); font-size: 24px; line-height: 1; letter-spacing: -0.02em; color: var(--text);
+  animation: auth-in 400ms var(--ease-out) 60ms both;
 }
-.auth-logo span { display: inline-block; }
+.auth-logo .lg-gym { font-weight: 250; font-stretch: 85%; color: var(--muted); }
+.auth-logo .lg-chop { font-weight: 900; font-stretch: 125%; }
+.auth-logo .lg-dot { width: 0.22em; height: 0.22em; margin-left: 0.08em; background: var(--accent); }
 .auth-heading { display: grid; gap: 4px; margin-bottom: 10px; animation: auth-in 400ms var(--ease-out) 100ms both; }
 .auth-title {
   margin: 0; font-family: var(--display); font-size: 30px; line-height: 1.1; font-weight: 900; font-stretch: 125%;
@@ -92,14 +92,12 @@
   .auth-guy { width: 76px; }
   .auth-guy::after { width: 66px; height: 11px; bottom: calc(3.4% - 5.5px); }
   .auth-title { font-size: 26px; }
-  .auth-logo { font-size: 44px; margin-bottom: 2px; }
   .auth-heading { margin-bottom: 4px; }
   .auth-form { gap: 10px; }
   .auth-field input { min-height: 48px; padding-block: 12px; }
 }
 
 @keyframes auth-in { from { opacity: 0; translate: 0 8px; } }
-@keyframes auth-stamp { from { opacity: 0; scale: 1.25; rotate: -10deg; } }
 @keyframes auth-rise { from { opacity: 0; translate: 0 16px; scale: 0.94; } }
 @keyframes auth-shake { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 @keyframes auth-spin { to { rotate: 360deg; } }
