@@ -7,6 +7,7 @@ import { currentStoreUser, flushPending, onSyncChange, pendingNamespaces, setSto
 import { changePassword, supabase } from './cloud';
 import { dismissSheet, openSheet } from './sheet';
 import type { AccountInfo } from './settings';
+import { rememberCharacter } from './last-character';
 import { displayName } from './username';
 
 const MIN_PASSWORD = 8;
@@ -87,6 +88,7 @@ export async function signOut(): Promise<void> {
     action: 'Cerrar sesión',
   })) return;
   const user = currentStoreUser();
+  rememberCharacter();
   try { await supabase().auth.signOut({ scope: 'local' }); } catch { /* Offline: the local session goes anyway. */ }
   if (user) {
     const prefix = `apps:u:${user}:`;
