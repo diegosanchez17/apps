@@ -1,10 +1,10 @@
 /* «Entrar» / «Crear cuenta», and the «Sin conexión» screen of boot.ts. Uses the app's tokens (shared/base.css,
    gym/gym.css), so themes apply here too. */
-/* The pink of Mis Viajes (its --done in viajes/viajes.css, the «1 PAÍS» on its home), here and on «Sin conexión».
-   Small pink text on a light screen gets a deeper shade so it stays readable. */
-.auth { --accent: #ff7fcb; --accent-text: #ffffff; --accent-ink: #d9479f; }
-:root[data-theme="dark"] .auth { --accent: #ff8fd2; --accent-text: #2a0f1f; --accent-ink: #ff8fd2; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .auth { --accent: #ff8fd2; --accent-text: #2a0f1f; --accent-ink: #ff8fd2; } }
+/* The red of the opening screen (#splash in gym/index.html), here and on «Sin conexión», so the intro flows into
+   sign-in. Small red text gets a deeper shade on light screens and a brighter one on dark, to stay readable. */
+.auth { --accent: #cd3b3b; --accent-text: #ffffff; --accent-ink: #b52f2f; }
+:root[data-theme="dark"] .auth { --accent: #cd3b3b; --accent-text: #ffffff; --accent-ink: #ec5f55; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .auth { --accent: #cd3b3b; --accent-text: #ffffff; --accent-ink: #ec5f55; } }
 
 .auth {
   /* body already pads the safe areas, so the full screen here is what is left between them. */
