@@ -28,8 +28,8 @@
 /* The name, quiet: the app's own Archivo, lowercase and black throughout. The one twist is the «o», drawn as a
    pink weight plate seen face on: the only colour, sized to the x-height so the word still reads «gymchop». */
 .auth-logo {
-  display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 4px;
-  font-family: var(--display); font-size: 24px; font-weight: 900; font-stretch: 125%; line-height: 1;
+  display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 14px;
+  font-family: var(--display); font-size: 44px; font-weight: 900; font-stretch: 125%; line-height: 1;
   letter-spacing: -0.02em; color: var(--text); animation: auth-in 400ms var(--ease-out) 60ms both;
 }
 .auth-logo .lg-plate {
@@ -38,8 +38,7 @@
 }
 .auth-heading { display: grid; gap: 4px; margin-bottom: 10px; animation: auth-in 400ms var(--ease-out) 100ms both; }
 .auth-title {
-  margin: 0; font-family: var(--display); font-size: 30px; line-height: 1.1; font-weight: 900; font-stretch: 125%;
-  letter-spacing: -0.01em; text-wrap: balance;
+  margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; text-wrap: balance;
 }
 .auth-lead { min-height: 2.8em; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
 
@@ -92,7 +91,8 @@
   .auth-hero { height: 104px; }
   .auth-guy { width: 76px; }
   .auth-guy::after { width: 66px; height: 11px; bottom: calc(3.4% - 5.5px); }
-  .auth-title { font-size: 26px; }
+  .auth-title { font-size: 18px; }
+  .auth-logo { font-size: 36px; margin-bottom: 8px; }
   .auth-heading { margin-bottom: 4px; }
   .auth-form { gap: 10px; }
   .auth-field input { min-height: 48px; padding-block: 12px; }
