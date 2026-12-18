@@ -24,6 +24,10 @@
   border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
 }
 .auth-guy svg { display: block; width: 100%; height: auto; }
+/* Showing off: every couple of seconds the arms pump twice, and a drop of sweat runs down the temple. */
+.auth-guy .flex-arms { transform-box: view-box; animation: auth-pump 2600ms var(--ease-out) 900ms infinite; }
+.auth-guy .sweat { transform-box: fill-box; animation: auth-sweat 2600ms ease-in 900ms infinite; }
+.auth-guy .shine { opacity: 0; animation: auth-shine 2600ms ease-out 900ms infinite; }
 
 /* The name: Space Grotesk bold, lowercase. Two pink touches: the «m» leans 15° forward, as if pushing a weight,
    and the «o» is a plate seen face on. */
@@ -98,11 +102,14 @@
 }
 
 @keyframes auth-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes auth-pump { 0%, 30%, 100% { translate: 0 0; } 8%, 22% { translate: 0 -2.4px; } 15% { translate: 0 0; } }
+@keyframes auth-sweat { 0%, 40% { opacity: 0; translate: 0 -2px; } 55% { opacity: 1; } 90% { opacity: 1; translate: 0 5px; } 100% { opacity: 0; translate: 0 7px; } }
+@keyframes auth-shine { 0%, 6% { opacity: 0; } 12%, 26% { opacity: 1; } 36%, 100% { opacity: 0; } }
 @keyframes auth-rise { from { opacity: 0; translate: 0 16px; scale: 0.94; } }
 @keyframes auth-shake { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 @keyframes auth-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .auth-guy, .auth-logo, .auth-form, .auth-form.is-wrong,
+  .auth-guy, .auth-guy .flex-arms, .auth-guy .sweat, .auth-guy .shine, .auth-logo, .auth-form, .auth-form.is-wrong,
   .auth-switch, .auth-note { animation: none; }
   .auth-submit.is-busy .auth-submit-label::before { animation-duration: 1.6s; }
 }
