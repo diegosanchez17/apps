@@ -81,6 +81,9 @@ html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; 
 
 /* Room for the scroll bar also on short screens, so centred titles do not shift from one to another. */
 html { scrollbar-gutter: stable; }
+/* No rubber band: on iPhone a screen whose content fits would still drag up and down like loose paper.
+   Screens taller than the phone scroll as before; sheets already keep their own scroll in. */
+html, body { overscroll-behavior-y: none; }
 body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 .container { padding-bottom: calc(48px + var(--nav-h) + env(safe-area-inset-bottom)); }

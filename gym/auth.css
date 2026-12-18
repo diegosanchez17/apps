@@ -1,6 +1,7 @@
 /* «Entrar» / «Crear cuenta». Uses the app's tokens (shared/base.css, gym/gym.css), so themes apply here too. */
 .auth {
-  min-height: 100dvh; max-width: 380px; margin: 0 auto;
+  /* body already pads the safe areas, so the full screen here is what is left between them. */
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: 380px; margin: 0 auto;
   padding: max(40px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
   display: flex; flex-direction: column; justify-content: center; gap: 14px;
 }
