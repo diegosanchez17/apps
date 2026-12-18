@@ -181,19 +181,25 @@ function parts(c: Character, lift: number): Pieces & { armsFlex: string; faceFle
       ${isLong ? `<rect x="${left - 9}" y="185" width="10" height="5" rx="2.5" fill="${cuff}" />` : ''}
       <circle cx="${left - 4}" cy="193" r="4.5" fill="${skin}" />`;
 
-  // Double biceps: upper arms out level with the shoulders, forearms straight up, a fist on top and a bump where the
-  // biceps would be. Drawn a little too proud for such small arms, which is the joke.
-  const elbowL = left - 17;
-  const flexL: Limb = [[left, 151], [elbowL, 148], [elbowL + 1.5, 128]];
+  // Double biceps: upper arms out and up on a slant, forearms bent back in so the fists end by the ears, and a bump
+  // on top of each upper arm. Slanted, not square, so from afar it still reads as arms and not a frame round the
+  // head. Drawn a little too proud for such small arms, which is the joke.
+  const elbowL: readonly [number, number] = [left - 23, 138];
+  const fistL: readonly [number, number] = [left - 13, 117.5];
+  const flexL: Limb = [[left, 151], elbowL, fistL];
   const flexR: Limb = flexL.map(([x, y]) => [200 - x, y] as const);
-  const coveredUpper = isLong || sleeve.length === 'codo';
-  const bump = coveredUpper ? (isLong ? longColor : sleeve.color) : skin;
-  const fist = (x: number): string => `<circle class="fist" cx="${x.toFixed(1)}" cy="124" r="5.2" fill="${skin}" />`;
-  const armsFlex = `${limb(`M${left} 151l-17-3 1.5-20M${right} 151l17-3-1.5-20`, `M${left} 151l-15-2.6M${right} 151l15-2.6`, `M${left} 151l-9-1.6M${right} 151l9-1.6`, `M${left} 151l-10.6-1.9M${right} 151l10.6-1.9`, marked(flexL) + marked(flexR) + armTattoo(c, flexL, bare))}
-      <circle cx="${left - 8}" cy="${(146.4 - arm / 2).toFixed(1)}" r="${(arm / 2 + 1.6).toFixed(1)}" fill="${bump}" /><circle cx="${right + 8}" cy="${(146.4 - arm / 2).toFixed(1)}" r="${(arm / 2 + 1.6).toFixed(1)}" fill="${bump}" />
-      <g class="shine" stroke="#ffd84d" stroke-width="1.4" stroke-linecap="round"><path d="M${left - 12} ${(136 - arm / 2).toFixed(1)}l-1.6-3M${left - 7} ${(134.6 - arm / 2).toFixed(1)}v-3.4M${left - 2.4} ${(136 - arm / 2).toFixed(1)}l1.6-3" /><path d="M${right + 12} ${(136 - arm / 2).toFixed(1)}l1.6-3M${right + 7} ${(134.6 - arm / 2).toFixed(1)}v-3.4M${right + 2.4} ${(136 - arm / 2).toFixed(1)}l-1.6-3" /></g>
-      ${isLong ? `<path d="M${elbowL - 2.5} 131.5h8M${200 - elbowL - 5.5} 131.5h8" stroke="${cuff}" stroke-width="4.5" stroke-linecap="round" />` : ''}
-      ${fist(elbowL + 1.5)}${fist(200 - elbowL - 1.5)}`;
+  const bump = isLong || sleeve.length === 'codo' ? (isLong ? longColor : sleeve.color) : skin;
+  const bx = left - 11.5 + 0.49 * (arm / 2);
+  const by = 144.5 - 0.87 * (arm / 2);
+  const br = (arm / 2 + 1.4).toFixed(1);
+  const fist = (x: number): string => `<circle class="fist" cx="${x.toFixed(1)}" cy="${fistL[1]}" r="5.2" fill="${skin}" />`;
+  const cuffAt = (x: number, way: number): string => `M${(x - 3.6 * way).toFixed(1)} 119.6l${(7.2 * way).toFixed(1)} 3.6`;
+  const spark = (x: number, way: number): string => `M${(x - 4 * way).toFixed(1)} ${(by - 7).toFixed(1)}l${(-1.6 * way).toFixed(1)}-3M${x.toFixed(1)} ${(by - 8.4).toFixed(1)}v-3.4M${(x + 4 * way).toFixed(1)} ${(by - 7).toFixed(1)}l${(1.6 * way).toFixed(1)}-3`;
+  const armsFlex = `${limb(`M${left} 151l-23-13 10-20.5M${right} 151l23-13-10-20.5`, `M${left} 151l-20-11.3M${right} 151l20-11.3`, `M${left} 151l-9-5.1M${right} 151l9-5.1`, `M${left} 151l-10.6-6M${right} 151l10.6-6`, marked(flexL) + marked(flexR) + armTattoo(c, flexL, bare))}
+      <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${br}" fill="${bump}" /><circle cx="${(200 - bx).toFixed(1)}" cy="${by.toFixed(1)}" r="${br}" fill="${bump}" />
+      ${isLong ? `<path d="${cuffAt(left - 14.6, 1)}${cuffAt(200 - left + 14.6, -1)}" stroke="${cuff}" stroke-width="4.5" stroke-linecap="round" />` : ''}
+      <g class="shine" stroke="#ffd84d" stroke-width="1.4" stroke-linecap="round"><path d="${spark(bx, 1)}${spark(200 - bx, -1)}" /></g>
+      ${fist(fistL[0])}${fist(200 - fistL[0])}`;
   // Brows down, a cocky grin with the teeth showing, and a drop of sweat: trying hard.
   const tough = kind ? kind.width : 1.6;
   const faceFlex = `<path d="M89.4 111.8l7 2.2M103.6 114l7-2.2" fill="none" stroke="${browColor}" stroke-width="${tough}" stroke-linecap="round" />
