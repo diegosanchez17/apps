@@ -25,16 +25,17 @@
 }
 .auth-guy svg { display: block; width: 100%; height: auto; }
 
-/* The name, quiet: the app's own Archivo, lowercase and black throughout. The one twist is the «o», drawn as a
-   pink weight plate seen face on: the only colour, sized to the x-height so the word still reads «gymchop». */
+/* The name: Space Grotesk bold, lowercase. Two pink touches: the «m» leans 15° forward, as if pushing a weight,
+   and the «o» is a plate seen face on. */
 .auth-logo {
   display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 14px;
-  font-family: var(--display); font-size: 44px; font-weight: 900; font-stretch: 125%; line-height: 1;
-  letter-spacing: -0.02em; color: var(--text); animation: auth-in 400ms var(--ease-out) 60ms both;
+  font-family: 'Space Grotesk', var(--display); font-size: 48px; font-weight: 700; line-height: 1;
+  letter-spacing: -0.03em; color: var(--text); animation: auth-in 400ms var(--ease-out) 60ms both;
 }
+.auth-logo .lg-m { display: inline-block; rotate: 15deg; transform-origin: 50% 85%; margin-inline: 0.02em; color: var(--accent); }
 .auth-logo .lg-plate {
-  position: relative; top: 0.02em; width: 0.56em; height: 0.56em; margin-inline: 0.03em;
-  border: 0.14em solid var(--accent); border-radius: 50%;
+  width: 1ex; height: 1ex; margin-inline: 0.03em;
+  border: 0.13em solid var(--accent); border-radius: 50%;
 }
 .auth-heading { display: grid; gap: 4px; margin-bottom: 10px; animation: auth-in 400ms var(--ease-out) 100ms both; }
 .auth-title {
@@ -92,7 +93,7 @@
   .auth-guy { width: 76px; }
   .auth-guy::after { width: 66px; height: 11px; bottom: calc(3.4% - 5.5px); }
   .auth-title { font-size: 18px; }
-  .auth-logo { font-size: 36px; margin-bottom: 8px; }
+  .auth-logo { font-size: 40px; margin-bottom: 8px; }
   .auth-heading { margin-bottom: 4px; }
   .auth-form { gap: 10px; }
   .auth-field input { min-height: 48px; padding-block: 12px; }
