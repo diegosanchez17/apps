@@ -15,6 +15,13 @@ npm run dev
 npm test
 ```
 
+## Gimnasio
+
+- Needs an account (email + password). Each person's data lives in Supabase, one JSON row per store (`user_stores`), protected by Row Level Security; only the public key is in the app.
+- The phone keeps a copy per account and works offline; changes go up about 2 s later, or when the connection comes back («Ajustes» shows «Pendiente de subir» until then).
+- One-time setup (project, auth settings, SQL, GitHub variables): [`supabase/README.md`](supabase/README.md). Locally, `.env.local` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+- No emails yet: a forgotten password is changed by hand in Supabase → Authentication → Users.
+
 ## Mis Viajes
 
 - Everything (data and photos) lives in IndexedDB in the browser; nothing is sent anywhere. Photos are shrunk on the device (1600 px, WebP) before saving.
@@ -32,4 +39,4 @@ npm test
 
 Every push to `main` builds and deploys the site (`.github/workflows/deploy.yml`).
 
-Data is stored only in each device's browser; each app has export/import for backups.
+Mis Viajes stores data only in each device's browser; the gym app keeps it in each person's account. Both have export/import for backups.
