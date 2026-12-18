@@ -1,8 +1,9 @@
 // «Entrar» / «Crear cuenta»: username and password against Supabase Auth (the username becomes a hidden email, see
-// username.ts). Without emails (see supabase/README.md),
-// a new account goes straight in and a forgotten password is changed by hand in Supabase.
+// username.ts). Without emails (see supabase/README.md), a new account goes straight in and a forgotten password
+// is changed by hand by whoever runs the Supabase project.
 
 import './auth.css';
+import { icon } from '../shared/icons';
 import { characterSvg } from './character-art';
 import { DEFAULT_CHARACTER } from './character';
 import { authError, supabase } from './cloud';
@@ -11,65 +12,121 @@ import { isValidUsername, normalizeUsername, usernameToEmail } from './username'
 type Mode = 'signin' | 'signup';
 const MIN_PASSWORD = 8;
 
+// What changes between the two modes; the form itself stays put, so nothing typed is lost when switching.
+const COPY: Record<Mode, { title: string; lead: string; submit: string; busy: string; switchText: string; switchAction: string }> = {
+  signin: {
+    title: 'Hola de nuevo',
+    lead: 'Entra para seguir con tus entrenos.',
+    submit: 'Entrar',
+    busy: 'Entrando…',
+    switchText: '¿Primera vez aquí?',
+    switchAction: 'Crear cuenta',
+  },
+  signup: {
+    title: 'Crea tu cuenta',
+    lead: 'Elige un usuario y una contraseña. Tus entrenos se guardan en ella.',
+    submit: 'Crear cuenta',
+    busy: 'Creando cuenta…',
+    switchText: '¿Ya tienes cuenta?',
+    switchAction: 'Entrar',
+  },
+};
+
 export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => void): void {
   let mode: Mode = 'signin';
   root.innerHTML = `
-    <main class="auth">
-      <div class="auth-guy" aria-hidden="true">${characterSvg(DEFAULT_CHARACTER, { view: '40 82 120 174', print: false })}</div>
-      <h1 class="auth-title">Gimnasio</h1>
-      <p class="auth-lead">Tus entrenos, guardados en tu cuenta.</p>
-      <div class="auth-tabs" role="tablist">
-        <button type="button" role="tab" class="auth-tab" data-mode="signin" aria-selected="true">Entrar</button>
-        <button type="button" role="tab" class="auth-tab" data-mode="signup" aria-selected="false">Crear cuenta</button>
+    <main class="auth" data-mode="signin">
+      <div class="auth-hero" aria-hidden="true">
+        <div class="auth-guy">${characterSvg(DEFAULT_CHARACTER, { view: '40 82 120 174', print: false })}</div>
+      </div>
+      <p class="auth-brand">Gimnasio</p>
+      <div class="auth-heading" aria-live="polite">
+        <h1 class="auth-title">${COPY.signin.title}</h1>
+        <p class="auth-lead">${COPY.signin.lead}</p>
       </div>
       <form class="auth-form" novalidate>
         <label class="auth-field"><span>Usuario</span>
-          <input name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" required />
+          <input name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"
+            maxlength="40" enterkeyhint="next" required />
           <small class="auth-hint" hidden>De 3 a 20 letras o números; también vale - y _</small>
         </label>
         <label class="auth-field"><span>Contraseña</span>
           <span class="auth-pass">
-            <input name="password" type="password" autocomplete="current-password" minlength="${MIN_PASSWORD}" required />
-            <button type="button" class="auth-eye" aria-label="Mostrar contraseña" aria-pressed="false">Ver</button>
+            <input name="password" type="password" autocomplete="current-password" minlength="${MIN_PASSWORD}" enterkeyhint="go" required />
+            <button type="button" class="auth-eye" aria-label="Mostrar contraseña" aria-pressed="false">${icon('eye')}</button>
           </span>
         </label>
         <p class="auth-error" role="alert" hidden></p>
-        <button type="submit" class="btn btn-primary auth-submit">Entrar</button>
+        <button type="submit" class="btn btn-primary auth-submit"><span class="auth-submit-label">${COPY.signin.submit}</span></button>
       </form>
-      <p class="auth-note">¿Olvidaste la contraseña? Pide que te la cambien.</p>
+      <p class="auth-switch"><span>${COPY.signin.switchText}</span> <button type="button" class="auth-link">${COPY.signin.switchAction}</button></p>
+      <p class="auth-note">¿Olvidaste la contraseña? Pide al administrador que te la cambie.</p>
     </main>`;
 
+  const main = root.querySelector<HTMLElement>('.auth')!;
   const form = root.querySelector<HTMLFormElement>('.auth-form')!;
   const username = form.elements.namedItem('username') as HTMLInputElement;
-  const hint = root.querySelector<HTMLElement>('.auth-hint')!;
   const password = form.elements.namedItem('password') as HTMLInputElement;
+  const hint = root.querySelector<HTMLElement>('.auth-hint')!;
+  const heading = root.querySelector<HTMLElement>('.auth-heading')!;
+  const title = root.querySelector<HTMLElement>('.auth-title')!;
+  const lead = root.querySelector<HTMLElement>('.auth-lead')!;
   const error = root.querySelector<HTMLElement>('.auth-error')!;
   const submit = root.querySelector<HTMLButtonElement>('.auth-submit')!;
+  const submitLabel = root.querySelector<HTMLElement>('.auth-submit-label')!;
+  const switchText = root.querySelector<HTMLElement>('.auth-switch span')!;
+  const switchButton = root.querySelector<HTMLButtonElement>('.auth-link')!;
   const eye = root.querySelector<HTMLButtonElement>('.auth-eye')!;
 
-  const showError = (text: string): void => { error.textContent = text; error.hidden = !text; };
+  const showError = (text: string): void => {
+    error.textContent = text;
+    error.hidden = !text;
+    if (!text) return;
+    // A short shake says «try again» without a dialog; restarted on every new error.
+    form.classList.remove('is-wrong');
+    void form.offsetWidth;
+    form.classList.add('is-wrong');
+  };
 
-  root.querySelector('.auth-tabs')!.addEventListener('click', (event) => {
-    const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-mode]');
-    if (!tab) return;
-    mode = tab.dataset.mode as Mode;
-    for (const other of root.querySelectorAll<HTMLButtonElement>('.auth-tab')) other.setAttribute('aria-selected', String(other === tab));
-    submit.textContent = mode === 'signin' ? 'Entrar' : 'Crear cuenta';
-    password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+  const setMode = (next: Mode): void => {
+    mode = next;
+    const copy = COPY[mode];
+    main.dataset.mode = mode;
+    title.textContent = copy.title;
+    lead.textContent = copy.lead;
+    submitLabel.textContent = copy.submit;
+    switchText.textContent = copy.switchText;
+    switchButton.textContent = copy.switchAction;
     hint.hidden = mode === 'signin';
+    password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+    // The new heading fades in where the old one was, instead of just swapping text.
+    heading.classList.remove('is-swapping');
+    void heading.offsetWidth;
+    heading.classList.add('is-swapping');
     showError('');
+  };
+
+  switchButton.addEventListener('click', () => setMode(mode === 'signin' ? 'signup' : 'signin'));
+  form.addEventListener('animationend', () => form.classList.remove('is-wrong'));
+
+  // «Siguiente» on the phone keyboard goes to the password instead of sending a half-filled form.
+  username.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || password.value) return;
+    event.preventDefault();
+    password.focus();
   });
 
   eye.addEventListener('click', () => {
     const shown = password.type === 'text';
     password.type = shown ? 'password' : 'text';
-    eye.textContent = shown ? 'Ver' : 'Ocultar';
+    eye.innerHTML = icon(shown ? 'eye' : 'eye-off');
     eye.setAttribute('aria-pressed', String(!shown));
     eye.setAttribute('aria-label', shown ? 'Mostrar contraseña' : 'Ocultar contraseña');
   });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
     // An account made by hand in Supabase with a real email can still sign in with it.
     const name = normalizeUsername(username.value);
     const byEmail = mode === 'signin' && name.includes('@');
@@ -78,11 +135,12 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
       username.focus();
       return;
     }
-    const address = byEmail ? name : usernameToEmail(name);
     if (password.value.length < MIN_PASSWORD) { showError(`La contraseña necesita al menos ${MIN_PASSWORD} caracteres`); password.focus(); return; }
+    const address = byEmail ? name : usernameToEmail(name);
     showError('');
     submit.disabled = true;
     submit.classList.add('is-busy');
+    submitLabel.textContent = COPY[mode].busy;
     try {
       const credentials = { email: address, password: password.value };
       const { data, error: failure } = mode === 'signin'
@@ -90,13 +148,14 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
         : await supabase().auth.signUp(credentials);
       if (failure) { showError(authError(failure.message)); return; }
       // With «Confirm email» on, sign-up would come back without a session.
-      if (!data.session) { showError('La cuenta necesita confirmarse. Pide que la activen.'); return; }
+      if (!data.session) { showError('La cuenta necesita activarse. Pide al administrador que la active.'); return; }
       onDone(data.session.user.id);
     } catch (failure) {
       showError(authError(String((failure as Error)?.message ?? failure)));
     } finally {
       submit.disabled = false;
       submit.classList.remove('is-busy');
+      submitLabel.textContent = COPY[mode].submit;
     }
   });
 }

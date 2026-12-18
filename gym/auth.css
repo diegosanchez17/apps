@@ -1,52 +1,97 @@
-/* «Entrar» / «Crear cuenta». Uses the app's tokens (shared/base.css, gym/gym.css), so themes apply here too. */
+/* «Entrar» / «Crear cuenta», and the «Sin conexión» screen of boot.ts. Uses the app's tokens (shared/base.css,
+   gym/gym.css), so themes apply here too. */
 .auth {
   /* body already pads the safe areas, so the full screen here is what is left between them. */
   min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: 380px; margin: 0 auto;
-  padding: max(40px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+  padding: 32px 24px max(20px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; justify-content: center; gap: 12px; text-align: center;
 }
-.auth-guy { width: 96px; align-self: center; margin-bottom: -4px; animation: auth-rise 620ms var(--spring) both; }
+
+/* The Minimi stands on a soft spot of the accent colour: the one picture on the screen, so it gets the room. */
+.auth-hero { position: relative; display: grid; place-items: center; height: 148px; margin-bottom: 2px; }
+.auth-hero::before {
+  content: ""; position: absolute; left: 50%; bottom: 6px; width: 132px; height: 26px; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 38%, transparent), transparent);
+  animation: auth-in 500ms var(--ease-out) 120ms both;
+}
+.auth-guy { position: relative; width: 104px; animation: auth-rise 620ms var(--spring) both; }
 .auth-guy svg { display: block; width: 100%; height: auto; }
+
+.auth-brand {
+  margin: 0; font-family: var(--display); font-size: 13px; font-weight: 800; font-stretch: 125%;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent);
+  animation: auth-in 400ms var(--ease-out) 60ms both;
+}
+.auth-heading { display: grid; gap: 4px; margin-bottom: 10px; animation: auth-in 400ms var(--ease-out) 100ms both; }
+.auth-heading.is-swapping { animation: auth-swap 220ms var(--ease-out) both; }
 .auth-title {
-  margin: 0; text-align: center; font-family: var(--display); font-size: 34px; font-weight: 900; font-stretch: 125%;
-  letter-spacing: -0.01em; animation: auth-in 400ms var(--ease-out) 60ms both;
+  margin: 0; font-family: var(--display); font-size: 30px; line-height: 1.1; font-weight: 900; font-stretch: 125%;
+  letter-spacing: -0.01em; text-wrap: balance;
 }
-.auth-lead { margin: -6px 0 8px; text-align: center; color: var(--muted); animation: auth-in 400ms var(--ease-out) 100ms both; }
+.auth-lead { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
 
-.auth-tabs {
-  display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; border-radius: 14px; background: var(--surface-2);
-  animation: auth-in 400ms var(--ease-out) 140ms both;
-}
-.auth-tab { border: 0; border-radius: 10px; padding: 10px; background: transparent; color: var(--muted); font-weight: 700; }
-.auth-tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-
-.auth-form { display: flex; flex-direction: column; gap: 12px; animation: auth-in 400ms var(--ease-out) 180ms both; }
+.auth-form { display: flex; flex-direction: column; gap: 14px; text-align: left; animation: auth-in 400ms var(--ease-out) 150ms both; }
+.auth-form.is-wrong { animation: auth-shake 320ms var(--ease-out); }
 .auth-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
 .auth-field input {
-  width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 14px; font: inherit; font-size: 16px; font-weight: 400;
-  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  transition: border-color .15s var(--ease-out), box-shadow .15s var(--ease-out);
+  width: 100%; box-sizing: border-box; min-height: 52px; padding: 14px 16px; font: inherit; font-size: 16px; font-weight: 400;
+  color: var(--text); background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px;
+  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
-.auth-field input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.auth-field input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
 .auth-hint { font-size: 13px; font-weight: 400; color: var(--muted); }
 .auth-pass { position: relative; display: block; }
-.auth-pass input { padding-right: 84px; }
+.auth-pass input { padding-right: 56px; }
+/* The eye is a 44 px target inside the field, quiet until pressed. */
 .auth-eye {
-  position: absolute; right: 6px; top: 50%; translate: 0 -50%; min-height: 36px; padding: 0 12px;
-  border: 0; border-radius: 9px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 700;
+  position: absolute; right: 4px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted);
 }
-.auth-error { margin: 0; color: #dc2626; font-size: 14px; font-weight: 600; }
-:root[data-theme="dark"] .auth-error { color: #f87171; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .auth-error { color: #f87171; } }
-.auth-submit { min-height: 52px; font-size: 16px; background: var(--accent); color: var(--accent-text); }
-.auth-submit:active:not(:disabled) { transform: var(--press); }
-.auth-submit.is-busy { opacity: 0.7; cursor: progress; }
-.auth-note { margin: 4px 0 0; text-align: center; color: var(--muted); font-size: 13px; animation: auth-in 400ms var(--ease-out) 220ms both; }
+.auth-eye .icon { width: 22px; height: 22px; }
+.auth-eye:active { transform: scale(0.92); }
+.auth-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.auth-error { margin: 0; color: var(--danger, #dc2626); font-size: 14px; font-weight: 600; }
+
+.auth-submit {
+  position: relative; min-height: 54px; margin-top: 4px; font-size: 16px; font-weight: 800;
+  border-radius: 14px; background: var(--accent); color: var(--accent-text);
+}
+.auth-submit:active:not(:disabled) { transform: scale(0.97); }
+.auth-submit.is-busy { cursor: progress; }
+.auth-submit.is-busy .auth-submit-label::before {
+  content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 10px; vertical-align: -3px;
+  border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: auth-spin 700ms linear infinite;
+}
+
+.auth-switch { margin: 6px 0 0; color: var(--muted); font-size: 15px; animation: auth-in 400ms var(--ease-out) 200ms both; }
+.auth-link {
+  min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 800;
+}
+.auth-link:active { transform: scale(0.96); }
+.auth-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; animation: auth-in 400ms var(--ease-out) 240ms both; }
+.auth[data-mode="signup"] .auth-note { visibility: hidden; }
+
+/* Short phones (iPhone SE): a smaller Minimi so the whole form fits without scrolling. */
+@media (max-height: 700px) {
+  .auth { padding-top: 16px; gap: 10px; }
+  .auth-hero { height: 104px; }
+  .auth-guy { width: 76px; }
+  .auth-hero::before { width: 104px; height: 20px; }
+  .auth-title { font-size: 26px; }
+  .auth-heading { margin-bottom: 4px; }
+  .auth-form { gap: 10px; }
+  .auth-field input { min-height: 48px; padding-block: 12px; }
+}
 
 @keyframes auth-in { from { opacity: 0; translate: 0 8px; } }
 @keyframes auth-rise { from { opacity: 0; translate: 0 16px; scale: 0.94; } }
+@keyframes auth-swap { from { opacity: 0; translate: 0 4px; } }
+@keyframes auth-shake { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+@keyframes auth-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .auth-guy, .auth-title, .auth-lead, .auth-tabs, .auth-form, .auth-note { animation: none; }
+  .auth-hero::before, .auth-guy, .auth-brand, .auth-heading, .auth-heading.is-swapping, .auth-form, .auth-form.is-wrong,
+  .auth-switch, .auth-note { animation: none; }
+  .auth-submit.is-busy .auth-submit-label::before { animation-duration: 1.6s; }
 }
 
 /* «Cambiar contraseña» (gym/account.ts) and the sync state in «Ajustes». */
