@@ -15,9 +15,9 @@ ART = [
     '....................',
     '....................',
     '....................',
-    '............SSS.....',
-    '...........SSSSS....',
-    '...........SSSSS....',
+    '....................',
+    '....................',
+    '....................',
     '............RRR.....',
     '............SSS.....',
     '.......SSS..SSS.....',
@@ -42,6 +42,19 @@ HEART = [
     '....H....',
 ]
 HEART_AT = (7, 11 + 1 / 3)  # top-left corner, in cells
+# The fist, in the same small squares: rounded, with the creases of the curled fingers facing the biceps. Cells 11-15 of rows 5-7.
+FIST = [
+    '....SSSSSSSS...',
+    '..SSSSSSSSSSSS.',
+    '.SSSSSSSSSSSSSS',
+    '.DDDDSSSSSSSSSS',
+    'SSSSSSSSSSSSSSS',
+    '.DDDDSSSSSSSSSS',
+    'SSSSSSSSSSSSSSS',
+    '.SSSSSSSSSSSSS.',
+    '...SSSSSSSSSS..',
+]
+FIST_AT = (11, 5)
 MINI = 3  # mini squares per cell
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'gym'
 
@@ -50,7 +63,17 @@ def rgb(hex_: str) -> tuple[int, int, int]:
     return tuple(int(hex_[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def small(grid: list[str], at: tuple[float, float], cx: float, cy: float) -> str | None:
+    hx, hy = int((cx - at[0]) * MINI // 1), int((cy - at[1]) * MINI // 1)
+    if cx >= at[0] and cy >= at[1] and hy < len(grid) and hx < len(grid[0]) and grid[hy][hx] in COLORS:
+        return COLORS[grid[hy][hx]]
+    return None
+
+
 def color_at(cx: float, cy: float) -> str:
+    fist = small(FIST, FIST_AT, cx, cy)
+    if fist:
+        return fist
     hx, hy = int((cx - HEART_AT[0]) * MINI // 1), int((cy - HEART_AT[1]) * MINI // 1)
     if cx >= HEART_AT[0] and cy >= HEART_AT[1] and hy < len(HEART) and hx < len(HEART[0]) and HEART[hy][hx] == 'H':
         return COLORS['H']
@@ -79,10 +102,11 @@ def svg(path: Path) -> None:
         for y, row in enumerate(ART) for x, ch in enumerate(row) if ch in COLORS
     )
     side = 1 / MINI
-    cells += ''.join(
-        f'<rect x="{HEART_AT[0] + x * side:.4f}" y="{HEART_AT[1] + y * side:.4f}" width="{side + 0.01:.4f}" height="{side + 0.01:.4f}" fill="{COLORS["H"]}"/>'
-        for y, row in enumerate(HEART) for x, ch in enumerate(row) if ch == 'H'
-    )
+    for grid, at in ((HEART, HEART_AT), (FIST, FIST_AT)):
+        cells += ''.join(
+            f'<rect x="{at[0] + x * side:.4f}" y="{at[1] + y * side:.4f}" width="{side + 0.01:.4f}" height="{side + 0.01:.4f}" fill="{COLORS[ch]}"/>'
+            for y, row in enumerate(grid) for x, ch in enumerate(row) if ch in COLORS
+        )
     path.write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges">'
         f'<!-- Made by scripts/gym-icon.py --><rect width="{n}" height="{n}" rx="4.4" fill="{BG}"/>{cells}</svg>\n',
