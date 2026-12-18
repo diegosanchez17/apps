@@ -12,6 +12,10 @@ create table if not exists public.user_stores (
 
 alter table public.user_stores enable row level security;
 
+-- New Supabase projects no longer expose new tables to the API on their own: only signed-in people get access,
+-- and the policies below still keep each one to their own rows. The anonymous role gets nothing.
+grant select, insert, update, delete on public.user_stores to authenticated;
+
 create policy "own rows: select" on public.user_stores for select to authenticated using (user_id = auth.uid());
 create policy "own rows: insert" on public.user_stores for insert to authenticated with check (user_id = auth.uid());
 create policy "own rows: update" on public.user_stores for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
