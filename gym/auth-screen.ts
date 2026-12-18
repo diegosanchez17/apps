@@ -39,7 +39,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
       <div class="auth-hero" aria-hidden="true">
         <div class="auth-guy">${characterSvg(DEFAULT_CHARACTER, { view: '40 82 120 174', print: false })}</div>
       </div>
-      <p class="auth-logo" aria-label="Gymchop"><span class="lg-gym" aria-hidden="true">gym</span><span class="lg-chop" aria-hidden="true">chop</span><span class="lg-dot" aria-hidden="true"></span></p>
+      <p class="auth-logo" aria-label="Gymchop"><span aria-hidden="true">gy<span class="lg-m">m</span>chop</span><span class="lg-dot" aria-hidden="true"></span></p>
       <div class="auth-heading" aria-live="polite">
         <h1 class="auth-title">${COPY.signin.title}</h1>
         <p class="auth-lead">${COPY.signin.lead}</p>

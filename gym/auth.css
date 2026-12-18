@@ -25,15 +25,14 @@
 }
 .auth-guy svg { display: block; width: 100%; height: auto; }
 
-/* The name, quiet: the app's own Archivo in lowercase, «gym» thin and narrow, «chop» black and wide, as if the
-   word put on weight halfway through. One square pink dot is the only colour. */
+/* The name, quiet: the app's own Archivo, lowercase and black throughout. The one twist is the «m», leaning
+   15° forward as if pushing a weight; one square pink dot is the only colour. */
 .auth-logo {
   display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 4px;
-  font-family: var(--display); font-size: 24px; line-height: 1; letter-spacing: -0.02em; color: var(--text);
-  animation: auth-in 400ms var(--ease-out) 60ms both;
+  font-family: var(--display); font-size: 24px; font-weight: 900; font-stretch: 125%; line-height: 1;
+  letter-spacing: -0.02em; color: var(--text); animation: auth-in 400ms var(--ease-out) 60ms both;
 }
-.auth-logo .lg-gym { font-weight: 250; font-stretch: 85%; color: var(--muted); }
-.auth-logo .lg-chop { font-weight: 900; font-stretch: 125%; }
+.auth-logo .lg-m { display: inline-block; rotate: 15deg; transform-origin: 50% 80%; margin-inline: 0.02em; }
 .auth-logo .lg-dot { width: 0.22em; height: 0.22em; margin-left: 0.08em; background: var(--accent); }
 .auth-heading { display: grid; gap: 4px; margin-bottom: 10px; animation: auth-in 400ms var(--ease-out) 100ms both; }
 .auth-title {
