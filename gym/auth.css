@@ -28,7 +28,7 @@
 /* The name: Space Grotesk bold, lowercase. Two pink touches: the «m» leans 15° forward, as if pushing a weight,
    and the «o» is a plate seen face on. */
 .auth-logo {
-  display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 14px;
+  display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 26px;
   font-family: 'Space Grotesk', var(--display); font-size: 48px; font-weight: 700; line-height: 1;
   letter-spacing: -0.03em; color: var(--text); animation: auth-in 400ms var(--ease-out) 60ms both;
 }
@@ -37,7 +37,6 @@
   width: 1ex; height: 1ex; margin-inline: 0.03em;
   border: 0.13em solid var(--accent); border-radius: 50%;
 }
-.auth-heading { display: grid; gap: 4px; margin-bottom: 10px; animation: auth-in 400ms var(--ease-out) 100ms both; }
 .auth-title {
   margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; text-wrap: balance;
 }
@@ -93,8 +92,7 @@
   .auth-guy { width: 76px; }
   .auth-guy::after { width: 66px; height: 11px; bottom: calc(3.4% - 5.5px); }
   .auth-title { font-size: 18px; }
-  .auth-logo { font-size: 40px; margin-bottom: 8px; }
-  .auth-heading { margin-bottom: 4px; }
+  .auth-logo { font-size: 40px; margin-bottom: 16px; }
   .auth-form { gap: 10px; }
   .auth-field input { min-height: 48px; padding-block: 12px; }
 }
@@ -104,7 +102,7 @@
 @keyframes auth-shake { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 @keyframes auth-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .auth-guy, .auth-logo, .auth-heading, .auth-form, .auth-form.is-wrong,
+  .auth-guy, .auth-logo, .auth-form, .auth-form.is-wrong,
   .auth-switch, .auth-note { animation: none; }
   .auth-submit.is-busy .auth-submit-label::before { animation-duration: 1.6s; }
 }

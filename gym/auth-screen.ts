@@ -14,10 +14,9 @@ type Mode = 'signin' | 'signup';
 const MIN_PASSWORD = 8;
 
 // What changes between the two modes; the form itself stays put, so nothing typed is lost when switching.
-const COPY: Record<Mode, { title: string; lead: string; submit: string; busy: string; switchText: string; switchAction: string }> = {
+const COPY: Record<Mode, { title: string; submit: string; busy: string; switchText: string; switchAction: string }> = {
   signin: {
     title: 'Hola de nuevo',
-    lead: 'Entra para seguir con tus entrenos.',
     submit: 'Entrar',
     busy: 'Entrando…',
     switchText: '¿Primera vez aquí?',
@@ -25,7 +24,6 @@ const COPY: Record<Mode, { title: string; lead: string; submit: string; busy: st
   },
   signup: {
     title: 'Crea tu cuenta',
-    lead: 'Elige un usuario y una contraseña. Tus entrenos se guardan en ella.',
     submit: 'Crear cuenta',
     busy: 'Creando cuenta…',
     switchText: '¿Ya tienes cuenta?',
@@ -41,10 +39,8 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
         <div class="auth-guy">${characterSvg(DEFAULT_CHARACTER, { view: '40 82 120 174', print: false })}</div>
       </div>
       <p class="auth-logo" aria-label="Gimchop"><span aria-hidden="true">g&#x131;</span><span class="lg-m" aria-hidden="true">m</span><span aria-hidden="true">ch</span><span class="lg-plate" aria-hidden="true"></span><span aria-hidden="true">p</span></p>
-      <div class="auth-heading" aria-live="polite">
-        <h1 class="auth-title">${COPY.signin.title}</h1>
-        <p class="auth-lead">${COPY.signin.lead}</p>
-      </div>
+      <!-- No visible greeting: the name and the button say it all. The heading stays for screen readers. -->
+      <h1 class="sr-only" aria-live="polite">${COPY.signin.title}</h1>
       <form class="auth-form" novalidate>
         <label class="auth-field"><span>Usuario</span>
           <input name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -68,9 +64,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
   const form = root.querySelector<HTMLFormElement>('.auth-form')!;
   const username = form.elements.namedItem('username') as HTMLInputElement;
   const password = form.elements.namedItem('password') as HTMLInputElement;
-  const heading = root.querySelector<HTMLElement>('.auth-heading')!;
-  const title = root.querySelector<HTMLElement>('.auth-title')!;
-  const lead = root.querySelector<HTMLElement>('.auth-lead')!;
+  const title = root.querySelector<HTMLElement>('h1')!;
   const error = root.querySelector<HTMLElement>('.auth-error')!;
   const submit = root.querySelector<HTMLButtonElement>('.auth-submit')!;
   const submitLabel = root.querySelector<HTMLElement>('.auth-submit-label')!;
@@ -92,7 +86,6 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     const copy = COPY[mode];
     main.dataset.mode = mode;
     title.textContent = copy.title;
-    lead.textContent = copy.lead;
     submitLabel.textContent = copy.submit;
     switchText.textContent = copy.switchText;
     switchButton.textContent = copy.switchAction;
@@ -102,7 +95,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
 
   // Like turning a page: «Crear cuenta» slides the form out to the left and the new one in from the right;
   // «Entrar» goes back the other way. The Minimi stays put. Fields keep what was typed.
-  const sliding = [heading, form, root.querySelector<HTMLElement>('.auth-switch')!, root.querySelector<HTMLElement>('.auth-note')!];
+  const sliding = [form, root.querySelector<HTMLElement>('.auth-switch')!, root.querySelector<HTMLElement>('.auth-note')!];
   let turning = false;
   const setMode = async (next: Mode): Promise<void> => {
     if (turning || next === mode) return;
