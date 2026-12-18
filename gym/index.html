@@ -14,9 +14,11 @@
       // Forced theme from «Ajustes», applied before the first paint so it never flashes the other one.
       try {
         // Shop themes only apply while the backup says you own them (settings.ts does the same check).
-        const theme = JSON.parse(localStorage.getItem('apps:gym-settings') || '{}').theme;
+        // Each account keeps its own copy on the phone (shared/storage.ts): apps:u:<user>:<store>.
+        const prefix = `apps:u:${localStorage.getItem('apps:current-user')}:`;
+        const theme = JSON.parse(localStorage.getItem(prefix + 'gym-settings') || '{}').theme;
         const bought = ['midnight', 'sand', 'forest', 'lavender', 'peach', 'carbon', 'abyss', 'vino', 'kawaii', 'trainer'].includes(theme)
-          && (JSON.parse(localStorage.getItem('apps:gym') || '{}').shop?.owned ?? []).includes(theme);
+          && (JSON.parse(localStorage.getItem(prefix + 'gym') || '{}').shop?.owned ?? []).includes(theme);
         if (theme === 'light' || theme === 'dark' || bought) document.documentElement.dataset.theme = theme;
       } catch {}
       // With a character of one's own, the opening screen waits for it (see the script after #splash).
@@ -326,6 +328,6 @@
       document.documentElement.classList.remove('own-character');
     </script>
     <div id="app"></div>
-    <script type="module" src="./main.ts"></script>
+    <script type="module" src="./boot.ts"></script>
   </body>
 </html>

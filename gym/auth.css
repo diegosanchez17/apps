@@ -1,0 +1,48 @@
+/* «Entrar» / «Crear cuenta». Uses the app's tokens (shared/base.css, gym/gym.css), so themes apply here too. */
+.auth {
+  min-height: 100dvh; max-width: 380px; margin: 0 auto;
+  padding: max(40px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+}
+.auth-guy { width: 96px; align-self: center; margin-bottom: -4px; animation: auth-rise 620ms var(--spring) both; }
+.auth-guy svg { display: block; width: 100%; height: auto; }
+.auth-title {
+  margin: 0; text-align: center; font-family: var(--display); font-size: 34px; font-weight: 900; font-stretch: 125%;
+  letter-spacing: -0.01em; animation: auth-in 400ms var(--ease-out) 60ms both;
+}
+.auth-lead { margin: -6px 0 8px; text-align: center; color: var(--muted); animation: auth-in 400ms var(--ease-out) 100ms both; }
+
+.auth-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; border-radius: 14px; background: var(--surface-2);
+  animation: auth-in 400ms var(--ease-out) 140ms both;
+}
+.auth-tab { border: 0; border-radius: 10px; padding: 10px; background: transparent; color: var(--muted); font-weight: 700; }
+.auth-tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+
+.auth-form { display: flex; flex-direction: column; gap: 12px; animation: auth-in 400ms var(--ease-out) 180ms both; }
+.auth-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.auth-field input {
+  width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 14px; font: inherit; font-size: 16px; font-weight: 400;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  transition: border-color .15s var(--ease-out), box-shadow .15s var(--ease-out);
+}
+.auth-field input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.auth-pass { position: relative; display: block; }
+.auth-pass input { padding-right: 84px; }
+.auth-eye {
+  position: absolute; right: 6px; top: 50%; translate: 0 -50%; min-height: 36px; padding: 0 12px;
+  border: 0; border-radius: 9px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 700;
+}
+.auth-error { margin: 0; color: #dc2626; font-size: 14px; font-weight: 600; }
+:root[data-theme="dark"] .auth-error { color: #f87171; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .auth-error { color: #f87171; } }
+.auth-submit { min-height: 52px; font-size: 16px; background: var(--accent); color: var(--accent-text); }
+.auth-submit:active:not(:disabled) { transform: var(--press); }
+.auth-submit.is-busy { opacity: 0.7; cursor: progress; }
+.auth-note { margin: 4px 0 0; text-align: center; color: var(--muted); font-size: 13px; animation: auth-in 400ms var(--ease-out) 220ms both; }
+
+@keyframes auth-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes auth-rise { from { opacity: 0; translate: 0 16px; scale: 0.94; } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-guy, .auth-title, .auth-lead, .auth-tabs, .auth-form, .auth-note { animation: none; }
+}
