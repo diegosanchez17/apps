@@ -7,22 +7,23 @@ import zlib
 from pathlib import Path
 
 BG = '#1f1c1d'
-COLORS = {'S': '#e0a77a', 'D': '#c48a5f', 'R': '#cd3b3b', 'H': '#cd3b3b'}
-# 20 x 20 cells. The arm runs off the left edge; the fist stays inside the safe circle of a maskable icon.
+COLORS = {'S': '#e0a77a', 'D': '#c48a5f', 'H': '#cd3b3b'}
+# 20 x 20 cells. The arm runs off the left edge; the fist (square, with the finger creases, so the forearm never
+# reads as anything else) stays inside the safe circle of a maskable icon.
 ART = [
     '....................',
     '....................',
     '....................',
     '....................',
-    '....................',
+    '...........SSSS.....',
+    '..........SSSSSS....',
+    '..........DDSSSS....',
+    '..........SSSSSS....',
+    '...........DDSSS....',
     '............SSS.....',
-    '...........SSSSS....',
-    '...........SSSSS....',
-    '............RRR.....',
-    '............SSS.....',
-    '.......SSS..SSS.....',
-    '......SSSSS.SSS.....',
-    '.....SSSSSSSSSS.....',
+    '......SSS...SSS.....',
+    '.....SSSSS..SSS.....',
+    '....SSSSSSSSSSS.....',
     'SSSSSSSSSSSSSSS.....',
     'DDDDDDDDDDDDDD......',
     'DDDDDDDDDDDDD.......',
@@ -31,7 +32,7 @@ ART = [
     '....................',
     '....................',
 ]
-# The tattoo, in squares a third of a cell, so it can be a proper heart: it covers cells 7-9 of rows 11-13.
+# The tattoo, in squares a third of a cell, so it can be a proper heart: it covers cells 6-8 of rows 11-13.
 HEART = [
     '.HHH.HHH.',
     'HHHHHHHHH',
@@ -41,7 +42,7 @@ HEART = [
     '...HHH...',
     '....H....',
 ]
-HEART_AT = (7, 11 + 1 / 3)  # top-left corner, in cells
+HEART_AT = (6, 11 + 1 / 3)  # top-left corner, in cells
 MINI = 3  # mini squares per cell
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'gym'
 
