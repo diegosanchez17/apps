@@ -4,7 +4,7 @@ Personal mobile web apps (PWA), all in one repo and published to GitHub Pages.
 
 | App | Folder |
 |---|---|
-| Gimnasio — workout routine, weight/reps log and per-exercise progress charts | `gym/` |
+| Gymchop (gym) — workout routine, weight/reps log and per-exercise progress charts | `gym/` |
 | Mis Viajes — countries, trips, day-by-day itineraries, place guides and travel diary | `viajes/` |
 
 ## Local development
@@ -15,7 +15,7 @@ npm run dev
 npm test
 ```
 
-## Gimnasio
+## Gymchop (gym)
 
 - Needs an account (username + password; Supabase gets a hidden `username@diegosanchez17.github.io` email). Each person's data lives in Supabase, one JSON row per store (`user_stores`), protected by Row Level Security; only the public key is in the app.
 - The phone keeps a copy per account and works offline; changes go up about 2 s later, or when the connection comes back («Ajustes» shows «Pendiente de subir» until then).

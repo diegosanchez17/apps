@@ -52,7 +52,7 @@ function clearSplash(): void {
 
 async function start(): Promise<void> {
   if (!isConfigured()) {
-    root.innerHTML = '<main class="auth"><h1 class="auth-title">Gimnasio</h1><p class="auth-lead">Falta configurar la cuenta (supabase/README.md).</p></main>';
+    root.innerHTML = '<main class="auth"><h1 class="auth-title">Gymchop</h1><p class="auth-lead">Falta configurar la cuenta (supabase/README.md).</p></main>';
     clearSplash();
     return;
   }
