@@ -7,19 +7,18 @@ import zlib
 from pathlib import Path
 
 BG = '#1f1c1d'
-COLORS = {'S': '#e0a77a', 'D': '#c48a5f', 'H': '#cd3b3b'}
-# 20 x 20 cells. The arm runs off the left edge; the fist (square, with the finger creases, so the forearm never
-# reads as anything else) stays inside the safe circle of a maskable icon.
+COLORS = {'S': '#e0a77a', 'D': '#c48a5f', 'R': '#cd3b3b', 'H': '#cd3b3b'}
+# 20 x 20 cells. The arm runs off the left edge; the fist stays inside the safe circle of a maskable icon.
 ART = [
     '....................',
     '....................',
     '....................',
     '....................',
-    '...........SSSS.....',
-    '..........SSSSSS....',
-    '..........DDSSSS....',
-    '..........SSSSSS....',
-    '...........DDSSS....',
+    '....................',
+    '............SSS.....',
+    '...........SSSSS....',
+    '...........SSSSS....',
+    '............RRR.....',
     '............SSS.....',
     '......SSS...SSS.....',
     '.....SSSSS..SSS.....',
