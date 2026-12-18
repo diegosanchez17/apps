@@ -48,7 +48,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
         <label class="auth-field"><span>Usuario</span>
           <input name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"
             maxlength="40" enterkeyhint="next" required />
-          <small class="auth-hint" hidden>De 3 a 20 letras o números; también vale - y _</small>
+          <small class="auth-hint">De 3 a 20 letras o números; también vale - y _</small>
         </label>
         <label class="auth-field"><span>Contraseña</span>
           <span class="auth-pass">
@@ -67,7 +67,6 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
   const form = root.querySelector<HTMLFormElement>('.auth-form')!;
   const username = form.elements.namedItem('username') as HTMLInputElement;
   const password = form.elements.namedItem('password') as HTMLInputElement;
-  const hint = root.querySelector<HTMLElement>('.auth-hint')!;
   const heading = root.querySelector<HTMLElement>('.auth-heading')!;
   const title = root.querySelector<HTMLElement>('.auth-title')!;
   const lead = root.querySelector<HTMLElement>('.auth-lead')!;
@@ -96,7 +95,6 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     submitLabel.textContent = copy.submit;
     switchText.textContent = copy.switchText;
     switchButton.textContent = copy.switchAction;
-    hint.hidden = mode === 'signin';
     password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
     showError('');
   };

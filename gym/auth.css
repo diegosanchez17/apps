@@ -35,7 +35,7 @@
   margin: 0; font-family: var(--display); font-size: 30px; line-height: 1.1; font-weight: 900; font-stretch: 125%;
   letter-spacing: -0.01em; text-wrap: balance;
 }
-.auth-lead { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+.auth-lead { min-height: 2.8em; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
 
 .auth-form { display: flex; flex-direction: column; gap: 14px; text-align: left; animation: auth-in 400ms var(--ease-out) 150ms both; }
 .auth-form.is-wrong { animation: auth-shake 320ms var(--ease-out); }
@@ -47,6 +47,8 @@
 }
 .auth-field input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
 .auth-hint { font-size: 13px; font-weight: 400; color: var(--muted); }
+/* Both modes take the same height, so switching never moves the Minimi: what only one mode shows keeps its room. */
+.auth[data-mode="signin"] .auth-hint { visibility: hidden; }
 .auth-pass { position: relative; display: block; }
 .auth-pass input { padding-right: 56px; }
 /* The eye is a 44 px target inside the field, quiet until pressed. */
