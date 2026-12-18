@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
 import { characterSvg, flexSvg, LAYERS, liftOf, pieces, poseSvg } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
+import { bodyArt } from './character-clothes';
 import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
 import html from './index.html?raw';
 
@@ -188,6 +189,16 @@ describe('Poses on the cards', () => {
 
   it('peeking (no legs drawn) still has the skin of the body under a sleeveless top', () => {
     expect(poseSvg({ ...DEFAULT_CHARACTER, top: 'tirantes' }, 'peek', '64 88 72 150')).toContain('M78.5 156Q78.5 142.4 92 141');
+  });
+
+  it('every top that leaves skin in sight keeps it, sitting and peeking', () => {
+    const torsoSkin = 'M78.5 156Q78.5 142.4 92 141';
+    for (const { id: top } of OPTIONS.top) {
+      if (!bodyArt(top, '#000000')) continue;
+      const sitting = poseSvg({ ...DEFAULT_CHARACTER, top }, 'sit', '64 88 72 150');
+      expect(sitting.slice(0, sitting.indexOf('class="shin')), top).toContain(torsoSkin);
+      expect(poseSvg({ ...DEFAULT_CHARACTER, top }, 'peek', '64 88 72 150'), top).toContain(torsoSkin);
+    }
   });
 });
 
