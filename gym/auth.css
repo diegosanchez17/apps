@@ -1,5 +1,11 @@
 /* «Entrar» / «Crear cuenta», and the «Sin conexión» screen of boot.ts. Uses the app's tokens (shared/base.css,
    gym/gym.css), so themes apply here too. */
+/* Rosa palo, the same accent as Mis Viajes (viajes/viajes.css): softer than the gym's day pink, here and on
+   «Sin conexión». Lighter with dark text on dark screens, as there. */
+.auth { --accent: #8e6e78; --accent-text: #ffffff; }
+:root[data-theme="dark"] .auth { --accent: #c4a1ac; --accent-text: #1b1416; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .auth { --accent: #c4a1ac; --accent-text: #1b1416; } }
+
 .auth {
   /* body already pads the safe areas, so the full screen here is what is left between them. */
   min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: 380px; margin: 0 auto;
