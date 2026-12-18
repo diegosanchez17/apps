@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
-import { characterSvg, flexSvg, LAYERS, liftOf, pieces, poseSvg } from './character-art';
+import { characterSvg, LAYERS, liftOf, pieces, poseSvg } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
 import { bodyArt } from './character-clothes';
 import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
@@ -202,19 +202,7 @@ describe('Poses on the cards', () => {
   });
 });
 
-describe('Flexing pose (sign-in screen)', () => {
-  it('draws both fists raised above the shoulders, empty-handed, for every top and build', () => {
-    for (const top of OPTIONS.top) for (const build of OPTIONS.build) {
-      const svg = flexSvg({ ...DEFAULT_CHARACTER, top: top.id, build: build.id, item: 'vaso' });
-      expect(svg, `${top.id}/${build.id}`).not.toMatch(/undefined|NaN|null|\[object/);
-      for (const tag of ['g', 'svg']) expect(open(svg, tag)).toBe(close(svg, tag));
-      const fists = [...svg.matchAll(/class="fist" cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => Number(m[2]));
-      expect(fists).toHaveLength(2);
-      for (const y of fists) expect(y).toBeLessThan(151);
-      expect(svg).not.toContain('class="sip"');
-    }
-  });
-
+describe('Stored layers', () => {
   it('keeps pieces() to the stored layers only', () => {
     expect(Object.keys(pieces(DEFAULT_CHARACTER)).sort()).toEqual([...LAYERS].sort());
   });

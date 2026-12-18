@@ -105,13 +105,13 @@ const FRECKLES = [[88.6, 121.6], [91, 122.6], [89.6, 124.4], [92.6, 124.2], [107
 export const liftOf = (c: Character): number => ({ alta: -10, baja: 10 }[c.height] ?? 0);
 
 // The layers over the hips are drawn at the average height: whoever stacks them moves them by `lift`.
-// Only the layers the opening screen stores; the flexing pose of the sign-in screen is drawn apart (flexSvg).
+// Only the layers the opening screen stores.
 export function pieces(c: Character, lift = liftOf(c)): Pieces {
-  const { armsFlex: _arms, faceFlex: _face, bodyBare: _body, ...stored } = parts(c, lift);
+  const { bodyBare: _body, ...stored } = parts(c, lift);
   return stored;
 }
 
-function parts(c: Character, lift: number): Pieces & { armsFlex: string; faceFlex: string; bodyBare: string } {
+function parts(c: Character, lift: number): Pieces & { bodyBare: string } {
   const skin = colorOf(c, 'skin');
   const isDeep = c.skin === 'moreno' || c.skin === 'ebano';
   // On deep skin the original brown of the mouth would not be seen.
@@ -181,33 +181,6 @@ function parts(c: Character, lift: number): Pieces & { armsFlex: string; faceFle
       ${isLong ? `<rect x="${left - 9}" y="185" width="10" height="5" rx="2.5" fill="${cuff}" />` : ''}
       <circle cx="${left - 4}" cy="193" r="4.5" fill="${skin}" />`;
 
-  // Double biceps: upper arms out and up on a slant, forearms bent back in so the fists end by the ears, and a bump
-  // on top of each upper arm. Slanted, not square, so from afar it still reads as arms and not a frame round the
-  // head. Drawn a little too proud for such small arms, which is the joke.
-  const elbowL: readonly [number, number] = [left - 23, 138];
-  const fistL: readonly [number, number] = [left - 13, 117.5];
-  const flexL: Limb = [[left, 151], elbowL, fistL];
-  const flexR: Limb = flexL.map(([x, y]) => [200 - x, y] as const);
-  const bump = isLong || sleeve.length === 'codo' ? (isLong ? longColor : sleeve.color) : skin;
-  const bx = left - 11.5 + 0.49 * (arm / 2);
-  const by = 144.5 - 0.87 * (arm / 2);
-  const br = (arm / 2 + 1.4).toFixed(1);
-  const fist = (x: number): string => `<circle class="fist" cx="${x.toFixed(1)}" cy="${fistL[1]}" r="5.2" fill="${skin}" />`;
-  const cuffAt = (x: number, way: number): string => `M${(x - 3.6 * way).toFixed(1)} 119.6l${(7.2 * way).toFixed(1)} 3.6`;
-  const spark = (x: number, way: number): string => `M${(x - 4 * way).toFixed(1)} ${(by - 7).toFixed(1)}l${(-1.6 * way).toFixed(1)}-3M${x.toFixed(1)} ${(by - 8.4).toFixed(1)}v-3.4M${(x + 4 * way).toFixed(1)} ${(by - 7).toFixed(1)}l${(1.6 * way).toFixed(1)}-3`;
-  const armsFlex = `${limb(`M${left} 151l-23-13 10-20.5M${right} 151l23-13-10-20.5`, `M${left} 151l-20-11.3M${right} 151l20-11.3`, `M${left} 151l-9-5.1M${right} 151l9-5.1`, `M${left} 151l-10.6-6M${right} 151l10.6-6`, marked(flexL) + marked(flexR) + armTattoo(c, flexL, bare))}
-      <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${br}" fill="${bump}" /><circle cx="${(200 - bx).toFixed(1)}" cy="${by.toFixed(1)}" r="${br}" fill="${bump}" />
-      ${isLong ? `<path d="${cuffAt(left - 14.6, 1)}${cuffAt(200 - left + 14.6, -1)}" stroke="${cuff}" stroke-width="4.5" stroke-linecap="round" />` : ''}
-      <g class="shine" stroke="#ffd84d" stroke-width="1.4" stroke-linecap="round"><path d="${spark(bx, 1)}${spark(200 - bx, -1)}" /></g>
-      ${fist(fistL[0])}${fist(200 - fistL[0])}`;
-  // Brows down, a cocky grin with the teeth showing, and a drop of sweat: trying hard.
-  const tough = kind ? kind.width : 1.6;
-  const faceFlex = `<path d="M89.4 111.8l7 2.2M103.6 114l7-2.2" fill="none" stroke="${browColor}" stroke-width="${tough}" stroke-linecap="round" />
-      ${calmEyes}
-      <path d="M94.6 123.8q5.4 5.6 10.8 0Z" fill="#5b1d16" /><path d="M95.6 124.4h8.8" stroke="#fff" stroke-width="1.6" stroke-linecap="round" />
-      ${moustache}${glasses}
-      <path class="sweat" d="M115.4 108.6q-2.6 4.2 0 6q2.6-1.8 0-6Z" fill="#7dd3fc" />`;
-
   return {
     back: isCapped && hair.capBack ? hair.capBack : shown(hair.back),
     legs: lowerArt({ top: c.top, bottom: c.bottom, bottomColor: colorOf(c, 'bottomColor'), shoes: c.shoes, shoesColor: colorOf(c, 'shoesColor') }, skin, scale, (markup) => widen(markup, scale), { body: bodySkin(c, skin), leg: legSkin(c, skin) }, lift),
@@ -248,8 +221,6 @@ function parts(c: Character, lift: number): Pieces & { armsFlex: string; faceFle
     alarm: `<g transform="translate(0 ${-topOf(c.head, hair.rise ?? 0, sit)})">
       <rect x="96.8" y="66" width="6.4" height="15" rx="3.2" fill="#fff" />
       <circle cx="100" cy="87" r="3.3" fill="#fff" /></g>`,
-    armsFlex,
-    faceFlex,
     // The skin of the body alone (only under tops without sleeves), for poses that squash the legs layer it lives in.
     bodyBare: widen(bodyArt(c.top, skin, bodySkin(c, skin)), scale),
   };
@@ -316,15 +287,4 @@ export function poseSvg(character: Character, pose: Pose, view: string): string 
       <g class="zz" fill="currentColor" font-weight="800"><text x="22" y="126" font-size="11">z</text><text x="32" y="116" font-size="14">z</text><text x="44" y="104" font-size="17">Z</text></g>`;
   }
   return `<svg class="chr pose-${pose}" viewBox="${view}" aria-hidden="true">${body}</svg>`;
-}
-
-// Showing off the biceps, for the sign-in screen: empty-handed, in the season's clothes, same scene and view as
-// characterSvg. The arms sit in their own group (.flex-arms) so the screen can pump them.
-export function flexSvg(character: Character, view = '40 82 120 174'): string {
-  const look = { ...dressForSeason(character), item: 'nada' };
-  const p = parts(look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
-  const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
-  return `<svg class="chr pose-flex" viewBox="${view}" aria-hidden="true">
-    ${head(p.back)}${p.legs}${p.torso}<g class="flex-arms">${p.armsFlex}</g>${head(p.head + p.faceFlex)}
-  </svg>`;
 }
