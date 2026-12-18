@@ -306,7 +306,8 @@ export function poseSvg(character: Character, pose: Pose, view: string): string 
       <g transform="translate(0 ${hip}) scale(1 ${squash}) translate(0 ${-hip})"><g clip-path="url(#${id}u)">${p.legs}</g></g>
       ${p.torso}${p.armCalm}${top}`;
   } else if (pose === 'peek') {
-    body = `${head(p.back)}${p.torso}${p.armsUp}${top}`;
+    // Only the top half shows, so the legs layer (which carries the skin of the body) is left out: the body goes alone.
+    body = `${head(p.back)}${p.bodyBare}${p.torso}${p.armsUp}${top}`;
   } else if (pose === 'hang') {
     body = `<g class="swing">${head(p.back)}${p.legs}${p.torso}${p.armsUp}${top}</g>`;
   } else {

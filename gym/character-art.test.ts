@@ -177,13 +177,17 @@ describe('Character drawing', () => {
   });
 });
 
-describe('Sitting pose', () => {
+describe('Poses on the cards', () => {
   it('keeps the shoulders and chest at full height under a top without sleeves', () => {
     // The legs layer carries the skin of the body and is squashed to sit; the part above the hip must not be.
     const torsoSkin = 'M78.5 156Q78.5 142.4 92 141';
     const svg = poseSvg({ ...DEFAULT_CHARACTER, top: 'tirantes' }, 'sit', '64 88 72 150');
     // Drawn on its own before the shins and the squashed thighs, which both carry a clipped copy of the legs layer.
     expect(svg.slice(0, svg.indexOf('class="shin'))).toContain(torsoSkin);
+  });
+
+  it('peeking (no legs drawn) still has the skin of the body under a sleeveless top', () => {
+    expect(poseSvg({ ...DEFAULT_CHARACTER, top: 'tirantes' }, 'peek', '64 88 72 150')).toContain('M78.5 156Q78.5 142.4 92 141');
   });
 });
 
