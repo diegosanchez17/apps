@@ -102,9 +102,8 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
   };
 
   // Like turning a page: «Crear cuenta» slides the form out to the left and the new one in from the right;
-  // «Entrar» goes back the other way. The Minimi hops along. Fields keep what was typed.
+  // «Entrar» goes back the other way. The Minimi stays put. Fields keep what was typed.
   const sliding = [heading, form, root.querySelector<HTMLElement>('.auth-switch')!, root.querySelector<HTMLElement>('.auth-note')!];
-  const guy = root.querySelector<HTMLElement>('.auth-guy')!;
   let turning = false;
   const setMode = async (next: Mode): Promise<void> => {
     if (turning || next === mode) return;
@@ -112,8 +111,6 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { applyMode(); return; }
     turning = true;
     const way = next === 'signup' ? 1 : -1;
-    guy.animate([{ translate: '0 0' }, { translate: `${way * 10}px -14px` }, { translate: '0 0' }],
-      { duration: 460, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
     const out = sliding.map((part) => part.animate(
       [{ translate: '0 0', opacity: 1 }, { translate: `${-way * 48}px 0`, opacity: 0 }],
       { duration: 150, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' }));

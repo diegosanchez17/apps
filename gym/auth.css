@@ -14,14 +14,15 @@
   overflow-x: clip; /* the form slides sideways when switching modes */
 }
 
-/* The Minimi stands on a soft spot of the accent colour: the one picture on the screen, so it gets the room. */
-.auth-hero { position: relative; display: grid; place-items: center; height: 148px; margin-bottom: 2px; }
-.auth-hero::before {
-  content: ""; position: absolute; left: 50%; bottom: 6px; width: 132px; height: 26px; translate: -50% 0; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 38%, transparent), transparent);
-  animation: auth-in 500ms var(--ease-out) 120ms both;
-}
+/* The Minimi stands on a soft spot of the accent colour: the one picture on the screen, so it gets the room.
+   The spot hangs off the drawing itself, centred on the soles (3.4% above the bottom of the picture), so it stays
+   under the feet at any size. */
+.auth-hero { display: grid; place-items: center; height: 148px; margin-bottom: 2px; }
 .auth-guy { position: relative; width: 104px; animation: auth-rise 620ms var(--spring) both; }
+.auth-guy::after {
+  content: ""; position: absolute; z-index: -1; left: 50%; bottom: calc(3.4% - 7px); width: 88px; height: 14px; translate: -50% 0;
+  border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
+}
 .auth-guy svg { display: block; width: 100%; height: auto; }
 
 .auth-brand {
@@ -82,7 +83,7 @@
   .auth { padding-top: 16px; gap: 10px; }
   .auth-hero { height: 104px; }
   .auth-guy { width: 76px; }
-  .auth-hero::before { width: 104px; height: 20px; }
+  .auth-guy::after { width: 66px; height: 11px; bottom: calc(3.4% - 5.5px); }
   .auth-title { font-size: 26px; }
   .auth-heading { margin-bottom: 4px; }
   .auth-form { gap: 10px; }
@@ -94,7 +95,7 @@
 @keyframes auth-shake { 20% { translate: -6px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 @keyframes auth-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .auth-hero::before, .auth-guy, .auth-brand, .auth-heading, .auth-form, .auth-form.is-wrong,
+  .auth-guy, .auth-brand, .auth-heading, .auth-form, .auth-form.is-wrong,
   .auth-switch, .auth-note { animation: none; }
   .auth-submit.is-busy .auth-submit-label::before { animation-duration: 1.6s; }
 }
