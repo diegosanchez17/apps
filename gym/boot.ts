@@ -6,18 +6,39 @@ import '@fontsource-variable/montserrat';
 import '../shared/base.css';
 import './gym.css';
 import { currentStoreUser } from '../shared/storage';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { isConfigured, pullAll, startSync, supabase } from './cloud';
-import { prepareUser } from './prepare';
+import { prepareUser, startDecision } from './prepare';
 import { renderAuthScreen } from './auth-screen';
 
 // As long as the service worker waits for the page: a slow gym connection never holds the app back longer.
 const PULL_TIMEOUT_MS = 2500;
+// Offline with an expired token, supabase-js keeps retrying the refresh for about 30 s before answering.
+const SESSION_TIMEOUT_MS = 3000;
 const root = document.getElementById('app')!;
 
 async function enter(userId: string): Promise<void> {
-  await prepareUser(userId, () => pullAll(PULL_TIMEOUT_MS));
+  if (await prepareUser(userId, () => pullAll(PULL_TIMEOUT_MS)) === 'needs-cloud') {
+    showNeedsCloud(userId);
+    return;
+  }
   startSync();
   await import('./main');
+}
+
+// The first time on this phone the account has to come from the cloud once; without a connection, a retry.
+function showNeedsCloud(userId: string): void {
+  root.innerHTML = `
+    <main class="auth">
+      <h1 class="auth-title">Sin conexión</h1>
+      <p class="auth-lead">La primera vez en este móvil hay que traer tus datos de la nube. Conéctate y prueba otra vez.</p>
+      <button type="button" class="btn auth-submit">Reintentar</button>
+    </main>`;
+  clearSplash();
+  root.querySelector('button')!.addEventListener('click', (event) => {
+    (event.currentTarget as HTMLButtonElement).disabled = true;
+    void enter(userId);
+  }, { once: true });
 }
 
 // The opening screen normally leaves when main.ts loads; in front of «Entrar» it goes on its own.
@@ -35,12 +56,21 @@ async function start(): Promise<void> {
     clearSplash();
     return;
   }
-  const { data, error } = await supabase().auth.getSession();
-  if (data.session) return enter(data.session.user.id);
-  // Offline with an expired session, the refresh fails: the person stays in with what this phone holds, and
-  // Supabase refreshes the session once the connection is back.
   const known = currentStoreUser();
-  if (known && (error || navigator.onLine === false)) return enter(known);
+  const online = navigator.onLine !== false;
+  let session: { userId: string } | null | 'timeout' = null;
+  let retryable = false;
+  if (online || !known) {
+    const late = new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), SESSION_TIMEOUT_MS));
+    const answer = await Promise.race([supabase().auth.getSession(), late]);
+    if (answer === 'timeout') session = 'timeout';
+    else {
+      session = answer.data.session ? { userId: answer.data.session.user.id } : null;
+      retryable = isAuthRetryableFetchError(answer.error);
+    }
+  }
+  const decision = startDecision({ online, knownUser: known, session, retryable });
+  if (decision !== 'login') return enter(decision.enter);
   renderAuthScreen(root, (userId) => void enter(userId));
   clearSplash();
 }

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SyncedNs } from '../shared/sync';
 
 type Prepare = typeof import('./prepare');
@@ -73,8 +73,39 @@ it('keeps local changes not uploaded yet, and leaves them pending', async () => 
 it('starts with what is on the phone when Supabase does not answer in time', async () => {
   localStorage.setItem('apps:gym', '{"sessions":[1]}');
   localStorage.setItem('apps:u:a:gym', '{"n":1}');
-  await prepare.prepareUser('a', async () => 'timeout');
+  localStorage.setItem('apps:u:a:pulled', '1');
+  await expect(prepare.prepareUser('a', async () => 'timeout')).resolves.toBe('ready');
   expect(JSON.parse(localStorage.getItem('apps:u:a:gym')!)).toEqual({ n: 1 });
   expect(localStorage.getItem('apps:gym')).toBe('{"sessions":[1]}');
   expect(storage.currentStoreUser()).toBe('a');
+});
+
+it('will not start on a phone that never got this account from the cloud (the seed would overwrite it)', async () => {
+  await expect(prepare.prepareUser('a', async () => 'timeout')).resolves.toBe('needs-cloud');
+  await expect(prepare.prepareUser('a', async () => 'offline')).resolves.toBe('needs-cloud');
+});
+
+it('remembers that this phone got the account once', async () => {
+  await expect(prepare.prepareUser('a', cloud())).resolves.toBe('ready');
+  await expect(prepare.prepareUser('a', async () => 'timeout')).resolves.toBe('ready');
+});
+
+describe('startDecision', () => {
+  const base = { online: true, knownUser: 'a', session: null, retryable: false } as const;
+  it('enters with the session when there is one', () => {
+    expect(prepare.startDecision({ ...base, session: { userId: 'b' } })).toEqual({ enter: 'b' });
+  });
+  it('enters with the known user offline, without a session', () => {
+    expect(prepare.startDecision({ ...base, online: false })).toEqual({ enter: 'a' });
+  });
+  it('enters with the known user when the session check is slow or the network fails', () => {
+    expect(prepare.startDecision({ ...base, session: 'timeout' })).toEqual({ enter: 'a' });
+    expect(prepare.startDecision({ ...base, retryable: true })).toEqual({ enter: 'a' });
+  });
+  it('asks to sign in again when the session was revoked online', () => {
+    expect(prepare.startDecision(base)).toBe('login');
+  });
+  it('asks to sign in when nobody was signed in on this phone', () => {
+    expect(prepare.startDecision({ ...base, knownUser: null, online: false })).toBe('login');
+  });
 });
