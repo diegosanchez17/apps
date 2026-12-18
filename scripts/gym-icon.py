@@ -21,9 +21,9 @@ ART = [
     '............RRR.....',
     '............SSS.....',
     '.......SSS..SSS.....',
-    '......SHSHS.SSS.....',
-    '.....SSHHHSSSSS.....',
-    'SSSSSSSSHSSSSSS.....',
+    '......SSSSS.SSS.....',
+    '.....SSSSSSSSSS.....',
+    'SSSSSSSSSSSSSSS.....',
     'DDDDDDDDDDDDDD......',
     'DDDDDDDDDDDDD.......',
     '....................',
@@ -31,11 +31,30 @@ ART = [
     '....................',
     '....................',
 ]
+# The tattoo, in squares a third of a cell, so it can be a proper heart: it covers cells 7-9 of rows 11-13.
+HEART = [
+    '.HHH.HHH.',
+    'HHHHHHHHH',
+    'HHHHHHHHH',
+    '.HHHHHHH.',
+    '..HHHHH..',
+    '...HHH...',
+    '....H....',
+]
+HEART_AT = (7, 11 + 1 / 3)  # top-left corner, in cells
+MINI = 3  # mini squares per cell
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'gym'
 
 
 def rgb(hex_: str) -> tuple[int, int, int]:
     return tuple(int(hex_[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def color_at(cx: float, cy: float) -> str:
+    hx, hy = int((cx - HEART_AT[0]) * MINI // 1), int((cy - HEART_AT[1]) * MINI // 1)
+    if cx >= HEART_AT[0] and cy >= HEART_AT[1] and hy < len(HEART) and hx < len(HEART[0]) and HEART[hy][hx] == 'H':
+        return COLORS['H']
+    return COLORS.get(ART[int(cy)][int(cx)], BG)
 
 
 def png(size: int, path: Path) -> None:
@@ -44,8 +63,7 @@ def png(size: int, path: Path) -> None:
     for y in range(size):
         line = bytearray([0])
         for x in range(size):
-            ch = ART[y * n // size][x * n // size]
-            line += bytes(rgb(COLORS.get(ch, BG)))
+            line += bytes(rgb(color_at((x + 0.5) * n / size, (y + 0.5) * n / size)))
         rows.append(bytes(line))
     def chunk(kind: bytes, data: bytes) -> bytes:
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xFFFFFFFF)
@@ -59,6 +77,11 @@ def svg(path: Path) -> None:
     cells = ''.join(
         f'<rect x="{x}" y="{y}" width="1.02" height="1.02" fill="{COLORS[ch]}"/>'
         for y, row in enumerate(ART) for x, ch in enumerate(row) if ch in COLORS
+    )
+    side = 1 / MINI
+    cells += ''.join(
+        f'<rect x="{HEART_AT[0] + x * side:.4f}" y="{HEART_AT[1] + y * side:.4f}" width="{side + 0.01:.4f}" height="{side + 0.01:.4f}" fill="{COLORS["H"]}"/>'
+        for y, row in enumerate(HEART) for x, ch in enumerate(row) if ch == 'H'
     )
     path.write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges">'
