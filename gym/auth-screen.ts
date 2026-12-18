@@ -36,7 +36,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
   root.innerHTML = `
     <main class="auth" data-mode="signin">
       <div class="auth-hero" aria-hidden="true">
-        <div class="auth-guy">${characterSvg(lastCharacter(), { view: '40 82 120 174', print: false })}</div>
+        <div class="auth-guy">${characterSvg({ ...lastCharacter(), item: 'nada' }, { view: '40 82 120 174', print: false })}</div>
       </div>
       <p class="auth-logo" aria-label="Gimchop"><span aria-hidden="true">g&#x131;</span><span class="lg-m" aria-hidden="true">m</span><span aria-hidden="true">ch</span><span class="lg-plate" aria-hidden="true"></span><span aria-hidden="true">p</span></p>
       <!-- No visible greeting: the name and the button say it all. The heading stays for screen readers. -->
