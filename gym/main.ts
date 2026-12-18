@@ -32,7 +32,7 @@ import {
 } from './progress';
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
-import { createStore, keepStorage } from '../shared/storage';
+import { createStore, createSyncedStore, keepStorage } from '../shared/storage';
 import { shouldNudge } from './backup';
 import { registerServiceWorker } from '../shared/pwa';
 import {
@@ -53,14 +53,14 @@ import {
 } from './data';
 import { applyTheme, keepScreenOn, looks, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
 
-const store = createStore<GymData>('gym', migrate({}));
+const store = createSyncedStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
 type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'profile' | 'settings';
 let view: View = 'workout';
 const routinesState = { screen: 'list' } as RoutinesState;
 // The day picked in «¿Qué toca?», kept on this phone until midnight so reopening the app goes straight to it.
 // The medals already looked at in «Perfil»: the others wear a red dot. Only on this phone.
-const medalsSeen = createStore<string[]>('gym-medals-seen', []);
+const medalsSeen = createSyncedStore<string[]>('gym-medals-seen', []);
 const todayStore = createStore<{ routineId?: string; dayId?: string; date?: string }>('gym-today', {});
 let selectedDayId: string | undefined;
 // Entreno shows «¿Qué toca?» instead of a workout: nothing in progress and nothing picked today.

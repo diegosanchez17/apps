@@ -2,7 +2,7 @@
 // the games state (a run in progress is not saved: leaving it ends it); the best score is kept per phone.
 // A run counts for the workout's block when it reaches the game's mark.
 
-import { createStore } from '../../shared/storage';
+import { createSyncedStore } from '../../shared/storage';
 
 export type ArcadeId = 'stack' | 'merge' | 'rope' | 'sprint';
 export const ARCADE_IDS: readonly ArcadeId[] = ['stack', 'merge', 'rope', 'sprint'];
@@ -30,7 +30,7 @@ export function isArcadeGame(value: unknown): value is ArcadeGame {
   return !!game && typeof game.over === 'boolean' && Number.isInteger(game.score) && game.score >= 0 && game.score < 1e7;
 }
 
-const bestStore = createStore<Partial<Record<ArcadeId, number>>>('gym-arcade-best', {});
+const bestStore = createSyncedStore<Partial<Record<ArcadeId, number>>>('gym-arcade-best', {});
 
 export function bestScore(id: ArcadeId): number {
   const value = bestStore.load()[id];

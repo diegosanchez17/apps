@@ -1,7 +1,7 @@
 // Saved rest games, per phone (like the settings): the game in play of each kind and the last one used.
 // Kept apart from GymData, so backups and imports never carry them.
 
-import { createStore } from '../../shared/storage';
+import { createSyncedStore } from '../../shared/storage';
 import { generateWordSearch, WS_SIZE, WS_WORDS, isWordSearchDone, isWordSearchGame, type WordSearchGame } from './wordsearch';
 import { generateCrossword, isCrosswordDone, isCrosswordGame, type CrosswordGame } from './crossword';
 import { hiddenStatus, isHiddenGame, newHidden, type HiddenGame } from './hidden';
@@ -249,7 +249,7 @@ export function startGame(state: GamesState, id: GameId, rng: Rng): GamesState {
   return next;
 }
 
-export const gamesStore = createStore<unknown>('gym-games', {});
+export const gamesStore = createSyncedStore<unknown>('gym-games', {});
 
 export function saveGames(state: GamesState): void {
   gamesStore.save(state);

@@ -1,7 +1,7 @@
 // Device preferences of the gym app (theme, celebration, suggested day) and the «Ajustes» view.
 // They live apart from GymData: they belong to this phone, not to the training log a backup moves around.
 
-import { createStore } from '../shared/storage';
+import { createSyncedStore } from '../shared/storage';
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { DEFAULT_CHARACTER } from './character';
@@ -29,7 +29,7 @@ const THEMES: Record<Theme, string> = { system: 'Como el móvil', light: 'Claro'
 };
 
 // index.html reads this same key before the first paint, so a forced theme never flashes the other one.
-const store = createStore<Partial<GymSettings>>('gym-settings', {});
+const store = createSyncedStore<Partial<GymSettings>>('gym-settings', {});
 export const settings: GymSettings = { ...DEFAULTS, ...store.load() };
 if (!(settings.theme in THEMES)) settings.theme = 'system';
 
