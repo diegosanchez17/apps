@@ -3,7 +3,8 @@
 
 import { paintFor } from '../shared/color';
 import { muscleThumbSvg } from './muscle-map';
-import type { BankExercise, BankIndex } from './bank';
+import { bankImages, type BankExercise, type BankIndex } from './bank';
+import { escapeHtml } from '../shared/html';
 
 // The bank looks the same whatever day or routine is open.
 export const BANK_COLOR = '#5b6cf0';
@@ -33,8 +34,66 @@ export function paintBank(element: HTMLElement, color = BANK_COLOR): void {
   element.style.setProperty('--day-to', paint.to);
 }
 
+// A «Qué trabaja» line standing for each muscle group, to draw its silhouette on the group cards.
+export const GROUP_FOCUS: Record<string, string> = {
+  Pecho: 'Pectoral mayor', Espalda: 'Dorsal ancho', Hombro: 'Deltoides lateral', Trapecio: 'Trapecio: superior, medio e inferior',
+  Bíceps: 'Bíceps', Tríceps: 'Tríceps', Antebrazo: 'Flexores de la muñeca', Abdomen: 'Recto abdominal', Lumbar: 'Erectores espinales',
+  Cuádriceps: 'Cuádriceps', Femoral: 'Isquiotibiales', Glúteo: 'Glúteo mayor', 'Aductores y abductores': 'Aductores', Gemelo: 'Gemelos',
+};
+
+export const groupThumbSvg = (group: string): string => muscleThumbSvg(GROUP_FOCUS[group] ? [GROUP_FOCUS[group]] : []);
+
 // «Pectoral mayor: parte superior (…)» → «Pectoral mayor».
 export const mainMuscle = (e: BankExercise): string => (e.focus[0] ?? '').split(/: | \(/)[0];
+
+// How each photo went this session, so redrawing a list (every keystroke) neither fades in again the photos already
+// shown nor asks again for the ones that failed.
+const photoStates = new Map<string, 'loaded' | 'failed'>();
+export const rememberPhoto = (id: string, state: 'loaded' | 'failed'): void => { photoStates.set(id, state); };
+
+const photoImg = (e: BankExercise): string =>
+  `<img src="${escapeHtml(bankImages(e)[0])}" alt="" decoding="async" crossorigin="anonymous" />`;
+
+// The place for an exercise's photo: shown at once if it already loaded, the muscle map if it failed, else empty
+// until watchPhotos fills it.
+export function photoSlot(e: BankExercise, className: string): string {
+  const style = groupStyle(e.group);
+  const state = photoStates.get(e.id);
+  if (state === 'failed') return `<span class="${className} is-loaded is-map" style="${style}">${muscleThumbSvg(e.focus)}</span>`;
+  if (state === 'loaded') return `<span class="${className} is-loaded" style="${style}">${photoImg(e)}</span>`;
+  return `<span class="${className}" data-bb-photo="${escapeHtml(e.id)}" style="${style}"></span>`;
+}
+
+// Fills every `[data-bb-photo]` inside `root` with the exercise's first photo once it comes near the screen. CORS mode
+// so the service worker can keep a copy for offline use; a photo that fails (offline, not kept) becomes the muscle map,
+// once. One observer is enough for the carousel too: its tiles off to the side are clipped by its own scroll, so they
+// count as visible (and load) only as they slide in.
+export function watchPhotos(root: HTMLElement, scroller: HTMLElement | null, bank: BankIndex | undefined): IntersectionObserver | undefined {
+  if (!bank) return undefined;
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const slot = entry.target as HTMLElement;
+      observer.unobserve(slot);
+      const exercise = bank.byId.get(slot.dataset.bbPhoto!);
+      if (!exercise) continue;
+      const img = new Image();
+      img.alt = '';
+      img.decoding = 'async';
+      img.crossOrigin = 'anonymous';
+      img.addEventListener('load', () => { rememberPhoto(exercise.id, 'loaded'); slot.classList.add('is-loaded'); }, { once: true });
+      img.addEventListener('error', () => {
+        rememberPhoto(exercise.id, 'failed');
+        slot.innerHTML = muscleThumbSvg(exercise.focus);
+        slot.classList.add('is-loaded', 'is-map');
+      }, { once: true });
+      img.src = bankImages(exercise)[0];
+      slot.replaceChildren(img);
+    }
+  }, { root: scroller, rootMargin: '300px 0px' });
+  root.querySelectorAll('[data-bb-photo]').forEach((slot) => observer.observe(slot));
+  return observer;
+}
 
 // Fills every `[data-bb-thumb="<bank id>"]` inside `root` with its muscle map once it comes near the screen.
 // Returns the observer so the caller can disconnect it before redrawing.

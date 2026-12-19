@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANK_ALIASES, adoptBankNames, bankForDef, bankImages, bankInGroup, bankSheetFor, closestBank, isBankEntry, linkedDef, makeBankIndex, searchBank, type BankExercise } from './bank';
+import { BANK_ALIASES, adoptBankNames, equipmentInGroup, bankForDef, bankImages, bankInGroup, bankSheetFor, closestBank, isBankEntry, linkedDef, makeBankIndex, searchBank, type BankExercise } from './bank';
 import { createExerciseDef, migrate } from './data';
 import bankData from './bank-data.json';
 
@@ -161,5 +161,23 @@ describe('adoptBankNames', () => {
     expect(isBankEntry(data.exercises['bench'], full)).toBe(true);
     expect(isBankEntry(data.exercises['bayesian-curl'], full)).toBe(false);
     expect(isBankEntry({ id: 'x', name: 'Face pull' }, full)).toBe(true);
+  });
+});
+
+describe('equipment of a bank group', () => {
+  const shoulder = (id: string, equipment: string): BankExercise =>
+    ({ id, name: id, group: 'Hombro', primary: [], secondary: [], focus: ['x'], equipment, steps: [] });
+  const groups = makeBankIndex([
+    shoulder('a', 'Polea'), shoulder('b', 'Mancuernas'), shoulder('c', 'Otro'), shoulder('d', 'Mancuernas'),
+  ]);
+
+  it('lists the equipment the group has, most used first and «Otro» last', () => {
+    expect(equipmentInGroup(groups, 'Hombro')).toEqual([
+      { equipment: 'Mancuernas', count: 2 }, { equipment: 'Polea', count: 1 }, { equipment: 'Otro', count: 1 },
+    ]);
+  });
+
+  it('is empty for a group with no exercises', () => {
+    expect(equipmentInGroup(groups, 'Pecho')).toEqual([]);
   });
 });

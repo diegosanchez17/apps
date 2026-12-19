@@ -83,6 +83,14 @@ const byName = (a: BankExercise, b: BankExercise): number => a.name.localeCompar
 export const bankInGroup = (index: BankIndex, group: string): BankExercise[] =>
   index.list.filter((e) => e.group === group).sort(byName);
 
+// The equipment a group's exercises use, for its filter: most used first, «Otro» always last.
+export function equipmentInGroup(index: BankIndex, group: string): { equipment: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const e of index.list) if (e.group === group) counts.set(e.equipment, (counts.get(e.equipment) ?? 0) + 1);
+  return [...counts].map(([equipment, count]) => ({ equipment, count })).sort((a, b) =>
+    Number(a.equipment === 'Otro') - Number(b.equipment === 'Otro') || b.count - a.count || a.equipment.localeCompare(b.equipment, 'es'));
+}
+
 export function searchBank(index: BankIndex, query: string): BankExercise[] {
   const key = normalizeName(query);
   if (!key) return [];

@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBankIndex, type BankExercise } from './bank';
+import { migrate, type GymData } from './data';
+
+type Module = typeof import('./bank-recent');
+type Storage_ = typeof import('../shared/storage');
+
+function memoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() { return map.size; },
+    key: (i: number) => [...map.keys()][i] ?? null,
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => { map.set(k, String(v)); },
+    removeItem: (k: string) => { map.delete(k); },
+    clear: () => map.clear(),
+  };
+}
+
+const ex = (id: string, name: string): BankExercise =>
+  ({ id, name, group: 'Hombro', primary: [], secondary: [], focus: ['x'], equipment: 'Polea', steps: [] });
+const index = makeBankIndex([
+  ex('Face_Pull', 'Face pull'),
+  ex('Romanian_Deadlift', 'Peso muerto rumano'),
+  ex('Dumbbell_Shoulder_Press', 'Press de hombro con mancuernas'),
+]);
+
+// Data whose active routine has these exercise ids in one day, in order.
+function dataWith(exercises: GymData['exercises'], ids: string[]): GymData {
+  const data = migrate({});
+  data.exercises = exercises;
+  const routine = data.routines.find((r) => r.id === data.activeRoutineId)!;
+  routine.days = [{ ...routine.days[0], exercises: ids.map((exerciseId) => ({ exerciseId, sets: 3, reps: '10', restSeconds: 90 })) }];
+  return data;
+}
+
+let recent: Module;
+let storage: Storage_;
+
+beforeEach(async () => {
+  vi.stubGlobal('localStorage', memoryStorage());
+  vi.resetModules();
+  recent = await import('./bank-recent');
+  storage = await import('../shared/storage');
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('pushRecent', () => {
+  it('puts the id first without repeating it', () => {
+    expect(recent.pushRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
+  });
+  it('keeps at most max ids', () => {
+    expect(recent.pushRecent(['a', 'b'], 'c', 2)).toEqual(['c', 'a']);
+  });
+});
+
+describe('recently viewed in storage', () => {
+  it('reads and writes nothing without an account', () => {
+    recent.rememberViewed('x');
+    expect(localStorage.length).toBe(0);
+    expect(recent.readRecent()).toEqual([]);
+  });
+
+  it('keeps each account its own list, newest first', () => {
+    storage.setStoreUser('u1');
+    recent.rememberViewed('a');
+    recent.rememberViewed('b');
+    expect(recent.readRecent()).toEqual(['b', 'a']);
+    expect(localStorage.getItem('apps:u:u1:bank-recent')).toBe('["b","a"]');
+    storage.setStoreUser('u2');
+    expect(recent.readRecent()).toEqual([]);
+  });
+
+  it('ignores a stored value that is not a list of ids', () => {
+    storage.setStoreUser('u1');
+    localStorage.setItem('apps:u:u1:bank-recent', 'nope');
+    expect(recent.readRecent()).toEqual([]);
+    localStorage.setItem('apps:u:u1:bank-recent', '[1,"a"]');
+    expect(recent.readRecent()).toEqual(['a']);
+  });
+});
+
+describe('yourExercises', () => {
+  const data = dataWith({
+    a: { id: 'a', name: 'Face pull', bankId: 'Face_Pull' },
+    b: { id: 'b', name: 'Mi ejercicio inventado' },
+    c: { id: 'c', name: 'Peso muerto rumano', bankId: 'Romanian_Deadlift' },
+  }, ['a', 'b', 'c']);
+
+  it('lists the recently viewed first, then the active routine, without repeats or unknown ones', () => {
+    expect(recent.yourExercises(data, index, ['Romanian_Deadlift', 'Gone_Id']).map((e) => e.id))
+      .toEqual(['Romanian_Deadlift', 'Face_Pull']);
+  });
+
+  it('keeps at most max', () => {
+    expect(recent.yourExercises(data, index, ['Romanian_Deadlift'], 1).map((e) => e.id)).toEqual(['Romanian_Deadlift']);
+  });
+
+  it('shows a routine exercise linked to a removed duplicate as the exercise it became', () => {
+    const aliased = dataWith({ s: { id: 's', name: 'Press viejo', bankId: 'Seated_Dumbbell_Press' } }, ['s']);
+    expect(recent.yourExercises(aliased, index, []).map((e) => e.id)).toEqual(['Dumbbell_Shoulder_Press']);
+  });
+
+  it('is empty with nothing viewed and an empty routine', () => {
+    expect(recent.yourExercises(dataWith({}, []), index, [])).toEqual([]);
+  });
+});

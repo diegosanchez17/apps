@@ -5,17 +5,17 @@ import { icon, type IconName } from '../shared/icons';
 export type NavId = 'workout' | 'routines' | 'stats' | 'shop' | 'profile';
 
 export const NAV_ITEMS: readonly { id: NavId; label: string; icon: IconName | 'avatar' }[] = [
-  { id: 'workout', label: 'Entreno', icon: 'dumbbell' },
-  { id: 'routines', label: 'Rutinas', icon: 'list' },
-  { id: 'stats', label: 'Progreso', icon: 'chart' },
-  { id: 'shop', label: 'Tienda', icon: 'coin' },
+  { id: 'workout', label: 'Entreno', icon: 'dumbbellTilt' },
+  { id: 'routines', label: 'Rutinas', icon: 'calendarDots' },
+  { id: 'stats', label: 'Progreso', icon: 'trophy' },
+  { id: 'shop', label: 'Tienda', icon: 'bag' },
   { id: 'profile', label: 'Perfil', icon: 'avatar' },
 ];
 
-// The tab a screen belongs to: the tabs of «Progreso» stay in it, and «Ajustes» is opened from «Perfil».
+// The tab a screen belongs to: the tabs of «Progreso» stay in it, and «Ajustes» and «Logros» are opened from «Perfil».
 export function navFor(view: string): NavId {
   if (view === 'history' || view === 'days' || view === 'stats') return 'stats';
-  if (view === 'settings' || view === 'profile') return 'profile';
+  if (view === 'settings' || view === 'profile' || view === 'medals') return 'profile';
   return view as NavId;
 }
 
@@ -25,6 +25,11 @@ export function navHtml(current: NavId, avatar: string): string {
     <button type="button" class="tab" data-view="${item.id}"${item.id === current ? ' aria-current="page"' : ''}>
       ${item.icon === 'avatar' ? avatar : icon(item.icon)}<span>${item.label}</span>
     </button>`).join('');
+}
+
+// Back to the top of the screen: only the content under the bar scrolls (gym.css, app shell).
+export function scrollPageTop(): void {
+  document.querySelector('#app > .container')?.scrollTo(0, 0);
 }
 
 const NO_KEYBOARD = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image']);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { migrate } from './data';
 import { DEFAULT_CHARACTER } from './character';
-import { navAvatar, profileHead, renderProfile } from './profile';
+import { medalPreview, navAvatar, profileHead, renderMedals, renderProfile } from './profile';
+import type { Medal } from './achievements';
 
 const now = new Date(2026, 11, 10, 18).getTime(); // A Thursday.
 
@@ -32,20 +33,64 @@ describe('Profile', () => {
     expect(html).not.toContain('data-action="settings"');
   });
 
-  it('shows the numbers and the 26 medals, marking the new ones until seen', () => {
+  it('shows the numbers and the 26 medals on their screen, marking the new ones until seen', () => {
     const data = migrate({});
     data.sessions = [{ id: 's1', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
-    const html = renderProfile(data, new Set());
+    const html = renderMedals(data, new Set());
     expect(html).toContain('1 de 26');
     expect(html.match(/data-medal="/g)).toHaveLength(26);
     expect(html.match(/md-new/g)).toHaveLength(1);
-    expect(renderProfile(data, new Set(['entrenos-1']))).not.toContain('md-new');
-    expect(html).not.toContain('wn-days');
+    expect(renderMedals(data, new Set(['entrenos-1']))).not.toContain('md-new');
+    expect(renderProfile(data, new Set())).not.toContain('wn-days');
   });
 
   it('draws the face of the character for the tab bar', () => {
     const svg = navAvatar(migrate({}));
     expect(svg).toContain('nav-face');
     expect(svg).toContain('viewBox="71 88 58 58"');
+  });
+});
+
+describe('Medal preview', () => {
+  const medal = (id: string, extra: Partial<Medal>): Medal =>
+    ({ id, group: 'entrenos', tier: 1, glyph: 'dumbbell', title: id, detail: '', unlocked: false, have: 0, need: 10, ...extra });
+
+  it('shows the last three earned, newest first, dated ones before undated', () => {
+    const medals = [
+      medal('a', { unlocked: true, at: '2026-03-01T10:00:00.000Z' }),
+      medal('b', { unlocked: true }),
+      medal('c', { unlocked: true, at: '2026-05-01T10:00:00.000Z' }),
+      medal('d', { unlocked: true, at: '2026-04-01T10:00:00.000Z' }),
+      medal('e', { unlocked: true, at: '2026-02-01T10:00:00.000Z' }),
+    ];
+    expect(medalPreview(medals).recent.map((m) => m.id)).toEqual(['c', 'd', 'a']);
+  });
+
+  it('picks as next the locked medal closest to done, the smaller goal on a tie', () => {
+    const medals = [
+      medal('far', { have: 1, need: 50 }),
+      medal('half-big', { have: 10, need: 20 }),
+      medal('half-small', { have: 5, need: 10 }),
+      medal('done', { unlocked: true, have: 10, need: 10 }),
+    ];
+    expect(medalPreview(medals).next?.id).toBe('half-small');
+    expect(medalPreview([medal('x', { unlocked: true })]).next).toBeUndefined();
+  });
+
+  it('puts a card on the profile instead of every medal, with the count and a dot for unseen ones', () => {
+    const data = migrate({});
+    data.sessions = [{ id: 's', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
+    const html = renderProfile(data, new Set());
+    expect(html).toContain('data-action="medals"');
+    expect(html).toContain('1 de 26');
+    expect(html).toContain('md-new');
+    expect(html).not.toContain('class="md-group"');
+    expect(renderProfile(data, new Set(['entrenos-1']))).not.toContain('md-new');
+  });
+
+  it('lists every medal by group on its own screen', () => {
+    const html = renderMedals(migrate({}), new Set());
+    expect(html.match(/data-medal=/g)).toHaveLength(26);
+    expect(html).toContain('class="md-group"');
   });
 });

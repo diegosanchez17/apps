@@ -1,6 +1,7 @@
 // The «Tienda» view, as a shop window: the balance on top, then one carousel per family with previews that look
 // like the real thing. Tapping an item opens its sheet: a big preview, and buying or using it from there.
 
+import { coinArt, coinMini } from './coin-art';
 import { escapeHtml } from '../shared/html';
 import { icon, type IconName } from '../shared/icons';
 import { sample, type CelebrationStyle } from './celebrate';
@@ -33,7 +34,7 @@ const THEME_PREVIEW: Record<string, { bg: string; surface: string; text: string;
 };
 
 const coins = (n: number): string => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
-const price = (n: number): string => `<span class="sh-price">${icon('coin')}${n}</span>`;
+const price = (n: number): string => `<span class="sh-price">${coinMini()}${n}</span>`;
 
 // A phone in miniature for a theme, the day's colours as chips for a palette, the animation's still for a celebration.
 function preview(item: ShopItem): string {
@@ -80,7 +81,7 @@ export function renderShop(data: GymData): string {
   return `
     <div class="shop">
       <section class="sh-wallet" aria-label="Tu saldo">
-        <span class="sh-wallet-coin">${icon('coin')}</span>
+        <span class="sh-wallet-coin">${coinArt()}</span>
         <div class="sh-wallet-text">
           <strong class="sh-balance">${total}</strong>
           <span class="sh-balance-label">${total === 1 ? 'moneda' : 'monedas'}</span>
@@ -100,7 +101,7 @@ export function openEarnSheet(): void {
     <div class="sheet-grab" aria-hidden="true"></div>
     <button type="button" class="md-sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     <div class="sh-earn-sheet">
-      <span class="sh-earn-hero" aria-hidden="true">${icon('coin')}</span>
+      <span class="sh-earn-hero" aria-hidden="true">${coinArt()}</span>
       <h2 id="sheet-title" class="sh-earn-title">Cómo se ganan</h2>
       <p class="sh-earn-sub">Hasta ${MAX_COINS} monedas por entreno</p>
       <ul class="sh-earn">
@@ -108,7 +109,7 @@ export function openEarnSheet(): void {
           <li>
             <span class="sh-earn-icon">${icon(RULE_ICON[rule.reason])}</span>
             <span class="sh-earn-label">${rule.label}</span>
-            <b class="sh-earn-coins">+${rule.coins}${icon('coin')}</b>
+            <b class="sh-earn-coins">+${rule.coins}${coinMini()}</b>
           </li>`).join('')}
       </ul>
     </div>`);

@@ -360,7 +360,7 @@ function renderLineChart(title: string, points: ChartPoint[], format: Intl.Numbe
         <text class="axis" x="${PAD.left}" y="${HEIGHT - 6}">${shortDate(points[0].date)}</text>
         <text class="axis" x="${WIDTH - PAD.right}" y="${HEIGHT - 6}" text-anchor="end">${shortDate(last.date)}</text>
       </svg>
-      <table class="sr-only"><caption>${escapeHtml(title)}</caption>${rows}</table>
+      <div class="sr-only"><table><caption>${escapeHtml(title)}</caption>${rows}</table></div>
     </div>`;
 }
 
@@ -464,7 +464,7 @@ export function renderConsistency(data: GymData, metric: WeekMetric): string {
           <text class="axis" x="${left}" y="${HEIGHT - 6}">${shortDate(new Date(series[0].start).toISOString())}</text>
           <text class="axis" x="${WIDTH - right}" y="${HEIGHT - 6}" text-anchor="end">Esta semana</text>
         </svg>
-        <table class="sr-only"><caption>${title}</caption>${rows}</table>
+        <div class="sr-only"><table><caption>${title}</caption>${rows}</table></div>
       </div>
     </section>`;
 }

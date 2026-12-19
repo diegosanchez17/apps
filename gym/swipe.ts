@@ -102,5 +102,6 @@ export function enableSwipeRows(root: HTMLElement, rowSelector: string, cardSele
     if (target && action?.matches(':focus-visible')) setOpen(target, true);
   });
 
-  window.addEventListener('scroll', () => closeAll(), { passive: true });
+  // Scroll does not bubble, and the screen scrolls inside its content (gym.css): listen in the capture phase.
+  document.addEventListener('scroll', () => closeAll(), { passive: true, capture: true });
 }

@@ -64,6 +64,8 @@ export function openSheet(html: string, options: SheetOptions = {}): HTMLElement
   body.className = 'sheet-body';
   body.innerHTML = html;
   panel.replaceChildren(body);
+  // The panel is shared by every sheet: a new one starts at its top, not where the last one was left.
+  panel.scrollTop = 0;
   options.setup?.(body);
 
   const app = document.getElementById('app');

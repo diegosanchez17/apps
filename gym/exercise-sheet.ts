@@ -14,12 +14,14 @@ import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import { isUnilateral, sideOrderHtml, type SideOrder } from './sides';
 import {
-  BANK_GROUPS, bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, sameMuscles, type BankExercise, type BankIndex,
+  bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, sameMuscles, type BankExercise, type BankIndex,
 } from './bank';
 import { bankInfoBody, watchBankPhotos } from './bank-sheet';
-import { groupStyle, mainMuscle, watchThumbs } from './bank-rows';
+import { groupStyle, mainMuscle, photoSlot, watchPhotos, watchThumbs } from './bank-rows';
+import { carouselHtml, equipmentChipsHtml, groupGridHtml, marked, tileHtml } from './bank-views';
+import { readRecent, rememberViewed, yourExercises } from './bank-recent';
 import {
-  addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, normalizeName,
+  activeRoutine, addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, normalizeName,
   renameExercise, replaceExercise, setExerciseHidden, setUnilateral, updateExercise,
   type ExerciseDef, type RoutineExercise,
 } from './data';
@@ -50,8 +52,13 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   const startRow = start === undefined ? '' : JSON.stringify(opened.exercises[start]);
   let view: View = exerciseId === undefined ? { kind: 'picker' } : { kind: 'fields' };
   let query = '';
-  // Muscle group shown in the picker; undefined is the person's own catalog.
+  // Picker view: undefined is its home (search, «Tus ejercicios», groups); else a muscle group or CUSTOM.
   let group: string | undefined;
+  // Equipment filter inside a muscle group.
+  let equipment: string | undefined;
+  // Scroll of the picker, kept while a sheet or the rename view is on top of it; and of its home, kept while a group is open.
+  let pickerScroll = 0;
+  let homeScroll = 0;
   let bank: BankIndex | undefined = bankIfLoaded();
   // Rest chips of the row being edited: the fixed choices plus its own value when it is not one of them.
   // Kept while the sheet is open, so picking another chip never makes the extra one vanish.
@@ -110,10 +117,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   // ---- Views ----
 
   // Only the first view can be left or saved; the others just go back to it.
-  const head = (title: string, back: boolean, done = false): string => `
+  // `back`: 'home' goes from a group back to the picker's home.
+  const head = (title: string, back: boolean | 'home', done = false): string => `
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
-      ${back ? `<button type="button" class="ex-back" data-ex-action="back" aria-label="Volver">${icon('back')}</button>`
+      ${back ? `<button type="button" class="ex-back" data-ex-action="${back === 'home' ? 'picker-home' : 'back'}" aria-label="Volver">${icon('back')}</button>`
         : `<button type="button" class="ex-back" data-sheet-close aria-label="Salir sin guardar">${icon('close')}</button>`}
       <div class="ex-titles"><h2 id="sheet-title">${title}</h2></div>
       ${done ? '<button type="button" class="btn sheet-done" data-ex-action="save">Listo</button>' : ''}
@@ -245,7 +253,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       return `
         <li class="ex-result">
           <button type="button" class="ex-option bb-pick" data-ex-choose="${id}" data-name="${name}" ${pickAttrs(`c:${def.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
-            ${tick(`c:${def.id}`, taken)}${thumb}<span class="bb-text"><b>${name}</b><small>${escapeHtml(meta)}</small></span>${tail(taken, isCurrent)}
+            ${tick(`c:${def.id}`, taken)}${thumb}<span class="bb-text"><b>${marked(def.name, key)}</b><small>${escapeHtml(meta)}</small></span>${tail(taken, isCurrent)}
           </button>
           ${infoButton(def.id, 'ex-info')}
           ${free ? `
@@ -257,11 +265,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const bankOption = (exercise: BankExercise, note?: string): string => {
       const name = escapeHtml(exercise.name);
       const { isCurrent, taken } = state(links.get(exercise.id)?.id);
-      const meta = [note, exercise.equipment === 'Otro' ? '' : exercise.equipment, mainMuscle(exercise)].filter(Boolean).join(' · ');
+      const where = group ? mainMuscle(exercise) : exercise.group;
+      const meta = [note, exercise.equipment === 'Otro' ? '' : exercise.equipment, where].filter(Boolean).join(' · ');
       return `
         <li class="ex-result">
           <button type="button" class="ex-option bb-pick" data-bank-choose="${escapeHtml(exercise.id)}" data-name="${name}" ${pickAttrs(`b:${exercise.id}`, taken)} ${taken ? 'disabled' : ''} ${isCurrent ? 'aria-current="true"' : ''}>
-            ${tick(`b:${exercise.id}`, taken)}<span class="bb-thumb" data-bb-thumb="${escapeHtml(exercise.id)}" style="${groupStyle(exercise.group)}"></span><span class="bb-text"><b>${name}</b><small>${escapeHtml(meta)}</small></span>${tail(taken, isCurrent)}
+            ${tick(`b:${exercise.id}`, taken)}${photoSlot(exercise, 'bb-photo')}<span class="bb-text"><b>${marked(exercise.name, key)}</b><small>${escapeHtml(meta)}</small></span>${tail(taken, isCurrent)}
           </button>
           ${infoButton('', 'ex-info', exercise.id)}
         </li>`;
@@ -273,7 +282,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const customRows = (): Row[] => customs().map((def) => ({ name: def.name, html: () => option(def) }));
     const all: Row[] = !bank ? customRows()
       : group === CUSTOM ? customRows()
-      : group ? bankRows(bankInGroup(bank, group))
+      : group ? bankRows(bankInGroup(bank, group).filter((e) => !equipment || e.equipment === equipment))
       : [...bankRows(bank.list), ...customRows()];
     // With a name typed: exact match first, then names starting with it, then the rest.
     const rank = (name: string): number => {
@@ -284,15 +293,11 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       .sort((a, b) => (key ? rank(a.name) - rank(b.name) : 0) || a.name.localeCompare(b.name, 'es'));
     // Nothing contains the typed text: the closest bank exercise goes first, so a near-duplicate is not created.
     const closest = key && bank && group !== CUSTOM && !matches.some((row) => rank(row.name) === 0) ? closestBank(query, bank) : undefined;
-    const suggestion = closest && (!group || closest.group === group) && !matches.some((row) => row.name === closest.name)
+    const suggestion = closest && (!group || closest.group === group) && (!equipment || closest.equipment === equipment) && !matches.some((row) => row.name === closest.name)
       ? bankOption(closest, 'Parecido') : '';
-    // Everything, nothing typed: one section per muscle group, then the person's own exercises.
-    const sections = (): string => {
-      const section = (title: string, list: Row[]): string =>
-        list.length ? `<li class="bb-section" style="${groupStyle(title)}"><h3>${escapeHtml(title)}</h3><span>${list.length}</span></li>${list.map((row) => row.html()).join('')}` : '';
-      return BANK_GROUPS.map((g) => section(g, bankRows(bankInGroup(bank!, g)))).join('') + section(CUSTOM, customRows());
-    };
-    const rows = !key && !group && bank ? sections() : suggestion + matches.map((row) => row.html()).join('');
+    // Home, nothing typed: «Tus ejercicios» and the muscle groups instead of a list.
+    if (!key && !group && bank) return homeHtml(state, links);
+    const rows = suggestion + matches.map((row) => row.html()).join('');
 
     // «Crear» only for a name that is neither in the bank nor in the catalog (hidden entries come back).
     const exists = Object.values(data.exercises).some((e) => normalizeName(e.name) === key) || !!bank?.byName.has(key);
@@ -304,34 +309,42 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       group === CUSTOM && !key ? 'Aún no has creado ninguno: escribe un nombre arriba para crearlo.'
       : group ? `Ningún ejercicio de ${escapeHtml(group)} con ese nombre.` : 'No hay ejercicios con ese nombre.'}</li>`;
     // «Crear» goes last: with a partial name, an existing match is the likelier pick (and Enter takes the first).
-    return rows + create + empty;
+    return `<ul class="ex-results" aria-label="${escapeHtml(resultsLabel())}">${rows + create + empty}</ul>`;
   }
 
-  function groupsHtml(): string {
+  // The picker's home: the person's exercises as a carousel (ticked like rows while adding, picked at once when
+  // changing; the ones already in the day greyed out), then one card per muscle group and one for their own.
+  function homeHtml(state: (id: string | undefined) => { isCurrent: boolean; taken: boolean }, links: Map<string, ExerciseDef>): string {
     if (!bank) return '';
-    const total = (value: string | undefined): number => value === CUSTOM ? customs().length
-      : value ? bank!.list.filter((e) => e.group === value).length : bank!.list.length + customs().length;
-    const chip = (value: string | undefined, label: string): string =>
-      `<button type="button" class="ex-group bb-chip" data-group="${escapeHtml(value ?? '')}" aria-pressed="${group === value}" style="${groupStyle(value)}">${escapeHtml(label)}<small>${total(value)}</small></button>`;
-    return `
-      <div class="ex-groups bb-chips" role="group" aria-label="Grupo muscular">
-        ${chip(undefined, 'Todos')}${BANK_GROUPS.map((g) => chip(g, g)).join('')}${chip(CUSTOM, CUSTOM)}
-      </div>`;
+    const tiles = yourExercises(data, bank, readRecent()).map((e) => {
+      const key = `b:${e.id}`;
+      const { taken } = state(links.get(e.id)?.id);
+      const attrs = adding() ? pickAttrs(key, taken) : `data-bank-choose="${escapeHtml(e.id)}"`;
+      return tileHtml(e, { attrs: `data-name="${escapeHtml(e.name)}" ${attrs}`, tick: tick(key, taken), disabled: taken });
+    });
+    const own = `
+      <li>
+        <button type="button" class="bb-group bb-group-custom" data-bb-group="${CUSTOM}">
+          <span class="bb-group-text"><b>${CUSTOM}</b><small>${customs().length}</small></span>
+          <span class="bb-group-art" aria-hidden="true">${icon('dumbbell')}</span>
+        </button>
+      </li>`;
+    return carouselHtml(activeRoutine(data).name, tiles) + groupGridHtml(bank, own);
   }
 
   function pickerHtml(): string {
     const adding = exerciseId === undefined;
     return `
-      ${head(adding ? 'Añadir ejercicios' : 'Cambiar ejercicio', !adding)}
-      <div class="ex-top bb-top">
+      ${group ? head(escapeHtml(group), 'home') : head(adding ? 'Añadir ejercicios' : 'Cambiar ejercicio', !adding)}
+      <div class="ex-top bb-search">
         <div class="ex-search">
           ${icon('search')}
-          <input type="search" data-ex-search value="${escapeHtml(query)}" placeholder="Buscar o crear" autocomplete="off"
+          <input type="search" data-ex-search value="${escapeHtml(query)}" placeholder="${escapeHtml(group && group !== CUSTOM ? `Buscar en ${group}` : 'Buscar o crear')}" autocomplete="off"
                  autocapitalize="sentences" enterkeyhint="go" maxlength="60" aria-label="Buscar ejercicio" aria-controls="ex-results" />
         </div>
-        ${groupsHtml()}
+        ${bank && group && group !== CUSTOM ? equipmentChipsHtml(bank, group, equipment) : ''}
       </div>
-      <ul class="ex-results" id="ex-results" aria-label="${escapeHtml(resultsLabel())}">${resultsHtml()}</ul>
+      <div class="bb-body" id="ex-results">${resultsHtml()}</div>
       ${adding ? `
         <div class="ex-add-bar" ${selected.length ? '' : 'hidden'}>
           <button type="button" class="btn-finish ex-add-go" data-ex-action="add-selected">${addLabel()}</button>
@@ -376,6 +389,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     body.innerHTML = view.kind === 'picker' ? pickerHtml() : view.kind === 'rename' ? renameHtml(view.id)
       : view.kind === 'info' ? infoHtml(view.bankId, view.back) : fieldsHtml(ex!);
     body.classList.toggle('is-picker', view.kind === 'picker');
+    body.classList.toggle('is-bank', view.kind === 'picker');
     body.classList.toggle('is-info', view.kind === 'info');
     watchPickerThumbs();
     if (direction) {
@@ -392,10 +406,28 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     if (element instanceof HTMLInputElement && view.kind === 'rename') element.select();
   }
 
+  const scroller = (): HTMLElement | null => body.closest<HTMLElement>('.sheet-panel');
+
   function go(next: View, direction: 'forward' | 'back'): void {
+    if (view.kind === 'picker' && next.kind !== 'picker') pickerScroll = scroller()?.scrollTop ?? 0;
+    const back = next.kind === 'picker' && view.kind !== 'picker' && direction === 'back';
     view = next;
     show(direction);
+    scroller()?.scrollTo({ top: back ? pickerScroll : 0 });
     focusView();
+  }
+
+  // From the home to a group (or the own exercises), and back.
+  function openGroup(next: string | undefined): void {
+    const from = group;
+    if (!from) homeScroll = scroller()?.scrollTop ?? 0;
+    group = next;
+    equipment = undefined;
+    query = '';
+    show(next ? 'forward' : 'back');
+    scroller()?.scrollTo({ top: next ? 0 : homeScroll });
+    const back = from ? body.querySelector<HTMLElement>(`[data-bb-group="${CSS.escape(from)}"]`) : null;
+    (next ? body.querySelector<HTMLElement>('.ex-back') : back ?? body.querySelector<HTMLElement>('.ex-back'))?.focus({ preventScroll: true });
   }
 
   function pickOnEnter(): void {
@@ -408,16 +440,21 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   }
 
   function refreshResults(): void {
-    const list = body.querySelector('.ex-results');
+    const list = body.querySelector('#ex-results');
     if (list) list.innerHTML = resultsHtml();
     watchPickerThumbs();
   }
 
   // Muscle maps of the rows on screen, drawn as they scroll in (the bank has hundreds).
+  // Photos of the bank rows and tiles, and muscle maps of the own exercises, as they scroll in.
   let thumbs: IntersectionObserver | undefined;
+  let photos: IntersectionObserver | undefined;
   function watchPickerThumbs(): void {
     thumbs?.disconnect();
-    thumbs = view.kind === 'picker' ? watchThumbs(body, body.closest<HTMLElement>('.sheet-panel'), bank) : undefined;
+    photos?.disconnect();
+    const picking = view.kind === 'picker';
+    thumbs = picking ? watchThumbs(body, scroller(), bank) : undefined;
+    photos = picking ? watchPhotos(body, scroller(), bank) : undefined;
   }
 
   // ---- Actions ----
@@ -532,7 +569,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const search = body.querySelector<HTMLInputElement>('[data-ex-search]');
     if (search) search.value = '';
     if (!selected.includes(`c:${def.id}`)) selected.push(`c:${def.id}`);
-    refreshResults();
+    // Shown ticked among the person's own exercises, so it doesn't seem to vanish.
+    if (group === CUSTOM) refreshResults(); else openGroup(CUSTOM);
     updateBar();
   }
 
@@ -593,22 +631,14 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     });
   }
 
-  function setGroup(chip: HTMLElement): void {
-    group = chip.dataset.group || undefined;
-    body.querySelectorAll<HTMLElement>('.ex-group').forEach((item) => item.setAttribute('aria-pressed', String(item === chip)));
-    chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    body.querySelector('.ex-results')?.setAttribute('aria-label', resultsLabel());
-    refreshResults();
-    body.scrollTo({ top: 0 });
-  }
-
   // The bank arrives after the first render: adds the group filter and the info buttons in place.
   function bankLoaded(index: BankIndex): void {
     bank = index;
     if (!body.isConnected) return;
     if (view.kind === 'picker') {
-      body.querySelector('.ex-search')?.insertAdjacentHTML('afterend', groupsHtml());
-      refreshResults();
+      // Someone already typing keeps the field (and the keyboard): only what is under it changes.
+      const field = body.querySelector('[data-ex-search]');
+      if (field && document.activeElement === field) refreshResults(); else show();
     } else if (view.kind === 'fields') {
       // Redrawn so the name row gets its info button and loses the pencil on a bank exercise.
       const focused = body.contains(document.activeElement);
@@ -700,7 +730,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       detail: () => (startId !== undefined ? 'El ejercicio se quedará como estaba. Para guardarlos, pulsa Listo.'
         : adding() ? 'Los ejercicios que has marcado no se añadirán.' : 'El ejercicio no se añadirá. Para guardarlo, pulsa Listo.'),
     },
-    onClose: () => thumbs?.disconnect(),
+    onClose: () => { thumbs?.disconnect(); photos?.disconnect(); },
     setup(element) {
       body = element;
       // The sheet is painted with the colour of the day being edited, not the page's active day.
@@ -727,8 +757,16 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         if (choice) { choose(choice.dataset.exChoose!); return; }
         const bankChoice = target.closest<HTMLElement>('[data-bank-choose]');
         if (bankChoice) { chooseBank(bankChoice.dataset.bankChoose!); return; }
-        const groupChip = target.closest<HTMLElement>('.ex-group');
-        if (groupChip) { setGroup(groupChip); return; }
+        const card = target.closest<HTMLElement>('[data-bb-group]');
+        if (card) { openGroup(card.dataset.bbGroup); return; }
+        const kind = target.closest<HTMLElement>('[data-bb-equipment]');
+        if (kind) {
+          equipment = kind.dataset.bbEquipment || undefined;
+          body.querySelectorAll<HTMLElement>('[data-bb-equipment]').forEach((item) => item.setAttribute('aria-pressed', String(item === kind)));
+          refreshResults();
+          scroller()?.scrollTo({ top: 0 });
+          return;
+        }
         if (target.closest('[data-ex-create]')) { create(); return; }
 
         const button = target.closest<HTMLElement>('[data-ex-action]');
@@ -737,10 +775,15 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           save([current()]);
         } else if (action === 'pick') {
           query = '';
+          group = undefined;
+          equipment = undefined;
           go({ kind: 'picker' }, 'forward');
+        } else if (action === 'picker-home') {
+          openGroup(undefined);
         } else if (action === 'back') {
           go({ kind: view.kind === 'rename' || view.kind === 'info' ? view.back : 'fields' }, 'back');
         } else if (action === 'info') {
+          if (view.kind === 'picker') rememberViewed(button!.dataset.bank!);
           go({ kind: 'info', bankId: button!.dataset.bank!, back: view.kind === 'picker' ? 'picker' : 'fields' }, 'forward');
         } else if (action === 'rename') {
           go({ kind: 'rename', id: button!.dataset.id!, back: view.kind === 'picker' ? 'picker' : 'fields' }, 'forward');

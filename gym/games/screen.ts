@@ -192,7 +192,7 @@ export function openGames(restClock: RestClock, options: GamesOptions = {}): voi
   document.documentElement.classList.add('games-open');
   root.inert = false;
   root.classList.add('open');
-  root.scrollTop = 0;
+  root.querySelector('.games-body')!.scrollTop = 0;
   history.pushState({ games: true }, '');
   root.focus({ preventScroll: true });
 }
@@ -328,6 +328,9 @@ function gameHtml(id: GameId): string {
   const label = blockDone(blockNow() ?? GAME_IDS, [...completed, id]) ? 'Ver bloque' : 'Siguiente juego';
   return html.replace('data-g="again">Otra<', `data-g="again">${label}<`);
 }
+
+// Only the body scrolls (games.css): a game and the picker each start at their top.
+const toTop = (): void => { layer!.querySelector('.games-body')!.scrollTop = 0; };
 
 function renderBody(): void {
   const body = layer!.querySelector<HTMLElement>('.games-body')!;
@@ -467,7 +470,7 @@ function onClick(event: MouseEvent): void {
   if (action === 'close') { closeGames(); return; }
   if (action === 'add') { clock.addFifteen(); refreshGamesHeader(); return; }
   if (action === 'skip') { clock.skip(); refreshGamesHeader(); return; }
-  if (action === 'switch') { picking = true; renderBody(); return; }
+  if (action === 'switch') { picking = true; renderBody(); toTop(); return; }
   if (button.dataset.pick) {
     const id = button.dataset.pick as GameId;
     if (isClosed(id)) return;
@@ -476,6 +479,7 @@ function onClick(event: MouseEvent): void {
     prepare(id);
     persist();
     renderBody();
+    toTop();
     animate(layer!.querySelector('.games-game'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
     return;
   }

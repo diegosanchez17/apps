@@ -1,4 +1,5 @@
 import '@fontsource-variable/archivo/wdth.css';
+import { coinMini } from './coin-art';
 import '@fontsource-variable/montserrat';
 import '../shared/base.css';
 import './gym.css';
@@ -14,10 +15,10 @@ import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { blockPassed, coinsFor, recordGame, shopItem } from './shop';
-import { medalSheet, navAvatar, renderProfile } from './profile';
+import { medalSheet, navAvatar, renderMedals, renderProfile } from './profile';
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
-import { navFor, navHtml, watchKeyboard } from './nav';
+import { navFor, navHtml, scrollPageTop, watchKeyboard } from './nav';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
@@ -42,7 +43,8 @@ import {
 import { commitFocusedField, dismissSheet, isSheetOpen, openSheet } from './sheet';
 import { editorExit } from './editor-exit';
 import { saveRoutine } from './working-copy';
-import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank, type BankExercise } from './bank';
+import { entryState } from './entry';
+import { adoptBankNames, bankForDef, bankIfLoaded, bankImages, bankSheetFor, loadBank, type BankExercise } from './bank';
 import { openBankSheet } from './bank-sheet';
 import { openBankBrowser } from './bank-browser';
 import { openExerciseSheet } from './exercise-sheet';
@@ -55,7 +57,7 @@ import { applyTheme, keepScreenOn, looks, renderSettings, restFinished, saveSett
 
 const store = createSyncedStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
-type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'profile' | 'settings';
+type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'profile' | 'settings' | 'medals';
 let view: View = 'workout';
 const routinesState = { screen: 'list' } as RoutinesState;
 // The day picked in «¿Qué toca?», kept on this phone until midnight so reopening the app goes straight to it.
@@ -65,6 +67,9 @@ const todayStore = createStore<{ routineId?: string; dayId?: string; date?: stri
 let selectedDayId: string | undefined;
 // Entreno shows «¿Qué toca?» instead of a workout: nothing in progress and nothing picked today.
 let picking = true;
+// A fresh sign-in starts on the question, as «Cambiar entreno» does: the day picked today may be another
+// account's on this phone, and a workout left in progress elsewhere stays one tap away under «A medias».
+if (entryState.afterLogin) todayStore.save({ routineId: activeRoutine(data).id, date: new Date().toDateString() });
 resetDay();
 // The exercise open in Entreno when it is not simply the first incomplete one: tapped by the user, or the next
 // pending after finishing one. Tied to its day, so changing day by any path drops it.
@@ -87,7 +92,7 @@ applyTheme(data);
 const PROGRESS_TABS = { stats: 'General', days: 'Por entreno', history: 'Historial' } as const;
 type ProgressTab = keyof typeof PROGRESS_TABS;
 const isProgress = (id: string): id is ProgressTab => id in PROGRESS_TABS;
-const viewTitle = (): string => (view === 'settings' ? 'Ajustes' : TITLES[navFor(view)]);
+const viewTitle = (): string => (view === 'settings' ? 'Ajustes' : view === 'medals' ? 'Logros' : TITLES[navFor(view)]);
 
 // Bottom tab bar. It lives outside #app so re-renders never cut its transitions; render() only marks the current tab.
 const tabbar = document.createElement('nav');
@@ -117,7 +122,7 @@ tabbar.addEventListener('click', (event) => {
   if (!item) return;
   const next = item.dataset.view as View;
   // Tapping «Rutinas» again from the editor goes back to the list; «Perfil» again from «Ajustes», back to the profile.
-  const changed = next !== navFor(view) || (view === 'routines' && routinesState.screen !== 'list') || view === 'settings';
+  const changed = next !== navFor(view) || (view === 'routines' && routinesState.screen !== 'list') || view === 'settings' || view === 'medals';
   if (!changed) return;
   leaveRoutine(() => {
     view = next;
@@ -125,7 +130,7 @@ tabbar.addEventListener('click', (event) => {
     if (view === 'workout') resetDay();
     resetRoutines(routinesState);
     render(true);
-    window.scrollTo(0, 0);
+    scrollPageTop();
   });
 });
 
@@ -336,15 +341,23 @@ function renderHero(day: RoutineDay): string {
     </section>`;
 }
 
-// The name of the open exercise. Once the bank has loaded it is a button that opens its «ficha técnica».
-function exerciseTitle(exerciseId: string): string {
+// The exercise's photo where its number was, covered by the day's colour and a tick once it is done. On the open
+// card it opens the «ficha técnica», with a «?» in its corner to say so. The photo is only the bank's own exercise
+// (a custom one shows a dumbbell, never a look-alike); its sheet may be the closest one, as before.
+function thumbHtml(exerciseId: string, complete: boolean, open: boolean): string {
   const bank = bankIfLoaded();
   const def = data.exercises[exerciseId];
+  const own = bank && def ? bankForDef(def, bank) : undefined;
+  const sheet = open && bank && def ? bankSheetFor(def, bank) : undefined;
+  const picture = own
+    ? `<img src="${escapeHtml(bankImages(own)[0])}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" />`
+    : `<span class="ex-thumb-ph">${icon('dumbbell')}</span>`;
+  const inner = `${picture}<span class="ex-thumb-done">${icon('check')}</span>`;
+  const attrs = `class="ex-thumb${complete ? ' is-done' : ''}" data-thumb="${escapeHtml(exerciseId)}"`;
+  if (!sheet) return `<span ${attrs}>${inner}</span>`;
   const name = escapeHtml(exerciseName(data, exerciseId));
-  const linked = bank && def ? bankSheetFor(def, bank) : undefined;
-  if (!linked) return name;
-  return `<button type="button" class="ex-tech" data-action="bank-info" data-bank="${escapeHtml(linked.id)}"
-            aria-label="${name}. Ver ficha técnica" aria-haspopup="dialog">${name}</button>`;
+  return `<button type="button" ${attrs} data-action="bank-info" data-bank="${escapeHtml(sheet.id)}"
+            aria-label="Ficha técnica de ${name}" aria-haspopup="dialog">${inner}<span class="ex-thumb-help">${icon('help')}</span></button>`;
 }
 
 // The bank's equipment of an exercise, once the bank has loaded.
@@ -433,14 +446,13 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
   const name = exerciseName(data, exercise.exerciseId);
   const exId = escapeHtml(exercise.exerciseId);
   const complete = sets.every((set) => set.done);
-  const number = String(position + 1).padStart(2, '0');
   // Folded: one line that opens on tap. Its sets stay in the draft; only the inputs are not drawn.
   if (!open) {
     const done = sets.filter((set) => set.done).length;
     return `
     <button type="button" class="card exercise is-folded ${complete ? 'complete' : ''}" style="--i:${position + 1}"
             data-open="${exId}" aria-label="${escapeHtml(name)}, ${done} de ${sets.length} series. Abrir">
-      <span class="ex-num">${complete ? icon('check') : number}</span>
+      ${thumbHtml(exercise.exerciseId, complete, false)}
       <span class="ex-fold-name">${escapeHtml(name)}</span>
       <span class="ex-fold-count">${done}/${sets.length}</span>
     </button>`;
@@ -452,10 +464,10 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
   return `
     <section class="card exercise is-open ${complete ? 'complete' : ''}" style="--i:${position + 1}" aria-current="step">
       <div class="ex-head">
-        <span class="ex-num" data-num="${number}">${complete ? icon('check') : number}</span>
+        ${thumbHtml(exercise.exerciseId, complete, true)}
         <div class="ex-title">
           <div class="ex-name">
-            <h3 tabindex="-1">${exerciseTitle(exercise.exerciseId)}</h3>
+            <h3 tabindex="-1">${escapeHtml(name)}</h3>
             <button type="button" class="ex-edit" data-action="edit-exercise" data-ex-id="${exId}" aria-label="Editar ${escapeHtml(name)} en la rutina">${icon('edit')}</button>
           </div>
           <p>${escapeHtml(exercise.notes ?? '')}</p>
@@ -466,7 +478,7 @@ function renderExercise(exercise: RoutineExercise, position: number, sets: SetLo
         </div>
       </div>
       <div class="ex-tags">${next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : ''}${guide ? `<span class="tag tag-guide">Pesos de ${escapeHtml(exerciseName(data, guide))}</span>` : ''}</div>
-      <div class="sets ${sided ? 'is-sided' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous)}</div>
+      <div class="sets ${sided ? 'is-sided' : ''}${sided && sideOrder(exercise.exerciseId) === 'alternate' ? ' is-alt' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous)}</div>
       ${exerciseToolsHtml(exercise, sets, draft)}
     </section>`;
 }
@@ -489,7 +501,7 @@ function editExercise(exerciseId: string): void {
 
 // The technique sheet, with the way to the bank and back.
 const openTechnique = (exercise: BankExercise): void =>
-  openBankSheet(exercise, () => openBankBrowser({ exercise, back: () => openTechnique(exercise) }));
+  openBankSheet(exercise, () => openBankBrowser(data, { exercise, back: () => openTechnique(exercise) }));
 
 const sideOrder = (exerciseId: string): SideOrder => data.exercises[exerciseId]?.sideOrder ?? 'alternate';
 
@@ -500,25 +512,27 @@ function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | un
   const sided = isSided(sets);
   const order = sideOrder(exerciseId);
   const next = nextRow(sets, order);
-  const head = (title = ''): string => `<div class="set set-head"><span class="set-side">${title}</span><span>kg</span><span>reps</span><span></span></div>`;
+  const alternate = sided && order === 'alternate';
+  // The tick leads each row, where the set number used to be; alternating sides add which side it is.
+  const head = `<div class="set set-head"><span></span>${alternate ? '<span></span>' : ''}<span>kg</span><span>reps</span></div>`;
   const rows = rowOrder(sets, order).map((index, at) => {
     const set = sets[index];
     const prev = previousSet(previous, sets, index);
     const number = sided ? Math.floor(index / 2) + 1 : index + 1;
     const right = set.side === 'R';
     const label = `serie ${number}${sided ? (right ? ' derecha' : ' izquierda') : ''} de ${name}`;
-    const title = sided && order === 'block' && (at === 0 || at === sets.length / 2) ? head(right ? 'Derecha' : 'Izquierda') : '';
+    const title = sided && order === 'block' && (at === 0 || at === sets.length / 2) ? `<p class="set-group">${right ? 'Derecha' : 'Izquierda'}</p>${head}` : '';
     return `${title}
       <div class="set ${set.done ? 'done' : ''} ${index === next ? 'next' : ''}">
-        <span class="set-num">${sided && order === 'alternate' ? `${number} ${right ? 'Der' : 'Izq'}` : number}</span>
+        <button class="set-check" data-check="${exId}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
+        ${alternate ? `<span class="set-side-tag">${right ? 'Der' : 'Izq'}</span>` : ''}
         <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
                data-ex="${exId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
         <input inputmode="numeric" placeholder="${escapeHtml(prev?.reps || 'reps')}" value="${escapeHtml(set.reps)}"
                data-ex="${exId}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
-        <button class="set-check" data-check="${exId}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
       </div>`;
   }).join('');
-  return sided && order === 'block' ? rows : head() + rows;
+  return sided && order === 'block' ? rows : head + rows;
 }
 
 function exercisesHtml(day: RoutineDay, draft: ReturnType<typeof ensureDraft>): string {
@@ -540,8 +554,6 @@ function refocusExercises(byTap = false): void {
   updateRing();
   const card = list.querySelector<HTMLElement>('.exercise.is-open');
   if (!card) return;
-  const top = app.querySelector<HTMLElement>('.top');
-  if (top) document.documentElement.style.setProperty('--top-h', `${top.offsetHeight}px`);
   const still = prefersReducedMotion();
   card.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
   if (byTap) card.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
@@ -576,8 +588,7 @@ function renderWorkout(): string {
   if (day.exercises.length === 0) return renderHero(day) + empty;
   return `
     ${renderHero(day)}
-    <div class="exercises">${exercisesHtml(day, draft)}</div>
-    ${finishHtml()}`;
+    <div class="exercises">${exercisesHtml(day, draft)}</div>`;
 }
 
 // A way out of a workout left half done (a busy machine, no time): only once something is ticked and
@@ -585,14 +596,14 @@ function renderWorkout(): string {
 const canFinishEarly = (): boolean => { const { done, total } = dayProgress(); return done > 0 && done < total; };
 const isDayComplete = (): boolean => { const { done, total } = dayProgress(); return total > 0 && done === total; };
 
-// Under the list: «Terminar con lo hecho» while sets are left, then a big «Terminar» in the day's colour.
-const finishHtml = (): string => `
-    <div class="finish-early"${canFinishEarly() ? '' : ' hidden'}>
-      <button type="button" class="finish-early-btn" data-action="finish-early">Terminar con lo hecho</button>
-    </div>
-    <div class="finish-main"${isDayComplete() ? '' : ' hidden'}>
-      <button type="button" class="finish-main-btn" data-action="finish">Terminar entreno</button>
-    </div>`;
+// «Terminar» in the corner of the top bar, next to the title: quiet while sets are left («con lo hecho», it asks
+// first), filled in the day's colour once every set is done. Not there before the first tick.
+const finishLabel = (complete: boolean): string => (complete ? 'Terminar entreno' : 'Terminar con lo hecho');
+const finishTopHtml = (): string => {
+  const complete = isDayComplete();
+  return `<button type="button" class="top-finish${complete ? ' is-ready' : ''}" data-action="${complete ? 'finish' : 'finish-early'}"
+            aria-label="${finishLabel(complete)}"${complete || canFinishEarly() ? '' : ' hidden'}>Terminar</button>`;
+};
 
 async function finishEarly(): Promise<void> {
   const { done, total } = dayProgress();
@@ -730,7 +741,7 @@ function bottomState(): BottomState {
              <button class="btn-play" data-action="games">Jugar mientras descansas</button>`,
     };
   }
-  // Outside a rest the bar stays hidden: «Terminar» lives under the list (see finishHtml).
+  // Outside a rest the bar stays hidden: «Terminar» lives in the top bar (see finishTopHtml).
   return {
     mode: 'progress',
     percent: total ? (done / total) * 100 : 0,
@@ -814,9 +825,9 @@ function watchHero(): void {
   top?.classList.remove('is-hero-gone');
   if (!hero || !top || !('IntersectionObserver' in window)) return;
   heroWatch = new IntersectionObserver(([entry]) => {
-    // Gone once most of it has passed under the bar (its name with it), not only when the last pixel has.
-    top.classList.toggle('is-hero-gone', entry.intersectionRatio < 0.5 && entry.boundingClientRect.top < top.offsetHeight);
-  }, { rootMargin: `-${top.offsetHeight}px 0px 0px 0px`, threshold: [0, 0.5, 1] });
+    // Gone once most of it has scrolled up under the bar (its name with it), not only when the last pixel has.
+    top.classList.toggle('is-hero-gone', entry.intersectionRatio < 0.5 && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0));
+  }, { root: app.querySelector('main.container'), threshold: [0, 0.5, 1] });
   heroWatch.observe(hero);
 }
 
@@ -838,16 +849,19 @@ function updateRing(): void {
   if (sets) sets.textContent = `${done} de ${total} series`;
   const step = app.querySelector('.hero-step');
   if (step && day) step.textContent = heroStep(day);
-  const early = app.querySelector<HTMLElement>('.finish-early');
-  if (early) early.hidden = !canFinishEarly();
-  const finish = app.querySelector<HTMLElement>('.finish-main');
-  if (finish && finish.hidden === isDayComplete()) {
-    finish.hidden = !isDayComplete();
-    // It arrives with the last tick: a short rise so the eye finds it, and into view once the list folds.
-    if (!finish.hidden && !prefersReducedMotion()) {
-      animate(finish, [{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
+  const finish = app.querySelector<HTMLButtonElement>('.top-finish');
+  if (finish) {
+    const complete = isDayComplete();
+    const shown = complete || canFinishEarly();
+    // It appears with the first tick and fills with the last one: a short pop so the eye finds the corner.
+    if (finish.hidden === shown || finish.classList.contains('is-ready') !== complete) {
+      const arriving = finish.hidden || complete;
+      finish.hidden = !shown;
+      finish.classList.toggle('is-ready', complete);
+      finish.dataset.action = complete ? 'finish' : 'finish-early';
+      finish.setAttribute('aria-label', finishLabel(complete));
+      if (shown && arriving) pop(finish);
     }
-    if (!finish.hidden) window.setTimeout(() => finish.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }), 500);
   }
 }
 
@@ -863,22 +877,28 @@ function render(animateEntry = false): void {
     shop: () => renderShop(data),
     profile: () => renderProfile(data, new Set(medalsSeen.load())),
     settings: () => renderSettings(data, accountInfo()),
+    medals: () => renderMedals(data, new Set(medalsSeen.load())),
   }[view]();
   updateTabbar();
 
+  // Redrawing replaces the scrolling content: it keeps its place, as the page did when it scrolled itself.
+  const scrolled = app.querySelector('main.container')?.scrollTop ?? 0;
   // The title names the section; in «Ajustes», the left slot goes back to the profile it was opened from.
   app.innerHTML = `
     <header class="top">
       <div class="top-inner">
         <div class="top-row">
           ${view === 'settings' ? `<button class="menu-btn" data-action="settings" aria-label="Volver al perfil">${icon('back')}</button>`
+            : view === 'medals' ? `<button class="menu-btn" data-action="medals" aria-label="Volver al perfil">${icon('back')}</button>`
             : workoutDay() && activeRoutine(data).days.length > 1 ? `<button class="menu-btn change-day" data-action="change-day" aria-label="Cambiar entreno">${icon('back')}</button>`
             : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Salir sin guardar">${icon('close')}</button>` : '<span></span>'}
           <div class="top-titles">
             <h1 class="top-title">${viewTitle()}</h1>
             ${view === 'workout' ? workoutSubtitle(routineName) : ''}
           </div>
-          ${view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
+          ${workoutDay() ? finishTopHtml()
+            : view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
+            : view === 'routines' && !isEditingRoutine() ? `<button class="rt-bank-btn" data-action="rt-bank" aria-label="Banco de ejercicios">${icon('dumbbell')}<span aria-hidden="true">Ejercicios</span></button>`
             : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>' : '<span></span>'}
         </div>
         ${workoutBar()}
@@ -889,8 +909,10 @@ function render(animateEntry = false): void {
       <div class="bar"><div id="bar-fill"></div></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
-  // Seen once drawn: the red dots stay for this visit and are gone on the next one.
-  if (view === 'profile') medalsSeen.save(medalsFor(data).filter((medal) => medal.unlocked).map((medal) => medal.id));
+  const main = app.querySelector('main.container');
+  if (main) main.scrollTop = scrolled;
+  // Seen once drawn in «Logros»: the red dots stay for this visit and are gone on the next one.
+  if (view === 'medals') medalsSeen.save(medalsFor(data).filter((medal) => medal.unlocked).map((medal) => medal.id));
   bottomMode = '';
   refreshBottom();
   watchHero();
@@ -906,6 +928,17 @@ function showStatsDay(dayId: string): void {
   app.querySelector<HTMLElement>('.stats-day .day-tab.active')?.focus({ preventScroll: true });
 }
 
+// «Logros» opens from its card in «Perfil» and goes back to it, with the focus on that card.
+function toggleMedals(): void {
+  const isOpen = view === 'medals';
+  navigate(isOpen ? 'pop' : 'push', (animated) => {
+    view = isOpen ? 'profile' : 'medals';
+    render(!animated);
+    scrollPageTop();
+    app.querySelector<HTMLElement>('[data-action="medals"]')?.focus({ preventScroll: true });
+  });
+}
+
 // «Ajustes» opens from «Perfil» and goes back to it.
 function toggleSettings(): void {
   const isOpen = view === 'settings';
@@ -913,7 +946,7 @@ function toggleSettings(): void {
     resetRoutines(routinesState);
     view = isOpen ? 'profile' : 'settings';
     render(!animated);
-    window.scrollTo(0, 0);
+    scrollPageTop();
     app.querySelector<HTMLElement>('[data-action="settings"]')?.focus({ preventScroll: true });
   });
 }
@@ -923,7 +956,7 @@ function go(kind: NavKind, change: () => void, scrollTop = true): void {
   navigate(kind, (animated) => {
     change();
     render(!animated);
-    if (scrollTop) window.scrollTo(0, 0);
+    if (scrollTop) scrollPageTop();
   });
 }
 
@@ -1052,9 +1085,9 @@ function toggleSet(button: HTMLElement): void {
   const finishedOpen = complete && log.done && card.classList.contains('is-open');
   if (card.classList.contains('complete') !== complete) {
     card.classList.toggle('complete', complete);
-    const number = card.querySelector<HTMLElement>('.ex-num')!;
-    number.innerHTML = complete ? icon('check') : number.dataset.num!;
-    pop(number);
+    const thumb = card.querySelector<HTMLElement>('.ex-thumb')!;
+    thumb.classList.toggle('is-done', complete);
+    pop(thumb);
   }
 
   updateRing();
@@ -1095,7 +1128,7 @@ function openShopItem(id: string): void {
       // A choice kept from before (say, after restoring an older backup) applies again as soon as it is owned.
       applyTheme(data);
       render();
-      showToast('¡Es tuya!', `${item.name} · ya puedes usarla`, { icon: icon('coin') });
+      showToast('¡Es tuya!', `${item.name} · ya puedes usarla`, { icon: coinMini() });
     },
     use(item) {
       if (item.kind === 'palette') {
@@ -1404,9 +1437,11 @@ app.addEventListener('click', async (event) => {
     editExercise(target.dataset.exId!);
   } else if (target.dataset.action === 'progress-tab') {
     const tab = target.dataset.tab!;
-    if (isProgress(tab) && tab !== view) { view = tab; render(); window.scrollTo(0, 0); }
+    if (isProgress(tab) && tab !== view) { view = tab; render(); scrollPageTop(); }
   } else if (target.dataset.action === 'settings') {
     leaveRoutine(toggleSettings);
+  } else if (target.dataset.action === 'medals') {
+    toggleMedals();
   } else if (target.dataset.action === 'bank-info') {
     const exercise = bankIfLoaded()?.byId.get(target.dataset.bank!);
     if (exercise) openTechnique(exercise);
@@ -1489,16 +1524,14 @@ enableSwipeRows(app, '.swipe', '.swipe-card');
 loadAccount(() => { if (view === 'settings' && !isSheetOpen()) render(); });
 enableBuddies(() => data.character ?? DEFAULT_CHARACTER, () => data.characterName);
 render();
-// The bank is its own chunk: once it arrives, the name of the exercise in progress opens its «ficha técnica».
+// The bank is its own chunk: once it arrives, the exercises on screen get their photo and their «ficha técnica».
 void loadBank().then((bank) => {
   // Exercises of the bank take its name (ids stay, so history and records keep going).
   if (adoptBankNames(data, bank)) { persist(); render(); return; }
   // «General» was drawn without the muscles of each exercise: now it can count sets per muscle.
   if (view === 'stats' && !isSheetOpen()) { render(); return; }
-  for (const title of document.querySelectorAll<HTMLElement>('.exercise.is-open h3')) {
-    if (title.querySelector('.ex-tech')) continue;
-    const id = title.closest('.exercise')?.querySelector<HTMLElement>('[data-check]')?.dataset.check;
-    if (id) title.innerHTML = exerciseTitle(id);
+  for (const thumb of document.querySelectorAll<HTMLElement>('.exercise .ex-thumb')) {
+    thumb.outerHTML = thumbHtml(thumb.dataset.thumb!, thumb.classList.contains('is-done'), !!thumb.closest('.exercise.is-open'));
   }
 }, () => { /* Offline before the chunk was cached: plain names. */ });
 registerServiceWorker();

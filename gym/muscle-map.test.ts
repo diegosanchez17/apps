@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import bankData from './bank-data.json';
-import type { BankExercise } from './bank';
+import { BANK_GROUPS, type BankExercise } from './bank';
+import { groupThumbSvg } from './bank-rows';
 import { muscleMapSvg, muscleThumbSvg, regionsFor } from './muscle-map';
 
 const bank = new Map((bankData as BankExercise[]).map((e) => [e.id, e]));
@@ -29,5 +30,11 @@ describe('muscle map', () => {
       expect(muscleMapSvg(e.focus)).toContain('is-main');
       expect(muscleThumbSvg(e.focus)).toContain('is-main');
     }
+  });
+});
+
+describe('silhouette of a muscle group', () => {
+  it('lights the main muscle of every group', () => {
+    for (const group of BANK_GROUPS) expect(groupThumbSvg(group), group).toContain('is-main');
   });
 });

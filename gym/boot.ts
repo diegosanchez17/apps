@@ -10,6 +10,7 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { isConfigured, pullAll, startSync, supabase } from './cloud';
 import { prepareUser, startDecision } from './prepare';
 import { renderAuthScreen } from './auth-screen';
+import { entryState } from './entry';
 
 // As long as the service worker waits for the page: a slow gym connection never holds the app back longer.
 const PULL_TIMEOUT_MS = 2500;
@@ -17,17 +18,18 @@ const PULL_TIMEOUT_MS = 2500;
 const SESSION_TIMEOUT_MS = 3000;
 const root = document.getElementById('app')!;
 
-async function enter(userId: string): Promise<void> {
+async function enter(userId: string, afterLogin = false): Promise<void> {
   if (await prepareUser(userId, () => pullAll(PULL_TIMEOUT_MS)) === 'needs-cloud') {
-    showNeedsCloud(userId);
+    showNeedsCloud(userId, afterLogin);
     return;
   }
   startSync();
+  entryState.afterLogin = afterLogin;
   await import('./main');
 }
 
 // The first time on this phone the account has to come from the cloud once; without a connection, a retry.
-function showNeedsCloud(userId: string): void {
+function showNeedsCloud(userId: string, afterLogin: boolean): void {
   root.innerHTML = `
     <main class="auth">
       <h1 class="auth-title">Sin conexión</h1>
@@ -37,7 +39,7 @@ function showNeedsCloud(userId: string): void {
   clearSplash();
   root.querySelector('button')!.addEventListener('click', (event) => {
     (event.currentTarget as HTMLButtonElement).disabled = true;
-    void enter(userId);
+    void enter(userId, afterLogin);
   }, { once: true });
 }
 
@@ -71,7 +73,7 @@ async function start(): Promise<void> {
   }
   const decision = startDecision({ online, knownUser: known, session, retryable });
   if (decision !== 'login') return enter(decision.enter);
-  renderAuthScreen(root, (userId) => void enter(userId));
+  renderAuthScreen(root, (userId) => void enter(userId, true));
   clearSplash();
 }
 

@@ -11,21 +11,34 @@ import { lifetimeStats, MEDAL_GROUPS, medalsFor, type Medal } from './achievemen
 import { medalSvg } from './medal-art';
 
 // The painted card at the top of the profile.
+// The ring round the level number: open only where «Nivel» and the rank sit, at the bottom right. It runs clockwise for
+// 290° from just left of the rank pill (155.5° from twelve o'clock) to just above «Nivel» (85°), on a circle of radius 54
+// in a 120 box: both ends stop the same distance from the words.
+const RING_ARC = 'M82.4 109.1A54 54 0 1 1 113.8 55';
+
 export function profileHead(data: GymData): string {
   const name = data.characterName;
   const { level, rank, done, needed } = levelFor(data.sessions.length);
   const left = needed - done;
+  // A stage: the name at the top, the level below it, the Minimi standing whole on the right, on a floor with its shadow.
   return `
-    <div class="pf-top">
+    <div class="pf-stage">
+      <span class="pf-floor" aria-hidden="true"></span>
+      ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>` : ''}
       <div class="pf-text">
-        ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>` : ''}
-        <p class="pf-level"><b>Nivel ${level}</b> <span>${rank}</span></p>
-        <div class="pf-bar" aria-hidden="true"><i style="--done:${done / needed}"></i></div>
-        <p class="pf-next">${left} ${left === 1 ? 'entreno' : 'entrenos'} para el ${level + 1}</p>
+        <p class="pf-level">
+          <span class="pf-num" style="--done:${done / needed}" aria-hidden="true">
+            <svg class="pf-ring" viewBox="0 0 120 120"><path class="pf-ring-track" d="${RING_ARC}"/>${done ? `<path class="pf-ring-fill" pathLength="1" d="${RING_ARC}"/>` : ''}</svg>
+            <b>${level}</b>
+          </span>
+          <span class="pf-rank"><small aria-hidden="true">Nivel</small><b>Nivel ${level}</b> <span>${rank}</span></span>
+        </p>
+        <p class="pf-next sr-only">${left} ${left === 1 ? 'entreno' : 'entrenos'} para el ${level + 1}</p>
         ${data.character && !name ? '<button type="button" class="pf-call" data-character="name">Ponle nombre</button>' : ''}
       </div>
       <button type="button" class="pf-me" data-character aria-label="${data.character || data.characterName ? 'Editar tu Minimi' : 'Crear tu Minimi'}">
-        ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '65 87 75 99', className: 'pf-guy', stature: 0.5 })}
+        <span class="pf-shadow" aria-hidden="true"></span>
+        ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '58 86 84 168', className: 'pf-guy', stature: 0.5 })}
       </button>
     </div>
     ${data.character || data.characterName ? '' : `<button type="button" class="pf-create" data-character>Crea tu Minimi ${icon('chevron')}</button>`}`;
@@ -42,20 +55,38 @@ export function medalProgress(medal: Medal): string {
 
 const stat = (value: string, label: string): string => `<div class="pf-stat"><b>${value}</b><span>${label}</span></div>`;
 
-export function renderProfile(data: GymData, seen: ReadonlySet<string>): string {
-  const stats = lifetimeStats(data);
-  const medals = medalsFor(data);
-  const earned = medals.filter((medal) => medal.unlocked).length;
-  const groups = MEDAL_GROUPS.map((group, g) => {
-    const items = medals.filter((medal) => medal.group === group.id).map((medal, i) => `
-      <button type="button" class="md-item${medal.unlocked ? '' : ' is-locked'}" data-medal="${medal.id}" style="--i:${g * 3 + i}"
+// The medal grid cell: the drawing (with a dot while not looked at), the title and, when locked, how far along.
+function medalItem(medal: Medal, seen: ReadonlySet<string>, i: number): string {
+  return `
+      <button type="button" class="md-item${medal.unlocked ? '' : ' is-locked'}" data-medal="${medal.id}" style="--i:${i}"
               aria-label="${escapeHtml(medal.title)}${medal.unlocked ? '' : `, bloqueada, ${medalProgress(medal)}`}">
         <span class="md-art">${medalSvg(medal)}${medal.unlocked && !seen.has(medal.id) ? '<i class="md-new" aria-hidden="true"></i>' : ''}</span>
         <span class="md-title">${escapeHtml(medal.title)}</span>
         ${medal.unlocked ? '' : `<span class="md-progress">${medalProgress(medal)}</span>`}
-      </button>`).join('');
-    return `<h3 class="md-group">${group.label}</h3><div class="md-grid">${items}</div>`;
-  }).join('');
+      </button>`;
+}
+
+// What the profile card shows: the last three earned (dated ones newest first, then the undated ones) and the locked
+// one closest to done (the smaller goal on a tie).
+export function medalPreview(medals: readonly Medal[]): { recent: Medal[]; next?: Medal } {
+  const stamp = (medal: Medal): number => (medal.at ? Date.parse(medal.at) : -Infinity);
+  const recent = medals.filter((medal) => medal.unlocked).sort((a, b) => stamp(b) - stamp(a)).slice(0, 3);
+  const share = (medal: Medal): number => medal.have / medal.need;
+  const next = medals.filter((medal) => !medal.unlocked)
+    .sort((a, b) => share(b) - share(a) || a.need - b.need)[0];
+  return { recent, next };
+}
+
+const counter = (earned: number, total: number): string => `
+      <div class="trophies-bar" aria-hidden="true"><i style="--done:${earned / total}"></i></div>`;
+
+export function renderProfile(data: GymData, seen: ReadonlySet<string>): string {
+  const stats = lifetimeStats(data);
+  const medals = medalsFor(data);
+  const earned = medals.filter((medal) => medal.unlocked).length;
+  const unseen = medals.some((medal) => medal.unlocked && !seen.has(medal.id));
+  const { recent, next } = medalPreview(medals);
+  const shown = [...recent, ...(next ? [next] : [])];
   return `
     <section class="profile-card" aria-label="Tu Minimi">${profileHead(data)}</section>
     <div class="pf-stats">
@@ -63,9 +94,32 @@ export function renderProfile(data: GymData, seen: ReadonlySet<string>): string 
       ${stat(`${stats.hours} h`, 'entrenadas')}
       ${stat(`${stats.bestStreak} sem`, 'mejor racha')}
     </div>
-    <section class="trophies" aria-labelledby="trophies-title">
-      <div class="trophies-head"><h2 id="trophies-title">Logros</h2><span>${earned} de ${medals.length}</span></div>
-      <div class="trophies-bar" aria-hidden="true"><i style="--done:${earned / medals.length}"></i></div>
+    <button type="button" class="trophies-card" data-action="medals" aria-label="Logros: ${earned} de ${medals.length}${unseen ? ', hay nuevos' : ''}">
+      <span class="trophies-head"><b>Logros</b><span>${earned} de ${medals.length}${icon('chevron')}</span></span>
+      ${counter(earned, medals.length)}
+      <span class="trophies-peek" aria-hidden="true">
+        ${shown.map((medal) => `
+        <span class="md-peek${medal.unlocked ? '' : ' is-locked'}">
+          <span class="md-art">${medalSvg(medal)}${medal.unlocked && !seen.has(medal.id) ? '<i class="md-new"></i>' : ''}</span>
+          <span class="md-title">${escapeHtml(medal.title)}</span>
+          ${medal.unlocked ? '' : `<span class="md-progress">${medalProgress(medal)}</span>`}
+        </span>`).join('')}
+      </span>
+    </button>`;
+}
+
+// «Logros», a level below the profile: every medal by group.
+export function renderMedals(data: GymData, seen: ReadonlySet<string>): string {
+  const medals = medalsFor(data);
+  const earned = medals.filter((medal) => medal.unlocked).length;
+  const groups = MEDAL_GROUPS.map((group, g) => {
+    const items = medals.filter((medal) => medal.group === group.id).map((medal, i) => medalItem(medal, seen, g * 3 + i)).join('');
+    return `<h3 class="md-group">${group.label}</h3><div class="md-grid">${items}</div>`;
+  }).join('');
+  return `
+    <section class="trophies" aria-label="Logros">
+      <div class="trophies-head"><span>${earned} de ${medals.length} conseguidas</span></div>
+      ${counter(earned, medals.length)}
       ${groups}
     </section>`;
 }

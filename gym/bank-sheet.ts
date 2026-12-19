@@ -106,7 +106,7 @@ export function openBankSheet(exercise: BankExercise, browse: () => void): void 
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
       <div class="ex-titles"><h2 id="sheet-title">${escapeHtml(exercise.name)}</h2></div>
-      <button type="button" class="btn sheet-done" data-sheet-close>Listo</button>
+      <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     ${bankInfoBody(exercise, { browse: true })}`, {
     initialFocus: (body) => body.querySelector<HTMLElement>('[data-sheet-close]'),
