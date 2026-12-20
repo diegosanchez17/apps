@@ -1,48 +1,55 @@
-"""Draws the Gimchop icon (a pixel-art arm flexing, with a heart tattoo) into public/gym/.
+"""Draws the Gimchop icon (a pixel-art dumbbell, with a little heart above it) into public/gym/.
 
-Run: python scripts/gym-icon.py. Edit ART to change the drawing; every output comes from it.
+Run: python scripts/gym-icon.py. Edit ART and HEART to change the drawing; every output comes from them.
 """
 import struct
 import zlib
 from pathlib import Path
 
 BG = '#1f1c1d'
-COLORS = {'S': '#e0a77a', 'D': '#c48a5f', 'R': '#cd3b3b', 'H': '#cd3b3b'}
-# 20 x 20 cells. The arm runs off the left edge; the fist stays inside the safe circle of a maskable icon.
+COLORS = {
+    'L': '#d9dde3',  # steel, lit edge
+    'P': '#9aa0a9',  # steel
+    'D': '#5f646c',  # steel, shadow
+    'K': '#3e4248',  # steel, deep shadow
+    'H': '#cd3b3b',  # heart
+    'h': '#f28b8b',  # heart shine
+}
+# 20 x 20 cells. Everything stays inside (or a hair outside) the safe circle of a maskable icon.
 ART = [
     '....................',
     '....................',
     '....................',
     '....................',
     '....................',
-    '............SSS.....',
-    '...........SSSSS....',
-    '...........SSSSS....',
-    '............RRR.....',
-    '............SSS.....',
-    '......SSS...SSS.....',
-    '.....SSSSS..SSS.....',
-    '....SSSSSSSSSSS.....',
-    'SSSSSSSSSSSSSSS.....',
-    'DDDDDDDDDDDDDD......',
-    'DDDDDDDDDDDDD.......',
+    '....................',
+    '....................',
+    '....................',
+    '...LLL........LLL...',
+    '...LPDL......LLPD...',
+    '..DLPDP......PLPDD..',
+    '..DLPDPLLLLLLPLPDD..',
+    '..KLPDPDDDDDDPLPDK..',
+    '..KLPDP......PLPDK..',
+    '...LPDK......KLPD...',
+    '...KKK........KKK...',
     '....................',
     '....................',
     '....................',
     '....................',
 ]
-# The tattoo, in squares a third of a cell, so it can be a proper heart: it covers cells 6-8 of rows 11-13.
+# The heart, in squares half a cell wide, so it reads as a proper heart next to the chunkier dumbbell.
 HEART = [
     '.HHH.HHH.',
-    'HHHHHHHHH',
-    'HHHHHHHHH',
+    'HhhHHHHHH',
+    'HhHHHHHHH',
     '.HHHHHHH.',
     '..HHHHH..',
     '...HHH...',
     '....H....',
 ]
-HEART_AT = (6, 11 + 1 / 3)  # top-left corner, in cells
-MINI = 3  # mini squares per cell
+HEART_AT = (13.25, 3.5)  # top-left corner, in cells: up and to the right of the dumbbell
+MINI = 2  # mini squares per cell
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'gym'
 
 
@@ -52,8 +59,8 @@ def rgb(hex_: str) -> tuple[int, int, int]:
 
 def color_at(cx: float, cy: float) -> str:
     hx, hy = int((cx - HEART_AT[0]) * MINI // 1), int((cy - HEART_AT[1]) * MINI // 1)
-    if cx >= HEART_AT[0] and cy >= HEART_AT[1] and hy < len(HEART) and hx < len(HEART[0]) and HEART[hy][hx] == 'H':
-        return COLORS['H']
+    if cx >= HEART_AT[0] and cy >= HEART_AT[1] and hy < len(HEART) and hx < len(HEART[0]) and HEART[hy][hx] != '.':
+        return COLORS[HEART[hy][hx]]
     return COLORS.get(ART[int(cy)][int(cx)], BG)
 
 
@@ -80,8 +87,8 @@ def svg(path: Path) -> None:
     )
     side = 1 / MINI
     cells += ''.join(
-        f'<rect x="{HEART_AT[0] + x * side:.4f}" y="{HEART_AT[1] + y * side:.4f}" width="{side + 0.01:.4f}" height="{side + 0.01:.4f}" fill="{COLORS["H"]}"/>'
-        for y, row in enumerate(HEART) for x, ch in enumerate(row) if ch == 'H'
+        f'<rect x="{HEART_AT[0] + x * side:.4f}" y="{HEART_AT[1] + y * side:.4f}" width="{side + 0.01:.4f}" height="{side + 0.01:.4f}" fill="{COLORS[ch]}"/>'
+        for y, row in enumerate(HEART) for x, ch in enumerate(row) if ch != '.'
     )
     path.write_text(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges">'
