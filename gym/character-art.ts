@@ -202,10 +202,10 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string } {
       ${mood ? `<g${tasty ? ' class="sip-smile"' : ''}>${mood.mouth}${mood.extra}</g>` : `<path${tasty ? ' class="sip-smile"' : ''} d="M96 125.5q4 3 8 0" fill="none" stroke="${mouth}" stroke-width="1.5" stroke-linecap="round" />`}
       ${tasty ? `<ellipse class="sip-lips" cx="100.6" cy="125.6" rx="2" ry="1.7" fill="${mouth}" />` : ''}${moustache}${glasses}`,
     faceLook: `${restBrows}<ellipse cx="94" cy="117.5" rx="3.1" ry="3.7" fill="#fff" /><ellipse cx="106" cy="117.5" rx="3.1" ry="3.7" fill="#fff" />
-      <circle cx="94" cy="115.2" r="1.7" fill="${iris}" /><circle cx="106" cy="115.2" r="1.7" fill="${iris}" />${lashes}
+      <circle class="pupil" cx="94" cy="115.2" r="1.7" fill="${iris}" /><circle class="pupil" cx="106" cy="115.2" r="1.7" fill="${iris}" />${lashes}
       <path d="M97 126.5h6" stroke="${mouth}" stroke-width="1.5" stroke-linecap="round" />${moustache}${glasses}`,
     faceScared: `<circle cx="93.5" cy="117.5" r="4.7" fill="#fff" /><circle cx="106.5" cy="117.5" r="4.7" fill="#fff" />
-      <circle cx="93.5" cy="115" r="1.5" fill="${iris}" /><circle cx="106.5" cy="115" r="1.5" fill="${iris}" />${lashes && `<g transform="translate(0 -.8)">${lashes}</g>`}
+      <circle class="pupil" cx="93.5" cy="115" r="1.5" fill="${iris}" /><circle class="pupil" cx="106.5" cy="115" r="1.5" fill="${iris}" />${lashes && `<g transform="translate(0 -.8)">${lashes}</g>`}
       ${brow('M89 111.6l7-2.4M104 109.2l7 2.4')}
       <ellipse cx="100" cy="127" rx="3.2" ry="4.2" fill="#5b1d16" />${moustache}
       <path d="M113.6 112.4q-2.6 4.2 0 6q2.6-1.8 0-6Z" fill="#7dd3fc" />${isDarkGlasses(c.glasses) ? `<g transform="translate(0 -12)">${glasses}</g>` : glasses}`,

@@ -49,7 +49,7 @@ function clearSplash(): void {
   if (!splash) return;
   splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });
   splash.addEventListener('pointerdown', () => splash.classList.add('is-skip'), { once: true });
-  window.setTimeout(() => splash.remove(), 5200);
+  window.setTimeout(() => splash.remove(), 5600);
 }
 
 async function start(): Promise<void> {

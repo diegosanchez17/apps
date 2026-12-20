@@ -9,6 +9,7 @@ import type { GymData } from './data';
 import { levelFor } from './level';
 import { lifetimeStats, MEDAL_GROUPS, medalsFor, type Medal } from './achievements';
 import { medalSvg } from './medal-art';
+import { weekDots } from './progress';
 
 // The painted card at the top of the profile.
 // The ring round the level number: open only where «Nivel» and the rank sit, at the bottom right. It runs clockwise for
@@ -16,7 +17,7 @@ import { medalSvg } from './medal-art';
 // in a 120 box: both ends stop the same distance from the words.
 const RING_ARC = 'M82.4 109.1A54 54 0 1 1 113.8 55';
 
-export function profileHead(data: GymData): string {
+export function profileHead(data: GymData, now = Date.now()): string {
   const name = data.characterName;
   const { level, rank, done, needed } = levelFor(data.sessions.length);
   const left = needed - done;
@@ -24,6 +25,7 @@ export function profileHead(data: GymData): string {
   return `
     <div class="pf-stage">
       <span class="pf-floor" aria-hidden="true"></span>
+      <ol class="pf-week" aria-label="Esta semana">${weekDots(data, now)}</ol>
       ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>` : ''}
       <div class="pf-text">
         <p class="pf-level">

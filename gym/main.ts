@@ -891,7 +891,7 @@ function render(animateEntry = false): void {
           ${view === 'settings' ? `<button class="menu-btn" data-action="settings" aria-label="Volver al perfil">${icon('back')}</button>`
             : view === 'medals' ? `<button class="menu-btn" data-action="medals" aria-label="Volver al perfil">${icon('back')}</button>`
             : workoutDay() && activeRoutine(data).days.length > 1 ? `<button class="menu-btn change-day" data-action="change-day" aria-label="Cambiar entreno">${icon('back')}</button>`
-            : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Salir sin guardar">${icon('close')}</button>` : '<span></span>'}
+            : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Volver sin guardar">${icon('back')}</button>` : '<span></span>'}
           <div class="top-titles">
             <h1 class="top-title">${viewTitle()}</h1>
             ${view === 'workout' ? workoutSubtitle(routineName) : ''}
@@ -1545,5 +1545,5 @@ const splash = document.getElementById('splash');
 if (splash) {
   splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });
   splash.addEventListener('pointerdown', () => splash.classList.add('is-skip'), { once: true });
-  window.setTimeout(() => splash.remove(), 5200);
+  window.setTimeout(() => splash.remove(), 5600);
 }

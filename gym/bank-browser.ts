@@ -101,12 +101,12 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
     if (!group) {
       return `${head('Banco de ejercicios')}
         <div class="ex-top bb-search">${search(bank ? `Buscar entre ${bank.list.length} ejercicios` : 'Buscar ejercicio')}</div>
-        <div class="bb-body" id="bb-results">${resultsHtml()}</div>`;
+        <div class="bb-scroll"><div class="bb-body" id="bb-results">${resultsHtml()}</div></div>`;
     }
     const chips = bank ? equipmentChipsHtml(bank, group, equipment) : '';
     return `${head(escapeHtml(group), start ? `Volver a ${escapeHtml(start.exercise.name)}` : 'Volver al banco')}
       <div class="ex-top bb-search">${search(`Buscar en ${group}`)}${chips}</div>
-      <div class="bb-body" id="bb-results">${resultsHtml()}</div>`;
+      <div class="bb-scroll"><div class="bb-body" id="bb-results">${resultsHtml()}</div></div>`;
   }
 
   let photos: IntersectionObserver | undefined;
@@ -117,7 +117,9 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
 
   function infoHtml(bankId: string): string {
     const exercise = bank?.byId.get(bankId);
-    return exercise ? head(escapeHtml(exercise.name), 'Volver') + bankInfoBody(exercise) : head('Ejercicio', 'Volver');
+    return exercise
+      ? `${head(escapeHtml(exercise.name), 'Volver')}<div class="bb-scroll">${bankInfoBody(exercise)}</div>`
+      : head('Ejercicio', 'Volver');
   }
 
   function show(direction?: 'forward' | 'back'): void {
@@ -134,7 +136,8 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
     }
   }
 
-  const scroller = (): HTMLElement | null => body.closest<HTMLElement>('.sheet-panel');
+  // Only what is under the title bar and search scrolls (see .is-pinned in gym.css).
+  const scroller = (): HTMLElement | null => body.querySelector<HTMLElement>('.bb-scroll');
 
   function refresh(): void {
     const results = body.querySelector('#bb-results');
@@ -154,6 +157,7 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
     onClose: () => photos?.disconnect(),
     setup(element) {
       body = element;
+      body.classList.add('is-pinned');
       paintBank(body);
       show(start && 'forward');
       if (start) body.querySelector(`[data-bb-open="${CSS.escape(start.exercise.id)}"]`)?.scrollIntoView({ block: 'center' });

@@ -41,7 +41,16 @@ describe('Profile', () => {
     expect(html.match(/data-medal="/g)).toHaveLength(26);
     expect(html.match(/md-new/g)).toHaveLength(1);
     expect(renderMedals(data, new Set(['entrenos-1']))).not.toContain('md-new');
-    expect(renderProfile(data, new Set())).not.toContain('wn-days');
+  });
+
+  it('shows this week on the card, small, the trained days filled as in «Progreso»', () => {
+    const data = migrate({});
+    data.sessions = [{ id: 's1', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
+    const html = profileHead(data, now);
+    const week = html.match(/<ol class="pf-week" aria-label="Esta semana">([\s\S]*?)<\/ol>/)?.[1] ?? '';
+    expect(week.match(/<li/g)).toHaveLength(7);
+    expect(week.match(/is-done/g)).toHaveLength(1);
+    expect(week).toContain('jueves (hoy): entrenado');
   });
 
   it('draws the face of the character for the tab bar', () => {

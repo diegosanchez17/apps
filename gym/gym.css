@@ -268,6 +268,18 @@ html:has(#app[inert]) { overflow: hidden; }
   .pf-text { right: 120px; }
 }
 @keyframes pf-rise { from { transform: translateY(30px); opacity: 0; } }
+/* This week, small, on the floor at the left: the days of «Progreso», trained ones in their colour. */
+.pf-week {
+  position: absolute; left: 20px; bottom: 12px; z-index: 1; display: flex; gap: 4px; margin: 0; padding: 0; list-style: none;
+}
+.pf-week li {
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  font-size: 10px; font-weight: 800; line-height: 1; background: rgb(0 0 0 / .22); color: color-mix(in srgb, var(--brand-on) 72%, transparent);
+}
+.pf-week li.is-done { background: var(--c-from); color: var(--c-on); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--brand-on) 55%, transparent); }
+.pf-week li.is-today { box-shadow: 0 0 0 2px var(--brand-on); }
+.pf-week li.is-future { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand-on) 30%, transparent); }
+@media (max-width: 350px) { .pf-week { left: 14px; gap: 3px; } .pf-week li { width: 17px; height: 17px; font-size: 9px; } }
 
 
 
@@ -473,9 +485,11 @@ html:has(#app[inert]) { overflow: hidden; }
 .ex-thumb {
   position: relative; flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 14px;
   display: grid; place-items: center; background: #fff; color: var(--day-ink);
+  /* One cell the size of the square: an upright photo must not stretch it down to its own height. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
-.ex-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.ex-thumb img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: inherit; }
 .ex-thumb-ph { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; background: var(--day-soft); }
 .ex-thumb-ph .icon { width: 22px; height: 22px; }
 .ex-thumb-done {
@@ -1514,6 +1528,16 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 
 /* Picker: a steady height so the list does not jump under the thumb as the search narrows it. */
 .sheet-body.is-picker { min-height: min(620px, 78dvh); }
+/* The bank: on iPhone, Safari lets sticky bars inside the sheet's own scroll slip away, so its title bar and search
+   stay out of the scroll and only .bb-scroll, under them, scrolls. */
+.sheet-panel:has(> .sheet-body.is-pinned) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.sheet-body.is-pinned { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.sheet-body.is-pinned.is-picker { min-height: min(620px, 78dvh); }
+.sheet-body.is-pinned > :is(.sheet-grab, .sheet-head, .ex-top) { position: relative; top: auto; flex: none; }
+.bb-scroll {
+  flex: 1 1 auto; overflow-y: auto; min-height: 0; overscroll-behavior: contain;
+  margin: 0 -16px; padding: 0 16px 18px;
+}
 /* The search sticks right under the title bar (one line here, so its height is fixed). */
 .ex-top { position: sticky; top: var(--sheet-head-h); z-index: 1; margin: 0 -16px; padding: 6px 16px 10px; background: var(--bg); }
 .ex-search { position: relative; display: flex; align-items: center; }
@@ -1585,9 +1609,10 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .bank-media { margin: 4px 0 0; }
 .bank-photos {
   display: grid; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: #fff;
-  aspect-ratio: 3 / 2; box-shadow: inset 0 0 0 1px var(--border); cursor: pointer;
+  /* One cell the size of the 3:2 frame: an upright photo must not stretch the row to its own height. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); aspect-ratio: 3 / 2; box-shadow: inset 0 0 0 1px var(--border); cursor: pointer;
 }
-.bank-photos img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; }
+.bank-photos img { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .bank-photos img + img { opacity: 0; transition: opacity 420ms var(--ease-out); }
 .bank-media[data-phase="end"] .bank-photos img + img { opacity: 1; }
 .bank-photos:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
