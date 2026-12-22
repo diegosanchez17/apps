@@ -158,12 +158,12 @@ export function findRecords(data: GymData): RecordEvent[] {
   return events;
 }
 
-// Sum of weight × reps over every set of the day's exercises.
+// Sum of weight × reps over every set of the workout, also those of exercises that are not in its day (any more).
 // The help of assisted exercises is not load moved, so they stay out.
-function sessionVolume(data: GymData, session: Session, day: RoutineDay): number {
-  return day.exercises
-    .filter((exercise) => !isAssisted(data.exercises[exercise.exerciseId]))
-    .flatMap((exercise) => parsedSets(session, exercise.exerciseId))
+function sessionVolume(data: GymData, session: Session): number {
+  return Object.keys(session.entries)
+    .filter((id) => !isAssisted(data.exercises[id]))
+    .flatMap((id) => parsedSets(session, id))
     .reduce((total, set) => total + set.weight * set.reps, 0);
 }
 
@@ -171,7 +171,7 @@ function sessionVolume(data: GymData, session: Session, day: RoutineDay): number
 export function volumeSeries(data: GymData, routineId: string, day: RoutineDay): { date: string; value: number }[] {
   return data.sessions
     .filter((session) => session.routineId === routineId && session.dayId === day.id)
-    .map((session) => ({ date: session.date, value: sessionVolume(data, session, day) }))
+    .map((session) => ({ date: session.date, value: sessionVolume(data, session) }))
     .filter((point) => point.value > 0);
 }
 

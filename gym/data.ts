@@ -7,6 +7,7 @@ import { fixCharacter, fixName, type Character } from './character';
 import { fixHome, type HomeId } from './homes';
 import { MAX_COINS, SHOP_IDS } from './shop';
 import { isSideNote, isUnilateral, syncRows, type SideOrder } from './sides';
+import { fixToday, type TodayChanges } from './today';
 
 export interface SetLog {
   weight: string;
@@ -39,6 +40,8 @@ export interface Session {
   notes?: Record<string, string>;
   // Sets added (or taken away, below 0) for this workout only, per exercise; the routine stays as it is.
   extraSets?: Record<string, number>;
+  // Exercises swapped, skipped or added for this workout only (gym/today.ts). Only in drafts.
+  today?: TodayChanges;
   // Added or edited by hand from «Historial» (a workout logged later), not ticked live.
   edited?: boolean;
 }
@@ -149,8 +152,9 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
   const day = raw.day ?? (routineId === SEED_ROUTINE.id && seedDay(dayId)
     ? { name: seedDay(dayId)!.name, color: seedDay(dayId)!.color }
     : undefined);
-  const { coins, games, block, blockAt, startedAt, lastSetAt, durationSeconds, note, notes, extraSets, edited, ...rest } = raw;
+  const { coins, games, block, blockAt, startedAt, lastSetAt, durationSeconds, note, notes, extraSets, today, edited, ...rest } = raw;
   const fixedNote = fixNote(note);
+  const fixedToday = fixToday(today);
   const fixedNotes = fixRecord(notes, fixNote);
   const fixedExtra = fixRecord(extraSets, (value) => (Number.isInteger(value) && Math.abs(value as number) <= MAX_SETS_PER_EXERCISE ? value as number : undefined));
   const fixedGames = Array.isArray(games) ? GAME_IDS.filter((id) => games.includes(id)) : [];
@@ -167,12 +171,15 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
     ...(fixedNote && { note: fixedNote }),
     ...(fixedNotes && { notes: fixedNotes }),
     ...(fixedExtra && { extraSets: fixedExtra }),
+    ...(fixedToday && { today: fixedToday }),
     ...(edited === true && { edited }),
   };
 }
 
 export const MAX_NOTE_LENGTH = 500;
 export const MAX_SETS_PER_EXERCISE = 10;
+// Starting point for an exercise added from the picker.
+export const NEW_EXERCISE = { sets: 3, reps: '8-12', restSeconds: 90 };
 
 const fixNote = (value: unknown): string | undefined =>
   (typeof value === 'string' && value.trim() ? value.trim().slice(0, MAX_NOTE_LENGTH) : undefined);

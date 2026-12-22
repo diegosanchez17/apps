@@ -89,6 +89,9 @@ const PATHS = {
   medal: '<path d="M8 3.5l3 6.25M16 3.5l-3 6.25"/><circle cx="12" cy="15" r="5.5"/><path d="M12 12.75v4.5"/>',
   whistle: '<circle cx="9" cy="14.5" r="5.5"/><path d="M9 9h11.5v3.5H14.5"/><circle cx="9" cy="14.5" r="1.25"/>',
   car: '<path d="M5 16.5V12l2-5h10l2 5v4.5M3.5 16.5h17M5 12h14"/><circle cx="8" cy="16.5" r="1.75"/><circle cx="16" cy="16.5" r="1.75"/>',
+  // One thing for another, and past this one to the next.
+  swap: '<path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19"/>',
+  skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>',
   play: '<path d="M8 5.5l10.5 6.5L8 18.5z"/>',
   undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a5 5 0 0 1 0 10h-3"/>',
   restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/>',

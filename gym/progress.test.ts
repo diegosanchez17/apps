@@ -208,8 +208,17 @@ describe('volume', () => {
     );
     expect(volumeSeries(data, 'rutina-03', day)).toEqual([
       { date: '2026-12-01T10:00:00.000Z', value: 480 },
-      { date: '2026-12-04T10:00:00.000Z', value: 560 },
+      // Everything lifted that day counts, also what is not in the routine.
+      { date: '2026-12-04T10:00:00.000Z', value: 4560 },
     ]);
+  });
+
+  it('leaves the help of assisted exercises out', () => {
+    const data = base();
+    const day = activeRoutine(data).days.find((d) => d.id === 'push')!;
+    data.exercises.help = { id: 'help', name: 'Dominadas asistidas' };
+    data.sessions.push(session('a', '2026-12-01T10:00:00.000Z', 'rutina-03', 'push', { bench: sets('60'), help: sets('30') }));
+    expect(volumeSeries(data, 'rutina-03', day)).toEqual([{ date: '2026-12-01T10:00:00.000Z', value: 480 }]);
   });
 });
 

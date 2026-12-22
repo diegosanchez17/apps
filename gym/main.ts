@@ -54,10 +54,11 @@ import { entryState } from './entry';
 import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank } from './bank';
 import { openBankSheet } from './bank-sheet';
 import { previewOf } from './moves';
-import { openExerciseSheet } from './exercise-sheet';
+import { openTodayPicker } from './exercise-sheet';
+import { addToday, canSkip, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday, type TodayRow } from './today';
 import {
   activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, hasProgress, isBlankStart, markSetDone, markSetUndone, migrate, nextDayId,
-  MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sessionDuration, setsToday, syncDraft,
+  MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sessionDuration, setsToday,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
 import { applyTheme, keepScreenOn, looks, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
@@ -248,9 +249,11 @@ function renderChooser(): string {
     const last = data.sessions.filter((s) => s.routineId === routine.id && s.dayId === day.id)
       .reduce<string | undefined>((latest, s) => (!latest || s.date > latest ? s.date : latest), undefined);
     const draft = data.drafts[draftKey(routine.id, day.id)];
-    const sets = day.exercises.flatMap((exercise) => draft?.entries[exercise.exerciseId] ?? []);
+    if (draft) syncToday(draft, day, data.exercises, new Date());
+    const { exercises } = draft ? todayDay(day, draft) : day;
+    const sets = exercises.flatMap((exercise) => draft?.entries[exercise.exerciseId] ?? []);
     const done = sets.filter((set) => set.done).length;
-    const count = day.exercises.length;
+    const count = exercises.length;
     const time = dayTimeLabel(data, routine.id, day);
     const detail = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'}${time ? ` · ${time}` : ''}` : 'Sin ejercicios todavía';
     // «A medias» only with a ticked set: typed-in values alone are not a workout under way.
@@ -301,10 +304,16 @@ function ensureDraft(day: RoutineDay): Session {
     entries: {},
   };
   // Make sure every exercise of the day has its rows, also for drafts saved before a routine change.
-  syncDraft(draft, day, data.exercises);
+  syncToday(draft, findDay(data, routineId, day.id) ?? day, data.exercises, new Date());
   // This workout's 6 rest games, different from one day to the next. Saved at once, so a reload keeps them.
   if (syncBlock(data, draft, createRng(randomSeed()), new Date())) persist();
   return draft;
+}
+
+// The current day with the changes made for today only (today.ts): what is trained, counted and saved.
+function dayNow(): RoutineDay | undefined {
+  const day = currentDay();
+  return day && todayDay(day, ensureDraft(day));
 }
 
 function persist(): void {
@@ -316,7 +325,7 @@ function formatDate(iso: string): string {
 }
 
 function dayProgress(): { done: number; total: number } {
-  const day = currentDay();
+  const day = dayNow();
   if (!day) return { done: 0, total: 0 };
   const draft = ensureDraft(day);
   const sets = day.exercises.flatMap((exercise) => draft.entries[exercise.exerciseId]);
@@ -340,11 +349,13 @@ function applyDayColor(): void {
 function heroStep(day: RoutineDay): string {
   const open = openId(day);
   if (!open) return 'Todo hecho';
-  return `Ejercicio ${day.exercises.findIndex((exercise) => exercise.exerciseId === open) + 1} de ${day.exercises.length}`;
+  const { exercises } = todayDay(day, ensureDraft(day));
+  return `Ejercicio ${exercises.findIndex((exercise) => exercise.exerciseId === open) + 1} de ${exercises.length}`;
 }
 
 function openId(day: RoutineDay): string | undefined {
-  return openExercise(day.exercises.map((exercise) => exercise.exerciseId), ensureDraft(day).entries,
+  const draft = ensureDraft(day);
+  return openExercise(todayDay(day, draft).exercises.map((exercise) => exercise.exerciseId), draft.entries,
     chosen?.dayId === day.id ? chosen.exerciseId : undefined);
 }
 
@@ -443,8 +454,9 @@ function noteHtml(text: string | undefined, field: string, label: string, placeh
       <textarea class="ex-note" ${field} rows="2" maxlength="${MAX_NOTE_LENGTH}" placeholder="${placeholder}" aria-label="${label}" hidden>${escapeHtml(text ?? '')}</textarea>`;
 }
 
-// Under the sets: the note on the left; on the right, today's sets with − and + (this workout only).
-function exerciseToolsHtml(exercise: RoutineExercise, sets: SetLog[], draft: Session): string {
+// Under the sets, what is only for this workout: the note, swapping or skipping the exercise and, on the right, today's
+// sets with − and +. One that was left halfway offers to take it up again instead.
+function exerciseToolsHtml({ exercise, stopped }: TodayRow, sets: SetLog[], draft: Session): string {
   const id = exercise.exerciseId;
   const exId = escapeHtml(id);
   const name = escapeHtml(exerciseName(data, id));
@@ -453,22 +465,40 @@ function exerciseToolsHtml(exercise: RoutineExercise, sets: SetLog[], draft: Ses
   const note = draft.notes?.[id];
   const last = lastNoteFor(id);
   const extra = draft.extraSets?.[id] ?? 0;
+  const complete = sets.every((set) => set.done);
+  const day = currentDay();
+  const change = stopped || complete ? '' : `
+        <button type="button" class="icon-act" data-action="today-swap" data-ex-id="${exId}" aria-label="Cambiar ${name} por otro, solo hoy">${icon('swap')}</button>
+        <button type="button" class="icon-act" data-action="today-skip" data-ex-id="${exId}" aria-label="Saltar ${name}, solo hoy"
+                ${day && canSkip(draft, day, id) ? '' : 'disabled'}>${icon('skip')}</button>`;
   return `
       <div class="ex-tools">
-        <button type="button" class="ex-tool" data-action="note-open"${note === undefined ? '' : ' hidden'}>${icon('note')}Nota</button>
-        <div class="ex-sets-today" role="group" aria-label="Series de hoy">
+        <button type="button" class="icon-act" data-action="note-open"${note === undefined ? '' : ' hidden'} aria-label="Añadir una nota a ${name}">${icon('note')}</button>${change}
+        ${stopped ? `<button type="button" class="ex-tool ex-resume" data-action="today-resume" data-ex-id="${exId}" aria-label="Recuperar las series de ${name}">Recuperar</button>` : `<div class="ex-sets-today" role="group" aria-label="Series de hoy">
           <span class="ex-sets-count${extra ? ' is-changed' : ''}">${count} ${count === 1 ? 'serie' : 'series'}${extra ? ` <small>hoy</small>` : ''}</span>
           <button type="button" class="set-step" data-action="set-remove" data-ex-id="${exId}" ${canRemoveSet(sets, perSet) ? '' : 'disabled'}
                   aria-label="Quitar la última serie de ${name}, solo hoy">${icon('minus')}</button>
           <button type="button" class="set-step" data-action="set-add" data-ex-id="${exId}" ${count >= MAX_SETS_PER_EXERCISE ? 'disabled' : ''}
                   aria-label="Añadir una serie a ${name}, solo hoy">${icon('plus')}</button>
-        </div>
+        </div>`}
       </div>
       ${noteHtml(note, `data-note="${exId}"`, `Nota de ${name}`, 'Algo para recordar la próxima vez…')}
       ${last ? `<p class="ex-last-note">${icon('note')}<span><b>${formatDate(last.date)}:</b> ${escapeHtml(last.text)}</span></p>` : ''}`;
 }
 
-function renderExercise(exercise: RoutineExercise, sets: SetLog[], previous: SetLog[] | undefined, open: boolean, draft: Session): string {
+// Skipped today: a quiet line in its place, with the way back.
+function skippedHtml(exerciseId: string): string {
+  const name = escapeHtml(exerciseName(data, exerciseId));
+  return `
+    <div class="card exercise is-skipped">
+      ${thumbHtml(exerciseId, false, false)}
+      <span class="ex-skip-text"><span class="ex-fold-name">${name}</span><span class="tag">Hoy no</span></span>
+      <button type="button" class="ex-tool" data-action="today-resume" data-ex-id="${escapeHtml(exerciseId)}" aria-label="Recuperar ${name}">Recuperar</button>
+    </div>`;
+}
+
+function renderExercise(row: TodayRow, sets: SetLog[], previous: SetLog[] | undefined, open: boolean, draft: Session): string {
+  const { exercise, extra } = row;
   const name = exerciseName(data, exercise.exerciseId);
   const exId = escapeHtml(exercise.exerciseId);
   const complete = sets.every((set) => set.done);
@@ -492,10 +522,7 @@ function renderExercise(exercise: RoutineExercise, sets: SetLog[], previous: Set
       <div class="ex-head">
         ${thumbHtml(exercise.exerciseId, complete, true)}
         <div class="ex-title">
-          <div class="ex-name">
-            <h3 tabindex="-1">${escapeHtml(name)}</h3>
-            <button type="button" class="ex-edit" data-action="edit-exercise" data-ex-id="${exId}" aria-label="Editar ${escapeHtml(name)} en la rutina">${icon('edit')}</button>
-          </div>
+          <h3 tabindex="-1">${escapeHtml(name)}</h3>
           <p>${escapeHtml(exercise.notes ?? '')}</p>
         </div>
         <div class="ex-meta">
@@ -503,26 +530,10 @@ function renderExercise(exercise: RoutineExercise, sets: SetLog[], previous: Set
           <span class="ex-rest" aria-label="Descanso ${formatRestLabel(exercise.restSeconds)} min">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
         </div>
       </div>
-      <div class="ex-tags">${next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : ''}${guide ? `<span class="tag tag-guide">Pesos de ${escapeHtml(exerciseName(data, guide))}</span>` : ''}</div>
+      <div class="ex-tags">${extra ? '<span class="tag tag-today">Solo hoy</span>' : ''}${next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : ''}${guide ? `<span class="tag tag-guide">Pesos de ${escapeHtml(exerciseName(data, guide))}</span>` : ''}</div>
       <div class="sets ${sided ? 'is-sided' : ''}${sided && sideOrder(exercise.exerciseId) === 'alternate' ? ' is-alt' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous)}</div>
-      ${exerciseToolsHtml(exercise, sets, draft)}
+      ${exerciseToolsHtml(row, sets, draft)}
     </section>`;
-}
-
-// The exercise as it is in the routine, edited over the workout: closing the sheet comes back to the same card.
-function editExercise(exerciseId: string): void {
-  const day = currentDay();
-  const index = day?.exercises.findIndex((exercise) => exercise.exerciseId === exerciseId) ?? -1;
-  if (!day || index < 0) return;
-  openExerciseSheet({
-    ...routinesContext(),
-    rerender() {
-      // Swapped for another one: that one stays open in its place.
-      const now = currentDay()?.exercises[index];
-      if (now) chosen = { dayId: day.id, exerciseId: now.exerciseId };
-      render();
-    },
-  }, activeRoutine(data).id, day.id, index);
 }
 
 const sideOrder = (exerciseId: string): SideOrder => data.exercises[exerciseId]?.sideOrder ?? 'alternate';
@@ -559,9 +570,12 @@ function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | un
 
 function exercisesHtml(day: RoutineDay, draft: ReturnType<typeof ensureDraft>): string {
   const open = openId(day);
-  return day.exercises
-    .map((exercise) => renderExercise(exercise, draft.entries[exercise.exerciseId], lastSetsFor(exercise.exerciseId), exercise.exerciseId === open, draft))
-    .join('');
+  const rows = todayRows(day, draft).map((row) => {
+    const id = row.exercise.exerciseId;
+    return row.skipped ? skippedHtml(id) : renderExercise(row, draft.entries[id], lastSetsFor(id), id === open, draft);
+  });
+  return `${rows.join('')}
+    <button type="button" class="btn rt-new" data-action="today-add">${icon('plus')} Añadir ejercicio, solo hoy</button>`;
 }
 
 // Redraws the list after the open exercise changes and brings the open one into view. `byTap`: the user opened it,
@@ -611,7 +625,7 @@ function renderWorkout(): string {
     <button class="btn btn-primary empty-action" data-action="edit-routine">Editar rutina</button></div>`;
   if (!day) return empty;
   const draft = ensureDraft(day);
-  if (day.exercises.length === 0) return renderHero(day) + empty;
+  if (todayRows(day, draft).length === 0) return renderHero(day) + empty;
   return `
     ${renderHero(day)}
     <div class="exercises">${exercisesHtml(day, draft)}</div>`;
@@ -1162,7 +1176,7 @@ const restClock: RestClock = {
 // Ticking a set only touches its row, its card, the ring and the bottom bar: no full re-render,
 // so the transitions run and the scroll position and focus stay where they are.
 function toggleSet(button: HTMLElement): void {
-  const day = currentDay()!;
+  const day = dayNow()!;
   const exercise = day.exercises.find((e) => e.exerciseId === button.dataset.check)!;
   const index = Number(button.dataset.set);
   const sets = ensureDraft(day).entries[exercise.exerciseId];
@@ -1303,7 +1317,7 @@ function countGame(id: GameId): void {
 // `early`: finishing a workout with sets still to do. Those rows are saved blank (rows keep their place,
 // so one-sided pairs stay whole), and weights typed but never ticked do not count.
 function finishWorkout(early = false): void {
-  const day = currentDay();
+  const day = dayNow();
   if (!day) return;
   const routineId = activeRoutine(data).id;
   const draft = ensureDraft(day);
@@ -1313,8 +1327,10 @@ function finishWorkout(early = false): void {
   const entries = Object.fromEntries(Object.entries(draft.entries).filter(([id]) => dayExercises.has(id))
     .map(([id, sets]) => [id, early ? sets.map((set) => (set.done ? set : { ...set, weight: '', reps: '' })) : sets]));
   const durationSeconds = sessionDuration(draft);
+  // What changed for today is already in its sets.
+  const { today: _, ...logged } = draft;
   const saved: Session = {
-    ...draft, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(),
+    ...logged, entries, routineId, dayId: day.id, day: { name: day.name, color: day.color }, date: new Date().toISOString(),
     ...(durationSeconds !== undefined && { durationSeconds }),
   };
   const weekBefore = thisWeek(data, Date.now()).count;
@@ -1428,7 +1444,7 @@ async function deleteSession(button: HTMLElement): Promise<void> {
 
 // One set more or less in this workout only. The list is redrawn in place, keeping the open exercise.
 function changeSetsToday(exerciseId: string, change: 1 | -1): void {
-  const day = currentDay();
+  const day = dayNow();
   const exercise = day?.exercises.find((item) => item.exerciseId === exerciseId);
   if (!day || !exercise) return;
   const draft = ensureDraft(day);
@@ -1439,10 +1455,81 @@ function changeSetsToday(exerciseId: string, change: 1 | -1): void {
   draft.extraSets = { ...draft.extraSets, [exerciseId]: extra };
   if (extra === 0) delete draft.extraSets[exerciseId];
   if (Object.keys(draft.extraSets).length === 0) delete draft.extraSets;
-  syncDraft(draft, day, data.exercises);
+  ensureDraft(day);
   persist();
   chosen = { dayId: day.id, exerciseId };
   redrawExercises(exerciseId, change > 0 ? 'set-add' : 'set-remove');
+}
+
+// ---- Exercises changed for this workout only (today.ts) ----
+
+// Draws the list after one of them, with `open` as the exercise to go on with.
+function showToday(dayId: string, open: string | undefined): void {
+  chosen = open ? { dayId, exerciseId: open } : undefined;
+  persist();
+  refocusExercises(true);
+  refreshBottom();
+}
+
+// The «Deshacer» of a change; nothing happens once that workout is saved.
+function undoAction(day: RoutineDay, draftId: string, exerciseId: string, undo: (draft: Session) => void): { label: string; onClick(): void } {
+  const key = draftKey(activeRoutine(data).id, day.id);
+  return {
+    label: 'Deshacer',
+    onClick() {
+      const draft = data.drafts[key];
+      if (draft?.id !== draftId) return;
+      undo(draft);
+      if (currentDay()?.id === day.id) showToday(day.id, exerciseId); else persist();
+    },
+  };
+}
+
+function swapForToday(from: string): void {
+  const day = currentDay();
+  if (!day) return;
+  openPickerToday(day, from, ([to]) => {
+    const draft = ensureDraft(day);
+    const undo = undoableToday(draft, [from, to], () => swapToday(draft, day, from, to, new Date()), (now) => swapToday(now, day, to, from, new Date()));
+    showToday(day.id, to);
+    showToast('Cambiado solo hoy', `${exerciseName(data, from)} por ${exerciseName(data, to)}`, {
+      icon: icon('swap'), color: day.color, action: undoAction(day, draft.id, from, undo),
+    });
+  });
+}
+
+function skipForToday(id: string): void {
+  const day = currentDay();
+  if (!day) return;
+  const draft = ensureDraft(day);
+  if (!canSkip(draft, day, id)) return;
+  const next = nextPending(todayDay(day, draft).exercises.map((exercise) => exercise.exerciseId), draft.entries, id);
+  const undo = undoableToday(draft, [id], () => skipToday(draft, day, id, new Date()), (now) => addToday(now, day, [id], new Date()));
+  showToday(day.id, next);
+  showToast('Hoy no', exerciseName(data, id), { icon: icon('skip'), color: day.color, action: undoAction(day, draft.id, id, undo) });
+}
+
+function resumeForToday(id: string): void {
+  const day = currentDay();
+  if (!day) return;
+  resumeToday(ensureDraft(day), id);
+  showToday(day.id, id);
+}
+
+function addForToday(): void {
+  const day = currentDay();
+  if (!day) return;
+  openPickerToday(day, undefined, (ids) => {
+    addToday(ensureDraft(day), day, ids, new Date());
+    persist();
+    redrawExercises('', 'today-add');
+  });
+}
+
+// The picker sees the exercises still being trained: one that was left can be chosen again.
+function openPickerToday(day: RoutineDay, from: string | undefined, onPick: (ids: string[]) => void): void {
+  const live = todayRows(day, ensureDraft(day)).filter((row) => !row.stopped).map((row) => row.exercise);
+  openTodayPicker(routinesContext(), { ...day, exercises: live }, from, onPick);
 }
 
 // Redraws the list where it is (no scrolling), then puts focus back on the tool that was used.
@@ -1454,7 +1541,7 @@ function redrawExercises(exerciseId: string, action: string): void {
   list.innerHTML = exercisesHtml(day, ensureDraft(day));
   updateRing();
   refreshBottom();
-  const tool = list.querySelector<HTMLButtonElement>(`[data-action="${action}"][data-ex-id="${CSS.escape(exerciseId)}"]`);
+  const tool = list.querySelector<HTMLButtonElement>(`[data-action="${action}"]${exerciseId && `[data-ex-id="${CSS.escape(exerciseId)}"]`}`);
   (tool && !tool.disabled ? tool : list.querySelector<HTMLElement>('.exercise.is-open h3'))?.focus({ preventScroll: true });
 }
 
@@ -1574,8 +1661,6 @@ app.addEventListener('click', async (event) => {
       view = 'routines';
     });
     routineExit.opened();
-  } else if (target.dataset.action === 'edit-exercise') {
-    editExercise(target.dataset.exId!);
   } else if (target.dataset.action === 'progress-tab') {
     const tab = target.dataset.tab!;
     if (isProgress(tab) && tab !== view) { view = tab; render(); scrollPageTop(); }
@@ -1643,6 +1728,14 @@ app.addEventListener('click', async (event) => {
     openSessionEditor(sessionEditorContext());
   } else if (target.dataset.action === 'set-add' || target.dataset.action === 'set-remove') {
     changeSetsToday(target.dataset.exId!, target.dataset.action === 'set-add' ? 1 : -1);
+  } else if (target.dataset.action === 'today-swap') {
+    swapForToday(target.dataset.exId!);
+  } else if (target.dataset.action === 'today-skip') {
+    skipForToday(target.dataset.exId!);
+  } else if (target.dataset.action === 'today-resume') {
+    resumeForToday(target.dataset.exId!);
+  } else if (target.dataset.action === 'today-add') {
+    addForToday();
   } else if (target.dataset.action === 'note-open') {
     openNote(target);
   } else if (target.dataset.action === 'finish') {

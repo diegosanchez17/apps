@@ -530,21 +530,24 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .ex-target { flex: none; font-weight: 800; font-size: 14px; white-space: nowrap; color: var(--day-ink); font-variant-numeric: tabular-nums; }
 .ex-tags { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 12px 0 10px; }
 .tag { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-/* Opens the exercise of the routine: a quiet pencil right after the name. */
-.ex-name { display: flex; align-items: flex-start; gap: 8px; }
-.ex-name h3 { min-width: 0; text-wrap: wrap; }
-.ex-edit {
-  position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -3px 0; padding: 0;
-  border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted);
-}
-.ex-edit::before { content: ""; position: absolute; inset: -8px; }
-.ex-edit:active { transform: scale(.92); }
-.ex-edit .icon { width: 14px; height: 14px; }
 .tag-raise { color: var(--ok); font-weight: 800; }
 /* Before its first workout, a swapped-in exercise shows the weights of the one it replaced, and says whose. */
 .tag-guide { color: var(--muted); font-weight: 700; }
+/* In this workout only: swapped in or added today. */
+.tag-today { color: var(--day-ink); font-weight: 800; }
 /* Under the sets: one set more or less today, a note, and the plates. Quiet chips, 36px tall with a 44px hit area. */
 .ex-tools { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+/* The note, swapping and skipping. */
+.ex-tools .icon-act { width: 34px; height: 34px; }
+.ex-tools .icon-act::after { inset: -5px -3px; }
+.ex-tools .icon-act .icon { width: 16px; height: 16px; }
+.icon-act:disabled { opacity: .35; }
+.ex-resume { margin-left: auto; }
+/* Skipped today: in its place, but out of the way. */
+.exercise.is-skipped { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.exercise.is-skipped .ex-thumb { width: 38px; height: 38px; border-radius: 11px; opacity: .5; filter: grayscale(1); }
+.ex-skip-text { flex: 1; min-width: 0; display: grid; }
+.exercise.is-skipped .ex-fold-name { color: var(--muted); font-weight: 600; }
 .ex-sets-today { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .ex-sets-count { margin-right: 4px; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ex-sets-count.is-changed { color: var(--day-ink); }
@@ -559,7 +562,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .set-step .icon { width: 14px; height: 14px; }
 .set-step:disabled { opacity: .35; }
 .set-step:active:not(:disabled) { transform: scale(.9); }
-.ex-tool[hidden], .note-view[hidden], .finish-early-btn[hidden] { display: none; }
+.ex-tools .icon-act[hidden], .note-view[hidden], .finish-early-btn[hidden] { display: none; }
 /* A written note reads as text with a speech bubble; tapping it edits it. */
 .note-view {
   display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 10px; padding: 9px 12px;
@@ -899,7 +902,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 }
 .icon-act::after { content: ''; position: absolute; inset: -3px; }
 .icon-act .icon { width: 18px; height: 18px; }
-.icon-act:active { transform: scale(.95); }
+.icon-act:active:not(:disabled) { transform: scale(.95); }
 @media (hover: hover) { .icon-act:hover { background: color-mix(in srgb, var(--text) 8%, var(--surface-2)); } }
 .icon-act:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -2px; }
 /* Small phones: a slimmer tile and gaps leave the day's name and its meta line room to breathe. */
@@ -1498,6 +1501,7 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .ex-back .icon { width: 22px; height: 22px; }
 .ex-titles { flex: 1; min-width: 0; }
 .ex-titles h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-titles h2 small { margin-left: 4px; font-size: 14px; font-weight: 600; font-stretch: 100%; color: var(--muted); }
 .sheet-body.is-info .ex-titles h2 { white-space: normal; text-wrap: balance; line-height: 1.2; }
 
 .ex-name-row { display: flex; gap: 8px; min-width: 0; }

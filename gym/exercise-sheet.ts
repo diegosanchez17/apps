@@ -22,17 +22,15 @@ import { groupStyle, mainMuscle, photoSlot, watchPhotos, watchThumbs } from './b
 import { carouselHtml, equipmentChipsHtml, groupGridHtml, marked, tileHtml } from './bank-views';
 import { readRecent, rememberViewed, yourExercises } from './bank-recent';
 import {
-  activeRoutine, addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, normalizeName,
+  activeRoutine, addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, NEW_EXERCISE, normalizeName,
   renameExercise, replaceExercise, setExerciseHidden, setUnilateral, updateExercise,
-  type ExerciseDef, type RoutineExercise,
+  type ExerciseDef, type RoutineDay, type RoutineExercise,
 } from './data';
 import { changedDefs, saveDefs, workingCopy } from './working-copy';
 
 export const REST_CHOICES = [60, 90, 120, 150, 180];
 export const MIN_SETS = 1;
 export const MAX_SETS = 10;
-// Starting point for an exercise added from the picker; tweaked right after in the same sheet.
-const NEW_EXERCISE = { sets: 3, reps: '8-12', restSeconds: 90 };
 
 type View = { kind: 'fields' } | { kind: 'picker' } | { kind: 'rename'; id: string; back: 'fields' | 'picker' }
   | { kind: 'info'; bankId: string; back: 'fields' | 'picker' };
@@ -41,8 +39,21 @@ const rowButton = (index: number): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-action="rt-toggle"][data-index="${index}"]`);
 const addButton = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-action="rt-add-exercise"]');
 
-// `start` is the row index to edit, or undefined to add a new exercise.
-export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId: string, start?: number): void {
+const TODAY_ID = 'solo-hoy';
+
+// The picker on its own, for the workout under way: `from` is the exercise to swap, or undefined to add. It works on a
+// routine made up for it, with the exercises of today, so the real one is never touched; only the catalog is saved.
+export function openTodayPicker(ctx: RoutinesContext, day: RoutineDay, from: string | undefined, onPick: (ids: string[]) => void): void {
+  const routine = { id: TODAY_ID, name: '', createdAt: '', days: [day] };
+  const start = from === undefined ? undefined : findExerciseIndex(day, from);
+  if (start === -1) return;
+  openExerciseSheet({ ...ctx, data: { ...ctx.data, routines: [...ctx.data.routines, routine] }, rerender() { /* onPick redraws. */ } },
+    TODAY_ID, day.id, start, onPick);
+}
+
+// `start` is the row index to edit, or undefined to add a new exercise. With `onPick` it is only a picker: it hands over
+// what was chosen and closes, without going through the fields.
+export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId: string, start?: number, onPick?: (ids: string[]) => void): void {
   // Everything here changes a copy; «Listo» takes it to the real one.
   const copy = workingCopy(ctx.data);
   const { data } = copy;
@@ -51,7 +62,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   let exerciseId = start === undefined ? undefined : opened.exercises[start].exerciseId;
   const startId = exerciseId;
   const startRow = start === undefined ? '' : JSON.stringify(opened.exercises[start]);
-  let view: View = exerciseId === undefined ? { kind: 'picker' } : { kind: 'fields' };
+  let view: View = exerciseId === undefined || onPick ? { kind: 'picker' } : { kind: 'fields' };
   let query = '';
   // Picker view: undefined is its home (search, «Tus ejercicios», groups); else a muscle group or CUSTOM.
   let group: string | undefined;
@@ -102,6 +113,13 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
       saveEdit(ctx);
     }
     closeSheet();
+  }
+
+  function handOver(ids: string[]): void {
+    saveDefs(copy, ctx.data);
+    ctx.persist();
+    closeSheet();
+    onPick!(ids);
   }
 
   // Renaming or hiding from the list has its own button and is about the catalog, not this exercise: it applies at once.
@@ -331,7 +349,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   function pickerHtml(): string {
     const adding = exerciseId === undefined;
     return `
-      ${group ? head(escapeHtml(group), 'home') : head(adding ? 'Añadir ejercicios' : 'Cambiar ejercicio', !adding)}
+      ${group ? head(escapeHtml(group), 'home') : head((adding ? 'Añadir ejercicios' : 'Cambiar ejercicio') + (onPick ? ' <small>solo hoy</small>' : ''), !adding && !onPick)}
       <div class="ex-top bb-search">
         <div class="ex-search">
           ${icon('search')}
@@ -465,7 +483,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         const at = position();
         if (at === undefined) return;
         // The draft keeps rows only for the day's exercises: replacing drops what was logged today for this one.
-        if (!confirmed && hasDraftProgress(data, routineId, dayId, exerciseId)) {
+        if (!confirmed && !onPick && hasDraftProgress(data, routineId, dayId, exerciseId)) {
           const from = exerciseId;
           void askConfirm({ title: '¿Cambiar de ejercicio?', detail: 'Tienes series apuntadas hoy en este ejercicio; se perderán.', action: 'Cambiar' })
             .then((ok) => { if (ok && body.isConnected && exerciseId === from) choose(chosen, true); });
@@ -475,6 +493,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         // For the same muscles (it almost always is): its first workout shows the old one's weights as a guide.
         if (sameMuscles(bankOf(exerciseId), bankOf(chosen))) linkSimilar(data, exerciseId, chosen);
       }
+      if (onPick) { handOver([chosen]); return; }
       exerciseId = chosen;
     } catch {
       // Already in this day: the picker shows it disabled, so this only guards against a stale list.
@@ -534,6 +553,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     }
     selected.length = 0;
     if (!added.length) { refreshResults(); updateBar(); return; }
+    if (onPick) { handOver(added); return; }
     exerciseId = added[added.length - 1];
     restOptions = [];
     query = '';
@@ -717,7 +737,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   openSheet('', {
     returnFocus: () => {
       const at = position();
-      return (at === undefined ? null : rowButton(at)) ?? addButton() ?? document.querySelector<HTMLElement>('[data-action="edit-exercise"]');
+      return (at === undefined ? null : rowButton(at)) ?? addButton() ?? document.querySelector<HTMLElement>('.exercise.is-open h3');
     },
     // No text field takes focus on open, so the keyboard stays down until the person taps one.
     initialFocus: () => (view.kind === 'fields' ? body.querySelector<HTMLElement>('.ex-pick') : null),
