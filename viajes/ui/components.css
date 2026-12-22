@@ -16,7 +16,7 @@
 }
 .btn .icon { font-size: 18px; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--bg)); border-color: transparent; }
+@media (hover: hover) and (pointer: fine) { .btn-primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--bg)); border-color: transparent; } }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 /* The dark theme's lighter red is too pale under white text: buttons keep a deeper red. */
 :root[data-theme='dark'] .btn-danger { background: #e0452f; border-color: #e0452f; }
@@ -47,7 +47,6 @@
 
 /* ——— Headings and sections ——— */
 .page-title { margin: 12px 0 2px; font-size: 34px; line-height: 1.05; letter-spacing: -0.03em; }
-.page-kicker { margin: 22px 0 0; font-size: 14px; font-weight: 500; color: var(--muted); }
 .section { margin-top: 40px; }
 .section-head {
   display: flex;
@@ -224,7 +223,7 @@
 .chip > button[data-remove] { position: relative; z-index: 1; width: 32px; height: 36px; margin: -6px 0 -6px -4px; border-radius: 999px; }
 .chip > button[data-remove]::after { content: ''; position: absolute; inset: -4px -4px; }
 .country-chips:not(:empty) { margin-bottom: 10px; }
-.chip .count { opacity: 0.6; font-size: 12px; }
+.chip .count { opacity: 0.85; font-size: 12px; }
 
 .tabs {
   display: grid;
@@ -291,6 +290,8 @@
   outline: none;
   transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
+/* Placeholders at the strength of secondary text, not the browser's fainter grey. */
+.input::placeholder, .input-inline::placeholder { color: var(--muted); opacity: 1; }
 .input:focus { border-color: var(--accent); box-shadow: none; }
 textarea.input { resize: none; line-height: 1.45; }
 select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
@@ -369,11 +370,11 @@ input[type='date'].input, input[type='time'].input { appearance: none; -webkit-a
 .toggle input:checked + .toggle-track { background: var(--done); }
 .toggle input:focus-visible + .toggle-track { outline: 2px solid var(--text); outline-offset: 2px; }
 
-.stars { display: inline-flex; gap: 2px; color: var(--next); }
+.stars { display: inline-flex; gap: 2px; color: var(--next-text); }
 .stars .icon { fill: currentColor; }
 .stars .off { color: var(--sand-3); }
 .stars-input .star { border: 0; background: none; padding: 4px; font-size: 28px; color: var(--sand-3); }
-.stars-input .star.on { color: var(--next); }
+.stars-input .star.on { color: var(--next-text); }
 .stars-input .star.on .icon { fill: currentColor; }
 
 /* ——— Sheets ——— */
@@ -455,7 +456,7 @@ body.sheet-open { overflow: hidden; }
 .loc-results:empty { display: none; }
 .loc-results li + li { border-top: 1px solid var(--border); }
 .loc-results button { display: block; width: 100%; padding: 10px 12px; text-align: left; background: var(--surface); border: 0; font: inherit; color: inherit; cursor: pointer; }
-.loc-results button:hover { background: var(--sand-2); }
+@media (hover: hover) and (pointer: fine) { .loc-results button:hover { background: var(--sand-2); } }
 .loc-results strong { display: block; }
 .loc-results small { display: block; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loc-map { height: 220px; margin-top: 10px; border-radius: var(--radius-sm); overflow: hidden; }
@@ -560,7 +561,6 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 .photo-card.wish-card { padding-top: 50px; }
 .photo-card.wish-card h3 { font-size: 15px; line-height: 1.1; }
 .wish-note { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.results { padding-bottom: 20px; }
 
 /* ——— iOS-like motion ———
    Screens push in from the right and pop back; sections cross-fade; sheets rise on the iOS curve; things you
@@ -579,7 +579,7 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 @keyframes vj-nav-from-back { from { transform: translateX(-28%); filter: brightness(0.86); } }
 /* Another section: the old one fades out quickly, the new one rises a touch and settles. */
 [data-nav='fade']::view-transition-old(root) { animation: vj-fade-out 180ms var(--ease-out) both; }
-[data-nav='fade']::view-transition-new(root) { animation: vj-rise 440ms var(--ease-ios) both; }
+[data-nav='fade']::view-transition-new(root) { animation: vj-rise 320ms var(--ease-ios) both; }
 @keyframes vj-fade-out { to { opacity: 0; } }
 @keyframes vj-rise { from { opacity: 0; transform: translateY(12px) scale(0.99); } }
 

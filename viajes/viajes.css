@@ -20,11 +20,14 @@
   /* Trip and country status, same everywhere (map, rings, badges). */
   --done: #ff7fcb;
   --done-soft: #ffe1f2;
-  --done-ink: #ffffff;
+  --done-ink: #3a0d28;
+  /* The same two as text or figures on a light ground, deep enough to read. */
+  --done-text: #d1348f;
+  --next-text: #d4511f;
   --next: #ff8a5b;
   --next-soft: #ffe6dc;
-  --next-ink: #ffffff;
-  --danger: #d6422b;
+  --next-ink: #3a1405;
+  --danger: #c2371f;
   --radius: 24px;
   /* iOS motion: the sheet/navigation curve (quick start, long soft settle) and a light spring. */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
@@ -65,6 +68,8 @@
     --blue-soft: #1d2a33;
     --done: #ff8fd2;
     --done-soft: #3d1d30;
+    --done-text: var(--done);
+    --next-text: var(--next);
     --next: #ff9a6e;
     --next-soft: #3d2419;
     --danger: #ff6b55;
@@ -90,7 +95,8 @@ p { text-wrap: pretty; }
 body {
   font-size: 16px;
   line-height: 1.45;
-  padding-bottom: env(safe-area-inset-bottom);
+  /* The top bar and .page keep clear of the notch and the home bar themselves: here too, it would count twice. */
+  padding: 0;
 }
 
 h1, h2, h3, .serif {
@@ -115,9 +121,12 @@ textarea { font: inherit; color: inherit; }
 .page {
   max-width: 720px;
   margin: 0 auto;
-  /* Clear of the floating «+» at the end. */
-  padding: 0 18px calc(max(env(safe-area-inset-bottom), 16px) + 84px);
+  padding: 0 18px calc(max(env(safe-area-inset-bottom), 16px) + 8px);
 }
+/* Only where there is a floating «+» does the end need room to clear it: elsewhere it made short screens scroll. */
+.page:has(~ .fab) { padding-bottom: calc(max(env(safe-area-inset-bottom), 16px) + 74px); }
+/* The whole screen fits (see syncFit in main.ts): the margin at the end must not make it scroll. */
+.page.fits { padding-bottom: env(safe-area-inset-bottom); }
 
 /* Top bar: transparent, just the page title, the way back and the screen's own buttons. */
 .topbar {
@@ -161,7 +170,7 @@ textarea { font: inherit; color: inherit; }
   color: var(--text);
   text-decoration: none;
 }
-.icon-btn:hover { background: var(--sand); }
+@media (hover: hover) and (pointer: fine) { .icon-btn:hover { background: var(--sand); } }
 .icon-btn.on-photo {
   background: var(--on-photo);
   color: #fff;
@@ -280,18 +289,8 @@ body.drawer-open { overflow: hidden; }
 }
 
 /* ——— Mi Mundo ——— */
-/* Heading: a small kicker, a huge count in the visited pink, the unit and «y contando» beside it. */
+/* Heading: a huge count in the visited pink, the unit and «y contando» beside it. */
 .world-hero { margin: 14px 0 4px; }
-.world-kicker {
-  margin: 0;
-  font-family: var(--display);
-  font-stretch: 125%;
-  font-weight: 800;
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 .world-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; margin: 2px 0 0; line-height: 0.9; }
 .world-num {
   font-family: var(--display);
@@ -299,7 +298,7 @@ body.drawer-open { overflow: hidden; }
   font-weight: 900;
   font-size: clamp(56px, 18vw, 96px);
   letter-spacing: -0.04em;
-  color: var(--done);
+  color: var(--done-text);
   font-variant-numeric: tabular-nums lining-nums;
 }
 .world-unit {
@@ -396,13 +395,15 @@ body.map-full-open { overflow: hidden; }
 @keyframes map-full-in { from { opacity: 0; transform: scale(0.97); } }
 .world-map { height: clamp(260px, 72vw, 380px); border-radius: var(--radius-sm); background: transparent; }
 .world-map path { cursor: pointer; transition: fill-opacity 160ms var(--ease-out); }
-.world-map path:hover { fill-opacity: 0.8; }
+@media (hover: hover) and (pointer: fine) { .world-map path:hover { fill-opacity: 0.8; } }
 .map-legend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; margin: 8px 8px 0; font-size: 11px; font-weight: 500; color: var(--muted); }
 .map-legend i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; vertical-align: 0.5px; }
 
 /* The world dial with the share of the world, and the counts read off to its right. */
 /* The numbers get their own soft panel, well apart from the map above and the trips below. */
 .world-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 16px; margin-top: 30px; padding: 22px 18px; border-radius: var(--radius); background: var(--surface); }
+/* On the narrowest phones the dial goes above the board, or the figures cover their labels. */
+@media (max-width: 359px) { .world-stats { grid-template-columns: minmax(0, 1fr); } .world-stats .dial-chart { max-width: 170px; } }
 /* The world dial: one tick per country round a clock face, the share in the middle (see worldDial). */
 .dial { margin: 0; }
 .dial-chart { position: relative; width: 100%; max-width: 220px; margin: 0 auto; padding: 6%; container-type: inline-size; }
@@ -436,12 +437,9 @@ body.map-full-open { overflow: hidden; }
 }
 .dial b small { font-size: 0.5em; font-weight: 750; margin-left: 0.04em; vertical-align: 0.62em; color: inherit; }
 .dial figcaption > span:not(.sr-only) {
-  font-family: var(--display);
-  font-stretch: 125%;
-  font-weight: 800;
-  font-size: 5.2cqi;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: max(11px, 7cqi);
+  font-weight: 600;
+  line-height: 1.2;
   color: var(--muted);
 }
 /* First visit: the plane flies round and the ticks light up behind it. */
@@ -487,7 +485,7 @@ html[data-motion='reduce'] .dial.first :is(.dial-tick, .dial-plane, figcaption) 
   font-weight: 850;
   font-size: clamp(18px, 5.4vw, 25px);
   line-height: 1;
-  color: var(--c);
+  color: var(--c-text);
   font-variant-numeric: tabular-nums lining-nums;
   box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.18);
 }
@@ -504,7 +502,7 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
 
 .section-next { margin-top: 48px; }
 .section-next .section-head { margin-bottom: 16px; }
-.section-next .section-head h2 { color: var(--next); font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.section-next .section-head h2 { color: var(--next-text); font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
 .carousel.next-carousel { grid-auto-columns: min(100%, 440px); }
 .carousel.next-carousel:has(> :nth-child(2)) { grid-auto-columns: min(86%, 400px); }
 .next-card {
@@ -524,24 +522,14 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
 .next-photo { display: block; aspect-ratio: 16 / 10; border-radius: var(--radius); background-color: color-mix(in srgb, var(--next) 70%, #000); }
 .next-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font-size: 13.5px; font-weight: 600; }
 
-.wish-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 30px;
-  padding: 18px;
-  border-radius: var(--radius);
-  background: linear-gradient(120deg, var(--blue-soft), var(--sand));
-  text-decoration: none;
-  color: inherit;
-}
-.wish-banner strong { display: block; font-family: var(--serif); font-size: 19px; font-weight: 600; }
-.wish-banner small { color: var(--muted); }
-.wish-banner > span:nth-child(2) { flex: 1; }
-.wish-emoji { font-size: 30px; }
 
 .topbar-photo { position: fixed; left: 0; right: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .topbar-photo .topbar-title { opacity: 0; }
+/* Once the photo has scrolled away the bar turns solid and says where you are (see syncTopbar in main.ts). */
+.topbar-photo.is-past { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.topbar-photo.is-past .topbar-title { opacity: 1; }
+.topbar-photo.is-past .icon-btn.on-photo { background: transparent; color: var(--text); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.topbar-photo.animate, .topbar-photo.animate .topbar-title { transition: background-color 200ms var(--ease-out), opacity 200ms var(--ease-out); }
 
 /* ——— Hero header (trip, country, destination): a big rounded photo inset from the edges ——— */
 .hero {
@@ -587,7 +575,7 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
   border-radius: var(--radius-sm);
   background: var(--sand-2);
 }
-.section-bar h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--accent); }
+.section-head.section-bar h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--accent-strong); }
 .section-bar .link-btn { position: absolute; right: 16px; top: 50%; translate: 0 -50%; color: var(--accent-strong); font-weight: 600; }
 
 .dest-list { position: relative; display: grid; gap: 14px; }
@@ -669,23 +657,6 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
   opacity: 0.6;
 }
 .timeline li:last-child::before { display: none; }
-.tl-dot {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 15px;
-}
-.tl-body { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; text-decoration: none; color: inherit; }
-.tl-body small { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-strong); }
-.tl-body strong { font-family: var(--serif); font-size: 19px; font-weight: 600; }
-.tl-body .muted { font-size: 14px; }
 
 /* ——— Gallery & viewer ——— */
 .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -723,12 +694,13 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
   background: linear-gradient(rgb(0 0 0 / 0.5), transparent);
 }
 .viewer-bar .icon-btn { color: #fff; }
-.viewer-bar .icon-btn:hover { background: rgb(255 255 255 / 0.12); }
+@media (hover: hover) and (pointer: fine) { .viewer-bar .icon-btn:hover { background: rgb(255 255 255 / 0.12); } }
 .viewer-caption {
   position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 16px);
   padding: 12px 14px; border: 0; border-radius: 12px;
   background: rgb(0 0 0 / 0.45); color: #fff; font-size: 16px; outline: none;
 }
+.viewer-caption:focus { box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7); }
 
 /* ——— Budget ——— */
 /* Budget: what was spent, big; the budget as a quiet button; a bar split by category; the rows below. */
@@ -782,7 +754,7 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
   font-weight: 850;
   font-size: 22px;
   letter-spacing: 0.02em;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .journal {
   display: block;
@@ -810,11 +782,11 @@ html[data-motion='reduce'] .board.first .flap { animation: none; }
 }
 .journal-body { padding: 14px 8px 12px; }
 .journal-body p { margin: 0 0 8px; }
-.journal-route { font-weight: 700; color: var(--accent); }
+.journal-route { font-weight: 700; color: var(--accent-strong); }
 .journal-quote { font-style: italic; font-size: 16px; line-height: 1.45; }
 .journal-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
 /* Small zoom: three covers a row under each year, the title over a soft shade. */
-.year small { margin-left: 10px; font-size: 14px; font-weight: 700; opacity: 0.6; }
+.year small { margin-left: 10px; font-size: 14px; font-weight: 700; opacity: 0.85; }
 .diary-small .year { min-height: 44px; margin-bottom: 12px; font-size: 18px; }
 .journal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 600px) { .journal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

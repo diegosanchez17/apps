@@ -67,7 +67,7 @@ function worldDial(visited: number, upcoming: number, share: number): string {
 function departureBoard(rows: { label: string; value: number; color: string }[]): string {
   return `<dl class="board ${dialDrawn ? '' : 'first'}">${rows.map(({ label, value, color }, row) => {
     const digits = String(Math.min(99, Math.max(0, value))).padStart(2, '0').split('');
-    return `<div style="--c:${color}">
+    return `<div style="--c:${color};--c-text:${color.replace(/--(done|next)\)/, '--$1-text)')}">
       <dt><i aria-hidden="true"></i>${esc(label)}</dt>
       <dd aria-label="${value}">${digits.map((digit, i) => `<span class="flap" aria-hidden="true" style="--d:${(row * 2 + i) * 90 + 250}ms">${digit}</span>`).join('')}</dd>
     </div>`;
@@ -77,7 +77,7 @@ function departureBoard(rows: { label: string; value: number; color: string }[])
 /** The heading: a big count of countries; before the first one, an invitation instead. */
 function worldHeading(count: number): string {
   if (!count) {
-    return `<header class="world-hero"><p class="world-kicker">Tu mapa</p><h1 class="world-count"><span class="world-unit">empieza aquí</span></h1></header>`;
+    return `<header class="world-hero"><h1 class="world-count"><span class="world-unit">Tu mapa empieza aquí</span></h1></header>`;
   }
   return `<header class="world-hero">
     <h1 class="world-count"><span class="world-num">${count}</span><span class="world-side"><span class="world-unit">${count === 1 ? 'país' : 'países'}</span><span class="world-counting">y sumando</span></span></h1>

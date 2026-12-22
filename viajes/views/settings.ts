@@ -10,7 +10,9 @@ import { CURRENCIES } from '../ui/tripform';
 import { esc, on, topbar } from './common';
 
 function megabytes(bytes: number): string {
-  return `${(bytes / 1024 / 1024).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`;
+  const mb = bytes / 1024 / 1024;
+  const [value, unit] = mb >= 1024 ? [mb / 1024, 'GB'] : [mb, 'MB'];
+  return `${value.toLocaleString('es-ES', { maximumFractionDigits: 1 })} ${unit}`;
 }
 
 function totals(tables: Readonly<Tables>): string {

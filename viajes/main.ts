@@ -73,6 +73,7 @@ function navKind(from: Route, to: Route): NavKind {
   return 'fade';
 }
 
+const fitWatch = new ResizeObserver(() => syncFit());
 let current: Route | null = null;
 let cleanup: Cleanup;
 // Where each screen was scrolled to when left, so coming back lands in the same spot (like iOS).
@@ -94,7 +95,35 @@ function render(route: Route, entering: boolean): void {
     viewRoot.classList.add('view-enter');
   }
   drawer.setCurrent(TAB_OF[route.name]);
+  fitWatch.disconnect();
+  const page = viewRoot.querySelector('.page');
+  if (page) fitWatch.observe(page);
 }
+
+// A screen that fits whole, with nothing under the floating «+», drops the margin at its end so it doesn't scroll.
+function syncFit(): void {
+  const page = viewRoot.querySelector<HTMLElement>('.page');
+  if (!page) return;
+  const bottomOf = (el: Element): number => el.getBoundingClientRect().bottom + window.scrollY;
+  const fab = viewRoot.querySelector<HTMLElement>('.fab');
+  const covered = !!fab && [...page.querySelectorAll('a, button, .panel, .place-tile')].some((el) => {
+    const box = el.getBoundingClientRect();
+    return bottomOf(el) > fab.offsetTop && box.right > fab.offsetLeft && box.left < fab.offsetLeft + fab.offsetWidth;
+  });
+  const end = Math.max(0, ...[...page.children].map(bottomOf));
+  page.classList.toggle('fits', !covered && end <= window.innerHeight);
+}
+window.addEventListener('resize', syncFit);
+
+// Screens with a photo on top: their bar is see-through over it and turns solid once it has scrolled away.
+function syncTopbar(animate: boolean): void {
+  const bar = viewRoot.querySelector<HTMLElement>('.topbar-photo');
+  const hero = bar && viewRoot.querySelector<HTMLElement>('.hero');
+  if (!bar || !hero) return;
+  bar.classList.toggle('animate', animate);
+  bar.classList.toggle('is-past', hero.getBoundingClientRect().bottom < bar.offsetHeight);
+}
+window.addEventListener('scroll', () => syncTopbar(true), { passive: true });
 
 function isEditing(): boolean {
   const active = document.activeElement as HTMLElement | null;
@@ -119,6 +148,7 @@ function refresh(): void {
   const scrollers = [...viewRoot.querySelectorAll<HTMLElement>('[data-keep-scroll]')].map((el) => [el.dataset.keepScroll!, el.scrollLeft] as const);
   render(current, false);
   window.scrollTo(keep.x, keep.y);
+  syncTopbar(false);
   scrollers.forEach(([key, left]) => {
     const el = viewRoot.querySelector<HTMLElement>(`[data-keep-scroll="${key}"]`);
     if (el) el.scrollLeft = left;

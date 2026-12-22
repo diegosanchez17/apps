@@ -46,7 +46,6 @@
   transform: translateX(calc(var(--tab, 0) * (100% + 5px)));
 }
 .tab-pill.moving { transition: transform 460ms var(--ease-ios); }
-.dest-content { padding-bottom: 80px; }
 .itin-toolbar { display: flex; justify-content: flex-end; margin: 18px 0 18px; }
 .tabs-small { display: inline-grid; }
 .tabs-small button { min-height: 34px; padding: 0 12px; font-size: 13px; }
@@ -135,13 +134,14 @@
 .act-thumb { flex: none; width: 44px; height: 44px; border-radius: 13px; background-color: var(--sand-2); }
 .act-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .act-title strong { flex: 1; min-width: 0; }
-.act-clock { flex: none; font-size: 14px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.act-clock { flex: none; font-size: 14px; font-weight: 600; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
 .act-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .act-text strong { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long name takes a second line rather than losing its end. */
+.act-title strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.25; }
 .act-text small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-notes { font-style: italic; }
 .from-guide { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-strong); font-weight: 600; }
-.act-more { width: 40px; height: 40px; font-size: 18px; color: var(--muted); }
 .drag-chosen .act-main { box-shadow: 0 12px 28px -10px rgb(60 40 48 / 0.4); background: var(--surface); }
 .day-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 
@@ -173,7 +173,7 @@
 .place-grid > .empty { grid-column: 1 / -1; }
 .place-tile { display: flex; flex-direction: column; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .place-photo { position: relative; aspect-ratio: 4 / 3; border: 0; padding: 0; }
-.place-photo .badge { position: absolute; left: 8px; bottom: 8px; font-size: 11px; padding: 4px 8px; }
+.place-photo .badge { position: absolute; left: 8px; bottom: 8px; font-size: 12px; padding: 4px 8px; }
 .place-photo .corner { top: 8px; right: 8px; left: auto; bottom: auto; }
 .place-info { display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 8px; flex: 1; }
 .place-name { border: 0; background: none; padding: 0; text-align: left; font-size: 16px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; }
@@ -194,7 +194,6 @@
 .marks { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
 .marks .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .marks [data-mark='favorite'][aria-pressed='true'] { background: #c2524a; border-color: #c2524a; }
-.link-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .note { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--sand); margin-bottom: 12px; }
 .note small { font-weight: 650; color: var(--muted); }
 .note p { margin: 4px 0 0; }
@@ -213,27 +212,12 @@
   text-align: left;
 }
 .linked-place small { display: block; color: var(--muted); font-size: 12px; }
-.form-footer { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
 .danger-text, .danger-text .icon { color: var(--danger) !important; }
 
 /* ——— Trip documents ——— */
 .page-sub { margin: 4px 0 0; }
 .doc-hint { margin: -4px 0 0; }
 .doc-import { margin-top: 12px; }
-.doc-list { padding-block: 4px; }
-.doc-list .row > .icon { color: var(--muted); font-size: 18px; }
-.doc-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--c, var(--muted)) 16%, var(--surface)) center / cover no-repeat;
-  color: var(--c, var(--muted));
-  font-size: 20px;
-}
-.doc-thumb { background-color: var(--sand); }
 .doc-preview { display: grid; place-items: center; min-height: 100%; }
 .doc-image { display: block; max-width: 100%; max-height: calc(100dvh - 190px); border-radius: var(--radius-sm); object-fit: contain; }
 
