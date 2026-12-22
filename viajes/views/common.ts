@@ -142,6 +142,11 @@ export function topbar(title: string, options: { back?: string; actions?: string
   </header>`;
 }
 
+/** The screen's «+», floating at the bottom right: `attr` is what the screen listens for. */
+export function addButton(label: string, attr: string): string {
+  return `<button type="button" class="fab" ${attr} aria-label="${esc(label)}">${icon('plus')}</button>`;
+}
+
 export interface MenuItem {
   label: string;
   icon: IconName;

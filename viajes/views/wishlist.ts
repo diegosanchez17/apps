@@ -12,7 +12,7 @@ import { navigate } from '../ui/router';
 import { replaceEntityPhoto } from '../data/photorefs';
 import { confirmDelete, openSheet } from '../ui/sheet';
 import { navigate as transition } from '../../shared/motion';
-import { cover, emptyState, esc, isSmallView, on, setSmallView, topbar, zoomButton } from './common';
+import { addButton, cover, emptyState, esc, isSmallView, on, setSmallView, topbar, zoomButton } from './common';
 import { getPrefs } from '../ui/prefs';
 
 function fields(): Field[] {
@@ -155,7 +155,7 @@ export function renderWishlist(root: HTMLElement): void {
           }).join('') : emptyState('sparkle', 'Apunta aquí los sitios y experiencias con los que sueñas.', { label: 'Añadir deseo', attr: 'data-new' })}
         </div>
       </div>
-      <button class="fab" data-new>${icon('plus')} Nuevo deseo</button>`;
+      ${addButton('Nuevo deseo', 'data-new')}`;
   };
   draw();
 

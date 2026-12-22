@@ -57,10 +57,6 @@ export function renderSettings(root: HTMLElement): void {
     ${topbar('')}
     <div class="page">
       <h1 class="page-title" style="margin-top:12px">Ajustes</h1>
-      <div class="settings-info">
-        <p>Tus datos y fotos se guardan solo en este navegador. Tienes ${esc(totals(repo.state()))}.</p>
-        <p class="muted storage-use"></p>
-      </div>
       ${isIos && !standalone ? `<div class="note" style="margin-top:12px"><small>Importante en iPhone</small>
         <p>Añade la app a la pantalla de inicio (Compartir → «Añadir a pantalla de inicio»). Si no, Safari puede borrar los datos tras 7 días sin abrirla.</p></div>` : ''}
 
@@ -82,6 +78,10 @@ export function renderSettings(root: HTMLElement): void {
 
       <section class="section">
         <div class="section-head"><h2>Copia de seguridad</h2></div>
+        <div class="settings-info">
+          <p>Tus datos y fotos se guardan solo en este navegador. Tienes ${esc(totals(repo.state()))}.</p>
+          <p class="muted storage-use"></p>
+        </div>
         <div class="panel settings-list">
           <button class="row row-btn" data-export>${icon('download')}<span class="row-main"><strong>Exportar copia</strong><small>Un archivo con todos tus datos y fotos</small></span></button>
           <button class="row row-btn" data-import>${icon('upload')}<span class="row-main"><strong>Importar copia</strong><small>Sustituye lo que hay en este dispositivo</small></span></button>

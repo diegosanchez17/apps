@@ -7,7 +7,7 @@ import * as repo from '../data/repo';
 import { DOCUMENT_CATEGORIES, type DocumentCategory, type Trip, type TripDocument } from '../data/types';
 import { importDocument, openDocument } from '../ui/documents';
 import { pdfThumbnail } from '../ui/pdfview';
-import { emptyState, esc, on, stagger, topbar } from './common';
+import { addButton, emptyState, esc, on, stagger, topbar } from './common';
 
 const KIND_LABEL = { pdf: 'PDF', image: 'Imagen', file: 'Archivo' } as const;
 const CATEGORIES = Object.keys(DOCUMENT_CATEGORIES) as DocumentCategory[];
@@ -108,7 +108,7 @@ export function renderDocuments(root: HTMLElement, tripId: string): () => void {
             ${categoryPicker()}
           </div>`}
     </div>
-    ${byCategory.length ? `<button class="fab" data-import-doc>${icon('plus')} Importar</button>` : ''}`;
+    ${byCategory.length ? addButton('Importar documento', 'data-import-doc') : ''}`;
 
   const first = root.querySelector<HTMLElement>('.page');
   if (first) stagger(first, `docs-${tripId}`);

@@ -30,22 +30,20 @@
 .fab {
   position: fixed;
   right: max(18px, calc((100vw - 720px) / 2 + 18px));
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 18px);
+  bottom: calc(max(env(safe-area-inset-bottom), 16px) + 2px);
   z-index: 25;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 54px;
-  padding: 0 22px 0 18px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--accent-text);
-  font-weight: 600;
-  font-size: 15px;
   box-shadow: 0 10px 24px -12px rgb(60 40 48 / 0.55);
 }
-.fab .icon { font-size: 22px; }
+.fab .icon { font-size: 24px; }
 
 /* ——— Headings and sections ——— */
 .page-title { margin: 12px 0 2px; font-size: 34px; line-height: 1.05; letter-spacing: -0.03em; }
@@ -521,7 +519,7 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 
 .row-btn { width: 100%; border: 0; background: none; text-align: left; font-size: 16px; }
 .panel .row-btn + .row-btn { border-top: 1px solid var(--border); }
-.settings-info { margin-top: 14px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface); font-size: 15px; }
+.settings-info { margin-bottom: 12px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface); font-size: 15px; }
 .settings-info p { margin: 0; }
 .settings-info .storage-use:not(:empty) { margin-top: 6px; font-size: 14px; }
 .settings-list { padding: 6px 14px; border-radius: var(--radius); }
@@ -601,11 +599,11 @@ body .leaflet-container .leaflet-control-attribution a { color: var(--muted); }
 /* Press: give way fast, spring back slowly when released. */
 button, .btn, .chip { transition: transform 460ms var(--spring), background-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
 button:active:not(:disabled), .btn:active, .chip:active { transform: scale(0.96); transition-duration: 90ms; }
-.photo-card, .next-card, .journal, .dest-card, .act-main, .row-btn, .settings-list label.row, .drawer a {
+.photo-card, .next-card, .journal, .dest-card, .act-main, .row-btn, .settings-list label.row {
   transition: transform 520ms var(--spring), background-color 200ms var(--ease-out), color 200ms var(--ease-out);
 }
 .photo-card:active, .next-card:active, .journal:active, .dest-card:active, .act-main:active { transform: scale(0.97); transition-duration: 120ms; }
-.row-btn:active, .settings-list label.row:active, .drawer a:active { transform: scale(0.985); transition-duration: 100ms; }
+.row-btn:active, .settings-list label.row:active { transform: scale(0.985); transition-duration: 100ms; }
 /* Selected states glide instead of jumping. */
 .tab-pill.moving { transition: transform 460ms var(--ease-ios); }
 .segmented button { transition: transform 460ms var(--spring), background-color 260ms var(--ease-ios), color 260ms var(--ease-ios), border-color 260ms var(--ease-ios); }

@@ -5,9 +5,11 @@ import './viajes.css';
 import './ui/components.css';
 import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
 import flagFontUrl from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2?url';
-import { icon, type IconName } from '../shared/icons';
+import { icon } from '../shared/icons';
 import { registerServiceWorker } from '../shared/pwa';
+import { mountDrawer } from './ui/drawer';
 import { applyPrefs } from './ui/prefs';
+import { hideSplash } from './ui/splash';
 import { showToast } from '../shared/toast';
 import * as repo from './data/repo';
 import { buildSeed } from './data/seed';
@@ -28,16 +30,7 @@ import { renderWorld } from './views/world';
 type Cleanup = (() => void) | void;
 type ViewRenderer = (root: HTMLElement, route: Route) => Cleanup;
 
-// Each section keeps a colour in the side menu: the map's pink and orange, then the app's own tones.
-const TABS: { route: RouteName; path: string; label: string; icon: IconName; tint: string }[] = [
-  { route: 'world', path: '#/', label: 'Mi mundo', icon: 'globe', tint: 'var(--done)' },
-  { route: 'trips', path: '#/viajes', label: 'Viajes', icon: 'plane', tint: 'var(--next)' },
-  { route: 'diary', path: '#/diario', label: 'Diario', icon: 'book', tint: 'var(--accent)' },
-  { route: 'wishlist', path: '#/wishlist', label: 'Wishlist', icon: 'heart', tint: '#e5576f' },
-  { route: 'search', path: '#/buscar', label: 'Buscar', icon: 'search', tint: 'var(--muted)' },
-];
-
-// Which drawer entry stays highlighted on detail screens.
+// Which menu section stays highlighted on detail screens.
 const TAB_OF: Record<RouteName, RouteName> = {
   world: 'world', country: 'world', trips: 'trips', trip: 'trips', documents: 'trips', checklist: 'trips', destination: 'trips',
   diary: 'diary', wishlist: 'wishlist', search: 'search', settings: 'settings',
@@ -62,103 +55,9 @@ polyfillCountryFlagEmojis('Twemoji Country Flags', flagFontUrl);
 
 applyPrefs();
 const app = document.getElementById('app')!;
-app.innerHTML = `
-  <main id="view"></main>
-  <div class="drawer-layer">
-    <div class="drawer-backdrop" data-drawer-close></div>
-    <nav class="drawer" id="drawer" aria-label="Secciones">
-      <div class="drawer-stage">
-        <button type="button" class="drawer-close" data-drawer-close aria-label="Cerrar el menú">${icon('close')}</button>
-        <a class="drawer-settings" href="#/ajustes" data-tab="settings" aria-label="Ajustes">${icon('gear')}</a>
-        <div class="drawer-links">
-          ${TABS.map((tab, i) => `<a href="${tab.path}" data-tab="${tab.route}" style="--i:${i}">${icon(tab.icon)}<span>${tab.label}</span></a>`).join('')}
-        </div>
-        <div class="drawer-ornament" aria-hidden="true"><i></i>${icon('sparkle')}<i></i></div>
-      </div>
-    </nav>
-  </div>`;
+app.innerHTML = '<main id="view"></main>';
 const viewRoot = app.querySelector<HTMLElement>('#view')!;
-setupDrawer();
-
-/**
- * Menu: an aeroplane window in the cabin wall, sliding in from the left edge, the Earth outside as it is at this hour
- * (dawn, day, sunset or night) and the sections on the glass. Closes on a link, the cross, outside it, Escape or a swipe left.
- */
-/** The sky out of the menu's window, as it is outside at this hour. */
-function skyNow(hour = new Date().getHours()): 'dawn' | 'day' | 'sunset' | 'night' {
-  if (hour >= 6 && hour < 9) return 'dawn';
-  if (hour >= 9 && hour < 18) return 'day';
-  if (hour >= 18 && hour < 21) return 'sunset';
-  return 'night';
-}
-
-function setupDrawer(): void {
-  const layer = app.querySelector<HTMLElement>('.drawer-layer')!;
-  const drawer = layer.querySelector<HTMLElement>('.drawer')!;
-  drawer.inert = true;
-  let opener: HTMLElement | null = null;
-  const setOpen = (open: boolean): void => {
-    if (layer.classList.contains('open') === open) return;
-    if (open) drawer.dataset.sky = skyNow();
-    layer.classList.toggle('open', open);
-    drawer.inert = !open;
-    document.body.classList.toggle('drawer-open', open);
-    if (open) drawer.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true });
-    else opener?.focus({ preventScroll: true });
-  };
-  document.addEventListener('click', (event) => {
-    const target = event.target as Element;
-    const button = target.closest<HTMLElement>('[data-drawer]');
-    if (button) {
-      opener = button;
-      setOpen(true);
-    } else if (target.closest('[data-drawer-close], .drawer a')) {
-      opener = null;
-      setOpen(false);
-    }
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') setOpen(false);
-  });
-  // Going back with the menu open (or any other way of changing screen) closes it too.
-  window.addEventListener('hashchange', () => setOpen(false));
-
-  // Swipe left to close, following the finger.
-  let startX = 0;
-  let lastX = 0;
-  let lastT = 0;
-  let velocity = 0;
-  let dragging = false;
-  drawer.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'mouse') return;
-    dragging = true;
-    startX = lastX = event.clientX;
-    lastT = event.timeStamp;
-    velocity = 0;
-  });
-  drawer.addEventListener('pointermove', (event) => {
-    if (!dragging) return;
-    const dx = Math.min(0, event.clientX - startX);
-    if (dx < -6) {
-      drawer.style.transition = 'none';
-      drawer.style.transform = `translateX(${dx}px)`;
-    }
-    const dt = event.timeStamp - lastT;
-    if (dt > 0) velocity = (event.clientX - lastX) / dt;
-    lastX = event.clientX;
-    lastT = event.timeStamp;
-  });
-  const release = (): void => {
-    if (!dragging) return;
-    dragging = false;
-    const dx = lastX - startX;
-    drawer.style.transition = '';
-    drawer.style.transform = '';
-    if (dx < -drawer.offsetWidth / 3 || (dx < -20 && velocity < -0.5)) setOpen(false);
-  };
-  drawer.addEventListener('pointerup', release);
-  drawer.addEventListener('pointercancel', release);
-}
+const drawer = mountDrawer(app);
 
 // How deep each screen sits: going deeper pushes in from the right, coming back pops, sections cross-fade.
 const DEPTH: Record<RouteName, number> = {
@@ -194,10 +93,7 @@ function render(route: Route, entering: boolean): void {
     void viewRoot.offsetWidth;
     viewRoot.classList.add('view-enter');
   }
-  app.querySelectorAll<HTMLElement>('[data-tab]').forEach((link) => {
-    if (link.dataset.tab === TAB_OF[route.name]) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  });
+  drawer.setCurrent(TAB_OF[route.name]);
 }
 
 function isEditing(): boolean {
@@ -242,16 +138,6 @@ repo.subscribe(() => {
 repo.onPersistError(() => {
   showToast('No se pudo guardar', 'Puede que el almacenamiento esté lleno.', { icon: icon('close'), color: '#d6422b' });
 });
-
-/** Opening screen (index.html): the story plays and fades out on its own, in CSS; this only clears it away once
- *  it has, and lets a tap skip the rest. */
-function hideSplash(): void {
-  const splash = document.getElementById('splash');
-  if (!splash) return;
-  splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });
-  splash.addEventListener('pointerdown', () => splash.classList.add('is-skip'), { once: true });
-  window.setTimeout(() => splash.remove(), 8000);
-}
 
 async function start(): Promise<void> {
   viewRoot.innerHTML = '<div class="page"><p class="muted" style="padding-top:40vh;text-align:center">Cargando…</p></div>';

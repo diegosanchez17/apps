@@ -5,7 +5,7 @@ import { icon } from '../../shared/icons';
 import * as repo from '../data/repo';
 import { PLACE_CATEGORIES, type Place, type PlaceCategory, type Trip } from '../data/types';
 import { addToItinerary, openPlaceCard, openPlaceForm } from '../ui/placecard';
-import { cover, emptyState, esc, on, stagger, starsView, topbar } from './common';
+import { addButton, cover, emptyState, esc, on, stagger, starsView, topbar } from './common';
 
 function placeCard(place: Place, days: string, destName: string): string {
   return `
@@ -86,7 +86,7 @@ export function renderChecklist(root: HTMLElement, tripId: string): void {
           </section>`).join('')
         : `<div style="margin-top:24px">${emptyState('compass', 'Tu checklist está vacía. Apunta playas, restaurantes, miradores, pueblos, excursiones…', { label: 'Añadir lugar', attr: 'data-new-place' })}</div>`}
     </div>
-    <button class="fab" data-new-place>${icon('plus')} Nuevo lugar</button>`;
+    ${addButton('Nuevo lugar', 'data-new-place')}`;
 
   const first = root.querySelector<HTMLElement>('.place-grid');
   if (first) stagger(first, `checklist-${tripId}`);

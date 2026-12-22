@@ -105,6 +105,10 @@ function bbox(geometry: Geometry): [number, number, number, number] {
   return [minX, minY, maxX, maxY];
 }
 
+/** Where the globe on screen is facing, for the opening screen to land on it. */
+let facing: (() => { lng: number; lat: number }) | null = null;
+export const globeCentre = (): { lng: number; lat: number } | null => facing?.() ?? null;
+
 function mountGlobe(el: HTMLElement, statusOf: (code: string) => CountryStatus, onPick: (code: string) => void): WorldMap {
   type GlMap = import('maplibre-gl').Map;
   let map: GlMap | null = null;
@@ -209,6 +213,7 @@ function mountGlobe(el: HTMLElement, statusOf: (code: string) => CountryStatus, 
         ],
       },
     });
+    facing = () => map!.getCenter();
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'bottom-right');
     // Light from the top left and a soft shadow: a disc laid over the globe, which MapLibre always keeps
     // centred. The camera's perspective shrinks the visible edge, so it is measured: walking east along a
@@ -303,6 +308,7 @@ function mountGlobe(el: HTMLElement, statusOf: (code: string) => CountryStatus, 
     },
     destroy: () => {
       alive = false;
+      facing = null;
       window.removeEventListener('themechange', onTheme);
       full.disconnect();
       seen.disconnect();

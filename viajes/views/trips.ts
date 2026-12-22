@@ -7,6 +7,7 @@ import { openTripForm } from '../ui/tripform';
 import { todayIso } from '../data/dates';
 import { navigate as transition } from '../../shared/motion';
 import {
+  addButton,
   countryNames, emptyState, fitTitleLines, isSmallView, on, setSmallView, stagger, topbar, tripCard, tripDates, tripDestinations,
   zoomButton,
 } from './common';
@@ -67,7 +68,7 @@ export function renderTrips(root: HTMLElement): () => void {
       </div>
       <div class="card-grid trips-grid" style="margin-top:18px"></div>
     </div>
-    <button class="fab" data-new>${icon('plus')} Nuevo viaje</button>`;
+    ${addButton('Nuevo viaje', 'data-new')}`;
 
   const input = root.querySelector<HTMLInputElement>('input[type=search]')!;
   const grid = root.querySelector<HTMLElement>('.trips-grid')!;
