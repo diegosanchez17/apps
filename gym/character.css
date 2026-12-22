@@ -70,7 +70,7 @@ html.ce-open { overflow: hidden; }
 .ce-tab:active { transform: scale(.96); }
 
 .ce-panel {
-  flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain;
+  flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; overflow-y: auto; overscroll-behavior: none;
   padding: 2px 16px calc(28px + env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--hairline);
 }
 .ce-group { margin-top: 16px; }

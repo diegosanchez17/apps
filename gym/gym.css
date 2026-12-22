@@ -83,7 +83,8 @@ html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 27%; 
 
 /* Room for the scroll bar also on short screens, so centred titles do not shift from one to another. */
 /* No rubber band: on iPhone a screen whose content fits would still drag up and down like loose paper.
-   Screens taller than the phone scroll as before; sheets already keep their own scroll in. */
+   Screens taller than the phone scroll as before. The same in sheets (.sheet-panel, .bb-scroll) and the Minimi's editor:
+   at either end they stop dead. */
 html, body { overscroll-behavior-y: none; }
 /* An app, not a page: fingers scroll and never zoom, neither with a pinch nor with a double tap (asked for by the
    user). It holds for everything inside, whatever its own touch-action. */
@@ -1410,7 +1411,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   --sheet-gap: 10px;
   position: absolute; left: var(--sheet-gap); right: var(--sheet-gap); bottom: max(var(--sheet-gap), env(safe-area-inset-bottom));
   max-width: 540px; max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin: 0 auto;
-  overflow-y: auto; overscroll-behavior: contain;
+  overflow-y: auto; overscroll-behavior: none;
   padding: 0 16px 18px;
   background: var(--bg); border-radius: 32px;
   /* Same colour as the page: a hairline edge keeps it apart, above all in dark mode. */
@@ -1546,7 +1547,7 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .sheet-body.is-pinned.is-picker { min-height: min(620px, 78dvh); }
 .sheet-body.is-pinned > :is(.sheet-grab, .sheet-head, .ex-top) { position: relative; top: auto; flex: none; }
 .bb-scroll {
-  flex: 1 1 auto; overflow-y: auto; min-height: 0; overscroll-behavior: contain;
+  flex: 1 1 auto; overflow-y: auto; min-height: 0; overscroll-behavior: none;
   margin: 0 -16px; padding: 0 16px 18px;
 }
 /* The search sticks right under the title bar (one line here, so its height is fixed). */
