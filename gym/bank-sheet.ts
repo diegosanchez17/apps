@@ -1,4 +1,4 @@
-// Technical sheet of a bank exercise (photos, muscles, technique). The routine picker shows it as one of its
+// Technical sheet of a bank exercise (the figure or its photos, muscles, technique). The routine picker shows it as one of its
 // views; the workout opens it on its own sheet from the info button of the exercise in progress.
 
 import { icon } from '../shared/icons';
@@ -7,33 +7,41 @@ import { prefersReducedMotion } from '../shared/motion';
 import { openSheet } from './sheet';
 import { bankImages, type BankExercise } from './bank';
 import { muscleMapSvg } from './muscle-map';
+import { focusTones } from './figure-muscles';
+import { moveHtml, watchMoves } from './move-player';
+import { moveFor, type Move } from './moves';
 
 type Phase = 'start' | 'end';
 // Time each photo stays before the other one fades in.
 const PHASE_MS = 1800;
 
 // «Qué trabaja»: the muscle map, then the specific muscles and parts, the main one first and marked. «Pectoral mayor: parte superior»
-// shows the muscle in bold and the part after it.
-function focusList(focus: string[]): string {
+// shows the muscle in bold and the part after it. With the figure, the map gives way to a dot per row, in its blue.
+function focusList(focus: string[], hasFigure: boolean): string {
   if (!focus.length) return '';
+  const tones = hasFigure ? focusTones(focus) : [];
+  const dot = (index: number): string => (tones[index] ? `<i class="bank-tone is-${tones[index]}" aria-hidden="true"></i>` : '');
   const item = (text: string, index: number): string => {
     const split = text.indexOf(': ');
     const body = split < 0 ? `<b>${escapeHtml(text)}</b>`
       : `<b>${escapeHtml(text.slice(0, split))}</b><span>${escapeHtml(text.slice(split + 2))}</span>`;
-    return `<li${index === 0 ? ' class="is-main"' : ''}>${body}${index === 0 ? '<small>Principal</small>' : ''}</li>`;
+    return `<li${index === 0 ? ' class="is-main"' : ''}>${dot(index)}${body}${index === 0 ? '<small>Principal</small>' : ''}</li>`;
   };
-  return `<h3 class="bank-title">Qué trabaja</h3>${muscleMapSvg(focus)}<ul class="bank-focus">${focus.map(item).join('')}</ul>`;
+  return `<h3 class="bank-title">Qué trabaja</h3>${spare(muscleMapSvg(focus), hasFigure)}<ul class="bank-focus">${focus.map(item).join('')}</ul>`;
 }
 
-const BROWSE = `<button type="button" class="bank-browse" data-bank-browse>${icon('library')}<span>Ver en el banco de ejercicios</span>${icon('chevron')}</button>`;
+// What the figure replaces, kept aside (a template downloads nothing) in case it cannot load.
+const spare = (html: string, hasFigure: boolean): string => (hasFigure ? `<template data-move-fallback>${html}</template>` : html);
 
 // Everything under the sheet header. `action` is optional markup placed after the technique (an «Añadir» button).
-// `browse` adds the way to the bank, only for a sheet opened from outside it: the bank, adding and editing are already there.
-export function bankInfoBody(exercise: BankExercise, { action = '', browse = false } = {}): string {
+// `move` is its recorded figure, when it has one (null: none).
+export function bankInfoBody(
+  exercise: BankExercise,
+  { action = '', move = moveFor(exercise.id) ?? null }: { action?: string; move?: Move | null } = {},
+): string {
   const name = escapeHtml(exercise.name);
   const [start, end] = bankImages(exercise);
-  return `
-    <figure class="bank-media" data-phase="start">
+  const photos = `<figure class="bank-media" data-phase="start">
       <button type="button" class="bank-photos" data-bank-pause aria-pressed="false" aria-label="Pausar la animación">
         <img src="${start}" alt="${name}: posición inicial" decoding="async" crossorigin="anonymous" />
         <img src="${end}" alt="${name}: posición final" decoding="async" crossorigin="anonymous" />
@@ -43,13 +51,14 @@ export function bankInfoBody(exercise: BankExercise, { action = '', browse = fal
         <button type="button" class="bank-phase" data-bank-phase="end" aria-pressed="false">Final</button>
       </figcaption>
     </figure>
-    <p class="ex-hint bank-offline" hidden>Las fotos se verán cuando tengas conexión.</p>
+    <p class="ex-hint bank-offline" hidden>Las fotos se verán cuando tengas conexión.</p>`;
+  return `
+    ${move ? moveHtml(exercise, move) : ''}${spare(photos, !!move)}
     <ul class="bank-muscles" aria-label="Grupo y material">
       <li class="bank-muscle is-main">${escapeHtml(exercise.group)}</li>
-      ${exercise.equipment === 'Otro' ? '' : `<li class="bank-equipment">${icon('dumbbell')}${escapeHtml(exercise.equipment)}</li>`}
+      ${exercise.equipment === 'Otro' ? '' : `<li class="bank-equipment">${escapeHtml(exercise.equipment)}</li>`}
     </ul>
-    ${browse ? BROWSE : ''}
-    ${focusList(exercise.focus)}
+    ${focusList(exercise.focus, !!move)}
     <h3 class="bank-title">Técnica</h3>
     <ol class="bank-steps">${exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
     ${action}
@@ -72,6 +81,7 @@ function setPaused(figure: HTMLElement, paused: boolean): void {
 // Wires the sheet body once (its views may be redrawn): the photos alternate start and end on their own until
 // tapped (pause) or a phase is picked; a photo that cannot load gives way to a short note.
 export function watchBankPhotos(body: HTMLElement): void {
+  watchMoves(body);
   body.addEventListener('error', (event) => {
     const figure = (event.target as HTMLElement).closest?.('.bank-media');
     if (!(figure instanceof HTMLElement)) return;
@@ -101,19 +111,18 @@ export function watchBankPhotos(body: HTMLElement): void {
   }, PHASE_MS);
 }
 
-export function openBankSheet(exercise: BankExercise, browse: () => void): void {
+export function openBankSheet(exercise: BankExercise): void {
   openSheet(`
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
       <div class="ex-titles"><h2 id="sheet-title">${escapeHtml(exercise.name)}</h2></div>
       <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     </div>
-    ${bankInfoBody(exercise, { browse: true })}`, {
+    ${bankInfoBody(exercise)}`, {
     initialFocus: (body) => body.querySelector<HTMLElement>('[data-sheet-close]'),
     setup(body) {
       body.classList.add('is-info');
       watchBankPhotos(body);
-      body.querySelector('[data-bank-browse]')?.addEventListener('click', browse);
     },
   });
 }

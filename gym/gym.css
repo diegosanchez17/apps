@@ -1638,21 +1638,35 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .bank-phase[aria-pressed="true"] { background: var(--day-soft); color: var(--day-ink); }
 .bank-phase:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
 
+/* The figure doing the exercise: a still picture, and the looping video over it. */
+.bank-move { margin: 4px 0 0; }
+.bank-stage {
+  display: grid; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: #fff;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr); aspect-ratio: 1; box-shadow: inset 0 0 0 1px var(--border); cursor: pointer;
+}
+.bank-stage > * { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.bank-stage video { transition: opacity 200ms var(--ease-out); }
+.bank-stage video:not(.is-coming) { animation: bank-video-in 200ms var(--ease-out); }
+.bank-stage video.is-coming { opacity: 0; }
+/* The other side is taking a while. */
+.bank-move[data-busy] .bank-stage video:not(.is-coming) { opacity: .4; transition-delay: 300ms; }
+@keyframes bank-video-in { from { opacity: 0; } }
+.bank-stage:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
+/* Over the picture while the video waits for a tap. */
+.bank-stage .bank-play { z-index: 1; display: none; place-items: center; align-self: center; justify-self: center; width: 60px; height: 60px; border-radius: 50%; background: rgb(20 24 30 / .72); color: #fff; }
+.bank-move[data-idle] .bank-play { display: grid; }
+.bank-play .icon { width: 28px; height: 28px; }
+/* Dots beside the first line of each muscle. The two blues are the ones recorded in the video (scripts/gym-figure). */
+.bank-focus li:has(.bank-tone) { position: relative; padding-left: 33px; }
+.bank-tone { position: absolute; left: 14px; top: calc(10px + (1.35em - 11px) / 2); width: 11px; height: 11px; border-radius: 50%; background: #74a6da; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .85); }
+.bank-tone.is-main { background: #0a4fb0; }
+
 /* The exercise's muscle group in the day's tint, then its equipment. */
 .bank-muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
 .bank-muscles { align-items: center; }
-.bank-muscle, .bank-equipment { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
-.bank-muscle.is-main { padding: 3px 8px; border-radius: 6px; background: var(--day-soft); color: var(--day-ink); font-weight: 800; }
-.bank-equipment { color: var(--muted); }
-.bank-equipment .icon { width: 15px; height: 15px; }
-/* From any technique sheet to the bank, at the same muscle group. */
-.bank-browse {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 14px; padding: 0 14px;
-  border: 0; border-radius: 14px; background: var(--surface-2); font-size: 15px; font-weight: 700; text-align: left;
-}
-.bank-browse span { flex: 1; }
-.bank-browse .icon { flex: none; width: 18px; height: 18px; color: var(--day-ink); }
-.bank-browse .icon:last-child { color: var(--muted); }
+.bank-muscle, .bank-equipment { padding: 3px 8px; border-radius: 6px; font-size: 14px; font-weight: 800; }
+.bank-muscle.is-main { background: var(--day-soft); color: var(--day-ink); }
+.bank-equipment { background: var(--surface-2); color: var(--muted); font-weight: 700; }
 
 /* Muscle map: the body in a quiet tone, the main muscle in the day's colour, the secondary ones half as strong. */
 .muscle-map { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto 14px; }
@@ -1699,6 +1713,7 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 @media (prefers-reduced-motion: reduce) {
   .ex-chip, .ex-group { transition: none; }
   .bank-photos img + img, .bank-phase { transition: none; }
+  .bank-stage video:not(.is-coming) { animation: none; }
 }
 
 /* ---------- Screen transitions (View Transitions) ---------- */

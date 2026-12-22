@@ -19,10 +19,9 @@ import { activeRoutine, normalizeName, type GymData } from './data';
 type ListView = { kind: 'home' } | { kind: 'group'; group: string };
 type View = ListView | { kind: 'info'; bankId: string; from: ListView };
 
-// `start`: opened from the sheet of an exercise, so it shows its muscle group, at its row, and can go back.
-export function openBankBrowser(data: GymData, start?: { exercise: BankExercise; back: () => void }): void {
+export function openBankBrowser(data: GymData): void {
   let bank: BankIndex | undefined = bankIfLoaded();
-  let view: View = start ? { kind: 'group', group: start.exercise.group } : { kind: 'home' };
+  let view: View = { kind: 'home' };
   let query = '';
   let equipment: string | undefined;
   // Scroll of each list, so coming back lands where it was.
@@ -99,7 +98,7 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
         <div class="bb-scroll"><div class="bb-body" id="bb-results">${resultsHtml()}</div></div>`;
     }
     const chips = bank ? equipmentChipsHtml(bank, group, equipment) : '';
-    return `${head(escapeHtml(group), start ? `Volver a ${escapeHtml(start.exercise.name)}` : 'Volver al banco')}
+    return `${head(escapeHtml(group), 'Volver al banco')}
       <div class="ex-top bb-search">${search(`Buscar en ${group}`)}${chips}</div>
       <div class="bb-scroll"><div class="bb-body" id="bb-results">${resultsHtml()}</div></div>`;
   }
@@ -148,14 +147,13 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
   }
 
   openSheet('', {
-    initialFocus: () => (start ? body.querySelector<HTMLElement>(`[data-bb-open="${CSS.escape(start.exercise.id)}"]`) : null),
+    initialFocus: () => null,
     onClose: () => photos?.disconnect(),
     setup(element) {
       body = element;
       body.classList.add('is-pinned');
       paintBank(body);
-      show(start && 'forward');
-      if (start) body.querySelector(`[data-bb-open="${CSS.escape(start.exercise.id)}"]`)?.scrollIntoView({ block: 'center' });
+      show();
       if (!bank) {
         void loadBank().then((index) => {
           // Closed or replaced meanwhile: nothing to draw.
@@ -206,8 +204,6 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
             openList(view.from, 'back');
             body.querySelector<HTMLElement>(`[data-bb-open="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
           } else if (view.kind === 'group') {
-            // The sheet that comes back replaces this one without closing it: let go of the photos first.
-            if (start) { photos?.disconnect(); start.back(); return; }
             const group = view.group;
             query = '';
             equipment = undefined;

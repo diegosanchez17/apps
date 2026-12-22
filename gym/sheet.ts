@@ -63,6 +63,7 @@ export function openSheet(html: string, options: SheetOptions = {}): HTMLElement
   const body = document.createElement('div');
   body.className = 'sheet-body';
   body.innerHTML = html;
+  panel.querySelector('.sheet-body')?.dispatchEvent(new Event('sheet:closed'));
   panel.replaceChildren(body);
   // The panel is shared by every sheet: a new one starts at its top, not where the last one was left.
   panel.scrollTop = 0;
@@ -123,6 +124,8 @@ function hideSheet(): void {
   if (app) app.inert = false;
   const options = sheetOptions;
   sheetOptions = {};
+  // Whatever the content keeps running (the figure's video) stops here: its markup stays until the next sheet.
+  sheet.querySelector('.sheet-body')?.dispatchEvent(new Event('sheet:closed'));
   options.onClose?.();
   const target = sheetOpener?.isConnected ? sheetOpener : options.returnFocus?.();
   target?.focus({ preventScroll: true });

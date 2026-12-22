@@ -3,7 +3,8 @@
 
 import { paintFor } from '../shared/color';
 import { muscleThumbSvg } from './muscle-map';
-import { bankImages, type BankExercise, type BankIndex } from './bank';
+import type { BankExercise, BankIndex } from './bank';
+import { previewOf } from './moves';
 import { escapeHtml } from '../shared/html';
 
 // The bank looks the same whatever day or routine is open.
@@ -52,7 +53,7 @@ const photoStates = new Map<string, 'loaded' | 'failed'>();
 export const rememberPhoto = (id: string, state: 'loaded' | 'failed'): void => { photoStates.set(id, state); };
 
 const photoImg = (e: BankExercise): string =>
-  `<img src="${escapeHtml(bankImages(e)[0])}" alt="" decoding="async" crossorigin="anonymous" />`;
+  `<img src="${escapeHtml(previewOf(e))}" alt="" decoding="async" crossorigin="anonymous" />`;
 
 // The place for an exercise's photo: shown at once if it already loaded, the muscle map if it failed, else empty
 // until watchPhotos fills it.
@@ -64,7 +65,7 @@ export function photoSlot(e: BankExercise, className: string): string {
   return `<span class="${className}" data-bb-photo="${escapeHtml(e.id)}" style="${style}"></span>`;
 }
 
-// Fills every `[data-bb-photo]` inside `root` with the exercise's first photo once it comes near the screen. CORS mode
+// Fills every `[data-bb-photo]` inside `root` with the exercise's picture once it comes near the screen. CORS mode
 // so the service worker can keep a copy for offline use; a photo that fails (offline, not kept) becomes the muscle map,
 // once. One observer is enough for the carousel too: its tiles off to the side are clipped by its own scroll, so they
 // count as visible (and load) only as they slide in.
@@ -87,7 +88,7 @@ export function watchPhotos(root: HTMLElement, scroller: HTMLElement | null, ban
         slot.innerHTML = muscleThumbSvg(exercise.focus);
         slot.classList.add('is-loaded', 'is-map');
       }, { once: true });
-      img.src = bankImages(exercise)[0];
+      img.src = previewOf(exercise);
       slot.replaceChildren(img);
     }
   }, { root: scroller, rootMargin: '300px 0px' });

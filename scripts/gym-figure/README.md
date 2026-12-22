@@ -1,0 +1,34 @@
+# Figura animada de las fichas de ejercicio
+
+Dibuja en 3D una figura con los músculos a la vista, la mueve y graba los vídeos que enseña la ficha técnica de Gimchop.
+Nada de esta carpeta llega a la aplicación: solo los vídeos aprobados, en `gym/moves/`.
+
+Hace falta Chrome o Edge, y `ffmpeg`.
+
+```sh
+node scripts/gym-figure/build.mjs                # una vez: prepara model/figure.*
+npm run figure -- --sheet Barbell_Squat          # ocho momentos en una imagen, para ajustar la postura
+npm run figure -- Barbell_Squat                  # vídeos e imágenes en out/
+```
+
+Para revisarlos, `npm run dev` y abre `/scripts/gym-figure/review.html`. Los aprobados se copian de `out/` a
+`gym/moves/`, y la ficha los usa sola. Si un ejercicio se abre mejor por detrás, añade su id a `gym/moves/start-back.json`.
+
+## Añadir un ejercicio
+
+1. Crea `moves/<nombre>.js` con `total` (segundos), `views`, `gear` y `pose(t)`, y añádelo a `moves/index.js` con su id
+   del banco. La postura sigue los pasos escritos en su ficha.
+   Si cada lado hace una cosa, `arm`, `foot`, `leg` y `girdle` van en pareja `[izquierda, derecha]`, los dos escritos como
+   si fueran el izquierdo; con `only: 'left'` solo se colorea ese lado.
+   Con `open: true` la mano va abierta, y con `ball: true` el pie gira sobre la punta con los dedos planos.
+   Las máquinas están en `machines.js`; el resto del material, en `gear.js`.
+2. `npx vitest run scripts/gym-figure`.
+3. Ajústalo con `--sheet` y grábalo.
+
+| Archivo | Qué hace |
+|---|---|
+| `build.mjs`, `lib.mjs`, `hand.mjs`, `head.mjs` | Del modelo original a la figura: manos, cara, pies, volumen y fibras |
+| `rig.js` | Esqueleto: de la postura al giro de cada articulación |
+| `figure.js`, `gear.js`, `stage.js` | Dibujo: músculos y colores, material, luces y cámara |
+| `pieces.js` | Qué piezas del modelo son cada músculo de la app |
+| `record.*` | Grabación con Chrome y ffmpeg |

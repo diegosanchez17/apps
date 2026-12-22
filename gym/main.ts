@@ -51,9 +51,9 @@ import { commitFocusedField, dismissSheet, isSheetOpen, openSheet } from './shee
 import { editorExit } from './editor-exit';
 import { saveRoutine } from './working-copy';
 import { entryState } from './entry';
-import { adoptBankNames, bankForDef, bankIfLoaded, bankImages, bankSheetFor, loadBank, type BankExercise } from './bank';
+import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank } from './bank';
 import { openBankSheet } from './bank-sheet';
-import { openBankBrowser } from './bank-browser';
+import { previewOf } from './moves';
 import { openExerciseSheet } from './exercise-sheet';
 import {
   activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, hasProgress, isBlankStart, markSetDone, markSetUndone, migrate, nextDayId,
@@ -376,7 +376,7 @@ function thumbHtml(exerciseId: string, complete: boolean, open: boolean): string
   const own = bank && def ? bankForDef(def, bank) : undefined;
   const sheet = open && bank && def ? bankSheetFor(def, bank) : undefined;
   const picture = own
-    ? `<img src="${escapeHtml(bankImages(own)[0])}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" />`
+    ? `<img src="${escapeHtml(previewOf(own))}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" />`
     : `<span class="ex-thumb-ph">${icon('dumbbell')}</span>`;
   const inner = `${picture}<span class="ex-thumb-done">${icon('check')}</span>`;
   const attrs = `class="ex-thumb${complete ? ' is-done' : ''}" data-thumb="${escapeHtml(exerciseId)}"`;
@@ -524,10 +524,6 @@ function editExercise(exerciseId: string): void {
     },
   }, activeRoutine(data).id, day.id, index);
 }
-
-// The technique sheet, with the way to the bank and back.
-const openTechnique = (exercise: BankExercise): void =>
-  openBankSheet(exercise, () => openBankBrowser(data, { exercise, back: () => openTechnique(exercise) }));
 
 const sideOrder = (exerciseId: string): SideOrder => data.exercises[exerciseId]?.sideOrder ?? 'alternate';
 
@@ -1593,7 +1589,7 @@ app.addEventListener('click', async (event) => {
     togglePlaza();
   } else if (target.dataset.action === 'bank-info') {
     const exercise = bankIfLoaded()?.byId.get(target.dataset.bank!);
-    if (exercise) openTechnique(exercise);
+    if (exercise) openBankSheet(exercise);
   } else if (target.dataset.action === 'shop-item') {
     openShopItem(target.dataset.id!);
   } else if (target.dataset.action === 'shop-earn') {
