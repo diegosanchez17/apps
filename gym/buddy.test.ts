@@ -7,7 +7,7 @@ import { dressForSeason, DEFAULT_CHARACTER, isChristmas } from './character';
 const now = new Date(2026, 11, 17, 20).getTime();
 const at = (month: number, day: number): string => new Date(2026, month, day, 18).toISOString();
 const withSessions = (...dates: string[]): GymData => ({
-  ...migrate({}), sessions: dates.map((date, i) => ({ id: `s${i}`, date, routineId: 'rutina-03', dayId: 'push', entries: {} })),
+  ...migrate({ sessions: [] }), sessions: dates.map((date, i) => ({ id: `s${i}`, date, routineId: 'rutina-03', dayId: 'push', entries: {} })),
 });
 
 describe('greeting', () => {

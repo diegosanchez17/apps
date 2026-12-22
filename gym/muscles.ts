@@ -1,6 +1,7 @@
 // Weekly sets per muscle: how much work each muscle got in the last 7 days, from the bank's muscles of each exercise.
 // A set counts whole for the exercise's main muscles and half for the secondary ones, the usual way to count volume.
 // The same counting gives what a routine plans for a week: each day once, with its sets.
+import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import { bankForDef, type BankIndex } from './bank';
 import { activeRoutine, type GymData, type Routine, type Session } from './data';
@@ -89,8 +90,8 @@ export function groupByZone<T extends { name: string; sets: number }>(rows: T[])
   })).filter((group) => group.rows.length > 0);
 }
 
-// Bars on a shared scale with the 10–20 band behind them, grouped by zone. `planned` draws a mark where the routine aims.
-function renderGroups(rows: Row[], idPrefix: string): string {
+// Bars on a shared scale with the 10–20 band behind them, grouped by zone (`titled`: with its heading). `planned` draws a mark where the routine aims.
+function renderGroups(rows: Row[], idPrefix: string, titled = true): string {
   const max = Math.max(TARGET.high + 4, ...rows.map((row) => Math.max(row.sets, row.planned ?? 0)));
   const pct = (value: number): string => `${((value / max) * 100).toFixed(1)}%`;
   const titles = Object.fromEntries(GROUPS.map((group) => [group.zone, group.title]));
@@ -108,8 +109,8 @@ function renderGroups(rows: Row[], idPrefix: string): string {
     const id = `${idPrefix}-${zone}`;
     return `
       <div class="mv-group is-${zone}">
-        <h4 class="mv-group-title" id="${id}"><i class="mv-dot" aria-hidden="true"></i>${titles[zone]}<span class="mv-count">${list.length}</span></h4>
-        <ul class="mv-list" aria-labelledby="${id}">${items}</ul>
+        ${titled ? `<h4 class="mv-group-title" id="${id}"><i class="mv-dot" aria-hidden="true"></i>${titles[zone]}<span class="mv-count">${list.length}</span></h4>` : ''}
+        <ul class="mv-list"${titled ? ` aria-labelledby="${id}"` : ''}>${items}</ul>
       </div>`;
   }).join('');
   return `<div class="mv-groups" style="--mv-low:${pct(TARGET.low)};--mv-high:${pct(TARGET.high)}">${groups}</div>`;
@@ -119,7 +120,8 @@ const unknownNote = (unknown: number, verb: string): string =>
   (unknown ? `<p class="pc-hint">${setsLabel(unknown)} de ejercicios sin ficha en el banco no ${verb} aquí.</p>` : '');
 
 // «Progreso → General»: the last 7 days, with a mark where the active routine aims. A muscle the routine
-// trains but the week has not reached yet shows at 0, so the biggest gap is never missing from the list.
+// trains but the week has not reached yet waits folded under its own heading, with the count in sight: early in the
+// week they are most of them, and a wall of zeros would bury what has been done.
 export function renderMuscleVolume(data: GymData, bank: BankIndex | undefined, now = Date.now()): string {
   if (!bank) return '';
   const { muscles, unknown } = muscleVolume(data, bank, now);
@@ -127,11 +129,16 @@ export function renderMuscleVolume(data: GymData, bank: BankIndex | undefined, n
   const rows: Row[] = muscles.map((m) => ({ ...m, ...(planned.has(m.name) && { planned: planned.get(m.name) }) }));
   for (const [name, sets] of planned) if (!rows.some((row) => row.name === name)) rows.push({ name, sets: 0, planned: sets });
   if (muscles.length === 0) return '';
+  const pending = rows.filter((row) => row.sets === 0);
   return `
     <section class="card muscle-volume" aria-labelledby="mv-title">
       <div class="pc-head"><h3 id="mv-title">Series por músculo</h3><span class="mv-window">Últimos 7 días</span></div>
       <p class="pc-hint">La franja marca ${TARGET.low}–${TARGET.high} series por semana, lo habitual para ganar músculo. Las de músculos secundarios cuentan media.${planned.size ? ' La raya es lo que prevé tu rutina.' : ''}</p>
-      ${renderGroups(rows, 'mv')}
+      ${renderGroups(rows.filter((row) => row.sets > 0), 'mv')}
+      ${pending.length ? `<details class="mv-pending">
+        <summary><span>Sin entrenar esta semana</span><span class="mv-count">${pending.length}</span>${icon('chevron')}</summary>
+        ${renderGroups(pending, 'mv-pending', false)}
+      </details>` : ''}
       ${unknownNote(unknown, 'cuentan')}
     </section>`;
 }

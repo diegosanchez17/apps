@@ -10,7 +10,7 @@ describe('Resumen numbers', () => {
   const now = new Date(2026, 11, 10, 18).getTime();
   const s = (id: string, date: string, dayId: string, durationSeconds?: number): Session =>
     ({ id, date, routineId: 'rutina-03', dayId, entries: {}, ...(durationSeconds !== undefined && { durationSeconds }) });
-  const withSessions = (...list: Session[]) => { const data = migrate({}); data.sessions = list; return data; };
+  const withSessions = (...list: Session[]) => { const data = migrate({ sessions: [] }); data.sessions = list; return data; };
 
   it('thisWeek marks trained days with their colour, today and the days to come', () => {
     const data = withSessions(s('old', at(12, 6), 'push', 999), s('a', at(12, 7), 'push', 3600), s('b', at(12, 10), 'quads', 2400), s('c', at(12, 10, 19), 'glutes'));
@@ -96,7 +96,7 @@ function session(id: string, date: string, routineId: string, dayId: string, ent
 }
 
 function base(): GymData {
-  return migrate({});
+  return migrate({ sessions: [] });
 }
 
 describe('historyItems', () => {
@@ -242,7 +242,7 @@ describe('dayTimeLabel', () => {
     day: { name: 'Empuje', color: '#000' }, entries: {}, ...(seconds !== undefined && { durationSeconds: seconds }),
   }) as Session;
   const setup = (...list: Session[]) => {
-    const data = migrate({}); data.sessions = list;
+    const data = migrate({ sessions: [] }); data.sessions = list;
     return { data, day: activeRoutine(data).days.find((d) => d.id === 'push')! };
   };
 

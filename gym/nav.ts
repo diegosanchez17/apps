@@ -12,10 +12,10 @@ export const NAV_ITEMS: readonly { id: NavId; label: string; icon: IconName | 'a
   { id: 'profile', label: 'Perfil', icon: 'avatar' },
 ];
 
-// The tab a screen belongs to: the tabs of «Progreso» stay in it, and «Ajustes» and «Logros» are opened from «Perfil».
+// The tab a screen belongs to: the tabs of «Progreso» stay in it, and «Ajustes», «Logros», «Amigos» and its plaza are opened from «Perfil».
 export function navFor(view: string): NavId {
   if (view === 'history' || view === 'days' || view === 'stats') return 'stats';
-  if (view === 'settings' || view === 'profile' || view === 'medals') return 'profile';
+  if (view === 'settings' || view === 'profile' || view === 'medals' || view === 'friends' || view === 'plaza') return 'profile';
   return view as NavId;
 }
 

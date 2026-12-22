@@ -4,7 +4,7 @@
 import { DAY_COLORS, type GymData, type Session } from './data';
 import { GAME_IDS, type GameId } from './games/state';
 
-export type ShopKind = 'palette' | 'celebration' | 'theme';
+export type ShopKind = 'palette' | 'celebration' | 'theme' | 'home';
 
 export interface ShopItem {
   id: string;
@@ -44,6 +44,11 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   // Named by the user after what inspired them; colours only, no characters or logos from either brand.
   { id: 'kawaii', kind: 'theme', name: 'Hello Kitty', price: 50 },
   { id: 'trainer', kind: 'theme', name: 'Pokémon', price: 50 },
+  // The other two homes are free (homes.ts).
+  { id: 'cabana', kind: 'home', name: 'Cabaña', price: 20 },
+  { id: 'loft', kind: 'home', name: 'Loft', price: 30 },
+  { id: 'gamer', kind: 'home', name: 'Cuarto gamer', price: 40 },
+  { id: 'atico', kind: 'home', name: 'Ático de noche', price: 50 },
 ];
 
 // One family as the shop shows it: cheapest first; equal prices keep catalogue order.

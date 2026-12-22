@@ -159,7 +159,8 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
       <button type="button" class="btn sheet-done" data-se-save>Listo</button>
     </div>
     ${original
-      ? `<p class="se-day-name">${escapeHtml(original.day?.name ?? dayOf(original.dayId)?.name ?? '')}</p>`
+      ? `<div class="se-day-head"><p class="se-day-name">${escapeHtml(original.day?.name ?? dayOf(original.dayId)?.name ?? '')}</p>
+         <button type="button" class="icon-act" data-se-delete aria-label="Borrar entreno">${icon('trash')}</button></div>`
       : `<div class="se-days" role="group" aria-label="Entreno" style="--n:${days.length}">${dayTabs()}</div>`}
     <div class="se-meta">
       <div class="field"><span>Fecha</span><div class="metric-seg se-when" role="group" aria-label="Fecha">${whenHtml()}</div></div>
@@ -167,8 +168,7 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
         <div class="se-minutes-box"><input inputmode="numeric" data-se-minutes value="${escapeHtml(form.minutes)}" placeholder="–" aria-label="Duración en minutos" /><i>min</i></div>
       </label>
     </div>
-    <div class="se-list">${listHtml()}</div>
-    ${original ? `<button type="button" class="btn-danger se-delete" data-se-delete>${icon('trash')}Borrar entreno</button>` : ''}`;
+    <div class="se-list">${listHtml()}</div>`;
 
   const save = (): void => {
     const logged = Object.values(form.entries).flat().filter(hasData).length;

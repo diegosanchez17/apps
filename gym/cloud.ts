@@ -17,6 +17,14 @@ export function supabase(): SupabaseClient {
   return client;
 }
 
+// Gives up on a request that never ends (bad wifi, a session Supabase keeps trying to renew): it rejects, as a failed
+// one does, so nothing on screen waits for it for ever.
+export function orTimeout<T>(work: PromiseLike<T>, timeoutMs = 10_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeoutMs); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 export function setClientForTests(fake: SupabaseClient | null): void {
   client = fake;
 }

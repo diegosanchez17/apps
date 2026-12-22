@@ -10,7 +10,7 @@ const byId = (medals: ReturnType<typeof medalsFor>, id: string) => medals.find((
 
 describe('Achievements', () => {
   it('has 26 medals, all locked and at zero without workouts', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const medals = medalsFor(data);
     expect(medals).toHaveLength(26);
     expect(medals.filter((medal) => medal.unlocked)).toHaveLength(0);
@@ -19,7 +19,7 @@ describe('Achievements', () => {
   });
 
   it('dates a count medal on the workout that reached it', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions = Array.from({ length: 12 }, (_, i) => session(at(2026, 3, 1 + i * 2)));
     const ten = byId(medalsFor(data), 'entrenos-10');
     expect(ten.unlocked).toBe(true);
@@ -28,7 +28,7 @@ describe('Achievements', () => {
   });
 
   it('adds up tonnes from done sets only, with decimal commas', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions = [session(at(2026, 3, 2), { entries: { squat: [
       { weight: '62,5', reps: '8', done: true },
       { weight: '', reps: '10', done: true },
@@ -38,7 +38,7 @@ describe('Achievements', () => {
   });
 
   it('keeps the best run of weeks in a row, even an old one', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     // Three weeks in a row in March, a gap, then one lone week in May.
     data.sessions = [at(2026, 3, 2), at(2026, 3, 10), at(2026, 3, 18), at(2026, 5, 4)].map((date) => session(date));
     expect(lifetimeStats(data).bestStreak).toBe(3);
@@ -47,7 +47,7 @@ describe('Achievements', () => {
   });
 
   it('knows the early birds, the owls and the hours', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions = [
       session(at(2026, 3, 2, 9), { startedAt: at(2026, 3, 2, 7, 30), durationSeconds: 3600 }),
       session(at(2026, 3, 4, 23)),
@@ -59,7 +59,7 @@ describe('Achievements', () => {
   });
 
   it('counts the Minimi and the shop', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.character = { ...DEFAULT_CHARACTER };
     data.characterName = 'Kiko';
     data.shop.owned = ['midnight'];

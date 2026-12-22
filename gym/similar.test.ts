@@ -13,7 +13,7 @@ describe('Swapping for a similar exercise', () => {
   });
 
   it('borrows the last sets of the exercise it replaced until it has its own', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.exercises.hack = { id: 'hack', name: 'Sentadilla hack' };
     data.exercises.prensa = { id: 'prensa', name: 'Prensa' };
     data.sessions = [session('s1', { hack: [{ weight: '60', reps: '8', done: true }] })];
@@ -24,7 +24,7 @@ describe('Swapping for a similar exercise', () => {
   });
 
   it('never links an exercise that already has its own history, nor to itself', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.exercises.a = { id: 'a', name: 'A' };
     data.exercises.b = { id: 'b', name: 'B' };
     data.sessions = [session('s1', { a: [{ weight: '20', reps: '8', done: true }], b: [{ weight: '30', reps: '8', done: true }] })];
@@ -35,7 +35,7 @@ describe('Swapping for a similar exercise', () => {
   });
 
   it('follows a chain of swaps without looping', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     for (const id of ['a', 'b', 'c']) data.exercises[id] = { id, name: id };
     data.sessions = [session('s1', { a: [{ weight: '40', reps: '6', done: true }] })];
     linkSimilar(data, 'a', 'b');

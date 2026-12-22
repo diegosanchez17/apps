@@ -6,7 +6,7 @@ vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visibl
 const { renderSettings } = await import('./settings');
 
 describe('renderSettings: account', () => {
-  const data = migrate({});
+  const data = migrate({ sessions: [] });
 
   it('says everything is in the cloud when nothing is pending', () => {
     const html = renderSettings(data, { name: 'ana', pending: 0 });
@@ -28,7 +28,7 @@ describe('renderSettings: account', () => {
 });
 
 describe('renderSettings: layout', () => {
-  const data = migrate({});
+  const data = migrate({ sessions: [] });
   const html = renderSettings(data, { name: 'ana', pending: 0 });
 
   it('no longer has a «Datos» section: everything is in the account', () => {

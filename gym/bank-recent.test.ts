@@ -27,7 +27,7 @@ const index = makeBankIndex([
 
 // Data whose active routine has these exercise ids in one day, in order.
 function dataWith(exercises: GymData['exercises'], ids: string[]): GymData {
-  const data = migrate({});
+  const data = migrate({ sessions: [] });
   data.exercises = exercises;
   const routine = data.routines.find((r) => r.id === data.activeRoutineId)!;
   routine.days = [{ ...routine.days[0], exercises: ids.map((exerciseId) => ({ exerciseId, sets: 3, reps: '10', restSeconds: 90 })) }];

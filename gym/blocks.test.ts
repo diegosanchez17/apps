@@ -28,7 +28,7 @@ describe('rest games from one day to the next', () => {
   it('never repeats yesterday\'s games, even with every tab opened beforehand', () => {
     for (let seed = 1; seed <= 50; seed++) {
       const rng = createRng(seed);
-      const data = migrate({});
+      const data = migrate({ sessions: [] });
       let before: GameId[] = [];
       for (let day = 1; day <= 20; day++) {
         for (const tab of ['a', 'b', 'c', 'd']) open(data, tab, at(day, 9), rng);
@@ -45,7 +45,7 @@ describe('rest games from one day to the next', () => {
 
   it('changes them too when workouts are left unfinished', () => {
     const rng = createRng(4);
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     let before: GameId[] = [];
     for (let day = 1; day <= 12; day++) {
       const draft = open(data, 'a', at(day), rng);
@@ -59,7 +59,7 @@ describe('rest games from one day to the next', () => {
 
   it('replaces blocks saved before this fix', () => {
     const block = GAME_IDS.slice(0, BLOCK_SIZE);
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions.push({ id: 's', date: at(1).toISOString(), routineId: 'r', dayId: 'a', entries: {}, block });
     data.drafts.b = { id: 'b', date: at(1).toISOString(), routineId: 'r', dayId: 'b', entries: {}, block: [...block] };
     expect(shared(open(data, 'b', at(2), createRng(1)).block!, block)).toEqual([]);
@@ -67,7 +67,7 @@ describe('rest games from one day to the next', () => {
 
   it('keeps them during the day, after a reload and past midnight', () => {
     const rng = createRng(2);
-    let data = migrate({});
+    let data = migrate({ sessions: [] });
     const block = open(data, 'a', at(1, 9), rng).block!;
     expect(open(data, 'b', at(1, 10), rng).block).toEqual(block);
     data = migrate(JSON.parse(JSON.stringify(data)));
@@ -78,7 +78,7 @@ describe('rest games from one day to the next', () => {
 
   it('a second workout on the same day gets other games', () => {
     const rng = createRng(3);
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     open(data, 'b', at(1, 9), rng);
     const first = open(data, 'a', at(1, 9), rng).block!;
     finish(data, 'a', at(1, 10));

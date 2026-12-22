@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- THROWAWAY sample of the plaza: decides look and walk only. Not part of the app. -->
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muestra: plaza</title>
+<style>
+:root { --sky1:#8fd0f2; --sky2:#dff2f7; --far:#a9cf9b; --grass:#86bd72; --grass2:#74ad62; --pave:#e9dcc3; --pave2:#dccbab; --trunk:#8a5f43; --leaf:#4f9a57; --leaf2:#62ad66; --wood:#c98a52; --wood2:#a86d3c; --steel:#4a5160; --orb:#ffe08a; --tint:transparent; --ink:#1c1a1b }
+[data-sky=tarde] { --sky1:#f08a6c; --sky2:#ffd9a0; --far:#b7a56e; --grass:#9aa857; --grass2:#87964b; --pave:#f0cfa4; --pave2:#e0b888; --leaf:#6d8743; --leaf2:#83994c; --orb:#fff0c2 }
+[data-sky=noche] { --sky1:#141b38; --sky2:#33406b; --far:#27405a; --grass:#2f5a55; --grass2:#274c49; --pave:#6c7090; --pave2:#5d6180; --trunk:#4a3a40; --leaf:#24504c; --leaf2:#2d605a; --wood:#8a6250; --wood2:#6d4b3f; --steel:#99a3bd; --orb:#f3efd8; --ink:#fff }
+* { box-sizing:border-box } html,body { margin:0; height:100%; overscroll-behavior:none; background:#141213; -webkit-tap-highlight-color:transparent }
+body { font-family:"Montserrat Variable",system-ui,sans-serif; display:flex; flex-direction:column; height:100dvh }
+.view { position:relative; flex:1; min-height:0; width:100%; max-width:560px; margin:auto; overflow:hidden; background:linear-gradient(var(--sky1), var(--sky2) 60%) }
+.stage { position:absolute; left:50%; bottom:0; width:390px; height:700px; margin-left:-195px; transform-origin:50% 100% }
+.scene { position:absolute; inset:0; width:100%; height:100%; overflow:visible } .scene * { transition:fill 500ms ease }
+.top { position:absolute; z-index:5; inset:0 0 auto; display:flex; align-items:center; gap:10px; padding:14px 16px; color:var(--ink) }
+.top h1 { margin:0; font-size:20px; font-weight:800; flex:1 } .top p { margin:0; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums }
+.guy { position:absolute; left:0; top:0; width:0; height:0; padding:0; border:0; background:none; will-change:transform; touch-action:manipulation; -webkit-user-select:none; user-select:none }
+.fig { position:absolute; transform-origin:0 0 } .fig svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
+.hit { position:absolute; inset:0 } .guy:focus-visible .hit { outline:3px solid #fff; border-radius:14px }
+.shade { position:absolute; left:-24px; top:-6px; width:48px; height:12px; border-radius:50%; background:rgb(20 30 40/.2) }
+.tag { position:absolute; top:8px; transform:translateX(-50%); padding:2px 7px; border-radius:9px; background:rgb(255 255 255/.86); color:#1c1a1b; font-family:inherit; font-weight:700; font-size:12px; line-height:1.3; white-space:nowrap }
+.is-me .tag { background:#cd3b3b; color:#fff }
+/* Walk: legs swing from the hip in opposite phase, the body bobs twice per stride. All on whole layers, so the GPU moves them. */
+.leg { will-change:transform; transform-origin:var(--px) 65.3% } .leg-l { --px:39% } .leg-r { --px:61% }
+.body { will-change:transform; transform-origin:50% 100% }
+.walk .leg { animation:leg var(--step) ease-in-out infinite alternate } .walk .leg-r { animation-delay:calc(var(--step) * -1) }
+.walk .body { animation:bob var(--step) ease-in-out infinite alternate }
+@keyframes leg { from { transform:translateY(0) rotate(15deg) } 50% { transform:translateY(-3%) rotate(0) } to { transform:translateY(0) rotate(-15deg) } }
+@keyframes bob { 0%,100% { transform:rotate(var(--lean)) } 50% { transform:translateY(-2.4%) rotate(var(--lean)) } }
+.idle .body { animation:breathe 1.7s ease-in-out infinite alternate } @keyframes breathe { to { transform:scale(1.012,.985) } }
+.cheer .jump, .poke .jump { animation:jump 560ms infinite } .poke .jump { animation-iteration-count:1 } .jump { position:absolute; inset:0; transform-origin:50% 100% }
+@keyframes jump { 0%,100% { transform:none } 18% { transform:scale(1.06,.92) } 50% { transform:translateY(-14%) scale(.97,1.04) } 80% { transform:scale(1.04,.95) } }
+.hang .jump { transform-origin:50% 11%; animation:swing 2.2s ease-in-out infinite alternate } @keyframes swing { from { transform:rotate(5deg) } to { transform:rotate(-5deg) } }
+.pull .jump { animation:pull 2.6s ease-in-out infinite } @keyframes pull { 0%,15%,85%,100% { transform:none } 45%,55% { transform:translateY(-9%) } }
+.shin { transform-box:view-box; animation:shin 1.6s ease-in-out infinite alternate } .shin-l { transform-origin:89px 197px } .shin-r { transform-origin:111px 197px; animation-delay:-.8s }
+@keyframes shin { from { transform:rotate(12deg) } to { transform:rotate(-8deg) } }
+.zz { color:var(--ink) } .zz text { animation:z 2.4s ease-out infinite both } .zz text:nth-child(2) { animation-delay:.8s } .zz text:nth-child(3) { animation-delay:1.6s }
+@keyframes z { 0% { opacity:0; transform:translateY(4px) } 30% { opacity:1 } 100% { opacity:0; transform:translateY(-10px) } }
+.say { position:absolute; z-index:2000; width:max-content; max-width:210px; padding:9px 13px; border-radius:16px; background:#fff; color:#1c1a1b; font-size:14px; font-weight:600; line-height:1.3; box-shadow:0 8px 20px -10px rgb(0 0 0/.5); opacity:0; transform:scale(.9); transform-origin:var(--tail) 100%; transition:opacity 160ms, transform 160ms; pointer-events:none }
+.say.on { opacity:1; transform:none; transition:opacity 180ms, transform 320ms cubic-bezier(.34,1.56,.64,1) } .say b { display:block; font-weight:800 }
+.say::after { content:""; position:absolute; bottom:-5px; left:calc(var(--tail) - 6px); width:12px; height:12px; background:inherit; border-radius:2px; transform:rotate(45deg) }
+.bar { flex:none; display:flex; gap:6px; justify-content:center; align-items:center; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); color:#b3a6ab; font-size:12px }
+.bar button { min-height:40px; padding:0 11px; border:0; border-radius:12px; background:#2b2628; color:#f5f1f2; font-family:inherit; font-weight:700; font-size:13px } .bar button[aria-pressed=true] { background:#cd3b3b; color:#fff } .bar i { width:8px }
+@media (prefers-reduced-motion:reduce) { .guy *, .guy { animation:none !important } }
+</style></head>
+<body>
+<div class="view" data-sky="dia"><header class="top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><h1>Plaza</h1><p></p></header>
+<div class="stage">
+<svg class="scene" viewBox="0 0 390 700" aria-hidden="true">
+  <circle cx="312" cy="92" r="26" fill="var(--orb)"/>
+  <g fill="#fff" opacity=".55"><path transform="translate(30 52)" d="M40 128a15 15 0 0 1 28-7 12 12 0 0 1 20 9 9 9 0 0 1-2 17H44a10 10 0 0 1-4-19Z"/><path transform="translate(-20 -52)" d="M200 172a11 11 0 0 1 21-5 9 9 0 0 1 15 7 7 7 0 0 1-2 13h-31a8 8 0 0 1-3-15Z"/></g>
+  <path d="M-200 292Q-90 232 20 268T210 252T420 262T620 270V400H-200Z" fill="var(--far)"/>
+  <path d="M-200 322Q100 292 390 316T640 312V760H-200Z" fill="var(--grass)"/>
+  <path d="M-200 600Q90 640 230 618T640 610V760H-200Z" fill="var(--grass2)"/>
+  <ellipse cx="195" cy="512" rx="214" ry="104" fill="var(--pave2)"/><ellipse cx="195" cy="507" rx="208" ry="99" fill="var(--pave)"/>
+  <ellipse cx="195" cy="507" rx="128" ry="59" fill="none" stroke="var(--pave2)" stroke-width="3"/>
+  <!-- tree -->
+  <path d="M349 372q4-50-2-92h13q-4 44 5 92Z" fill="var(--trunk)"/><path d="M296 262a32 32 0 0 1 22-50 40 40 0 0 1 72-6 34 34 0 0 1 20 60 34 34 0 0 1-50 17 36 36 0 0 1-64-21Z" fill="var(--leaf)"/><path d="M318 238a22 22 0 0 1 32-24 26 26 0 0 1 40 10 20 20 0 0 1-10 34 40 40 0 0 1-62-20Z" fill="var(--leaf2)"/>
+  <!-- bench -->
+  <g><rect x="232" y="346" width="138" height="8" rx="4" fill="var(--wood2)"/><rect x="232" y="357" width="138" height="8" rx="4" fill="var(--wood2)"/><path d="M243 346v54M359 346v54" stroke="var(--steel)" stroke-width="6" stroke-linecap="round"/><rect x="228" y="370" width="146" height="10" rx="5" fill="var(--wood)"/></g>
+  <!-- pull-up rack -->
+  <g stroke="var(--steel)" stroke-linecap="round"><path d="M30 396V262M182 396V262" stroke-width="8"/><path d="M26 268H186" stroke-width="6"/></g>
+</svg></div></div>
+<div class="bar"><button data-sky="dia" aria-pressed="true">Día</button><button data-sky="tarde">Tarde</button><button data-sky="noche">Noche</button><i></i><button data-n="4">4</button><button data-n="7" aria-pressed="true">7</button><button data-n="12">12</button></div>
+<script type="module">
+import '/node_modules/@fontsource-variable/montserrat/index.css';
+import { DEFAULT_CHARACTER, OPTIONS, dressForSeason } from '/gym/character.ts';
+import { pieces, poseSvg } from '/gym/character-art.ts';
+const $ = (s) => document.querySelector(s), stage = $('.stage'), view = $('.view');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), rnd = (a, b) => a + Math.random() * (b - a);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// [name, days since last workout, weeks in a row]
+const PEOPLE = [['Tú',0,5],['Marta',1,8],['Pablo',9,0],['Eva',3,0],['Luis',0,3],['Nora',2,2],['Iván',0,12],['Carmen',4,0],['Hugo',1,4],['Sara',6,0],['Bruno',2,0],['Alba',null,0]];
+let seed = 11; const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length].id;
+const looks = PEOPLE.map(([name], i) => i === 0 ? { ...DEFAULT_CHARACTER, item: 'nada' } : { ...Object.fromEntries(Object.entries(OPTIONS).map(([t, o]) => [t, pick(o)])), item: 'nada', beard: i % 3 === 1 ? pick(OPTIONS.beard) : 'ninguna', marks: 'nada', head: i % 4 === 2 ? pick(OPTIONS.head) : 'nada' });
+const scaleAt = (y) => .62 + .26 * Math.max(0, y - 398) / 262;
+const V = [50, 66, 100, 190];
+const head = (m) => `<g transform="translate(0 4)">${m}</g>`;
+let n = 0;
+function standing(c, up) {
+  const look = dressForSeason(c), p = pieces(look.top === 'estampada' ? { ...look, top: 'sudadera', topColor: 'negro' } : look, 0), id = `w${++n}`;
+  const svg = (cls, body) => `<svg class="${cls}" viewBox="${V.join(' ')}">${body}</svg>`;
+  const cut = (k, x, y, w, h) => `<clipPath id="${id}${k}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id}${k})">${p.legs}</g>`;
+  return svg('leg leg-l', cut('l', 0, 194, 100, 90)) + svg('leg leg-r', cut('r', 100, 194, 100, 90)) + svg('body', head(p.back) + cut('h', 0, 0, 200, 203) + p.torso + (up ? p.armsUp : p.armCalm) + head(p.head + p.faceCalm));
+}
+const POSE = { sit: { v: [64, 88, 72, 150], a: [100, 197] }, hang: { v: [54, 88, 92, 166], a: [100, 106] }, lie: { v: [16, 82, 172, 116], a: [100, 196] } };
+class Guy {
+  constructor(i, spot) {
+    [this.name, this.days, this.weeks] = PEOPLE[i]; this.c = looks[i]; Object.assign(this, spot);
+    this.el = document.createElement('button'); this.el.className = 'guy' + (i ? '' : ' is-me'); this.el.setAttribute('aria-label', this.name);
+    this.el.innerHTML = `<span class="shade"></span><span class="fig"><span class="jump"></span><span class="hit"></span></span><span class="tag">${this.name}</span>`;
+    stage.append(this.el); this.el.onclick = () => this.touch(); this.show(this.pose ?? 'idle'); this.put();
+    if (!this.pose && !still) this.live();
+  }
+  get mood() { return this.days === null || this.days >= 5 ? 'cansada' : this.days === 0 ? 'carcajada' : this.days <= 2 ? 'sonrisa' : 'seria'; }
+  show(state, mood = this.mood) {
+    this.state = state; const c = { ...this.c, mood }, p = POSE[state], box = p?.v ?? V, a = p?.a ?? [100, 254];
+    const key = p ? state : state === 'cheer' ? 'up' : 'down';
+    if (this.key !== key + mood) { this.el.querySelector('.jump').innerHTML = p ? poseSvg(c, state, box.join(' ')) : standing(c, state === 'cheer'); this.key = key + mood; }
+    const fig = this.el.querySelector('.fig'); fig.className = `fig ${state}${state === 'hang' && this.pull ? ' pull' : ''}`;
+    Object.assign(fig.style, { left: `${box[0] - a[0]}px`, top: `${box[1] - a[1]}px`, width: `${box[2]}px`, height: `${box[3]}px` });
+    this.el.querySelector('.shade').hidden = !!p; const tag = this.el.querySelector('.tag');
+    tag.style.top = state === 'hang' ? '150px' : state === 'sit' ? '46px' : '8px';
+  }
+  put() { const s = this.s ?? scaleAt(this.y); this.el.style.transform = `translate(${this.x}px,${this.y}px) scale(${s})`; this.el.style.zIndex = Math.round(this.z ?? this.y); this.el.style.setProperty('--s', s); this.el.querySelector('.tag').style.scale = Math.min(1.5, 1 / s); }
+  async live() {
+    await wait(rnd(0, 1500));
+    while (this.el.isConnected) {
+      let to; for (let k = 0; k < 30; k++) { to = { x: rnd(38, 352), y: rnd(440, 600) }; if (guys.every((g) => g === this || Math.hypot((g.to ?? g).x - to.x, ((g.to ?? g).y - to.y) * 1.5) > 62)) break; }
+      await this.walk(to); if (!this.el.isConnected) return;
+      if (this.days === 0) { this.show('cheer'); await wait(560 * 3); await this.free(); }
+      this.show('idle'); await wait(rnd(900, this.days === 0 ? 1800 : 4200)); await this.free();
+    }
+  }
+  async free() { while (this.held) await wait(150); }
+  async walk(to) {
+    this.to = to; const from = { x: this.x, y: this.y }, fast = this.days === 0, ms = Math.hypot(to.x - from.x, to.y - from.y) / (fast ? 46 : 28) * 1000;
+    this.el.style.setProperty('--step', fast ? '300ms' : '430ms'); this.el.style.setProperty('--lean', `${Math.max(-3, Math.min(3, (to.x - from.x) / 30))}deg`);
+    this.show('walk'); const T = (p) => `translate(${p.x}px,${p.y}px) scale(${scaleAt(p.y)})`;
+    this.anim = this.el.animate([{ transform: T(from) }, { transform: T(to) }], { duration: ms, fill: 'forwards' });
+    const tick = setInterval(() => { const k = Math.min(1, (this.anim?.currentTime ?? 0) / ms); this.x = from.x + (to.x - from.x) * k; this.y = from.y + (to.y - from.y) * k; this.el.style.zIndex = Math.round(this.y); }, 120);
+    await this.anim.finished.catch(() => {}); clearInterval(tick); Object.assign(this, to); this.put(); this.anim.cancel(); this.anim = undefined;
+  }
+  line() { const w = this.weeks > 1 ? ` ${this.weeks} semanas seguidas.` : ''; const d = this.days; return d === null ? 'Aún no me he estrenado…' : d === 0 ? `¡Hoy ya está!${w}` : d <= 2 ? `Entrené ${d === 1 ? 'ayer' : 'hace 2 días'}.${w}` : d <= 4 ? `Llevo ${d} días sentado…` : `Zzz… ${d} días sin entrenar.`; }
+  async touch() {
+    if (this.held) return; this.held = true; const before = this.state; this.anim?.pause(); if (before === 'walk') this.show('idle');
+    const base = this.state; this.show(base, base === 'lie' ? 'sorprendida' : ['guino', 'lengua', 'enamorada', 'picara'][Math.floor(rnd(0, 4))]);
+    const fig = this.el.querySelector('.fig'); if (base === 'idle') fig.classList.add('poke'); navigator.vibrate?.(15); this.el.style.zIndex = 1500;
+    const s = this.s ?? scaleAt(this.y), tall = { sit: 118, hang: 24, lie: 92 }[base] ?? 178; say(this, this.y - tall * s);
+    await wait(2800); this.held = false; this.el.style.zIndex = Math.round(this.z ?? this.y); this.show(before === 'walk' && this.anim ? 'walk' : base); this.anim?.play();
+  }
+}
+const bubble = document.createElement('div'); bubble.className = 'say'; bubble.setAttribute('role', 'status'); let off;
+function say(g, top) { bubble.innerHTML = `<b>${g.name}</b>${g.line()}`; const w = bubble.offsetWidth, x = Math.max(8, Math.min(382 - w, g.x - w / 2)); bubble.style.left = `${x}px`; bubble.style.top = `${top - bubble.offsetHeight - 8}px`; bubble.style.setProperty('--tail', `${Math.max(16, Math.min(w - 16, g.x - x))}px`); bubble.classList.add('on'); clearTimeout(off); off = setTimeout(() => bubble.classList.remove('on'), 2700); }
+let guys = [];
+function fill(count) {
+  guys.forEach((g) => g.el.remove()); guys = []; stage.append(bubble);
+  const bar = [{ x: 74, pull: true }, { x: 138 }], bench = [301, 258, 344], grass = [[78, 664], [312, 668], [196, 684]];
+  PEOPLE.slice(0, count).forEach(([, d], i) => {
+    const spot = d === 0 && i && bar.length ? { ...bar.shift(), y: 270, s: .62, z: 397, pose: 'hang' } : d > 2 && d < 5 && bench.length ? { x: bench.shift(), y: 374, s: .62, z: 399, pose: 'sit' } : (d === null || d > 4) && grass.length ? (([x, y]) => ({ x, y, s: .74, pose: 'lie' }))(grass.shift()) : { x: 60 + (i * 97) % 280, y: 450 + (i * 53) % 140 };
+    guys.push(new Guy(i, spot));
+  });
+  $('.top p').textContent = `Hoy: ${PEOPLE.slice(0, count).filter((p) => p[1] === 0).length} de ${count}`;
+}
+const fit = () => { stage.style.transform = `scale(${view.clientWidth / 390})`; }; addEventListener('resize', fit); fit(); fill(7);
+document.querySelectorAll('.bar button').forEach((b) => b.onclick = () => { const k = b.dataset.sky ? 'sky' : 'n'; document.querySelectorAll(`.bar [data-${k}]`).forEach((o) => o.setAttribute('aria-pressed', o === b)); if (k === 'sky') view.dataset.sky = b.dataset.sky; else fill(+b.dataset.n); });
+window.plaza = { guys: () => guys };
+</script></body></html>

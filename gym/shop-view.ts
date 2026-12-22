@@ -5,17 +5,22 @@ import { coinArt, coinMini } from './coin-art';
 import { escapeHtml } from '../shared/html';
 import { icon, type IconName } from '../shared/icons';
 import { sample, type CelebrationStyle } from './celebrate';
+import { DEFAULT_CHARACTER } from './character';
+import { characterSvg } from './character-art';
 import type { GymData } from './data';
+import { homeThumb } from './home-art';
+import type { HomeId } from './homes';
 import { MASCOTS } from './mascots';
 import { closeSheet, openSheet } from './sheet';
 import { balance, buy, COIN_RULES, MAX_COINS, owns, shopFamily, shopItem, type CoinReason, type ShopItem, type ShopKind } from './shop';
 
 const FAMILIES: { kind: ShopKind; title: string; note: string }[] = [
+  { kind: 'home', title: 'Casas', note: 'Donde vive tu Minimi' },
   { kind: 'theme', title: 'Temas', note: 'El fondo de toda la app' },
   { kind: 'celebration', title: 'Celebraciones', note: 'Lo que sale al terminar el entreno' },
   { kind: 'palette', title: 'Paletas', note: 'Colores nuevos para tus días' },
 ];
-const KIND_NAME: Record<ShopKind, string> = { theme: 'Tema', celebration: 'Celebración', palette: 'Paleta' };
+const KIND_NAME: Record<ShopKind, string> = { theme: 'Tema', celebration: 'Celebración', palette: 'Paleta', home: 'Casa' };
 
 // What each theme looks like, for its preview (the real colours live in gym.css). `accent`: the colour its day card
 // takes. `image`: the theme's own background tile (public/gym/mascots/), set inline so the relative URL resolves
@@ -36,7 +41,8 @@ const THEME_PREVIEW: Record<string, { bg: string; surface: string; text: string;
 const coins = (n: number): string => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
 const price = (n: number): string => `<span class="sh-price">${coinMini()}${n}</span>`;
 
-// A phone in miniature for a theme, the day's colours as chips for a palette, the animation's still for a celebration.
+// A phone in miniature for a theme, the day's colours as chips for a palette, the animation's still for a celebration,
+// the room itself for a home.
 function preview(item: ShopItem): string {
   switch (item.kind) {
     case 'palette':
@@ -49,6 +55,8 @@ function preview(item: ShopItem): string {
     }
     case 'celebration':
       return `<img class="sh-sample" src="${sample(item.id as CelebrationStyle)}" alt="" width="88" height="56">`;
+    case 'home':
+      return homeThumb(item.id as HomeId);
   }
 }
 
@@ -148,7 +156,7 @@ export function openItemSheet(data: GymData, id: string, actions: ItemSheetActio
       ${item.kind === 'celebration'
         // A celebration plays when its picture is tapped.
         ? `<button type="button" class="sh-preview sh-preview-lg sh-try" data-sheet-action="try" aria-label="Probar ${escapeHtml(item.name)}">${preview(item)}<span class="sh-try-hint">Toca para verla</span></button>`
-        : `<div class="sh-preview sh-preview-lg">${preview(item)}</div>`}
+        : `<div class="sh-preview sh-preview-lg">${preview(item)}${item.kind === 'home' ? characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '40 82 120 174', className: 'sh-tenant', shake: false }) : ''}</div>`}
       <p class="sh-sheet-kind">${KIND_NAME[item.kind]}</p>
       <h2 id="sheet-title" class="sh-sheet-title">${escapeHtml(item.name)}</h2>
       <p class="sh-sheet-note">${FAMILIES.find((family) => family.kind === item.kind)!.note} · ${note}</p>

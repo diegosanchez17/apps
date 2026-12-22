@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeRoutine, activateRoutine, addDay, addExercise, createExerciseDef, createRoutine, draftKey, duplicateRoutine,
-  exerciseName, findDay, findExerciseIndex, formatDuration, insertExercise, isExerciseInUse, markSetDone, markSetUndone, migrate, moveExercise,
+  exerciseName, findDay, findExerciseIndex, formatDuration, insertExercise, isBlankStart, isExerciseInUse, markSetDone, markSetUndone, migrate, moveExercise,
   nextDayId, normalizeName, removeExercise, removeRoutine, replaceExercise, sessionDuration,
   setsToday, syncDraft,
   type GymData, type Session,
@@ -9,6 +9,30 @@ import {
 import { isUnilateral } from './sides';
 
 const set = { weight: '80', reps: '8', done: true };
+
+describe('a new account', () => {
+  it('starts from scratch: no days, no exercises, no workouts', () => {
+    const data = migrate({});
+    expect(activeRoutine(data).days).toEqual([]);
+    expect(data.exercises).toEqual({});
+    expect(data.sessions).toEqual([]);
+    expect(isBlankStart(data)).toBe(true);
+    expect(isBlankStart(migrate(JSON.parse(JSON.stringify(data))))).toBe(true);
+  });
+
+  it('is no longer blank once its routine has a day', () => {
+    const data = migrate({});
+    addDay(data, activeRoutine(data).id);
+    expect(isBlankStart(data)).toBe(false);
+  });
+
+  it('leaves the accounts that already have the old starting routine as they are', () => {
+    const old = migrate({ sessions: [] });
+    expect(activeRoutine(old).name).toBe('Rutina 03');
+    expect(migrate(JSON.parse(JSON.stringify(old)))).toEqual(old);
+    expect(isBlankStart(old)).toBe(false);
+  });
+});
 
 describe('session duration', () => {
   const s = (startedAt?: string, lastSetAt?: string) => ({ startedAt, lastSetAt });
@@ -365,7 +389,7 @@ describe('syncDraft', () => {
 
 describe('workout extras', () => {
   it('adds or removes sets for one workout only', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const day = data.routines[0].days[0];
     const draft = { id: 'x', date: '', routineId: data.routines[0].id, dayId: day.id, entries: {}, extraSets: { [day.exercises[0].exerciseId]: 2 } } as Session;
     syncDraft(draft, day, data.exercises);
@@ -376,7 +400,7 @@ describe('workout extras', () => {
   });
 
   it('keeps notes and extra sets through a backup, dropping bad values', () => {
-    const data = migrate({ version: 2, routines: migrate({}).routines, activeRoutineId: 'rutina-03',
+    const data = migrate({ version: 2, routines: migrate({ sessions: [] }).routines, activeRoutineId: 'rutina-03',
       sessions: [{ id: 'a', date: '2026-12-01T10:00:00.000Z', routineId: 'rutina-03', dayId: 'push', entries: {},
         note: '  Bien  ', notes: { bench: 'Hombro raro', bad: 4 }, extraSets: { bench: 1, ohp: 'x' }, edited: true }] });
     const [session] = data.sessions;

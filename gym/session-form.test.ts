@@ -21,7 +21,7 @@ describe('past workout form', () => {
   });
 
   it('finds the last time before the date, leaving out the workout being edited', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions = [
       { id: 'a', date: new Date(2026, 11, 1, 18).toISOString(), routineId: 'r', dayId: 'd', entries: { bench: [set('60', '8')] } },
       { id: 'b', date: new Date(2026, 11, 8, 18).toISOString(), routineId: 'r', dayId: 'd', entries: { bench: [set('', '')] } },

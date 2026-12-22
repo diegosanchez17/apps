@@ -8,11 +8,12 @@ import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import { animate, EASE_IOS } from '../shared/motion';
 import { openSheet } from './sheet';
-import { bankIfLoaded, bankInGroup, loadBank, type BankExercise, type BankIndex } from './bank';
+import { bankIfLoaded, loadBank, type BankExercise, type BankIndex } from './bank';
 import { bankInfoBody, watchBankPhotos } from './bank-sheet';
 import { groupColor, mainMuscle, paintBank, photoSlot, watchPhotos } from './bank-rows';
 import { carouselHtml, equipmentChipsHtml, groupGridHtml, marked, tileHtml } from './bank-views';
 import { readRecent, rememberViewed, yourExercises } from './bank-recent';
+import { searchExercises } from './exercise-search';
 import { activeRoutine, normalizeName, type GymData } from './data';
 
 type ListView = { kind: 'home' } | { kind: 'group'; group: string };
@@ -47,18 +48,12 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
 
   const currentGroup = (): string | undefined => (view.kind === 'group' ? view.group : undefined);
 
-  function matches(): BankExercise[] {
-    if (!bank) return [];
+  function matches(): { items: BankExercise[]; approximate: boolean } {
+    if (!bank) return { items: [], approximate: false };
     const group = currentGroup();
-    const key = normalizeName(query);
-    let list = group ? bankInGroup(bank, group) : [...bank.list].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    let list = group ? bank.list.filter((e) => e.group === group) : bank.list;
     if (group && equipment) list = list.filter((e) => e.equipment === equipment);
-    if (!key) return list;
-    const rank = (e: BankExercise): number => {
-      const n = normalizeName(e.name);
-      return n === key ? 0 : n.startsWith(key) ? 1 : 2;
-    };
-    return list.filter((e) => normalizeName(e.name).includes(key)).sort((a, b) => rank(a) - rank(b));
+    return searchExercises(list, query);
   }
 
   const row = (e: BankExercise): string => {
@@ -75,9 +70,9 @@ export function openBankBrowser(data: GymData, start?: { exercise: BankExercise;
   };
 
   function rowsHtml(): string {
-    const list = matches();
+    const { items: list, approximate } = matches();
     const group = currentGroup();
-    const count = `<p class="bb-count" aria-live="polite">${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}</p>`;
+    const count = `<p class="bb-count" aria-live="polite">${approximate && list.length ? 'Quizá buscabas' : `${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}`}</p>`;
     if (!list.length) {
       return `${count}<p class="ex-none">${group ? `Ningún ejercicio de ${escapeHtml(group)} con ese nombre.` : 'No hay ejercicios con ese nombre.'}</p>`;
     }

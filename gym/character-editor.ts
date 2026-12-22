@@ -11,14 +11,19 @@ import { hasHeadColor } from './character-extras';
 import { isSkinHidden, undressed } from './character-skin';
 import { hidesEyes, opensEyes } from './character-mood';
 import { editorExit } from './editor-exit';
+import { homeSvg, homeThumb } from './home-art';
+import { HOMES, type HomeId } from './homes';
 
 export interface CharacterEditorOptions {
   character: Character | undefined;
   name: string | undefined;
+  // The room it lives in and the ones it can move to.
+  home: HomeId;
+  homes: readonly HomeId[];
   // Opens with the cursor in the name.
   naming?: boolean;
   // Called by «Listo» when something changed; undefined goes back to the original character.
-  onSave(character: Character | undefined, name: string | undefined): void;
+  onSave(character: Character | undefined, name: string | undefined, home: HomeId): void;
   onClose?(): void;
 }
 
@@ -41,6 +46,7 @@ const TABS: { id: string; label: string; traits: Trait[] }[] = [
   { id: 'cuerpo', label: 'Cuerpo', traits: ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk'] },
   { id: 'extras', label: 'Accesorios', traits: ['glasses', 'earrings', 'head', 'headColor', 'item'] },
   { id: 'ropa', label: 'Ropa', traits: ['topColor', 'top', 'bottomColor', 'bottom', 'shoesColor', 'shoes'] },
+  { id: 'casa', label: 'Casa', traits: [] },
 ];
 
 // What would change nothing right now.
@@ -53,10 +59,12 @@ let current: Character = { ...DEFAULT_CHARACTER };
 let isOwn = false;
 // As it was when the editor opened, to know whether leaving would lose something.
 let start: Character | undefined;
+let home: HomeId = HOMES[0].id;
+let homes: readonly HomeId[] = [];
 // Only while choosing what to hold: the rest of the time it would cover the face.
 let isHolding = false;
-// What there was before each change since the editor opened; undefined is the original character.
-let past: (Character | undefined)[] = [];
+// What there was before each change since the editor opened; without a look, the original character.
+let past: { look: Character | undefined; home: HomeId }[] = [];
 let tab = TABS[0];
 // What the person asked to see with the zoom button, until they go to another tab; otherwise each part frames itself.
 let zoom: 'face' | 'body' | undefined;
@@ -85,7 +93,7 @@ function ensureLayer(): HTMLElement {
                autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
         <button type="button" class="ce-done" data-ce="done">Listo</button>
       </div>
-      <div class="ce-stage"><div class="ce-figure"></div></div>
+      <div class="ce-stage"><div class="ce-home" aria-hidden="true"></div><div class="ce-figure"></div></div>
       <button type="button" class="ce-undo" data-ce="undo" aria-label="Deshacer" title="Deshacer">${icon('undo')}</button>
       <button type="button" class="ce-zoom" data-ce="zoom"></button>
     </header>
@@ -124,6 +132,15 @@ function groupHtml(trait: Trait): string {
     <div class="${view ? 'ce-options' : trait === 'eyeColor' || trait === 'hairColor' ? 'ce-swatches is-strip is-double' : OPTIONS[trait].length > 10 ? 'ce-swatches is-strip' : 'ce-swatches'}" role="radiogroup" aria-labelledby="ce-${trait}">${items}</div></section>`;
 }
 
+function homesHtml(): string {
+  const left = HOMES.length - homes.length;
+  const items = HOMES.filter(({ id }) => homes.includes(id)).map(({ id, name }) =>
+    `<button type="button" role="radio" data-pick-home="${id}" class="ce-option"><span class="ce-art">${homeThumb(id)}</span><span class="ce-name">${name}</span></button>`).join('');
+  return `<section class="ce-group"><h3 id="ce-home">Donde vive</h3>
+    <div class="ce-options ce-homes" role="radiogroup" aria-labelledby="ce-home">${items}</div>
+    ${left ? `<p class="ce-more">Hay ${left} más en la Tienda.</p>` : ''}</section>`;
+}
+
 function renderTab(): void {
   layer!.querySelectorAll<HTMLElement>('.ce-tab').forEach((button) => {
     const isOn = button.dataset.tab === tab.id;
@@ -133,7 +150,7 @@ function renderTab(): void {
   });
   const panel = $('.ce-panel');
   panel.setAttribute('aria-labelledby', `ce-tab-${tab.id}`);
-  panel.innerHTML = tab.traits.map(groupHtml).join('')
+  panel.innerHTML = (tab.id === 'casa' ? homesHtml() : tab.traits.map(groupHtml).join(''))
     + (tab.id === 'ropa' ? '<button type="button" class="ce-reset" data-ce="reset">Volver al Minimi original</button>' : '');
   panel.scrollTop = 0;
   zoom = undefined;
@@ -148,14 +165,16 @@ function renderTab(): void {
 
 // Clothes and build are seen whole; everything else, from the waist up. The zoom button overrules both.
 const WHOLE: Trait[] = ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
-function frame(trait: Trait): void {
+// Without a trait (its home), whole.
+function frame(trait?: Trait): void {
   isHolding = trait === 'item';
-  setFrame(zoom ? zoom === 'body' : WHOLE.includes(trait));
+  setFrame(zoom ? zoom === 'body' : !trait || WHOLE.includes(trait));
 }
 function setFrame(isWhole: boolean): void {
   const isFace = zoom === 'face';
   layer!.classList.toggle('is-whole', isWhole);
   layer!.classList.toggle('is-face', isFace);
+  layer!.classList.toggle('is-home', tab.id === 'casa' && !isFace);
   const button = $('.ce-zoom');
   button.innerHTML = icon(isFace ? 'zoomOut' : 'zoomIn');
   button.title = isFace ? 'Ver el cuerpo entero' : 'Acercar a la cara';
@@ -168,11 +187,22 @@ function toggleZoom(): void {
 }
 function drawFigure(): void { $('.ce-figure').innerHTML = characterSvg(current, { shake: isHolding, stature: layer!.classList.contains('is-whole') ? 1 : 0, season: false }); }
 
+function drawHome(): void {
+  const stage = $('.ce-home');
+  if (stage.querySelector<SVGElement>('.home')?.dataset.home !== home) stage.innerHTML = homeSvg(home);
+  layer!.querySelectorAll<HTMLElement>('[data-pick-home]').forEach((button) => {
+    const isOn = button.dataset.pickHome === home;
+    button.setAttribute('aria-checked', String(isOn));
+    button.tabIndex = isOn ? 0 : -1;
+  });
+}
+
 // Redraws in place, so focus and scroll stay where they were.
 function refresh(): void {
   // Not `disabled`: undoing the last change would drop the focus.
   $('.ce-undo').setAttribute('aria-disabled', String(!past.length));
   drawFigure();
+  if (tab.id === 'casa') drawHome();
   for (const trait of tab.traits) {
     const group = $(`[data-group="${trait}"]`);
     group.hidden = isIdle(trait, current);
@@ -207,14 +237,29 @@ function choose(button: HTMLElement): void {
 
 // Every change made by the person goes through here, so it can be undone.
 function change(next: Character | undefined): void {
-  past.push(isOwn ? current : undefined);
+  past.push({ look: isOwn ? current : undefined, home });
   apply(next);
+}
+
+function moveTo(next: HomeId): void {
+  if (next === home) return;
+  past.push({ look: isOwn ? current : undefined, home });
+  home = next;
+  refresh();
 }
 
 function undo(): void {
   if (!past.length) return;
+  const { look: before, home: from } = past.pop()!;
+  if (from !== home) {
+    home = from;
+    if (tab.id !== 'casa') {
+      tab = TABS.find(({ id }) => id === 'casa')!;
+      renderTab();
+    } else refresh();
+    return;
+  }
   const after = current;
-  const before = past.pop();
   // A single thing changed, in another tab: go there, so it is seen coming back.
   const changed = TRAITS.filter((trait) => after[trait] !== (before ?? DEFAULT_CHARACTER)[trait]);
   apply(before);
@@ -245,6 +290,8 @@ function onClick(event: MouseEvent): void {
     renderTab();
     return;
   }
+  const room = target.closest<HTMLElement>('[data-pick-home]')?.dataset.pickHome;
+  if (room) { moveTo(room as HomeId); return; }
   const option = target.closest<HTMLElement>('[data-trait]');
   if (option) choose(option);
 }
@@ -274,7 +321,7 @@ function onKeyDown(event: KeyboardEvent): void {
 // ---------- Open and close ----------
 
 const isChanged = (): boolean =>
-  fixName(nameInput().value) !== options?.name || isOwn !== (start !== undefined) || TRAITS.some((trait) => current[trait] !== (start ?? DEFAULT_CHARACTER)[trait]);
+  home !== options?.home || fixName(nameInput().value) !== options?.name || isOwn !== (start !== undefined) || TRAITS.some((trait) => current[trait] !== (start ?? DEFAULT_CHARACTER)[trait]);
 
 const exit = editorExit('character', {
   isOpen: isCharacterEditorOpen,
@@ -285,7 +332,7 @@ const exit = editorExit('character', {
 
 function save(): void {
   if (exit.isLeaving()) return;
-  if (isChanged()) options?.onSave(isOwn ? { ...current } : undefined, fixName(nameInput().value));
+  if (isChanged()) options?.onSave(isOwn ? { ...current } : undefined, fixName(nameInput().value), home);
   exit.leave();
 }
 
@@ -296,6 +343,8 @@ export function openCharacterEditor(next: CharacterEditorOptions): void {
   isOwn = next.character !== undefined;
   start = next.character && { ...next.character };
   current = { ...(next.character ?? DEFAULT_CHARACTER) };
+  home = next.home;
+  homes = next.homes;
   past = [];
   nameInput().value = next.name ?? '';
   tab = TABS[0];

@@ -71,6 +71,13 @@ export function rowOrder(sets: readonly SetLog[], order: SideOrder): number[] {
 export const nextRow = (sets: readonly SetLog[], order: SideOrder): number =>
   rowOrder(sets, order).find((index) => !sets[index].done) ?? -1;
 
+// The field to fill in before a set can count as done: without reps it would be saved blank and left out of the
+// history. The weight comes first, unless the exercise is done without any; a set with reps and no weight is fine.
+export const missingField = (set: SetLog, unweighted: boolean): 'weight' | 'reps' | undefined => {
+  if (set.reps.trim()) return undefined;
+  return set.weight.trim() || unweighted ? 'reps' : 'weight';
+};
+
 // Whether the rest starts after ticking a row: alternating, only once both sides of that set are done.
 export const restsAfter = (sets: readonly SetLog[], index: number, order: SideOrder): boolean =>
   !isSided(sets) || order === 'block' || !!sets[index % 2 ? index - 1 : index + 1]?.done;

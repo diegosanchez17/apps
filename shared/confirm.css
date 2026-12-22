@@ -30,4 +30,4 @@
 .ask .ask-cancel { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
 .ask .ask-danger { background: #dc2626; color: #fff; }
 .ask .ask-primary { background: var(--accent); color: var(--accent-text, #fff); }
-@media (prefers-reduced-motion: reduce) { .ask[open], .ask[open]::backdrop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ask[open], .ask[open]::backdrop { --calm: 160ms; animation: ask-fade 160ms var(--ease-out) both; } }

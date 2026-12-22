@@ -105,7 +105,7 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
     const way = next === 'signup' ? 1 : -1;
     const out = sliding.map((part) => part.animate(
       [{ translate: '0 0', opacity: 1 }, { translate: `${-way * 48}px 0`, opacity: 0 }],
-      { duration: 150, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' }));
+      { duration: 130, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' }));
     await Promise.all(out.map((animation) => animation.finished.catch(() => {})));
     applyMode();
     sliding.forEach((part, index) => part.animate(

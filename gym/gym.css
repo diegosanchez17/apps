@@ -33,6 +33,8 @@ html:root {
 html:root {
   /* The red of the opening screen, behind the character. */
   --brand: #cd3b3b; --brand-on: #fff;
+  /* The same red as small text: darker by day, lighter at night, always above 4.5:1. */
+  --brand-ink: color-mix(in srgb, var(--brand), var(--ink-to) 26%);
   --bg: #ffffff;
   --surface: #f6f4f0;
   --surface-2: #ffffff;
@@ -75,9 +77,9 @@ button:active:not(:disabled) { transition-duration: 90ms; transition-timing-func
 /* On dark surfaces coloured text gets lighter instead, so red stays above 4.5:1 too.
    Same tokens twice: once when following the phone, once when «Ajustes» forces dark. */
 @media (prefers-color-scheme: dark) {
-  html:root:not([data-theme="light"]) { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; --warn: #fbbf24; --over: #60a5fa; }
+  html:root:not([data-theme="light"]) { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 27%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; --warn: #fbbf24; --over: #60a5fa; }
 }
-html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; --warn: #fbbf24; --over: #60a5fa; }
+html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 27%; --chart-shade: 0%; --danger: #f87171; --ok: #22c55e; --warn: #fbbf24; --over: #60a5fa; }
 
 /* Room for the scroll bar also on short screens, so centred titles do not shift from one to another. */
 /* No rubber band: on iPhone a screen whose content fits would still drag up and down like loose paper.
@@ -126,7 +128,8 @@ body:has(> #app > .top) { height: 100dvh; min-height: 0; padding-bottom: 0; over
 .top-day-mini b { flex: none; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 /* The day's progress takes the place of the hairline. */
 .top-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; opacity: 0; transition: opacity 200ms var(--ease-out); }
-.top-progress i { display: block; width: var(--pct); height: 100%; background: var(--day); transition: width .5s var(--ease-out); }
+/* Bars slide in from the left instead of growing: only a transform moves, and the rounded end keeps its shape. */
+.top-progress i { display: block; height: 100%; background: var(--day); transform: translateX(calc(var(--pct) - 100%)); transition: transform .5s var(--ease-out); }
 .is-hero-gone .top-day-mini { opacity: 1; transform: none; }
 .is-hero-gone .top-progress { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .top-day-mini, .top-sub > * { transform: none !important; } }
@@ -186,7 +189,7 @@ html:has(#app[inert]) { overflow: hidden; }
 .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab .icon { width: 24px; height: 24px; }
 .tab:active { transform: scale(.94); }
-.tab[aria-current="page"] { color: var(--brand); background: color-mix(in srgb, var(--brand) 13%, transparent); }
+.tab[aria-current="page"] { color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 13%, transparent); }
 @media (hover: hover) { .tab:not([aria-current="page"]):hover { color: var(--text); } }
 .tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* The face of the Minimi stands in for an icon; a ring in the brand colour marks it as the current tab. */
@@ -195,15 +198,13 @@ html:has(#app[inert]) { overflow: hidden; }
 
 /* ---------- Profile ---------- */
 
-/* This week on the red of the opening screen (always the same, whatever the day), with the character of the opening screen standing behind the row of days. */
+/* The Minimi at home (home.css), with its name, its level and this week over it. */
 .profile-card {
   margin: 4px 0 12px; border-radius: var(--radius); overflow: hidden; color: var(--brand-on);
-  background: radial-gradient(120% 90% at 72% 100%, color-mix(in srgb, var(--brand) 82%, #fff), var(--brand) 45%, color-mix(in srgb, var(--brand) 76%, #000));
 }
 .profile-card p { margin: 0; }
-/* A stage: the words on the left, the Minimi standing whole on the right, on a darker floor with its shadow. */
+/* The words on the left, the Minimi standing whole on the right with its shadow. */
 .pf-stage { position: relative; min-height: 250px; overflow: hidden; }
-.pf-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: rgb(0 0 0 / .18); }
 /* The name and the level, alone, centred in the space above the floor. */
 .pf-text { position: absolute; top: 56px; bottom: 66px; left: 0; right: 140px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 16px 0 0 20px; min-width: 0; }
 /* The name, big, at the very top of the card. */
@@ -223,7 +224,7 @@ html:has(#app[inert]) { overflow: hidden; }
 }
 .pf-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pf-ring path { fill: none; stroke-width: 8; stroke-linecap: round; }
-.pf-ring-track { stroke: rgb(0 0 0 / .26); }
+.pf-ring-track { stroke: rgb(255 255 255 / .2); }
 .pf-ring-fill { stroke: var(--brand-on); stroke-dasharray: var(--done) 2; animation: pf-ring 900ms var(--ease-out) 300ms backwards; }
 @property --done { syntax: "<number>"; inherits: true; initial-value: 0; }
 @keyframes pf-ring { from { --done: 0; } }
@@ -266,6 +267,7 @@ html:has(#app[inert]) { overflow: hidden; }
 @media (max-width: 350px) {
   .pf-guy { width: 110px; height: 167px; }
   .pf-text { right: 120px; }
+  .pf-name { right: 120px; }
 }
 @keyframes pf-rise { from { transform: translateY(30px); opacity: 0; } }
 /* This week, small, on the floor at the left: the days of «Progreso», trained ones in their colour. */
@@ -397,6 +399,8 @@ html:has(#app[inert]) { overflow: hidden; }
   font-size: 14px; font-weight: 700; color: var(--muted); transition: color 200ms var(--ease-out);
 }
 .seg-tab[aria-selected="true"] { color: var(--bg); }
+/* At least 44px to touch, without a taller pill. */
+:is(.seg-tab, .metric-btn, .bank-phase)::after { content: ""; position: absolute; inset: -4px 0; }
 .days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
 .day-tab {
   --c: var(--muted);
@@ -430,10 +434,13 @@ html:has(#app[inert]) { overflow: hidden; }
 .hero-focus { margin: 0; font-size: 13.5px; font-weight: 600; opacity: .88; }
 .hero-count { flex: none; font-family: var(--display); font-stretch: 125%; font-weight: 700; font-size: 15px; opacity: .9; font-variant-numeric: tabular-nums; }
 .hero-count b { font-size: 30px; font-weight: 850; line-height: 1; }
-.hero-meta { display: flex; justify-content: space-between; gap: 10px; margin: 14px 0 7px; font-size: 12.5px; font-weight: 700; }
-.hero-sets { opacity: .8; font-variant-numeric: tabular-nums; }
-.hero-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--day-on) 22%, transparent); overflow: hidden; }
-.hero-bar i { display: block; width: var(--pct); height: 100%; border-radius: inherit; background: var(--day-on); transition: width .5s var(--ease-out); }
+/* One line: which exercise, and the bar with the day's sets (their number is above). */
+.hero-meta { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 12.5px; font-weight: 700; }
+.hero-step { flex: none; font-variant-numeric: tabular-nums; }
+.hero-sets { flex: none; display: grid; justify-items: end; gap: 2px; }
+.hero-sets small { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+.hero-bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--day-on) 22%, transparent); overflow: hidden; }
+.hero-bar i { display: block; height: 100%; border-radius: inherit; background: var(--day-on); transform: translateX(calc(var(--pct) - 100%)); transition: transform .5s var(--ease-out); }
 
 /* ---------- Exercises ---------- */
 
@@ -545,7 +552,8 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   border: 1.5px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 50%; background: transparent; color: var(--text);
   transition: transform 120ms var(--ease-out), opacity 160ms var(--ease-out);
 }
-.set-step::before { content: ""; position: absolute; inset: -7px -3px; }
+.set-step + .set-step { margin-left: 8px; }
+.set-step::before { content: ""; position: absolute; inset: -7px; }
 .set-step .icon { width: 14px; height: 14px; }
 .set-step:disabled { opacity: .35; }
 .set-step:active:not(:disabled) { transform: scale(.9); }
@@ -616,8 +624,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .sets.se-sets.is-sided .set { grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr); }
 .se-sets .set input { height: 44px; background: var(--surface-2); }
 .se-ex .ex-note { margin-top: 10px; }
-.se-delete { display: flex; width: 100%; margin-top: 22px; background: transparent; border: 0; }
-.se-delete .icon { width: 16px; height: 16px; }
+.se-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .session-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 0 14px 10px 72px; font-size: 14px; line-height: 1.4; }
 .session-note .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--muted); }
 .session-ex-note { flex-basis: 100%; margin: 2px 0 0; font-size: 12.5px; font-style: italic; color: var(--muted); }
@@ -634,12 +641,20 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .mv-count { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mv-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .mv-row { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 2.4em; gap: 10px; align-items: center; font-size: 13.5px; }
-.mv-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-name { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .mv-track {
   position: relative; height: 10px; border-radius: 999px; overflow: hidden;
   background: linear-gradient(90deg, transparent var(--mv-low), color-mix(in srgb, var(--ok) 18%, transparent) var(--mv-low) var(--mv-high), transparent var(--mv-high)), var(--surface-2);
 }
 .mv-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--zone); }
+/* The ones still at 0, folded. */
+.mv-pending { margin-top: 12px; border-top: 1px solid var(--hairline); }
+.mv-pending summary { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 13.5px; font-weight: 700; list-style: none; cursor: pointer; }
+.mv-pending summary::-webkit-details-marker { display: none; }
+.mv-pending summary:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; border-radius: 8px; }
+.mv-pending summary .icon { width: 16px; height: 16px; color: var(--muted); transition: transform 200ms var(--ease-out); }
+.mv-pending[open] summary .icon { transform: rotate(90deg); }
+.mv-pending .mv-groups { margin-top: 2px; }
 /* Where the routine aims: a thin upright line through the bar. */
 .mv-plan { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: .75; }
 .mv-value { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -665,6 +680,8 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 /* Placeholders show last session's values, so they keep full --muted contrast; lighter weight tells them apart. */
 .set input::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
 .set input:focus { outline: none; border-color: var(--day); }
+/* A tick was tapped with this field still empty. */
+.set input[aria-invalid="true"] { border-color: var(--warn); }
 .set-check {
   height: 48px; border-radius: 12px; border: 0;
   background: var(--surface-2); font-size: 18px; color: var(--muted);
@@ -732,22 +749,29 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .progress strong { display: block; font-size: 15px; color: var(--text); }
 .rest-time { font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 22px; color: var(--day-ink); line-height: 1; }
 
-/* Resting: the bar grows and takes the day's colour, with a big clock and a wide «Jugar». */
+/* Resting: one row in the day's colour with the clock, its controls and «Jugar». Low, so the next set stays in sight. */
 .bottom.is-rest { background: color-mix(in srgb, var(--day) 16%, var(--bg)); box-shadow: var(--shadow), 0 0 0 1.5px color-mix(in srgb, var(--day) 55%, transparent); }
 .bottom.is-rest .bar { height: 6px; }
-.bottom.is-rest .bottom-inner { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 12px 12px; }
-.rest-main { display: flex; align-items: center; gap: 8px; }
-.rest-clock { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-left: 4px; }
-.bottom.is-rest .rest-time { font-size: 40px; font-weight: 850; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.rest-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.rest-btn { min-height: 46px; padding: 0 14px; font-size: 14px; background: var(--surface); }
+.bottom.is-rest .bottom-inner { display: block; padding: 8px 10px 8px 12px; }
+.rest-main { display: flex; align-items: center; gap: 6px; }
+.rest-clock { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-left: 2px; }
+.bottom.is-rest .rest-time { font-size: 24px; font-weight: 850; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.rest-label { font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--muted); }
+.rest-btn { flex: none; min-height: 46px; padding: 0 11px; white-space: nowrap; font-size: 14px; background: var(--surface); }
 .bottom .btn-play {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 0; border-radius: 16px;
-  font-size: 16px; font-weight: 800; transition: transform 460ms var(--spring);
+  flex: none; min-height: 46px; padding: 0 14px; border: 0; border-radius: 12px;
+  font-size: 14px; font-weight: 800; transition: transform 460ms var(--spring);
 }
 .bottom .btn-play:active, .rest-btn:active { transform: scale(.97); }
-/* Room for the taller bar, so the last exercise is never hidden behind it. */
-.container:has(~ .bottom.is-rest) { padding-bottom: calc(200px + var(--nav-h) + env(safe-area-inset-bottom)); }
+/* Room for the bar, so the last exercise is never hidden behind it and the next set scrolls to just above it. */
+#app > .container:has(~ .bottom.is-rest) {
+  --rest-room: calc(104px + var(--nav-h) + env(safe-area-inset-bottom));
+  padding-bottom: var(--rest-room); scroll-padding-bottom: var(--rest-room);
+}
+@media (max-width: 359px) {
+  .bottom .buddy-rest { display: none; }
+  .bottom.is-rest .rest-time { font-size: 19px; font-stretch: 112%; }
+}
 .container:has(~ .bottom.is-hidden) { padding-bottom: calc(48px + var(--nav-h) + env(safe-area-inset-bottom)); }
 .btn-ghost { border: 0; background: var(--surface); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 13px; }
 .btn-finish {
@@ -776,7 +800,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 }
 .wn-days li.is-done { background: var(--c-from); color: var(--c-on); }
 .wn-days li.is-today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--day-ink); }
-.wn-days li.is-future { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hairline); opacity: .7; }
+.wn-days li.is-future { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hairline); }
 .wn-count { margin: 0; font-size: 14px; color: var(--muted); }
 .wn-count b {
   font-family: var(--display); font-size: 30px; font-weight: 900; font-stretch: 125%; color: var(--text);
@@ -789,7 +813,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 /* Two-way switch on the weekly chart and on one-sided exercises. */
 .metric-seg { display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: var(--surface-2); }
 .metric-btn {
-  border: 0; border-radius: 999px; padding: 6px 12px; background: transparent; color: var(--muted);
+  position: relative; min-height: 36px; border: 0; border-radius: 999px; padding: 6px 12px; background: transparent; color: var(--muted);
   font: inherit; font-size: 12.5px; font-weight: 700; transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
 }
 .metric-btn[aria-pressed="true"] { background: var(--text); color: var(--bg); }
@@ -816,34 +840,13 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .exp-body { padding: 0 16px 14px; }
 .exp-body .pc-facts { margin-top: 2px; }
 
-/* Swipe actions: «Editar» and «Borrar» wait behind the card; the card slides left to uncover them. */
-.swipe { position: relative; border-radius: var(--radius); }
-.swipe-card { position: relative; touch-action: pan-y; transition: transform 420ms var(--ease-ios); }
-.swipe-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; gap: 6px; }
-.swipe-action {
-  position: relative; width: 84px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  border: 0; border-radius: var(--radius); background: #dc2626; color: #fff;
-  font-size: 12px; font-weight: 700;
-  opacity: 0; transition: opacity 200ms var(--ease-out);
-}
-.swipe-action.is-edit { background: #52525b; }
-.swipe-action .icon { width: 20px; height: 20px; }
-.swipe-action:active { transform: scale(.96); }
-.swipe.is-open .swipe-action, .swipe:has(.swipe-card[style*="translate"]) .swipe-action { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .swipe-card, .swipe-action { transition: none; } }
-
 /* Weeks: a quiet heading with the week's totals, then its sessions as one grouped list. */
 .history:has(.week) { gap: 22px; }
 .week-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 0 6px 8px; }
 .week-head h3 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
 .week-head span { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .week-list { border-radius: var(--radius); background: var(--surface); overflow: hidden; }
-.week-list > .swipe { border-radius: 0; }
-.week-list > .swipe + .swipe { box-shadow: 0 -1px 0 var(--hairline); }
-.week-list .swipe-action { border-radius: 0; }
-.week-list .swipe-actions { gap: 0; }
-.week-list .swipe-card { background: var(--surface); z-index: 1; }
+.week-list > .session + .session { box-shadow: 0 -1px 0 var(--hairline); }
 
 /* One row per session: a date tile in the day's colour, the day, what was done, how long it took. */
 .session-row {
@@ -886,6 +889,17 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .session li > span + span { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .session li.is-record > span + span { color: var(--text); font-weight: 700; }
 @media (max-width: 380px) { .session ul, .session-note { padding-left: 14px; } }
+.session-acts { display: flex; justify-content: flex-end; gap: 8px; padding: 0 14px 14px; }
+/* Editing and deleting are secondary wherever they show: just the icon, in a small box so it reads as a button. The touch area is 44px. */
+.icon-act {
+  position: relative; flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 11px;
+  background: var(--surface-2); color: var(--text); transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.icon-act::after { content: ''; position: absolute; inset: -3px; }
+.icon-act .icon { width: 18px; height: 18px; }
+.icon-act:active { transform: scale(.95); }
+@media (hover: hover) { .icon-act:hover { background: color-mix(in srgb, var(--text) 8%, var(--surface-2)); } }
+.icon-act:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -2px; }
 /* Small phones: a slimmer tile and gaps leave the day's name and its meta line room to breathe. */
 @media (max-width: 360px) {
   .session-row { gap: 8px; padding: 10px 12px; }
@@ -932,6 +946,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   background: var(--text); color: var(--bg);
 }
 
+.consistency .pc-head { flex-wrap: wrap; }
 .consistency .pc-hint { margin-top: 4px; }
 .chart .hit { fill: transparent; }
 .chart .week-bar { fill: color-mix(in srgb, var(--chart) 55%, var(--surface)); transition: fill 160ms var(--ease-out); }
@@ -971,9 +986,9 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 
 /* ---------- Motion ---------- */
 
-/* Content that arrives with a day or view change rises in, staggered by --i. */
+/* Content that arrives with a day or view change rises in, all at once and briefly: it is seen many times a day. */
 @keyframes enter {
-  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  from { opacity: 0; transform: translateY(6px); }
 }
 .enter .hero,
 .enter .chooser-title,
@@ -981,16 +996,8 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .enter .exercise,
 .enter .history > *,
 .enter .settings > * {
-  animation: enter 380ms var(--ease-out) both;
-  animation-delay: calc(min(var(--i, 0), 6) * 45ms);
+  animation: enter 200ms var(--ease-out) both;
 }
-.settings > :nth-child(2) { --i: 1; }
-.settings > :nth-child(3) { --i: 2; }
-.history > :nth-child(2) { --i: 1; }
-.history > :nth-child(3) { --i: 2; }
-.history > :nth-child(4) { --i: 3; }
-.history > :nth-child(5) { --i: 4; }
-.history > :nth-child(n+6) { --i: 5; }
 /* ---------- Rutinas ---------- */
 
 .routines { display: grid; gap: 12px; margin-top: 10px; }
@@ -1000,18 +1007,20 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   flex: none; padding: 2px 7px; border-radius: 5px;
   font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   /* Fixed colours, never the day's: green when it is the routine in use, red when it is not. */
-  --badge: var(--ok); background: color-mix(in srgb, var(--badge) 16%, transparent); color: color-mix(in srgb, var(--badge) 75%, var(--text));
+  --badge: var(--ok); background: color-mix(in srgb, var(--badge) 16%, transparent); color: color-mix(in srgb, var(--badge) 58%, var(--text));
 }
 .rt-badge.is-off { --badge: var(--danger); }
 .rt-meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .rt-dots { display: flex; gap: 6px; margin-top: 10px; }
 .rt-dots .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.rt-actions, .rt-menu { display: flex; gap: 8px; margin-top: 12px; }
+.rt-menu { display: flex; gap: 8px; margin-top: 12px; }
 .rt-btn {
   flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border-radius: 12px; font-weight: 700; font-size: 14px;
 }
 .rt-more { flex: none; width: 44px; padding: 0; }
+/* The dots are points of the stroke: thicker, or they barely show. */
+.rt-more .icon { width: 22px; height: 22px; stroke-width: 3; }
 .rt-more[aria-expanded="true"] { background: var(--surface-2); }
 /* «Activar» stays neutral like «Editar»: the card already has enough colour. */
 .rt-activate { color: var(--text); }
@@ -1021,17 +1030,22 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .rt-new { min-height: 52px; border: 1.5px dashed var(--sand-3); background: transparent; border-radius: var(--radius); font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 /* The bank opens from an icon in the header of «Rutinas». */
 .rt-bank-btn {
-  --bank: #5b6cf0;
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 999px;
-  background: color-mix(in srgb, var(--bank) 18%, var(--surface)); color: color-mix(in srgb, var(--bank) 70%, var(--text));
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 999px;
+  background: var(--surface); color: var(--text);
   font-weight: 750; font-size: 14px; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 .rt-bank-btn .icon { width: 18px; height: 18px; }
-.rt-bank-btn:active { transform: scale(.96); background: color-mix(in srgb, var(--bank) 26%, var(--surface)); }
-.rt-bank-btn:focus-visible { outline: 2px solid var(--bank); outline-offset: 2px; }
+.rt-bank-btn:active { transform: scale(.96); background: var(--sand); }
+.rt-bank-btn:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
+/* Narrow phones: just the icon, or it would touch the title. */
+@media (max-width: 359px) { .rt-bank-btn { padding: 0 13px; } .rt-bank-btn span { display: none; } }
 /* The routine in use, open: its days as rows (colour bar, name, first exercises, count), each one a way into the editor. */
-.routine.is-active { box-shadow: inset 0 0 0 2px var(--ok); padding: 16px 14px 12px; }
+/* Colour is left for the days; the badge says which routine is in use. */
+.routine.is-active { padding: 16px 14px 12px; }
 .routine.is-active .rt-head h2 { margin: 0; font-family: var(--display); font-weight: 850; font-stretch: 112%; font-size: 22px; line-height: 1.15; overflow-wrap: anywhere; }
+.routine.is-active .rt-head { align-items: flex-start; }
+.rt-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; min-height: 38px; }
+.rt-tools { flex: none; display: flex; gap: 8px; }
 .rt-daylist { list-style: none; margin: 12px 0 0; padding: 0; }
 .rt-daylist > li + li { border-top: 1px solid var(--hairline); }
 .rt-day-row {
@@ -1046,8 +1060,6 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .rt-day-text small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rt-day-count { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rt-day-row > .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
-/* The one main action, in the routine's colour (its first day). */
-.routine .rt-primary { background: var(--c); color: var(--c-on); }
 .rt-label { margin: 10px 2px -2px; font-family: var(--display); font-weight: 850; font-stretch: 118%; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 /* Every other routine: a compact row; tapping its name edits it. */
 .rt-other { padding: 8px 8px 8px 14px; }
@@ -1158,7 +1170,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .bb-group:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
 .bb-group-text { display: grid; gap: 2px; min-width: 0; }
 .bb-group-text b { font-size: 15px; font-weight: 800; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
-.bb-group-text small { font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bb-group-text small { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--muted), var(--text) 35%); font-variant-numeric: tabular-nums; }
 .bb-group-art { flex: none; display: grid; place-items: center; width: 36px; height: 44px; }
 .bb-group-art .muscle-thumb { width: 36px; height: 44px; }
 @media (prefers-reduced-motion: reduce) {
@@ -1202,7 +1214,11 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   border: 0; border-radius: 12px; background: transparent; justify-self: start; font-size: 18px; font-weight: 800;
 }
 .rt-back .icon { width: 22px; height: 22px; }
-.empty-action { margin-top: 14px; min-height: 44px; font-weight: 700; border-radius: 12px; }
+/* On its own line under the text, in the day's colour (a .btn inside a card would be neutral). */
+.card.empty .empty-action {
+  display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 46px; margin: 18px auto 0; padding: 0 18px;
+  border-radius: 12px; background: var(--day-from); color: var(--day-on); font-weight: 700;
+}
 .empty-action .icon { display: inline-block; width: 1em; height: 1em; margin: 0 2px 0 0; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .rt-menu { animation: none; } .rt-archived summary .icon { transition: none; } }
 
@@ -1263,11 +1279,6 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .select select:focus-visible { outline: none; border-color: var(--day); }
 .select .icon { position: absolute; right: 12px; width: 16px; height: 16px; color: var(--muted); transform: rotate(90deg); pointer-events: none; }
 
-.btn-danger {
-  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border-radius: 12px; font-weight: 700; color: var(--danger);
-}
-
 /* ---------- Routine editor ---------- */
 
 /* minmax(0, …) lets long names ellipsize instead of widening the column. */
@@ -1318,7 +1329,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 }
 .rt-day-edit:active { transform: scale(.96); }
 .rt-day-actions { flex: none; display: flex; gap: 6px; }
-.rt-day-actions .rt-day-edit { justify-content: center; width: 40px; height: 40px; min-height: 0; padding: 0; }
+.rt-day-actions .rt-day-edit { justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; }
 .rt-day-actions .icon { width: 18px; height: 18px; }
 .rt-day-edit .icon { width: 15px; height: 15px; }
 .rt-day-meta { margin: 12px 0 0; font-size: 12.5px; font-weight: 700; opacity: .85; font-variant-numeric: tabular-nums; }
@@ -1382,7 +1393,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .rt-ex > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
 .drag-ghost { opacity: .35; }
 .drag-chosen { box-shadow: 0 12px 28px -10px rgb(0 0 0 / .35); }
-.enter .rt-exercises, .enter .rt-day-card { animation: enter 320ms var(--ease-out) both; }
+.enter .rt-exercises, .enter .rt-day-card { animation: enter 200ms var(--ease-out) both; }
 
 /* ---------- Bottom sheet ---------- */
 
@@ -1408,7 +1419,6 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   transform: translateY(calc(100% + 80px)); transition: transform 320ms var(--ease-ios);
 }
 .sheet.open .sheet-panel { transform: none; transition: transform 520ms cubic-bezier(.22, 1.12, .36, 1); }
-@media (prefers-reduced-motion: reduce) { .sheet.open .sheet-panel { transition: transform 300ms var(--ease-ios); } }
 /* In light mode the sheet is white like --surface-2, so its fields, steppers and chips would vanish:
    inside the sheet they take the beige panel tone instead. Dark keeps its lighter --surface-2. */
 html:root .sheet-panel { --surface-2: var(--surface); }
@@ -1435,7 +1445,7 @@ html:root[data-theme="dark"] .sheet-panel { --surface-2: #2b2628; }
 .sheet-done { min-height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 700; }
 /* Sheets only for looking (the bank, a technique sheet) close with a cross: «Listo» would suggest something was done. */
 .sheet-x {
-  flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px;
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px;
   background: var(--surface-2); color: var(--muted); transition: transform 160ms var(--ease-out);
 }
 .sheet-x .icon { width: 20px; height: 20px; }
@@ -1619,7 +1629,7 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .bank-media[hidden] { display: none; }
 .bank-phases { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
 .bank-phase {
-  min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent;
+  position: relative; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent;
   font-size: 13px; font-weight: 700; color: var(--muted);
   transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
 }
@@ -1731,7 +1741,21 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .profile-card :is(.pf-ring-fill, .pf-me, .pf-me *), .md-item, .md-shine, .md-sheet-art { animation: none !important; }
-  .tabbar, .tab { transition: none; }
+}
+
+/* Less motion is not none: shared/base.css cuts everything to 1ms, and here the short fades and colour changes that
+   say what happened come back (--calm sets their length). Nothing travels: what used to slide fades where it is. */
+@media (prefers-reduced-motion: reduce) {
+  #app > .container.enter { --calm: 160ms; animation: nav-fade-in 160ms var(--ease-out); }
+  :is(button, .set, .set input):not(#_) {
+    --calm: 160ms; transition-property: color, background-color, border-color, box-shadow, opacity; transition-timing-function: var(--ease-out);
+  }
+  .sheet .sheet-backdrop { --calm: 160ms; }
+  /* The jump to its place comes at once on opening, and once it has faded on closing. */
+  .sheet .sheet-panel { --calm: 160ms; opacity: 0; transition: opacity 160ms var(--ease-out), transform 160ms step-end; }
+  .sheet.open .sheet-panel { opacity: 1; transition: opacity 160ms var(--ease-out), transform 160ms step-start; }
+  #app > .bottom { --calm: 160ms; transition: opacity 160ms var(--ease-out), transform 160ms step-start; }
+  #app > .bottom.is-hidden { transition: opacity 160ms var(--ease-out), transform 160ms step-end, visibility 160ms step-end; }
 }
 
 /* Fireworks when a workout is saved: over everything, never in the way of a tap. */
@@ -1811,6 +1835,8 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 }
 .sh-card:active { transform: scale(.96); }
 .sh-card .sh-preview { height: 132px; }
+.sh-kind-home.sh-card { width: 176px; }
+.sh-kind-home.sh-card .sh-preview { height: 112px; }
 .sh-kind-palette.sh-card .sh-preview, .sh-kind-celebration.sh-card .sh-preview { height: 96px; }
 .sh-name { font-size: 14px; font-weight: 700; line-height: 1.2; }
 /* Not affordable yet: only the price says so; the preview keeps its true colours. */
@@ -1847,6 +1873,9 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .sh-sheet { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 4px; text-align: center; }
 .sh-preview-lg { width: 168px; height: 208px; margin: 4px 0 14px; border-radius: 24px; box-shadow: var(--shadow); }
 .sh-kind-palette .sh-preview-lg, .sh-kind-celebration .sh-preview-lg { width: 220px; height: 150px; }
+/* A home, with one's own Minimi already in it. */
+.sh-kind-home .sh-preview-lg { width: 100%; max-width: 320px; height: 200px; }
+.sh-tenant { position: absolute; left: 50%; bottom: 9px; height: 162px; translate: -50% 0; }
 .sh-kind-palette .sh-preview-lg .sh-days { gap: 10px; padding: 20px; }
 .sh-kind-celebration .sh-preview-lg .sh-sample { width: 176px; height: 112px; }
 .sh-sheet-kind { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -1917,7 +1946,7 @@ html:root[data-theme="trainer"] {
 html:root[data-theme="trainer"] .top-title, html:root[data-theme="trainer"] .st-title { color: #ffcb05; }
 html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) {
   --shadow: 0 12px 30px -14px rgb(0 0 0 / .75);
-  --ok: #22c55e; --ink-shade: 0%; --ink-to: #fff; --ink-amt: 25%; --chart-shade: 0%; --danger: #f87171; --warn: #fbbf24; --over: #60a5fa;
+  --ok: #22c55e; --ink-shade: 0%; --ink-to: #fff; --ink-amt: 27%; --chart-shade: 0%; --danger: #f87171; --warn: #fbbf24; --over: #60a5fa;
   color-scheme: dark;
 }
 html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) .sheet-panel { --surface-2: var(--sand); }

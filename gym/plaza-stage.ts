@@ -1,0 +1,362 @@
+// The living plaza: one element that outlives the redraws of main.ts, which only leave a slot for it. Whoever walks
+// goes about on their own; a change in the list touches only who changed. Everything stops when it is not in sight.
+
+import './plaza.css';
+import { prefersReducedMotion } from '../shared/motion';
+import type { FriendsState } from './friends-view';
+import { keepIds, labelOf, lineOf, moodOf, peopleOf, skyAt, type Person } from './plaza';
+import { createClock, type Clock } from './plaza-clock';
+import { bubbleHtml, figureArt, figureHtml, fitScene, headroom, plazaNote, scaleAt, spotsFor, walkTarget, type Point, type Spot } from './plaza-view';
+import { frontAir, parkAir, SCENE, sceneSvg, skyAir } from './plaza-scene';
+import { isChristmas } from './character';
+
+export interface PlazaContext {
+  me(): Person;
+  state(): FriendsState;
+  // Opens the sheet of a friend; the focus comes back to `returnFocus` if its Minimi is gone.
+  openCard(id: string, returnFocus: () => HTMLElement | null): void;
+}
+
+interface Guy {
+  person: Person;
+  key: string;
+  spot?: Spot;
+  el: HTMLElement;
+  place: Point;
+  walk?: { from: Point; to: Point; moves: Animation[] };
+  off: AbortController;
+}
+
+export const plazaSlot = '<div class="plaza-slot"></div>';
+
+const TOUCH_FACES = ['guino', 'lengua', 'enamorada', 'picara', 'beso'];
+const BUBBLE_MS = 6000;
+const HOP_MS = 560; // plaza.css: pz-hop
+const between = (from: number, to: number): number => from + Math.random() * (to - from);
+const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+let context: PlazaContext | undefined;
+let root: HTMLElement | undefined;
+let clock: Clock = createClock();
+let visit = Math.floor(Date.now() / 86_400_000);
+let ids: string[] = [];
+let guys = new Map<string, Guy>();
+let spots = new Map<string, Spot>();
+let fit = { k: 1, left: 0, top: 0 };
+let insets = { top: 0, bottom: 0 };
+let bubble: { guy: Guy; el: HTMLElement; off: AbortController } | undefined;
+let focused: Element | null = null;
+let leaving = new AbortController();
+let paused = false;
+
+const people = (): HTMLElement => root!.querySelector('.pz-people')!;
+const part = (guy: Guy, name: string): HTMLElement => guy.el.querySelector(`.pz-${name}`)!;
+
+// ---------- Placing ----------
+
+const depth = (guy: Guy, point: Point): number => (guy.spot?.scale ?? scaleAt(point.y)) * fit.k;
+const onScreen = (point: Point): Point => ({ x: fit.left + point.x * fit.k, y: fit.top + point.y * fit.k });
+const moved = (point: Point): string => { const { x, y } = onScreen(point); return `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
+const sized = (guy: Guy, point: Point): string => `scale(${depth(guy, point).toFixed(4)})`;
+
+function put(guy: Guy): void {
+  guy.el.style.transform = moved(guy.place);
+  guy.el.style.setProperty('--s', depth(guy, guy.place).toFixed(4));
+  part(guy, 'fig').style.transform = sized(guy, guy.place);
+  // Resting ones by where their seat meets the ground, or the bar's posts.
+  guy.el.style.zIndex = String(Math.round(guy.place.y + (guy.spot?.pose === 'sit' ? 30 : guy.spot?.pose === 'hang' ? 124 : 0)));
+}
+
+// Where a walk is right now.
+function along(guy: Guy): Point {
+  if (!guy.walk) return guy.place;
+  const { from, to, moves } = guy.walk;
+  const done = moves[0].effect?.getComputedTiming().progress ?? 0;
+  return { x: from.x + (to.x - from.x) * done, y: from.y + (to.y - from.y) * done };
+}
+
+function layout(): void {
+  if (!root?.isConnected) return;
+  const { width, height, top } = root.getBoundingClientRect();
+  const header = document.querySelector('#app > .top')?.getBoundingClientRect().bottom ?? top;
+  const bar = document.querySelector('.tabbar')?.getBoundingClientRect().top ?? top + height;
+  insets = { top: header - top, bottom: Math.max(12, top + height - bar + 8) };
+  fit = fitScene(width, height, insets.top, insets.bottom);
+  root.style.setProperty('--k', String(fit.k));
+  const scene = root.querySelector<HTMLElement>('.pz-scene')!;
+  Object.assign(scene.style, { left: `${fit.left}px`, top: `${fit.top}px`, width: `${SCENE.width * fit.k}px`, height: `${SCENE.bottom * fit.k}px` });
+  for (const air of root.querySelectorAll<HTMLElement>('.pz-air')) Object.assign(air.style, { left: `${fit.left}px`, top: `${fit.top}px` });
+  for (const guy of guys.values()) {
+    put(guy);
+    if (!guy.walk) continue;
+    const { from, to, moves } = guy.walk;
+    (moves[0].effect as KeyframeEffect).setKeyframes([{ transform: moved(from) }, { transform: moved(to) }]);
+    (moves[1].effect as KeyframeEffect).setKeyframes([{ transform: sized(guy, from) }, { transform: sized(guy, to) }]);
+  }
+  if (bubble) placeBubble();
+}
+
+// ---------- Going about ----------
+
+const act = (guy: Guy, name: string): void => { part(guy, 'fig').dataset.act = name; };
+const isHeld = (guy: Guy): boolean => bubble?.guy === guy;
+// Until what it says is over.
+async function released(guy: Guy): Promise<void> {
+  while (isHeld(guy) && !guy.off.signal.aborted) await clock.wait(200, guy.off.signal);
+}
+
+async function live(guy: Guy, first: number): Promise<void> {
+  const { signal } = guy.off;
+  const isLively = moodOf(guy.person, Date.now()) === 'today';
+  await clock.wait(first, signal);
+  while (!signal.aborted) {
+    await released(guy);
+    if (signal.aborted) return;
+    await walk(guy, isLively);
+    if (signal.aborted) return;
+    if (isLively && !isHeld(guy)) {
+      act(guy, 'cheer');
+      await clock.wait(HOP_MS * 3, signal);
+      if (!isHeld(guy)) act(guy, 'idle');
+    }
+    await clock.wait(isLively ? between(900, 1800) : between(900, 4200), signal);
+  }
+}
+
+async function walk(guy: Guy, isLively: boolean): Promise<void> {
+  const others = [...guys.values()].filter((one) => one !== guy && !one.spot).map((one) => one.walk?.to ?? one.place);
+  const from = guy.place;
+  const to = walkTarget(others, Math.random, [...spots.values()]);
+  const timing: KeyframeAnimationOptions = { duration: Math.max(400, (Math.hypot(to.x - from.x, to.y - from.y) / (isLively ? 46 : 28)) * 1000), fill: 'forwards' };
+  guy.el.style.setProperty('--step', isLively ? '300ms' : '430ms');
+  guy.el.style.setProperty('--lean', `${Math.max(-3, Math.min(3, (to.x - from.x) / 30)).toFixed(1)}deg`);
+  act(guy, 'walk');
+  const moves = [
+    guy.el.animate([{ transform: moved(from) }, { transform: moved(to) }], timing),
+    part(guy, 'fig').animate([{ transform: sized(guy, from) }, { transform: sized(guy, to) }], timing),
+  ];
+  guy.walk = { from, to, moves };
+  if (paused) for (const move of moves) move.pause();
+  const stop = (): void => moves.forEach((move) => move.cancel());
+  guy.off.signal.addEventListener('abort', stop, { once: true });
+  // Who is nearer goes in front, also half way.
+  const order = window.setInterval(() => { if (!isHeld(guy)) guy.el.style.zIndex = String(Math.round(along(guy).y)); }, 200);
+  const arrived = await moves[0].finished.then(() => true, () => false);
+  window.clearInterval(order);
+  guy.off.signal.removeEventListener('abort', stop);
+  guy.walk = undefined;
+  if (!arrived) return;
+  guy.place = to;
+  put(guy);
+  stop();
+  act(guy, 'idle');
+}
+
+// ---------- What it says ----------
+
+function placeBubble(): void {
+  const { guy, el } = bubble!;
+  const { width, height } = root!.getBoundingClientRect();
+  const point = onScreen(along(guy));
+  const s = depth(guy, along(guy));
+  const pose = guy.spot?.pose ?? 'stand';
+  const above = point.y - headroom(pose) * s - el.offsetHeight - 10;
+  const isBelow = above < insets.top;
+  // Under the name when there is no room over the head.
+  const under = point.y + Number(guy.el.style.getPropertyValue('--below')) * s + 34;
+  const y = isBelow ? Math.min(under, height - insets.bottom - el.offsetHeight) : above;
+  const x = Math.max(10, Math.min(width - el.offsetWidth - 10, point.x - el.offsetWidth / 2));
+  el.classList.toggle('is-below', isBelow);
+  el.style.left = `${x}px`;
+  el.style.top = `${Math.max(insets.top, y)}px`;
+  el.style.setProperty('--tail', `${Math.max(18, Math.min(el.offsetWidth - 18, point.x - x))}px`);
+}
+
+// `byHand`: touched with a finger or the mouse; from the keyboard or a screen reader it stays until closed.
+function openBubble(guy: Guy, byHand: boolean): void {
+  closeBubble();
+  const now = Date.now();
+  const el = document.createElement('div');
+  el.className = 'pz-say';
+  el.innerHTML = bubbleHtml(guy.person, now);
+  guy.el.after(el);
+  bubble = { guy, el, off: new AbortController() };
+  root!.querySelector('.pz-live')!.textContent = `${guy.person.name}: ${lineOf(guy.person, now)}`;
+  guy.walk?.moves.forEach((move) => move.pause());
+  guy.el.style.zIndex = '1000';
+  const face = moodOf(guy.person, now) === 'asleep' ? 'sorprendida' : pick(TOUCH_FACES);
+  part(guy, 'jump').innerHTML = figureArt(guy.person, now, guy.spot, { face });
+  act(guy, guy.spot ? 'idle' : 'hop');
+  navigator.vibrate?.(15);
+  placeBubble();
+  requestAnimationFrame(() => el.classList.add('is-on'));
+  if (byHand) void clock.wait(BUBBLE_MS, bubble.off.signal).then((over) => { if (over) closeBubble(); });
+}
+
+function closeBubble(): void {
+  if (!bubble) return;
+  const { guy, el, off } = bubble;
+  bubble = undefined;
+  off.abort();
+  if (el.contains(document.activeElement)) (guy.el.isConnected ? guy.el : root)?.focus({ preventScroll: true });
+  el.classList.remove('is-on');
+  window.setTimeout(() => el.remove(), 180);
+  root!.querySelector('.pz-live')!.textContent = '';
+  if (guy.off.signal.aborted) return;
+  part(guy, 'jump').innerHTML = guy.spot ? figureArt(guy.person, Date.now(), guy.spot) : standing(guy.person);
+  act(guy, guy.walk ? 'walk' : 'idle');
+  guy.el.style.zIndex = String(Math.round(along(guy).y));
+  if (!guy.walk) put(guy);
+  else if (!paused) guy.walk.moves.forEach((move) => move.play());
+}
+
+function onClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement;
+  const card = target.closest<HTMLElement>('[data-plaza-card]');
+  if (card) {
+    const id = card.dataset.plazaCard!;
+    closeBubble();
+    guys.get(id)?.el.focus({ preventScroll: true });
+    context?.openCard(id, () => guys.get(id)?.el ?? root ?? null);
+    return;
+  }
+  const guy = guys.get(target.closest<HTMLElement>('[data-plaza-guy]')?.dataset.plazaGuy ?? '');
+  if (guy && !isHeld(guy)) openBubble(guy, event.detail > 0);
+  else if (guy || !target.closest('.pz-say')) closeBubble();
+}
+
+// ---------- Coming and going ----------
+
+// Whoever trained today has both drawings ready, so lifting the arms never waits for one.
+const standing = (person: Person): string => (moodOf(person, Date.now()) === 'today' && !prefersReducedMotion()
+  ? `<span class="pz-down">${figureArt(person, Date.now())}</span><span class="pz-up">${figureArt(person, Date.now(), undefined, { armsUp: true })}</span>`
+  : figureArt(person, Date.now()));
+
+function arrive(person: Person, key: string, spot: Spot | undefined, before: Guy | undefined): Guy {
+  const holder = document.createElement('div');
+  holder.innerHTML = figureHtml(person, Date.now(), spot);
+  const el = holder.firstElementChild as HTMLElement;
+  const walkers = [...guys.values()].filter((one) => !one.spot).map((one) => one.walk?.to ?? one.place);
+  const place = spot ?? (before && !before.spot ? along(before) : walkTarget(walkers, Math.random, [...spots.values()]));
+  const guy: Guy = { person, key, spot, el, place, off: new AbortController() };
+  if (!spot) part(guy, 'jump').innerHTML = standing(person);
+  act(guy, 'idle');
+  put(guy);
+  return guy;
+}
+
+function send(guy: Guy): void {
+  if (isHeld(guy)) closeBubble();
+  guy.off.abort();
+  guy.el.remove();
+}
+
+// The list, the day or my own training changed: only who is different is drawn again.
+export function updatePlaza(): void {
+  if (!root || !context) return;
+  const now = Date.now();
+  const state = context.state();
+  ids = keepIds(ids, state.friends, visit);
+  const cast = peopleOf(context.me(), state.friends, ids);
+  spots = spotsFor(cast, now, spots);
+  const held = root.contains(document.activeElement) ? document.activeElement : null;
+  const next = new Map<string, Guy>();
+  const box = people();
+  let last: Element | null = null;
+  for (const person of cast) {
+    const spot = spots.get(person.id);
+    const key = JSON.stringify([person.name, person.character, moodOf(person, now), spot, !person.card]);
+    const old = guys.get(person.id);
+    let guy = old;
+    if (!old || old.key !== key) {
+      guy = arrive(person, key, spot, old);
+      if (old) send(old);
+      guys.set(person.id, guy);
+      // After whoever goes before, so the tab order never changes; nobody else is moved, or their steps would start again.
+      if (last) last.after(guy.el); else box.prepend(guy.el);
+      if (!spot && !prefersReducedMotion()) void live(guy, between(0, 1500));
+    } else {
+      old.person = person;
+      old.el.setAttribute('aria-label', labelOf(person, now));
+    }
+    next.set(person.id, guy!);
+    last = isHeld(guy!) ? bubble!.el : guy!.el;
+  }
+  for (const [id, guy] of guys) if (!next.has(id)) send(guy);
+  guys = next;
+  root.dataset.sky = skyAt(now);
+  const note = root.querySelector<HTMLElement>('.pz-note')!;
+  const words = plazaNote(state);
+  if (note.dataset.words !== words) { note.dataset.words = words; note.innerHTML = words; }
+  if (held && !held.isConnected) (guys.get((held as HTMLElement).dataset?.plazaGuy ?? '')?.el ?? root).focus({ preventScroll: true });
+}
+
+// The app is behind another one, a sheet is over it or it is off the page.
+function syncPause(): void {
+  const next = document.hidden || !!document.getElementById('app')?.inert || !root?.isConnected;
+  if (next === paused) return;
+  paused = next;
+  root?.toggleAttribute('data-paused', paused);
+  if (paused) clock.pause(); else clock.resume();
+  for (const guy of guys.values()) {
+    if (guy.walk && !isHeld(guy)) for (const move of guy.walk.moves) { if (paused) move.pause(); else move.play(); }
+  }
+  if (!paused) updatePlaza();
+}
+
+// A new visit: who comes out is chosen now and stays until it ends.
+export function enterPlaza(given: PlazaContext): void {
+  leavePlaza();
+  context = given;
+  visit++;
+  leaving = new AbortController();
+  const { signal } = leaving;
+  root = document.createElement('div');
+  root.className = 'pz';
+  root.tabIndex = -1;
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', 'Plaza');
+  const snows = isChristmas(new Date());
+  root.toggleAttribute('data-snow', snows);
+  root.innerHTML = `${skyAir()}${sceneSvg()}${parkAir()}<div class="pz-people"></div>${frontAir(snows)}<div class="pz-note"></div><p class="pz-live sr-only" role="status"></p>`;
+  root.addEventListener('click', onClick, { signal });
+  root.addEventListener('focusin', (event) => { focused = event.target as Element; }, { signal });
+  root.addEventListener('focusout', () => { focused = null; }, { signal });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !paused) closeBubble(); }, { signal });
+  document.addEventListener('visibilitychange', syncPause, { signal });
+  const watchApp = new MutationObserver(syncPause);
+  watchApp.observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['inert'] });
+  const watchSize = new ResizeObserver(layout);
+  watchSize.observe(root);
+  // The sky and the days move on by themselves, midnight included.
+  const minute = window.setInterval(() => { if (!paused) updatePlaza(); }, 30_000);
+  signal.addEventListener('abort', () => { watchApp.disconnect(); watchSize.disconnect(); window.clearInterval(minute); });
+  updatePlaza();
+}
+
+// After each redraw of the app: back into its slot, as it was.
+export function mountPlaza(app: HTMLElement): void {
+  const slot = app.querySelector('.plaza-slot');
+  if (!slot || !root || root.parentElement === slot) return;
+  const held = focused;
+  slot.replaceChildren(root);
+  layout();
+  syncPause();
+  if (held?.isConnected && document.activeElement === document.body) (held as HTMLElement).focus({ preventScroll: true });
+}
+
+export function leavePlaza(): void {
+  if (!root) return;
+  closeBubble();
+  leaving.abort();
+  for (const guy of guys.values()) send(guy);
+  guys = new Map();
+  spots = new Map();
+  ids = [];
+  root.remove();
+  root = undefined;
+  context = undefined;
+  focused = null;
+  clock = createClock();
+  paused = false;
+}

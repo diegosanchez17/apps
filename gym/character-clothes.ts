@@ -227,6 +227,8 @@ interface Bottom {
   legs?: 'bajo' | 'todo';
   // Long and wide: it falls over the shoes, boots included.
   isLong?: boolean;
+  // One piece over both legs: it goes with the hips when the legs move on their own.
+  isSkirt?: boolean;
   art(color: string): string;
 }
 
@@ -309,13 +311,13 @@ const BOTTOMS: Record<string, Bottom> = {
       ${both(`<rect x="81" y="220.6" width="15.4" height="4.4" rx="1.2" fill="${darker(c, 0.16)}" /><circle cx="83.6" cy="222.8" r="1" fill="${STITCH}" />`)}`,
   },
   vaquera: {
-    legs: 'todo', art: (c) => `${fill('M80 193H120L123.4 214.6Q100 217.4 76.6 214.6Z', c)}
+    legs: 'todo', isSkirt: true, art: (c) => `${fill('M80 193H120L123.4 214.6Q100 217.4 76.6 214.6Z', c)}
       ${denim(c)}${line('M77 214.8Q100 217.6 123 214.8', lighter(c, 0.62), 2, 'stroke-dasharray=".2 2.5"')}${line('M77.6 211.4Q100 214 122.4 211.4', STITCH, 0.8, 'stroke-dasharray="1.8 1.3"')}`,
   },
 
   // --- Vintage ---
   plisada: {
-    legs: 'todo', art: (c) => `${fill('M80.6 192H119.4L126.4 213L121 215.4L115.6 213.4L110.4 216L105.2 213.8L100 216.4L94.8 213.8L89.6 216L84.4 213.4L79 215.4L73.6 213Z', c)}
+    legs: 'todo', isSkirt: true, art: (c) => `${fill('M80.6 192H119.4L126.4 213L121 215.4L115.6 213.4L110.4 216L105.2 213.8L100 216.4L94.8 213.8L89.6 216L84.4 213.4L79 215.4L73.6 213Z', c)}
       ${line('M86 196L79 215M90.6 196L84.4 213M95.4 196L89.6 215.6M100 196V216M104.6 196L110.4 215.6M109.4 196L115.6 213M114 196L121 215', darker(c, 0.24), 1)}
       ${line('M75 209.4Q100 213.4 125 209.4', contrast(c), 1.5)}${waistband(darker(c, 0.14))}`,
   },
@@ -390,7 +392,8 @@ export interface OnSkin { body: string; leg: string }
 
 // `widen` fits a drawing to the build. Shoes keep their size, but move with the legs. `lift` is what the height adds over
 // the hips (negative is up): the legs stretch from the floor to meet it.
-export function lowerArt(o: Outfit, skin: string, scale: number, widen: (markup: string) => string, onSkin: OnSkin, lift: number): string {
+// In parts, from back to front: `garment` is what is worn, between the skin with its shoes and the boots that go over it.
+export function lowerParts(o: Outfit, skin: string, scale: number, widen: (markup: string) => string, onSkin: OnSkin, lift: number): { under: string; garment: string; over: string; isSkirt: boolean } {
   const bottom = BOTTOMS[o.bottom] ?? BOTTOMS.bolsillos;
   const shoe = SHOES[o.shoes] ?? SHOES.clasicas;
   const shift = (-10.5 * (scale - 1)).toFixed(2);
@@ -407,5 +410,10 @@ export function lowerArt(o: Outfit, skin: string, scale: number, widen: (markup:
   const body = bodyArt(o.top, skin, onSkin.body);
   const stretch = (markup: string): string => (lift ? `<g transform="matrix(1 0 0 ${1 - lift / 50} 0 ${lift * 5})">${markup}</g>` : markup);
   const raised = lift && body ? `<g transform="translate(0 ${lift})">${body}</g>` : body;
-  return `${widen(raised + stretch(legs))}${isUnder ? shoes : ''}${stretch(widen(tuck + waist + bottom.art(o.bottomColor)))}${isUnder ? '' : shoes}`;
+  return {
+    under: `${widen(raised + stretch(legs))}${isUnder ? shoes : ''}`,
+    garment: stretch(widen(tuck + waist + bottom.art(o.bottomColor))),
+    over: isUnder ? '' : shoes,
+    isSkirt: !!bottom.isSkirt,
+  };
 }

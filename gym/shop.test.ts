@@ -4,7 +4,7 @@ import { balance, buy, earned, owns, SHOP_ITEMS, shopFamily } from './shop';
 
 const session = (coins?: 1 | 2): Session => ({ id: crypto.randomUUID(), date: '', routineId: 'r', dayId: 'd', entries: {}, ...(coins && { coins }) });
 const withCoins = (coins: (1 | 2 | undefined)[], owned: string[] = []): GymData =>
-  ({ ...migrate({}), sessions: coins.map(session), shop: { owned } });
+  ({ ...migrate({ sessions: [] }), sessions: coins.map(session), shop: { owned } });
 
 describe('shop catalog', () => {
   it('catalog matches the spec', () => {
@@ -16,8 +16,9 @@ describe('shop catalog', () => {
       atardecer: 12, selva: 12, caramelo: 10, retro: 15,
       bubbles: 10, snow: 12, balloons: 15, dumbbells: 18,
       lavender: 25, peach: 25, carbon: 30, abyss: 35, vino: 35, kawaii: 50, trainer: 50,
+      cabana: 20, loft: 30, gamer: 40, atico: 50,
     });
-    expect(SHOP_ITEMS.reduce((sum, item) => sum + item.price, 0)).toBe(546);
+    expect(SHOP_ITEMS.reduce((sum, item) => sum + item.price, 0)).toBe(686);
     expect(SHOP_ITEMS.filter((item) => item.kind === 'theme')).toHaveLength(10);
     expect(SHOP_ITEMS.some((item) => ['font', 'sound'].includes(item.kind as string))).toBe(false);
     expect(SHOP_ITEMS.find((item) => item.id === 'gold')!.name).toBe('Tesoro');
@@ -58,7 +59,7 @@ describe('wallet', () => {
 
 describe('migrate keeps the wallet safe', () => {
   it('migrate drops bad coins and shop', () => {
-    const base = migrate({});
+    const base = migrate({ sessions: [] });
     const raw = {
       ...base,
       sessions: [
@@ -73,7 +74,7 @@ describe('migrate keeps the wallet safe', () => {
     // Fonts were withdrawn from the shop: an old purchase is dropped and its coins come back.
     expect(migrate({ ...base, shop: { owned: ['nunito', 'gong', 'neon'] } }).shop).toEqual({ owned: ['neon'] });
     expect(migrate({ ...base, shop: 'x' }).shop).toEqual({ owned: [] });
-    expect(migrate({}).shop).toEqual({ owned: [] });
+    expect(migrate({ sessions: [] }).shop).toEqual({ owned: [] });
   });
 });
 

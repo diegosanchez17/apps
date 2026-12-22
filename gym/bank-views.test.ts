@@ -13,6 +13,10 @@ describe('marked', () => {
   it('escapes the name around the mark', () => {
     expect(marked('A<b> remo', 'remo')).toBe(`${escapeHtml('A<b> ')}<mark>remo</mark>`);
   });
+  it('marks each typed word when they are not together', () => {
+    expect(marked('Press banca con barra', 'barra press')).toBe('<mark>Press</mark> banca con <mark>barra</mark>');
+    expect(marked('Elevaciones laterales', 'elevacion lateral')).toBe('<mark>Elevacion</mark>es <mark>lateral</mark>es');
+  });
   it('leaves the name alone with nothing typed or no match', () => {
     expect(marked('Remo', '')).toBe('Remo');
     expect(marked('Remo', 'press')).toBe('Remo');

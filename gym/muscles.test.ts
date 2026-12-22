@@ -5,13 +5,14 @@ import { groupByZone, muscleVolume, plannedVolume, renderMuscleVolume } from './
 
 const bank = makeBankIndex([
   { id: 'B1', name: 'Press banca', group: 'Pecho', primary: ['Pecho'], secondary: ['Tríceps', 'Hombros'], focus: [], equipment: 'Barra', steps: [] },
+  { id: 'B2', name: 'Patada de glúteo', group: 'Glúteo', primary: ['Glúteos'], secondary: [], focus: [], equipment: 'Polea', steps: [] },
 ] as BankExercise[]);
 
 describe('muscleVolume', () => {
   const now = new Date(2026, 11, 17, 20).getTime();
   const done = (n: number) => Array.from({ length: n }, () => ({ weight: '60', reps: '8', done: true }));
   it('counts main muscles whole and secondary ones half, in the last 7 days', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.exercises.bench.bankId = 'B1';
     data.exercises.mystery = { id: 'mystery', name: 'Invento' };
     const s = (id: string, day: number, entries: Session['entries']): Session =>
@@ -29,7 +30,7 @@ describe('muscleVolume', () => {
 
 describe('plannedVolume', () => {
   it('adds every day once, a one-sided exercise by its sets per side', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.exercises.bench.bankId = 'B1';
     const routine = { id: 'r', name: 'R', createdAt: '', days: [
       { id: 'a', name: 'A', focus: '', color: '#000', exercises: [{ exerciseId: 'bench', sets: 4, reps: '8', restSeconds: 90 }] },
@@ -60,16 +61,21 @@ describe('groupByZone', () => {
 });
 
 describe('renderMuscleVolume', () => {
-  it('lists a muscle the routine trains but the week has not, at 0, with the routine mark', () => {
-    const data = migrate({});
+  it('folds the muscles the routine trains but the week has not, with their count and the routine mark', () => {
+    const data = migrate({ sessions: [] });
     const now = new Date(2026, 11, 17, 20).getTime();
     const routine = data.routines[0];
     for (const day of routine.days) for (const e of day.exercises) data.exercises[e.exerciseId].bankId = undefined;
     data.exercises.bench.bankId = 'B1';
+    data.exercises['glute-kickback'].bankId = 'B2';
     data.sessions = [{ id: 'x', date: new Date(2026, 11, 16, 18).toISOString(), routineId: routine.id, dayId: 'push',
       entries: { bench: [{ weight: '60', reps: '8', done: true }] } }];
     const html = renderMuscleVolume(data, bank, now);
-    expect(html).toContain('Por debajo de 10');
+    const [trained, pending] = html.split('<details');
+    expect(trained).toContain('Por debajo de 10');
+    expect(trained).not.toMatch(/mv-value">0</);
+    expect(pending).toContain('Sin entrenar esta semana');
+    expect(pending).toMatch(/mv-value">0</);
     expect(html).toContain('mv-plan');
     expect(html).toContain('tu rutina prevé');
   });

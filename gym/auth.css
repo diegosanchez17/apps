@@ -104,7 +104,7 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-guy, .auth-logo, .auth-form, .auth-form.is-wrong,
   .auth-switch, .auth-note { animation: none; }
-  .auth-submit.is-busy .auth-submit-label::before { animation-duration: 1.6s; }
+  .auth-submit.is-busy .auth-submit-label::before { --calm: 1.6s; }
 }
 
 /* «Cambiar contraseña» (gym/account.ts) and the sync state in «Ajustes». */

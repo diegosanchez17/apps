@@ -1,0 +1,203 @@
+/* The plaza (plaza-view.ts, plaza-stage.ts): the park under the sky of the hour, whoever is in it and its card in «Amigos». */
+
+:is(.pz, .plaza-card) {
+  --pz-sky-1: #4db3ee; --pz-sky-2: #d8f1fb; --pz-city: #a3cbe0; --pz-city-2: #bcdcea; --pz-window: #c9e4f0; --pz-far: #93cc8c; --pz-grass: #86cb6b; --pz-grass-2: #55a94f; --pz-blade: #4b9a48;
+  --pz-pave: #f3e3c6; --pz-pave-2: #e7cfa6; --pz-pave-3: #cbab7f; --pz-inlay: #cd3b3b; --pz-rubber: #3f6f9f; --pz-stone: #efe9de; --pz-stone-2: #cfc5b6; --pz-stone-3: #b5a999;
+  --pz-trunk: #8a5a3c; --pz-leaf: #2f8a4e; --pz-leaf-2: #49a857; --pz-leaf-3: #74c465; --pz-fir: #226e4a; --pz-wood: #d9944f; --pz-wood-2: #b3703a; --pz-steel: #3f4a60; --pz-lamp: #fff3cf;
+  --pz-gold: #ffd75e; --pz-gold-2: #e0a126; --pz-water: #6fd0ee; --pz-water-2: #3aa5d4; --pz-foam: #fff; --pz-orb: #ffd84d; --pz-cloud: #fff; --pz-cloud-2: #dcedf6; --pz-bird: #37607c;
+  --pz-bloom-1: #ff6b6b; --pz-bloom-2: #ffc93c; --pz-bloom-3: #fff; --pz-bloom-4: #c77dff; --pz-mat-1: #7a5cd6; --pz-mat-2: #e8734a; --pz-mat-3: #1f9d9a;
+  --pz-shade: rgb(20 50 40 / .2); --pz-ink: #1c1a1b;
+  background: linear-gradient(var(--pz-sky-1), var(--pz-sky-2) 46%); color: var(--pz-ink);
+}
+:is(.pz, .plaza-card)[data-sky="tarde"] {
+  --pz-sky-1: #f0786a; --pz-sky-2: #ffd99a; --pz-city: #b9727e; --pz-city-2: #d99184; --pz-window: #ffe3a1; --pz-far: #ab9455; --pz-grass: #b0ad55; --pz-grass-2: #768d42; --pz-blade: #6a7f38;
+  --pz-pave: #f9d6a6; --pz-pave-2: #edbb82; --pz-pave-3: #c78e61; --pz-inlay: #bf3436; --pz-rubber: #6a5480; --pz-stone: #f3d3b0; --pz-stone-2: #cc9f84; --pz-stone-3: #ad8069;
+  --pz-trunk: #75462f; --pz-leaf: #5c7a36; --pz-leaf-2: #829540; --pz-leaf-3: #c0b04c; --pz-fir: #46653a; --pz-steel: #533f55; --pz-lamp: #ffe9a3; --pz-water: #f2a98c; --pz-water-2: #b56a78;
+  --pz-orb: #fff0b0; --pz-cloud: #ffd3b8; --pz-cloud-2: #f3a48f; --pz-bird: #7c3f4c; --pz-shade: rgb(80 30 40 / .22);
+}
+:is(.pz, .plaza-card)[data-sky="noche"] {
+  --pz-sky-1: #0d1433; --pz-sky-2: #3c4685; --pz-city: #1c2550; --pz-city-2: #29336a; --pz-window: #ffd97a; --pz-far: #1f3f55; --pz-grass: #2c6259; --pz-grass-2: #1b4447; --pz-blade: #3a7a69;
+  --pz-pave: #8a86a8; --pz-pave-2: #757297; --pz-pave-3: #4c4c70; --pz-inlay: #a83244; --pz-rubber: #2b3a68; --pz-stone: #a3a3c2; --pz-stone-2: #63668c; --pz-stone-3: #4d5075;
+  --pz-trunk: #46333c; --pz-leaf: #1a4a4a; --pz-leaf-2: #246058; --pz-leaf-3: #357a66; --pz-fir: #143c42; --pz-wood: #94614f; --pz-wood-2: #704639; --pz-steel: #8791b4; --pz-lamp: #ffe9a8;
+  --pz-gold: #ffd05a; --pz-gold-2: #b98230; --pz-water: #4d86c4; --pz-water-2: #2c5794; --pz-foam: #cfe6ff; --pz-cloud: #4a5590; --pz-cloud-2: #38427a;
+  --pz-bloom-1: #d0566a; --pz-bloom-2: #d8a94a; --pz-bloom-3: #c5c8e6; --pz-bloom-4: #9a69d0; --pz-mat-1: #5a48a6; --pz-mat-2: #a8553f; --pz-mat-3: #23716f; --pz-shade: rgb(5 10 30 / .34); --pz-ink: #fff;
+}
+.pz-snowy, .pz-lit { opacity: 0; }
+[data-snow] .pz-snowy, [data-sky="noche"] .pz-lit { opacity: 1; }
+[data-snow][data-sky="noche"] .pz-snowy { opacity: .62; }
+[data-sky="tarde"] .pz-lit { opacity: .4; }
+
+/* ---------- The screen ---------- */
+
+/* Under the title and the tab bar, edge to edge: nothing scrolls. */
+#app > .container:has(> .plaza-slot) { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
+#app > .container.enter:has(> .plaza-slot) { animation: none; }
+#app:has(.plaza-slot) { position: relative; }
+#app:has(.plaza-slot) > .top { --text: #1c1a1b; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: transparent; color: var(--text); }
+#app:has(.pz[data-sky="noche"]) > .top { --text: #fff; }
+.pz-count { font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pz { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
+.pz:focus { outline: none; }
+/* On short screens the pennants reach the title: a veil of sky keeps it readable, and on the rest it is sky over sky. */
+.pz::after { content: ''; position: absolute; inset: 0 0 auto; height: 78px; background: linear-gradient(var(--pz-sky-1) 50%, transparent); pointer-events: none; }
+.pz-scene { position: absolute; overflow: visible; }
+.pz > .pz-scene :is(path, ellipse, circle, rect) { transition: fill 600ms ease; }
+.pz-people { position: absolute; inset: 0; }
+
+/* ---------- What moves by itself ---------- */
+
+/* Each piece is its own layer and only changes transform or opacity: the park under it is not painted again. */
+.pz-air { position: absolute; width: 0; height: 0; pointer-events: none; }
+.pz-air > svg { position: absolute; left: calc(var(--x) * var(--k) * 1px); top: calc(var(--y) * var(--k) * 1px); width: calc(var(--w) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px); overflow: visible; }
+.pz-stars, .pz-moon, .pz-spark { display: none; }
+[data-sky="noche"] :is(.pz-stars, .pz-moon, .pz-spark) { display: block; }
+[data-sky="noche"] :is(.pz-sun, .pz-birds, .pz-fly, .pz-balloon) { display: none; }
+[data-sky="tarde"] .pz-sun { top: calc(150 * var(--k) * 1px); }
+.pz-stars { animation: pz-twinkle 3.6s ease-in-out infinite alternate; }
+.pz-stars.is-late { animation-delay: -3.6s; }
+@keyframes pz-twinkle { from { opacity: 1; } to { opacity: .35; } }
+.pz-cloud { animation: pz-drift linear infinite alternate; }
+@keyframes pz-drift { from { transform: translateX(-90%); } to { transform: translateX(190%); } }
+.pz-balloon { animation: pz-float 26s ease-in-out infinite alternate; }
+@keyframes pz-float { from { transform: translate(-60%, 12%) rotate(-3deg); } 50% { transform: translate(20%, -14%) rotate(2deg); } to { transform: translate(110%, 10%) rotate(-2deg); } }
+.pz-birds { animation: pz-pass 34s linear infinite; }
+@keyframes pz-pass { from { transform: translate(-260%, 40%); } to { transform: translate(760%, -160%); } }
+.pz-ripple { animation: pz-ripple linear infinite; }
+@keyframes pz-ripple { from { transform: scale(.25); opacity: 0; } 25% { opacity: 1; } to { transform: none; opacity: 0; } }
+.pz-drop { animation: pz-drop linear infinite; }
+@keyframes pz-drop {
+  0% { transform: translate(0, 0); opacity: 0; animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  15% { opacity: 1; }
+  40% { transform: translate(calc(var(--to) * 260%), -130%); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  95% { opacity: 1; }
+  100% { transform: translate(calc(var(--to) * 620%), 430%); opacity: 0; }
+}
+.pz-fly { animation: pz-wander ease-in-out infinite; }
+@keyframes pz-wander { 0%, 100% { transform: none; } 20% { transform: translate(420%, -260%) rotate(24deg); } 45% { transform: translate(900%, 60%) rotate(-14deg); } 70% { transform: translate(340%, 380%) rotate(18deg); } 85% { transform: translate(-160%, 120%) rotate(-20deg); } }
+.pz-wing { transform-origin: 8px 8px; animation: pz-flap 170ms ease-in-out infinite alternate; }
+@keyframes pz-flap { to { transform: scaleX(.3); } }
+.pz-spark { animation: pz-spark ease-in-out infinite; }
+@keyframes pz-spark { 0%, 100% { transform: none; opacity: 0; } 30% { opacity: 1; } 50% { transform: translate(120%, -160%); opacity: .25; } 75% { transform: translate(-40%, -260%); opacity: 1; } }
+.pz-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pz-fall { position: absolute; left: 0; top: -400px; width: 100%; height: calc(100% + 400px); opacity: .85; animation: pz-fall 16s linear infinite; }
+.pz-fall.is-near { animation-duration: 9s; opacity: .95; }
+@keyframes pz-fall { to { transform: translateY(400px); } }
+
+/* ---------- Everyone ---------- */
+
+/* Its corner is the point it stands, sits or hangs from; --x, --y, --w and --h are the box of the drawing around it, in units,
+   and --s the pixels per unit at that depth. Moving is only ever a transform of whole layers. */
+.pz-guy {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; color: inherit; will-change: transform;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.pz-guy:focus { outline: none; }
+.pz-guy:focus-visible .pz-hit { outline: 3px solid var(--pz-ink); outline-offset: 2px; }
+.pz-hit {
+  --hit: 58; position: absolute; left: 0; top: calc(var(--y) * var(--s) * 1px); width: max(44px, calc(var(--hit) * var(--s) * 1px)); height: calc(var(--h) * var(--s) * 1px);
+  border-radius: 14px; transform: translateX(-50%); z-index: 1;
+}
+.is-lie .pz-hit { --hit: 150; }
+.pz-shade { position: absolute; left: calc(-26 * var(--s) * 1px); top: calc(-5 * var(--s) * 1px); width: calc(52 * var(--s) * 1px); height: calc(12 * var(--s) * 1px); border-radius: 50%; background: rgb(20 30 40 / .2); }
+.pz-fig { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.pz-jump { position: absolute; left: calc(var(--x) * 1px); top: calc(var(--y) * 1px); width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); transform-origin: 50% 100%; }
+.pz-jump .chr { position: absolute; left: 0; top: 0; width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); overflow: visible; }
+.pz-up, [data-act="cheer"] .pz-down { visibility: hidden; }
+[data-act="cheer"] .pz-up { visibility: visible; }
+.pz-tag {
+  --room: 90; position: absolute; left: 0; top: calc(var(--below) * var(--s) * 1px + 7px); max-width: calc(var(--room) * var(--k) * 1px); padding: 1px 6px; border-radius: 9px;
+  overflow: hidden; background: rgb(255 255 255 / .88); color: #1c1a1b; font-size: 12px; font-weight: 700; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap;
+  transform: translateX(-50%); pointer-events: none;
+}
+.is-sit .pz-tag { --room: 52; }
+.is-bench .pz-tag { --room: 68; }
+.is-hang .pz-tag { --room: 62; }
+.is-lie .pz-tag { --room: 120; }
+.is-me .pz-tag { background: #b93232; color: #fff; }
+
+/* Steps: the legs swing from the hip in turns and the body bobs twice with each stride. */
+.walk-leg, .walk-body { will-change: transform; }
+.walk-leg-l { transform-origin: 39% 65.3%; }
+.walk-leg-r { transform-origin: 61% 65.3%; }
+.walk-body { transform-origin: 50% 100%; }
+[data-act="walk"] .walk-leg { animation: pz-leg var(--step) ease-in-out infinite alternate; }
+[data-act="walk"] .walk-leg-r { animation-delay: calc(var(--step) * -1); }
+[data-act="walk"] .walk-body { animation: pz-bob var(--step) ease-in-out infinite alternate; }
+@keyframes pz-leg { from { transform: rotate(15deg); } 50% { transform: translateY(-3%); } to { transform: rotate(-15deg); } }
+@keyframes pz-bob { from, to { transform: rotate(var(--lean)); } 50% { transform: translateY(-2.4%) rotate(var(--lean)); } }
+[data-act="idle"] .walk-body { animation: pz-breathe 1.7s ease-in-out infinite alternate; }
+@keyframes pz-breathe { to { transform: scale(1.012, .985); } }
+[data-act="cheer"] .pz-jump { animation: pz-hop 560ms infinite; }
+[data-act="hop"] .pz-jump { animation: pz-hop 560ms; }
+@keyframes pz-hop {
+  0%, 100% { transform: none; }
+  18% { transform: scale(1.06, .92); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  50% { transform: translateY(-14%) scale(.97, 1.04); animation-timing-function: cubic-bezier(.5, 0, 1, .5); }
+  80% { transform: scale(1.04, .95); }
+}
+
+/* At rest: swaying from the bar, one of them pulling up, swinging the shins, snoring. */
+.is-hang .pz-jump { transform-origin: 50% 11%; animation: pz-sway 2.2s ease-in-out infinite alternate; }
+@keyframes pz-sway { from { transform: rotate(5deg); } to { transform: rotate(-5deg); } }
+.is-pulling .pz-jump { animation: pz-pull 2.6s ease-in-out infinite; }
+@keyframes pz-pull { 0%, 15%, 85%, 100% { transform: none; } 45%, 55% { transform: translateY(-9%); } }
+.pz .shin { transform-box: view-box; animation: pz-shin 1.6s ease-in-out infinite alternate; }
+.pz .shin-l { transform-origin: 89px 197px; }
+.pz .shin-r { transform-origin: 111px 197px; animation-delay: -.8s; }
+@keyframes pz-shin { from { transform: rotate(10deg); } to { transform: rotate(-8deg); } }
+.pz .zz { color: var(--pz-ink); }
+.pz .zz text { animation: perch-z 2.4s ease-out infinite both; }
+.pz .zz text:nth-child(2) { animation-delay: .8s; }
+.pz .zz text:nth-child(3) { animation-delay: 1.6s; }
+
+.pz[data-paused] * { animation-play-state: paused !important; }
+
+/* ---------- What they say ---------- */
+
+.pz-say {
+  position: absolute; z-index: 1100; display: grid; justify-items: start; width: max-content; max-width: min(230px, calc(100% - 20px)); padding: 10px 14px; border-radius: 16px;
+  background: #fff; color: #1c1a1b; font-size: 14px; font-weight: 600; line-height: 1.35; box-shadow: 0 10px 24px -12px rgb(0 0 0 / .5);
+  opacity: 0; transform: scale(.92); transform-origin: var(--tail) 100%; transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+.pz-say b { font-weight: 800; overflow-wrap: anywhere; }
+.pz-say.is-below { transform-origin: var(--tail) 0; }
+.pz-say.is-on { opacity: 1; transform: none; transition: opacity 180ms ease-out, transform 320ms var(--spring); }
+.pz-say:not(.is-on) { pointer-events: none; }
+.pz-say::before { content: ""; position: absolute; bottom: -5px; left: calc(var(--tail) - 6px); width: 12px; height: 12px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.pz-say.is-below::before { top: -5px; bottom: auto; }
+.pz-more {
+  min-height: 44px; margin: 2px -14px -10px; padding: 0 14px; border: 0; background: none; color: #a52f2f; font-size: 14px; font-weight: 800; touch-action: manipulation;
+  user-select: none; -webkit-user-select: none; transition: transform 160ms var(--ease-out);
+}
+.pz-more:active { transform: scale(.97); }
+.pz-more:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; border-radius: 14px; }
+
+.pz-note { position: absolute; z-index: 900; left: 0; right: 0; top: 72px; display: grid; justify-items: center; gap: 10px; padding: 0 24px; text-align: center; }
+.pz-note:empty { display: none; }
+.pz-note p { margin: 0; font-size: 16px; font-weight: 750; text-wrap: balance; }
+.pz-note .btn { min-height: 46px; padding: 0 20px; background: var(--brand); color: var(--brand-on); font-weight: 800; }
+
+/* ---------- The way in, first in «Amigos» ---------- */
+
+.plaza-card {
+  position: relative; display: block; width: 100%; height: 172px; margin: 14px 0 8px; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden; text-align: left;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform 160ms var(--ease-out);
+}
+.plaza-card:active { transform: scale(.98); }
+.plaza-card:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.plaza-card > .pz-scene { inset: 0; width: 100%; height: 100%; }
+.pz-card-people { position: absolute; right: 22px; bottom: 12px; display: flex; gap: 2px; }
+.pz-card-people .chr { width: 50px; height: 106px; }
+.pz-card-text { position: absolute; left: 14px; bottom: 14px; padding: 7px 13px; border-radius: 15px; background: #fff; color: #1c1a1b; line-height: 1.25; }
+.pz-card-text b { display: block; font-family: var(--display); font-size: 20px; font-weight: 900; font-stretch: 118%; }
+.pz-card-text small { display: block; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.plaza-card > .icon { position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: #fff; color: #1c1a1b; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pz *, .pz-say, .pz-say.is-on { animation: none !important; }
+  .pz :is(.pz-snow, .pz-drop, .pz-birds) { display: none; }
+  .pz-say, .pz-say.is-on { transform: none; transition: opacity 160ms; }
+}
+:root[data-motion="reduce"] .pz * { animation: none !important; }
+:root[data-motion="reduce"] .pz :is(.pz-snow, .pz-drop, .pz-birds) { display: none; }
+:root[data-motion="reduce"] :is(.pz-say, .pz-say.is-on) { transform: none; transition: opacity 160ms; }

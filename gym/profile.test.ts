@@ -8,7 +8,7 @@ const now = new Date(2026, 11, 10, 18).getTime(); // A Thursday.
 
 describe('Profile', () => {
   it('shows the level and what is left for the next one', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     expect(profileHead(data)).toContain('1 entreno para el 2');
     data.sessions = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }));
     expect(profileHead(data)).toContain('<b>Nivel 4</b> <span>En marcha</span>');
@@ -17,7 +17,7 @@ describe('Profile', () => {
   });
 
   it('calls the character by its name, escaped, and asks for one only once it is made', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     expect(profileHead(data)).not.toContain('pf-name');
     expect(profileHead(data)).not.toContain('Ponle nombre');
     data.character = { ...DEFAULT_CHARACTER };
@@ -28,13 +28,19 @@ describe('Profile', () => {
   });
 
   it('leaves «Ajustes» to the gear of the top bar', () => {
-    const html = renderProfile(migrate({}), new Set());
+    const html = renderProfile(migrate({ sessions: [] }), new Set());
     expect(html).toContain('profile-card');
     expect(html).not.toContain('data-action="settings"');
   });
 
+  it('keeps the card of «Amigos» between the numbers and the medals', () => {
+    const html = renderProfile(migrate({ sessions: [] }), new Set(), '<i id="friends"></i>');
+    expect(html.indexOf('pf-stats')).toBeLessThan(html.indexOf('id="friends"'));
+    expect(html.indexOf('id="friends"')).toBeLessThan(html.indexOf('trophies-card'));
+  });
+
   it('shows the numbers and the 26 medals on their screen, marking the new ones until seen', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions = [{ id: 's1', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
     const html = renderMedals(data, new Set());
     expect(html).toContain('1 de 26');
@@ -44,7 +50,7 @@ describe('Profile', () => {
   });
 
   it('shows this week on the card, small, the trained days filled as in «Progreso»', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions = [{ id: 's1', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
     const html = profileHead(data, now);
     const week = html.match(/<ol class="pf-week" aria-label="Esta semana">([\s\S]*?)<\/ol>/)?.[1] ?? '';
@@ -54,7 +60,7 @@ describe('Profile', () => {
   });
 
   it('draws the face of the character for the tab bar', () => {
-    const svg = navAvatar(migrate({}));
+    const svg = navAvatar(migrate({ sessions: [] }));
     expect(svg).toContain('nav-face');
     expect(svg).toContain('viewBox="71 88 58 58"');
   });
@@ -87,7 +93,7 @@ describe('Medal preview', () => {
   });
 
   it('puts a card on the profile instead of every medal, with the count and a dot for unseen ones', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.sessions = [{ id: 's', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
     const html = renderProfile(data, new Set());
     expect(html).toContain('data-action="medals"');
@@ -98,7 +104,7 @@ describe('Medal preview', () => {
   });
 
   it('lists every medal by group on its own screen', () => {
-    const html = renderMedals(migrate({}), new Set());
+    const html = renderMedals(migrate({ sessions: [] }), new Set());
     expect(html.match(/data-medal=/g)).toHaveLength(26);
     expect(html).toContain('class="md-group"');
   });

@@ -4,7 +4,7 @@ import { changedDefs, saveRoutine, workingCopy } from './working-copy';
 
 describe('Working copy of an editor', () => {
   it('leaves the real data alone until it is saved', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const before = JSON.stringify(data);
     const routine = data.routines[0];
     const { exerciseId } = routine.days[0].exercises[0];
@@ -20,7 +20,7 @@ describe('Working copy of an editor', () => {
   });
 
   it('adds a new routine only when saved', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const copy = workingCopy(data);
     const created = createRoutine(copy.data, 'Nueva');
     expect(data.routines).toHaveLength(1);
@@ -29,7 +29,7 @@ describe('Working copy of an editor', () => {
   });
 
   it('keeps new exercises only if a routine uses them', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const copy = workingCopy(data);
     const routine = copy.data.routines[0];
     expect(changedDefs(copy)).toEqual([]);
@@ -44,7 +44,7 @@ describe('Working copy of an editor', () => {
   });
 
   it('does not undo what changed elsewhere in the catalog', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const copy = workingCopy(data);
     const { exerciseId } = data.routines[0].days[0].exercises[0];
     data.exercises[exerciseId].name = 'Nombre del banco';

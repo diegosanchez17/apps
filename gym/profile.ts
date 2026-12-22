@@ -6,6 +6,8 @@ import { icon } from '../shared/icons';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import type { GymData } from './data';
+import { homeShade, homeSvg } from './home-art';
+import { homeOf } from './homes';
 import { levelFor } from './level';
 import { lifetimeStats, MEDAL_GROUPS, medalsFor, type Medal } from './achievements';
 import { medalSvg } from './medal-art';
@@ -21,10 +23,11 @@ export function profileHead(data: GymData, now = Date.now()): string {
   const name = data.characterName;
   const { level, rank, done, needed } = levelFor(data.sessions.length);
   const left = needed - done;
-  // A stage: the name at the top, the level below it, the Minimi standing whole on the right, on a floor with its shadow.
+  const home = homeOf(data);
+  // Its home: the name at the top, the level below it, the Minimi standing whole on the right, with its shadow.
   return `
-    <div class="pf-stage">
-      <span class="pf-floor" aria-hidden="true"></span>
+    <div class="pf-stage" style="--shade:${homeShade(home)}">
+      ${homeSvg(home)}
       <ol class="pf-week" aria-label="Esta semana">${weekDots(data, now)}</ol>
       ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>` : ''}
       <div class="pf-text">
@@ -82,7 +85,8 @@ export function medalPreview(medals: readonly Medal[]): { recent: Medal[]; next?
 const counter = (earned: number, total: number): string => `
       <div class="trophies-bar" aria-hidden="true"><i style="--done:${earned / total}"></i></div>`;
 
-export function renderProfile(data: GymData, seen: ReadonlySet<string>): string {
+// `friends` is the card of «Amigos» (friends-view.ts), already drawn.
+export function renderProfile(data: GymData, seen: ReadonlySet<string>, friends = ''): string {
   const stats = lifetimeStats(data);
   const medals = medalsFor(data);
   const earned = medals.filter((medal) => medal.unlocked).length;
@@ -96,6 +100,7 @@ export function renderProfile(data: GymData, seen: ReadonlySet<string>): string 
       ${stat(`${stats.hours} h`, 'entrenadas')}
       ${stat(`${stats.bestStreak} sem`, 'mejor racha')}
     </div>
+    ${friends}
     <button type="button" class="trophies-card" data-action="medals" aria-label="Logros: ${earned} de ${medals.length}${unseen ? ', hay nuevos' : ''}">
       <span class="trophies-head"><b>Logros</b><span>${earned} de ${medals.length}${icon('chevron')}</span></span>
       ${counter(earned, medals.length)}

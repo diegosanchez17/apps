@@ -91,12 +91,6 @@ export function equipmentInGroup(index: BankIndex, group: string): { equipment: 
     Number(a.equipment === 'Otro') - Number(b.equipment === 'Otro') || b.count - a.count || a.equipment.localeCompare(b.equipment, 'es'));
 }
 
-export function searchBank(index: BankIndex, query: string): BankExercise[] {
-  const key = normalizeName(query);
-  if (!key) return [];
-  return index.list.filter((e) => normalizeName(e.name).includes(key)).sort(byName);
-}
-
 // Exercises the source repeats under another name and photos (the same movement): taken out of the bank,
 // each pointing to the one kept, so entries linked to them, or named like them, keep their sheet and history.
 export const BANK_ALIASES: Record<string, string> = {

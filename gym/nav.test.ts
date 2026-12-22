@@ -10,6 +10,7 @@ describe('Tab bar', () => {
     expect(navFor('history')).toBe('stats');
     expect(navFor('days')).toBe('stats');
     expect(navFor('settings')).toBe('profile');
+    expect(navFor('friends')).toBe('profile');
     expect(navFor('shop')).toBe('shop');
   });
 
@@ -28,4 +29,8 @@ describe('Tab bar', () => {
     expect(isTypingField({ tagName: 'BUTTON' })).toBe(false);
     expect(isTypingField(null)).toBe(false);
   });
+});
+
+it('the plaza belongs to «Perfil»', () => {
+  expect(navFor('plaza')).toBe('profile');
 });

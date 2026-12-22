@@ -21,7 +21,7 @@ describe('Character', () => {
   });
 
   it('travels through migrate, and is absent until created', () => {
-    expect('character' in migrate({})).toBe(false);
+    expect('character' in migrate({ sessions: [] })).toBe(false);
     expect(migrate({ character: { hair: 'afro' } }).character?.hair).toBe('afro');
     const data = migrate({ character: { hair: 'mono' } });
     expect(migrate(JSON.parse(JSON.stringify(data))).character).toEqual(data.character);

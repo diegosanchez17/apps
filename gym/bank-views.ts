@@ -4,13 +4,14 @@
 import { escapeHtml } from '../shared/html';
 import { BANK_GROUPS, bankInGroup, equipmentInGroup, type BankExercise, type BankIndex } from './bank';
 import { groupStyle, groupThumbSvg, photoSlot } from './bank-rows';
+import { searchWords } from './exercise-search';
 import { normalizeName } from './data';
 
 // Characters of a name, each lower case and without its accent, so a match found among them marks the same
 // characters of the name as written.
 const folded = (chars: string[]): string[] => chars.map((c) => normalizeName(c) || c);
 
-// The name with the part matching `key` (already normalised) in <mark>.
+// The name with the part matching `key` (already normalised) in <mark>; else, the start of each word typed.
 export function marked(name: string, key: string): string {
   const chars = [...name];
   const keyChars = [...key];
@@ -20,8 +21,18 @@ export function marked(name: string, key: string): string {
   for (let i = 0; i + keyChars.length <= text.length && at < 0; i++) {
     if (keyChars.every((c, j) => text[i + j] === c)) at = i;
   }
-  if (at < 0) return escapeHtml(name);
   const part = (from: number, to?: number): string => escapeHtml(chars.slice(from, to).join(''));
+  if (at < 0) {
+    const typed = searchWords(key).sort((a, b) => b.length - a.length);
+    let out = '';
+    for (let i = 0; i < chars.length;) {
+      const starts = i === 0 || !/[\p{L}\p{N}]/u.test(text[i - 1]);
+      const word = starts ? typed.find((w) => text.slice(i, i + w.length).join('') === w) : undefined;
+      out += word ? `<mark>${part(i, i + word.length)}</mark>` : part(i, i + 1);
+      i += word?.length ?? 1;
+    }
+    return out;
+  }
   return `${part(0, at)}<mark>${part(at, at + keyChars.length)}</mark>${part(at + keyChars.length)}`;
 }
 

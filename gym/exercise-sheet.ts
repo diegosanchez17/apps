@@ -3,6 +3,7 @@
 // the rename prompt and the sheet of a bank exercise (photos, muscles, technique).
 // «Añadir ejercicios» opens it on the picker, where several exercises can be ticked and added at once.
 
+import { searchExercises, type Searchable } from './exercise-search';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import { showToast } from '../shared/toast';
@@ -14,7 +15,7 @@ import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import { isUnilateral, sideOrderHtml, type SideOrder } from './sides';
 import {
-  bankForDef, bankIfLoaded, bankSheetFor, bankInGroup, closestBank, isBankEntry, loadBank, sameMuscles, type BankExercise, type BankIndex,
+  bankForDef, bankIfLoaded, bankSheetFor, closestBank, isBankEntry, loadBank, sameMuscles, type BankExercise, type BankIndex,
 } from './bank';
 import { bankInfoBody, watchBankPhotos } from './bank-sheet';
 import { groupStyle, mainMuscle, photoSlot, watchPhotos, watchThumbs } from './bank-rows';
@@ -277,23 +278,18 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     };
 
     // One list of bank exercises and custom ones, filtered by the chosen chip and the typed name.
-    type Row = { name: string; html: () => string };
-    const bankRows = (list: BankExercise[]): Row[] => list.map((e) => ({ name: e.name, html: () => bankOption(e) }));
-    const customRows = (): Row[] => customs().map((def) => ({ name: def.name, html: () => option(def) }));
+    type Row = { item: Searchable; html: () => string };
+    const bankRows = (list: BankExercise[]): Row[] => list.map((e) => ({ item: e, html: () => bankOption(e) }));
+    const customRows = (): Row[] => customs().map((def) => ({ item: def, html: () => option(def) }));
     const all: Row[] = !bank ? customRows()
       : group === CUSTOM ? customRows()
-      : group ? bankRows(bankInGroup(bank, group).filter((e) => !equipment || e.equipment === equipment))
+      : group ? bankRows(bank.list.filter((e) => e.group === group && (!equipment || e.equipment === equipment)))
       : [...bankRows(bank.list), ...customRows()];
-    // With a name typed: exact match first, then names starting with it, then the rest.
-    const rank = (name: string): number => {
-      const n = normalizeName(name);
-      return n === key ? 0 : n.startsWith(key) ? 1 : 2;
-    };
-    const matches = all.filter((row) => normalizeName(row.name).includes(key))
-      .sort((a, b) => (key ? rank(a.name) - rank(b.name) : 0) || a.name.localeCompare(b.name, 'es'));
-    // Nothing contains the typed text: the closest bank exercise goes first, so a near-duplicate is not created.
-    const closest = key && bank && group !== CUSTOM && !matches.some((row) => rank(row.name) === 0) ? closestBank(query, bank) : undefined;
-    const suggestion = closest && (!group || closest.group === group) && (!equipment || closest.equipment === equipment) && !matches.some((row) => row.name === closest.name)
+    const rowOf = new Map(all.map((row) => [row.item, row]));
+    const matches = searchExercises(all.map((row) => row.item), query).items.map((item) => rowOf.get(item)!);
+    // Nothing matches the typed text: the closest bank exercise goes first, so a near-duplicate is not created.
+    const closest = key && bank && group !== CUSTOM && !matches.length ? closestBank(query, bank) : undefined;
+    const suggestion = closest && (!group || closest.group === group) && (!equipment || closest.equipment === equipment)
       ? bankOption(closest, 'Parecido') : '';
     // Home, nothing typed: «Tus ejercicios» and the muscle groups instead of a list.
     if (!key && !group && bank) return homeHtml(state, links);

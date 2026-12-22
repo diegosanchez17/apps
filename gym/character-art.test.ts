@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
-import { characterSvg, LAYERS, liftOf, pieces, poseSvg } from './character-art';
+import { colorOf, DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
+import { characterSvg, LAYERS, liftOf, pieces, poseSvg, walkerSvg } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
-import { bodyArt } from './character-clothes';
+import { bodyArt, lowerParts } from './character-clothes';
 import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
 import html from './index.html?raw';
 
@@ -225,5 +225,66 @@ describe('Opening screen', () => {
   it('reads the key and version the app writes', () => {
     expect(html).toContain(`localStorage.getItem('${SPLASH_KEY}')`);
     expect(html).toContain(`saved.v === ${SPLASH_VERSION} `);
+  });
+});
+
+describe('Walking', () => {
+  // Some hats have a drawing inside the drawing: only the outer ones count.
+  const layers = (svg: string): string[] => svg.split(/(?=<svg class="chr )/);
+  const mirrored = (svg: string): number => svg.split('matrix(-1 0 0 1 200 0)').length;
+  const skirts = ['vaquera', 'plisada'];
+
+  it('is three drawings, one over another, with clips of their own', () => {
+    const both = walkerSvg(DEFAULT_CHARACTER) + walkerSvg(DEFAULT_CHARACTER);
+    expect(layers(both)).toHaveLength(6);
+    expect(layers(both).slice(0, 3).map((svg) => svg.match(/class="chr ([^"]+)"/)![1])).toEqual(['walk-leg walk-leg-l', 'walk-leg walk-leg-r', 'walk-body']);
+    const ids = [...both.matchAll(/<clipPath id="([^"]+)"/g)].map((match) => match[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('a skirt goes whole with the body and never with a leg', () => {
+    for (const bottom of skirts) {
+      const { garment } = lowerParts({ top: 'camiseta', bottom, bottomColor: '#123456', shoes: 'lona', shoesColor: '#654321' }, '#ffffff', 1, (markup) => markup, { body: '', leg: '' }, 0);
+      const character = { ...DEFAULT_CHARACTER, bottom };
+      const [left, right, body] = layers(walkerSvg(character));
+      const color = colorOf(character, 'bottomColor');
+      expect(garment, bottom).toContain('#123456');
+      expect(left, bottom).not.toContain(color);
+      expect(right, bottom).not.toContain(color);
+      // Out of the cut at the hip: the last clipped group is closed before the skirt starts.
+      const skirt = body.indexOf('<g class="walk-skirt"');
+      expect(skirt, bottom).toBeGreaterThan(0);
+      expect(open(body.slice(0, skirt), 'g') - close(body.slice(0, skirt), 'g'), bottom).toBe(1);
+    }
+    expect(walkerSvg({ ...DEFAULT_CHARACTER, bottom: 'corto' })).not.toContain('walk-skirt');
+  });
+
+  it('walks empty-handed, with both arms, and lifts them to cheer', () => {
+    const holding = { ...DEFAULT_CHARACTER, item: 'batido' };
+    expect(squash(walkerSvg(holding)).replace(/walk\d+/g, '')).toBe(squash(walkerSvg({ ...holding, item: 'nada' })).replace(/walk\d+/g, ''));
+    // The hanging arm is drawn once and mirrored; the lifted ones are not.
+    expect(mirrored(walkerSvg(holding))).toBe(mirrored(walkerSvg(holding, { armsUp: true })) + 1);
+  });
+
+  it('draws every garment, shoe and build sound', () => {
+    for (const { id: bottom } of OPTIONS.bottom) for (const { id: shoes } of OPTIONS.shoes) for (const { id: build } of OPTIONS.build) {
+      const svg = walkerSvg({ ...DEFAULT_CHARACTER, top: 'camiseta', bottom, shoes, build });
+      expect(svg).not.toMatch(/undefined|NaN|null|\[object/);
+      expect(open(svg, 'g')).toBe(close(svg, 'g'));
+    }
+  });
+
+  it('never carries text from a tampered card', () => {
+    expect(walkerSvg(fixCharacter({ hair: '<script>', bottomColor: '" onload="x' })!)).not.toMatch(/script|onload/);
+  });
+});
+
+describe('Poses in the plaza', () => {
+  const view = '64 88 72 150';
+  it('wear the printed hoodie and snore sitting only when asked', () => {
+    const plain = poseSvg(DEFAULT_CHARACTER, 'sit', view);
+    expect(plain).not.toMatch(/base64|class="zz"/);
+    expect(poseSvg(DEFAULT_CHARACTER, 'sit', view, { print: true })).toContain('base64');
+    expect(poseSvg(DEFAULT_CHARACTER, 'sit', view, { zz: true })).toContain('class="zz"');
   });
 });

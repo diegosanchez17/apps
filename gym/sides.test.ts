@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { migrate, replaceExercise, syncDraft, type SetLog } from './data';
 import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
 import bankData from './bank-data.json';
-import { formatSets, isUnilateral, nextRow, nextWeight, previousSet, restsAfter, rowOrder, shouldRaiseWeight, syncRows } from './sides';
+import { formatSets, isUnilateral, missingField, nextRow, nextWeight, previousSet, restsAfter, rowOrder, shouldRaiseWeight, syncRows } from './sides';
 
 const row = (weight = '', reps = '', done = false, side?: 'L' | 'R'): SetLog => ({ weight, reps, done, ...(side && { side }) });
 const sided = (...reps: string[]): SetLog[] => reps.map((r, i) => row(r && '20', r, !!r, i % 2 ? 'R' : 'L'));
@@ -30,7 +30,7 @@ describe('which exercises are one-sided', () => {
 
 describe('swapping a one-sided exercise', () => {
   it('drops the note that only said «Por pierna», and keeps any other', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const day = data.routines[0].days[0];
     data.exercises.squat = { id: 'squat', name: 'Sentadilla' };
     data.exercises.press = { id: 'press', name: 'Prensa' };
@@ -73,7 +73,7 @@ describe('rows of a workout', () => {
   });
 
   it('survives a save and a reload, with the choices of the exercise', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const day = data.routines[0].days[0];
     const draft = { id: 'd', date: '', routineId: 'rutina-03', dayId: day.id, entries: {} as Record<string, SetLog[]> };
     data.exercises['hack-squat'].unilateral = true;
@@ -153,5 +153,22 @@ describe('nextWeight', () => {
   });
   it('has nothing to suggest without weights', () => {
     expect(nextWeight(rows('', ''), 2.5)).toBeUndefined();
+  });
+});
+
+describe('what a set still needs before it can be ticked', () => {
+  it('asks for the weight first, then the reps', () => {
+    expect(missingField(row(), false)).toBe('weight');
+    expect(missingField(row('60'), false)).toBe('reps');
+    expect(missingField(row(' ', ' '), false)).toBe('weight');
+  });
+
+  it('goes straight to the reps when the exercise is done without weight', () => {
+    expect(missingField(row(), true)).toBe('reps');
+  });
+
+  it('needs nothing once there are reps, with or without weight', () => {
+    expect(missingField(row('60', '8'), false)).toBeUndefined();
+    expect(missingField(row('', '8'), false)).toBeUndefined();
   });
 });

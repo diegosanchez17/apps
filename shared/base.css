@@ -68,11 +68,15 @@ button { cursor: pointer; transition: transform 160ms var(--ease-out); }
 /* Every button gives instant physical feedback when pressed. */
 button:active:not(:disabled) { transform: var(--press); }
 
+/* Less motion: nothing takes time unless it asks for it with --calm, meant for short fades and colour changes that
+   say what happened. This rule wins over any duration written elsewhere (it is !important inside a layer), so
+   --calm is the only way in; it does not pass down to children. */
+@property --calm { syntax: "<time>"; inherits: false; initial-value: 1ms; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 1ms !important;
+    animation-duration: var(--calm, 1ms) !important;
     animation-delay: 0ms !important;
-    transition-duration: 1ms !important;
+    transition-duration: var(--calm, 1ms) !important;
   }
 }
 

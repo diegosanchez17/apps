@@ -4,7 +4,7 @@
 
 import { mix } from '../shared/color';
 import { colorOf, DEFAULT_CHARACTER, dressForSeason, type Character } from './character';
-import { BLACK_HOODIE, bodyArt, lowerArt, sleeveOf, topArt } from './character-clothes';
+import { BLACK_HOODIE, bodyArt, lowerParts, sleeveOf, topArt } from './character-clothes';
 import { isHolding, isTasty, itemArt, landedArt } from './character-items';
 import { moodOf, opensEyes, opensMouth } from './character-mood';
 import { coversHair, earringArt, glassesArt, headwear, isDarkGlasses, topOf } from './character-extras';
@@ -107,11 +107,11 @@ export const liftOf = (c: Character): number => ({ alta: -10, baja: 10 }[c.heigh
 // The layers over the hips are drawn at the average height: whoever stacks them moves them by `lift`.
 // Only the layers the opening screen stores.
 export function pieces(c: Character, lift = liftOf(c)): Pieces {
-  const { bodyBare: _body, ...stored } = parts(c, lift);
+  const { bodyBare: _body, limbs: _limbs, skirt: _skirt, ...stored } = parts(c, lift);
   return stored;
 }
 
-function parts(c: Character, lift: number): Pieces & { bodyBare: string } {
+function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: string; skirt: string } {
   const skin = colorOf(c, 'skin');
   const isDeep = c.skin === 'moreno' || c.skin === 'ebano';
   // On deep skin the original brown of the mouth would not be seen.
@@ -181,9 +181,12 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string } {
       ${isLong ? `<rect x="${left - 9}" y="185" width="10" height="5" rx="2.5" fill="${cuff}" />` : ''}
       <circle cx="${left - 4}" cy="193" r="4.5" fill="${skin}" />`;
 
+  const lower = lowerParts({ top: c.top, bottom: c.bottom, bottomColor: colorOf(c, 'bottomColor'), shoes: c.shoes, shoesColor: colorOf(c, 'shoesColor') }, skin, scale, (markup) => widen(markup, scale), { body: bodySkin(c, skin), leg: legSkin(c, skin) }, lift);
+  const legs = lower.under + lower.garment + lower.over;
+
   return {
     back: isCapped && hair.capBack ? hair.capBack : shown(hair.back),
-    legs: lowerArt({ top: c.top, bottom: c.bottom, bottomColor: colorOf(c, 'bottomColor'), shoes: c.shoes, shoesColor: colorOf(c, 'shoesColor') }, skin, scale, (markup) => widen(markup, scale), { body: bodySkin(c, skin), leg: legSkin(c, skin) }, lift),
+    legs,
     torso: widen(topArt(c.top, topColor, skin) + neckTattoo(c), scale),
     armCalm: hanging(armTattoo(c, down, bare)) + (isEmpty ? `<g transform="matrix(-1 0 0 1 200 0)">${hanging('')}</g>` : ''),
     armsUp: `${limb(`M${left} 151l-14-20-3-18M${right} 151l14-20 3-18`, `M${left} 151l-11.6-16.6M${right} 151l11.6-16.6`, `M${left} 151l-7-10M${right} 151l7-10`, `M${left} 151l-8.3-11.9M${right} 151l8.3-11.9`, marked(up) + marked(upRight) + armTattoo(c, up, bare))}
@@ -223,6 +226,9 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string } {
       <circle cx="100" cy="87" r="3.3" fill="#fff" /></g>`,
     // The skin of the body alone (only under tops without sleeves), for poses that squash the legs layer it lives in.
     bodyBare: widen(bodyArt(c.top, skin, bodySkin(c, skin)), scale),
+    // What moves with each leg when walking, and the skirt that does not (none: the garment moves with the legs).
+    limbs: lower.isSkirt ? lower.under + lower.over : legs,
+    skirt: lower.isSkirt ? lower.garment : '',
   };
 }
 
@@ -255,9 +261,10 @@ export type Pose = 'sit' | 'peek' | 'hang' | 'lie';
 let clips = 0;
 
 // The figure in a pose, empty-handed. Seat, shoulders or hands at the anchor buddy.ts puts on a card's edge.
-export function poseSvg(character: Character, pose: Pose, view: string): string {
+// `print`: with the bitmap of the hoodie; `zz`: snoring while it sits (lying down it always does).
+export function poseSvg(character: Character, pose: Pose, view: string, options: { print?: boolean; zz?: boolean } = {}): string {
   const look = { ...dressForSeason(character), item: 'nada' };
-  const p = parts(look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
+  const p = parts(options.print || look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
   const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
   const top = head(p.head + p.faceCalm);
   let body: string;
@@ -275,7 +282,7 @@ export function poseSvg(character: Character, pose: Pose, view: string): string 
     body = `<defs>${clip('h', 0, 0, 200, hip)}${clip('u', 0, 0, 200, knee)}${clip('l', 0, knee - 0.5, 100, 99)}${clip('r', 100, knee - 0.5, 100, 99)}</defs>
       ${head(p.back)}<g clip-path="url(#${id}h)">${p.bodyBare}</g>${shin('l')}${shin('r')}
       <g transform="translate(0 ${hip}) scale(1 ${squash}) translate(0 ${-hip})"><g clip-path="url(#${id}u)">${p.legs}</g></g>
-      ${p.torso}${p.armCalm}${top}`;
+      ${p.torso}${p.armCalm}${top}${options.zz ? '<g class="zz" fill="currentColor" font-weight="800"><text x="120" y="106" font-size="11">z</text><text x="128" y="95" font-size="14">z</text><text x="138" y="82" font-size="17">Z</text></g>' : ''}`;
   } else if (pose === 'peek') {
     // Only the top half shows, so the legs layer (which carries the skin of the body) is left out: the body goes alone.
     body = `${head(p.back)}${p.bodyBare}${p.torso}${p.armsUp}${top}`;
@@ -287,4 +294,23 @@ export function poseSvg(character: Character, pose: Pose, view: string): string 
       <g class="zz" fill="currentColor" font-weight="800"><text x="22" y="126" font-size="11">z</text><text x="32" y="116" font-size="14">z</text><text x="44" y="104" font-size="17">Z</text></g>`;
   }
   return `<svg class="chr pose-${pose}" viewBox="${view}" aria-hidden="true">${body}</svg>`;
+}
+
+// ---------- Walking (plaza.ts) ----------
+
+export const WALK_VIEW = [50, 66, 100, 190] as const;
+
+// The figure on its feet, in three drawings of the same size, one over another: each leg and the body. Each moves as a
+// whole layer (plaza.css), so nothing is painted again at every step. Empty-handed, at the average height.
+export function walkerSvg(character: Character, options: { armsUp?: boolean } = {}): string {
+  const p = parts({ ...dressForSeason(character), item: 'nada' }, 0);
+  const id = `walk${++clips}`;
+  const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
+  const cut = (name: string, x: number, y: number, w: number, h: number, markup: string): string =>
+    `<clipPath id="${id}${name}"><rect x="${x}" y="${y}" width="${w}" height="${h}" /></clipPath><g clip-path="url(#${id}${name})">${markup}</g>`;
+  const layer = (className: string, markup: string): string => `<svg class="chr ${className}" viewBox="${WALK_VIEW.join(' ')}" aria-hidden="true"><g>${markup}</g></svg>`;
+  // The legs start a little over the end of the hips, so no gap opens between them when they swing.
+  return layer('walk-leg walk-leg-l', cut('l', 0, 194, 100, 90, p.limbs))
+    + layer('walk-leg walk-leg-r', cut('r', 100, 194, 100, 90, p.limbs))
+    + layer('walk-body', `${head(p.back)}${cut('h', 0, 0, 200, 203, p.limbs)}${p.skirt && `<g class="walk-skirt">${p.skirt}</g>`}${p.torso}${options.armsUp ? p.armsUp : p.armCalm}${head(p.head + p.faceCalm)}`);
 }

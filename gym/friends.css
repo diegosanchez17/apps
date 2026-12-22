@@ -1,0 +1,143 @@
+/* «Amigos»: its card in «Perfil», the screen and the sheet of a friend. */
+
+.friends-card {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 88px; padding: 0 14px 0 18px; border: 0; border-radius: var(--radius); overflow: hidden;
+  background: var(--surface); color: var(--text); text-align: left; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: transform 160ms var(--ease-out);
+}
+.friends-card:active { transform: scale(.98); }
+.friends-card > .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.fr-card-text { flex: 1; min-width: 0; }
+.fr-card-text b { position: relative; font-family: var(--display); font-size: 22px; font-weight: 900; font-stretch: 118%; }
+.fr-card-text small { display: block; min-height: 1.3em; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); }
+.fr-dot { position: absolute; top: 2px; right: -14px; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
+/* Cut by the lower edge of the card, as if they were standing behind it. */
+.fr-peek { display: flex; flex: none; align-self: flex-end; }
+.fr-peek .chr { flex: none; width: 70px; height: 70px; }
+.fr-peek .chr + .chr { margin-left: -24px; }
+@media (max-width: 360px) { .fr-peek .chr:nth-child(n + 3) { display: none; } }
+
+/* The dot on the tab, on the shoulder of the face. */
+.tab { position: relative; }
+.tab.has-dot::after {
+  content: ''; position: absolute; top: 6px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%;
+  background: var(--brand); box-shadow: 0 0 0 2px var(--bg);
+}
+
+.fr-form { margin: 14px 0 0; }
+/* On the screen only while there is nobody; the rest of the time it is behind «+». */
+.fr-lists ~ .fr-form { display: none; }
+.fr-lists:has(.fr-empty) ~ .fr-form { display: block; }
+.sheet-body .fr-form { margin-top: 4px; padding-bottom: 8px; }
+.fr-form label { display: block; margin: 0 4px 8px; font-size: 14px; font-weight: 700; }
+.fr-send { display: flex; gap: 8px; }
+.fr-send input {
+  flex: 1; min-width: 0; min-height: 50px; padding: 0 16px; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; transition: border-color 150ms var(--ease-out);
+}
+.fr-send input:focus-visible { outline: none; border-color: var(--brand); }
+.fr-send .btn, .fr-accept { background: var(--brand); color: var(--brand-on); font-weight: 800; touch-action: manipulation; }
+.fr-send .btn { min-height: 50px; padding: 0 20px; }
+:is(.fr-form, .fr-lists) .btn { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+:is(.fr-form, .fr-lists) .btn:active { transform: scale(.97); }
+:is(.fr-form, .fr-lists) button:disabled { opacity: .5; }
+/* The answer has its line kept, so the lists below never jump. */
+.fr-result { min-height: 1.4em; margin: 8px 4px 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.fr-result.is-wrong { color: var(--brand-ink); }
+.fr-privacy { margin: 4px 4px 0; font-size: 13px; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+
+/* Suggestions: a tall sheet keeps the field and the first names over the phone's keyboard, and nothing jumps as they come. */
+.fr-add { min-height: min(560px, 74dvh); }
+.fr-suggest { margin-top: 10px; }
+.fr-hint { margin: 0 4px 12px; font-size: 14px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.fr-found { margin: 0 0 14px; padding: 0; border-radius: var(--radius); background: var(--surface); list-style: none; overflow: hidden; }
+.fr-found li + li { box-shadow: inset 0 1px 0 var(--hairline); }
+.fr-pick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 10px 6px 16px; border: 0; background: transparent; color: var(--text); font-size: 16px; font-weight: 550; text-align: left; touch-action: manipulation; transition: background-color 160ms var(--ease-out); }
+.fr-pick span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fr-pick b { font-weight: 850; }
+.fr-pick:active { background: var(--sand); }
+@media (hover: hover) and (pointer: fine) { .fr-pick:hover { background: var(--sand); } }
+.fr-pick:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 14px; }
+.fr-plus { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--brand); color: var(--brand-on); }
+.fr-plus .icon { width: 17px; height: 17px; }
+
+.fr-lists:focus { outline: none; }
+.fr-section { margin-top: 28px; }
+.fr-title { margin: 0 4px 10px; font-family: var(--display); font-size: 18px; font-weight: 850; font-stretch: 112%; font-variant-numeric: tabular-nums; }
+.fr-list { margin: 0; padding: 0; border-radius: var(--radius); background: var(--surface); list-style: none; overflow: hidden; }
+.fr-list li + li { box-shadow: inset 0 1px 0 var(--hairline); }
+.fr-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 14px; }
+.fr-who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fr-who b { font-size: 16px; font-weight: 750; }
+.fr-wait { font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* A friend: the Minimi whole, on a ground that says how the training goes. */
+.fr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fr-tile {
+  --ground: var(--surface); --quiet: var(--muted);
+  display: flex; flex-direction: column; justify-content: flex-end; width: 100%; height: 100%; padding: 14px 0 0; border: 0; border-radius: var(--radius); overflow: hidden;
+  background: var(--ground); color: var(--text); text-align: left; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform 160ms var(--ease-out);
+}
+.fr-tile:active { transform: scale(.98); }
+.fr-tile.is-today { --ground: var(--brand); --quiet: var(--brand-on); color: var(--brand-on); }
+.fr-tile.is-asleep { --ground: var(--sand); }
+.fr-fig { display: grid; grid-template-rows: minmax(0, 1fr); place-items: end center; height: 150px; }
+.fr-fig > .chr { grid-area: 1 / 1; width: auto; height: 100%; overflow: visible; }
+.is-asleep .fr-fig > .chr { height: 62%; }
+.fr-tile .fr-who { flex: none; width: 100%; padding: 10px 14px 14px; }
+.fr-tile .fr-who b { display: block; overflow: hidden; font-family: var(--display); font-size: 19px; font-weight: 850; font-stretch: 112%; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.fr-last { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.fr-who small { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--quiet); font-variant-numeric: tabular-nums; }
+/* An odd one out would leave a hole: who trained last takes the whole first row. */
+.fr-tiles > li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-tile { flex-flow: row-reverse; align-items: flex-end; padding-right: 22px; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-fig { flex: none; height: 176px; min-width: 40%; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-who { flex: 1; width: auto; min-width: 0; padding: 18px; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-who b { font-size: 26px; }
+/* Two hops on arriving, only for who trained today. */
+.fr-tile.is-today .fr-fig { transform-origin: 50% 100%; animation: pz-hop 560ms 200ms 2; }
+:is(.fr-tile, .fr-stage) .zz text { animation: perch-z 2.4s ease-out infinite both; }
+:is(.fr-tile, .fr-stage) .zz text:nth-child(2) { animation-delay: .8s; }
+:is(.fr-tile, .fr-stage) .zz text:nth-child(3) { animation-delay: 1.6s; }
+
+.fr-requests { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fr-request { display: flex; align-items: flex-end; gap: 14px; padding: 0 16px; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.fr-shadow { flex: none; width: 92px; height: 92px; opacity: .28; filter: brightness(0) invert(var(--fr-invert, 0)); }
+/* A light silhouette on every dark theme. */
+@media (prefers-color-scheme: dark) { html:root:not([data-theme]) { --fr-invert: 1; } }
+html:root:is([data-theme="dark"], [data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) { --fr-invert: 1; }
+.fr-shadow .chr { width: 100%; height: 100%; }
+.fr-ask { flex: 1; min-width: 0; align-self: center; padding: 16px 0; }
+.fr-ask p { margin: 0 0 10px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.fr-ask b { font-weight: 800; }
+.fr-answers { display: flex; align-items: center; gap: 10px; }
+.fr-answers .fr-accept { flex: 1; min-height: 44px; }
+.fr-accept { flex: none; min-height: 40px; padding: 0 14px; border-radius: 11px; font-size: 14px; }
+.fr-note { margin: 28px 4px 0; font-size: 15px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.fr-note p { margin: 0 0 12px; }
+.fr-retry { min-height: 44px; padding: 0 18px; color: var(--text); }
+
+/* A long name wraps instead of pushing the cross out. */
+.sheet-head:has(+ .fr-sheet) h2 { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.fr-sheet { padding-bottom: 8px; text-align: center; }
+.fr-stage { position: relative; display: grid; align-items: end; height: 220px; border-radius: 24px; overflow: hidden; color: #fff; }
+.fr-stage .fr-fig { position: relative; height: 214px; padding-bottom: 12px; }
+.fr-stage .fr-fig > .chr { max-width: 100%; height: 202px; }
+.fr-stage .fr-fig:has(.zz) > .chr { height: 100px; }
+.fr-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+.fr-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.fr-facts dt { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); }
+.fr-facts dd { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.fr-sheet-activity { margin: 16px 0 0; font-size: 16px; font-weight: 750; }
+/* Ending a friendship is rare: a quiet icon in the corner, which still asks before doing it. */
+.fr-sheet-foot { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 12px 0 0 4px; border-top: 1px solid var(--hairline); text-align: left; }
+.fr-sheet-user { flex: 1; min-width: 0; margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.fr-remove { color: var(--muted); }
+
+.friends-card:focus-visible, .fr-tile:focus-visible, :is(.fr-form, .fr-lists, .fr-sheet) .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.fr-tile.is-today:focus-visible { outline-color: var(--text); }
+@media (prefers-reduced-motion: reduce) {
+  .friends-card, .fr-tile, :is(.fr-form, .fr-lists) .btn { transition: none; }
+  .fr-tile .fr-fig, :is(.fr-tile, .fr-stage) .zz text { animation: none !important; }
+}
+:root[data-motion="reduce"] :is(.fr-tile .fr-fig, .fr-tile .zz text, .fr-stage .zz text) { animation: none !important; }

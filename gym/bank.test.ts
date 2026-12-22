@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANK_ALIASES, adoptBankNames, equipmentInGroup, bankForDef, bankImages, bankInGroup, bankSheetFor, closestBank, isBankEntry, linkedDef, makeBankIndex, searchBank, type BankExercise } from './bank';
+import { BANK_ALIASES, adoptBankNames, equipmentInGroup, bankForDef, bankImages, bankInGroup, bankSheetFor, closestBank, isBankEntry, linkedDef, makeBankIndex, type BankExercise } from './bank';
 import { createExerciseDef, migrate } from './data';
 import bankData from './bank-data.json';
 
@@ -17,13 +17,6 @@ describe('exercise bank', () => {
     expect(bankInGroup(index, 'Pecho')).toEqual([]);
   });
 
-  it('searches names ignoring accents and case', () => {
-    expect(searchBank(index, 'FACE').map((e) => e.id)).toEqual(['Face_Pull']);
-    expect(searchBank(index, 'peso muerto').map((e) => e.id)).toEqual(['Romanian_Deadlift']);
-    expect(searchBank(index, 'elevacion').map((e) => e.id)).toEqual(['Side_Lateral_Raise']);
-    expect(searchBank(index, '  ')).toEqual([]);
-  });
-
   it('links a catalog exercise by its bank id, its seed id or its name', () => {
     expect(bankForDef({ id: 'x', name: 'Otro nombre', bankId: 'Face_Pull' }, index)?.id).toBe('Face_Pull');
     expect(bankForDef({ id: 'hip-thrust', name: 'Mi hip thrust' }, index)?.id).toBe('Barbell_Hip_Thrust');
@@ -34,7 +27,7 @@ describe('exercise bank', () => {
   });
 
   it('finds the catalog entry already linked to a bank exercise', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     expect(linkedDef(data, 'Barbell_Hip_Thrust', index)?.id).toBe('hip-thrust');
     expect(linkedDef(data, 'Face_Pull', index)).toBeUndefined();
     const def = createExerciseDef(data, 'Face pull', 'Face_Pull');
@@ -52,7 +45,7 @@ describe('exercise bank', () => {
 
 describe('createExerciseDef with a bank id', () => {
   it('links an existing entry with the same name instead of duplicating it', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const before = Object.keys(data.exercises).length;
     const def = createExerciseDef(data, 'hip THRUST', 'Barbell_Hip_Thrust');
     expect(def.id).toBe('hip-thrust');
@@ -80,7 +73,7 @@ describe('bundled bank data', () => {
   });
 
   it('links every seed exercise it claims to', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const linked = Object.values(data.exercises).filter((def) => bankForDef(def, full));
     expect(linked.length).toBeGreaterThanOrEqual(15);
   });
@@ -96,7 +89,7 @@ describe('bundled bank data', () => {
   });
 
   it('renames a linked exercise to the one kept, keeping its id and history', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.exercises.mine = { id: 'mine', name: 'Press de hombro sentado con mancuernas', bankId: 'Seated_Dumbbell_Press' };
     expect(adoptBankNames(data, full)).toBe(true);
     expect(data.exercises.mine).toMatchObject({ id: 'mine', name: 'Press de hombro con mancuernas', bankId: 'Dumbbell_Shoulder_Press' });
@@ -107,13 +100,13 @@ describe('technique sheet for exercises without an exact match', () => {
   const full = makeBankIndex(bankData as BankExercise[]);
 
   it('gives every starting-routine exercise a sheet', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const missing = Object.values(data.exercises).filter((def) => !bankSheetFor(def, full)).map((def) => def.name);
     expect(missing).toEqual([]);
   });
 
   it('uses the closest one for the four seeds the bank lacks, without linking them', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     const sheet = (id: string) => bankSheetFor(data.exercises[id], full)?.name;
     expect(sheet('bayesian-curl')).toBe('Curl a una mano en polea');
     expect(sheet('assisted-pullup')).toBe('Dominadas asistidas con banda');
@@ -138,7 +131,7 @@ describe('adoptBankNames', () => {
   const full = makeBankIndex(bankData as BankExercise[]);
 
   it('gives the starting routine the bank names and links, keeping ids', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     expect(adoptBankNames(data, full)).toBe(true);
     expect(data.exercises['bench']).toMatchObject({ name: 'Press banca con barra', bankId: 'Barbell_Bench_Press_-_Medium_Grip' });
     expect(data.exercises['lat-pulldown'].name).toBe('Jalón al pecho agarre abierto');
@@ -149,7 +142,7 @@ describe('adoptBankNames', () => {
   });
 
   it('never makes two entries share a name', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     data.exercises['mine'] = { id: 'mine', name: 'Press banca con barra' };
     adoptBankNames(data, full);
     expect(data.exercises['bench'].name).toBe('Press banca plano con barra');
@@ -157,7 +150,7 @@ describe('adoptBankNames', () => {
   });
 
   it('tells bank entries from custom ones', () => {
-    const data = migrate({});
+    const data = migrate({ sessions: [] });
     expect(isBankEntry(data.exercises['bench'], full)).toBe(true);
     expect(isBankEntry(data.exercises['bayesian-curl'], full)).toBe(false);
     expect(isBankEntry({ id: 'x', name: 'Face pull' }, full)).toBe(true);

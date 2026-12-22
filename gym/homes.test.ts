@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { medalsFor } from './achievements';
+import { cardFrom, readCard } from './card';
+import { DEFAULT_CHARACTER } from './character';
+import { migrate } from './data';
+import { homeSvg } from './home-art';
+import { homeOf, HOMES, ownedHomes } from './homes';
+import { friendSheet } from './friends-view';
+import { profileHead } from './profile';
+import { SHOP_ITEMS } from './shop';
+
+const withHome = (home: unknown, owned: string[] = []) => migrate({ sessions: [], home, shop: { owned } } as never);
+const trip = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+describe('homes', () => {
+  it('has two free ones and sells the rest', () => {
+    const sold = SHOP_ITEMS.filter((item) => item.kind === 'home').map((item) => item.id);
+    expect(sold).toEqual(['cabana', 'loft', 'gamer', 'atico']);
+    expect(HOMES.map(({ id }) => id)).toEqual(['habitacion', 'garaje', ...sold]);
+    for (const item of SHOP_ITEMS.filter((i) => i.kind === 'home')) expect(HOMES.find(({ id }) => id === item.id)!.name).toBe(item.name);
+    expect(ownedHomes(withHome(undefined))).toEqual(['habitacion', 'garaje']);
+    expect(ownedHomes(withHome(undefined, ['loft']))).toEqual(['habitacion', 'garaje', 'loft']);
+  });
+
+  it('falls back to the bedroom when unknown or not owned', () => {
+    expect(homeOf(withHome(undefined))).toBe('habitacion');
+    expect(homeOf(withHome('<i>'))).toBe('habitacion');
+    expect(homeOf(withHome({}))).toBe('habitacion');
+    expect(homeOf(withHome('garaje'))).toBe('garaje');
+    expect(homeOf(withHome('atico'))).toBe('habitacion');
+    expect(homeOf(withHome('atico', ['atico']))).toBe('atico');
+  });
+
+  it('survives a backup, even one bought elsewhere', () => {
+    const back = migrate(trip(withHome('atico')));
+    expect(homeOf(back)).toBe('habitacion');
+    back.shop.owned = ['atico'];
+    expect(homeOf(back)).toBe('atico');
+  });
+
+  it('is not the same as making a Minimi', () => {
+    const data = withHome('garaje');
+    expect(data.character).toBeUndefined();
+    expect(profileHead(data)).toContain('Crea tu Minimi');
+    expect(medalsFor(data).find(({ id }) => id === 'minimi')!.unlocked).toBe(false);
+  });
+
+  it('reaches friends inside the character, without new columns', () => {
+    const card = cardFrom(withHome('garaje'));
+    expect(Object.keys(card).sort()).toEqual(['character', 'last_workout', 'level', 'name', 'streak']);
+    expect(card.character).toEqual({ ...DEFAULT_CHARACTER, home: 'garaje' });
+    expect(readCard(trip(card))!.character!.home).toBe('garaje');
+    expect(cardFrom(withHome(undefined)).character).toBeNull();
+    expect(cardFrom(withHome('atico')).character).toBeNull();
+  });
+
+  it('shows the one of each person, and the bedroom when it is unknown', () => {
+    const sheet = (home?: string) => friendSheet({ id: 'u', username: 'luis', kind: 'friend', card: readCard({ character: { ...DEFAULT_CHARACTER, home } }) });
+    expect(sheet('cabana')).toContain('data-home="cabana"');
+    expect(sheet('castillo')).toContain('data-home="habitacion"');
+    expect(sheet()).toContain('data-home="habitacion"');
+    expect(friendSheet({ id: 'u', username: 'luis', kind: 'friend', card: null })).toContain('data-home="habitacion"');
+    expect(profileHead(withHome('garaje'))).toContain('data-home="garaje"');
+  });
+
+  it('draws them all, with ids of their own', () => {
+    for (const { id } of HOMES) {
+      const svg = homeSvg(id);
+      expect(svg).toContain(`data-home="${id}"`);
+      expect(svg).not.toMatch(/undefined|NaN|\[object/);
+    }
+    const ids = [homeSvg('atico'), homeSvg('atico')].map((svg) => /id="([^"]+)"/.exec(svg)![1]);
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+});

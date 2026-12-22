@@ -43,12 +43,17 @@ html.ce-open { overflow: hidden; }
 .ce-top :is(button):focus-visible { outline: 2px solid var(--brand-on); outline-offset: 2px; }
 
 /* The whole figure is always there; from the waist up is the same drawing, closer. */
-.ce-stage { height: clamp(150px, 32dvh, 300px); overflow: hidden; }
-.ce-figure { height: 100%; transform: scale(1.68); transform-origin: 50% 0; transition: transform 520ms var(--ease-ios); }
+.ce-stage { position: relative; height: clamp(150px, 32dvh, 300px); overflow: hidden; }
+.ce-figure { position: relative; height: 100%; transform: scale(1.68); transform-origin: 50% 0; transition: transform 520ms var(--ease-ios); }
 /* With room for someone tall over the frame of the drawing. */
 .is-whole .ce-figure { transform: translateY(6%) scale(.92); }
 /* From the tallest hair (y 88 of the drawing) to the neck. */
 .is-face .ce-figure { transform: translateY(-5.4%) scale(3.15); }
+.ce-home { position: absolute; inset: 0; max-width: 560px; margin: 0 auto; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 180ms var(--ease-out), visibility 0s 180ms; }
+.is-home .ce-home { opacity: 1; visibility: visible; transition: opacity 240ms var(--ease-out), visibility 0s; }
+/* As tall as makes its furniture the size of the figure, with the floor under its feet. */
+.ce-home .home { left: 50%; bottom: -3.5%; width: auto; height: 132%; transform: translateX(-62.5%); }
+.is-home :is(.ce-undo, .ce-zoom) { background: rgb(0 0 0 / .55); }
 .ce-figure .chr { overflow: visible; height: 100%; margin: 0 auto; transform-origin: 50% 100%; }
 
 .ce-tabs {
@@ -59,8 +64,8 @@ html.ce-open { overflow: hidden; }
   flex: 1 0 auto; min-height: 44px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--surface); color: var(--text);
   font-size: 14px; font-weight: 700; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 460ms var(--spring);
 }
-/* The five of them fit in a phone, without scrolling. */
-@media (max-width: 419px) { .ce-tabs { gap: 4px; padding-inline: 10px; } .ce-tab { padding: 0 9px; font-size: 13.5px; } }
+/* The six of them fit in most phones, without scrolling. */
+@media (max-width: 419px) { .ce-tabs { gap: 3px; padding-inline: 8px; } .ce-tab { padding: 0 7px; font-size: 13px; } }
 .ce-tab[aria-selected="true"] { background: var(--text); color: var(--bg); }
 .ce-tab:active { transform: scale(.96); }
 
@@ -79,6 +84,9 @@ html.ce-open { overflow: hidden; }
 /* Darker behind the earrings: silver would be lost on the light tile. */
 [data-group="earrings"] .ce-option .ce-art { background: #8a7a73; }
 [data-group="earrings"] .ce-option[aria-checked="true"] .ce-art { background: #a4564e; }
+.ce-homes { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.ce-homes .ce-art { aspect-ratio: 16 / 10; }
+.ce-more { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
 .ce-name { font-size: 11px; font-weight: 600; line-height: 1.25; }
 .ce-option[aria-checked="true"] { color: var(--text); }
 .ce-option[aria-checked="true"] .ce-art { background: #f0c4bd; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--brand); }
@@ -181,7 +189,7 @@ html.ce-open { overflow: hidden; }
 
 /* The rest bar: a sip every few seconds while the clock runs (the opening screen's sip, spread over 4 s),
    and it stands up for the last three. */
-.buddy-rest { --hop: -7%; width: 42px; height: 98px; margin: 0 4px -4px 0; }
+.buddy-rest { --hop: -7%; flex: none; width: 27px; height: 63px; margin: 0 2px -3px 0; }
 /* Inside the bar, which clips at its rounded edge: a lower hop, so the hat stays in. */
 .buddy-rest .sip { animation: buddy-sip 4s 400ms infinite; }
 .buddy-rest .sip-smile { animation: buddy-smile 4s 400ms infinite; }

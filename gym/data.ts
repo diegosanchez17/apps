@@ -4,6 +4,7 @@
 import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
 import { GAME_IDS, type GameId } from './games/state';
 import { fixCharacter, fixName, type Character } from './character';
+import { fixHome, type HomeId } from './homes';
 import { MAX_COINS, SHOP_IDS } from './shop';
 import { isSideNote, isUnilateral, syncRows, type SideOrder } from './sides';
 
@@ -95,6 +96,8 @@ export interface GymData {
   character?: Character;
   // Apart from it: the original one can have a name too.
   characterName?: string;
+  // The room chosen for it; read it with homeOf (homes.ts), which checks it is owned.
+  home?: HomeId;
 }
 
 export const draftKey = (routineId: string, dayId: string): string => `${routineId}:${dayId}`;
@@ -105,6 +108,13 @@ export const findRoutine = (data: GymData, id: string): Routine | undefined =>
 export function activeRoutine(data: GymData): Routine {
   return findRoutine(data, data.activeRoutineId) ?? data.routines[0];
 }
+
+// A new account starts with one routine that has no days: there is always an active one, but nothing in it was
+// chosen for the person. While it stays like that, the screens invite to create the first routine.
+const FIRST_ROUTINE_ID = 'primera';
+const firstRoutine = (): Routine => ({ id: FIRST_ROUTINE_ID, name: 'Mi rutina', createdAt: new Date().toISOString(), days: [] });
+export const isBlankStart = (data: GymData): boolean => data.sessions.length === 0 && data.routines.length === 1
+  && data.routines[0].id === FIRST_ROUTINE_ID && data.routines[0].days.length === 0;
 
 export const findDay = (data: GymData, routineId: string, dayId: string): RoutineDay | undefined =>
   findRoutine(data, routineId)?.days.find((day) => day.id === dayId);
@@ -129,6 +139,7 @@ interface RawData {
   blocks?: unknown;
   character?: unknown;
   characterName?: unknown;
+  home?: unknown;
 }
 
 const seedDay = (dayId: string | undefined) => SEED_ROUTINE.days.find((day) => day.id === dayId);
@@ -236,14 +247,17 @@ export function migrate(input: unknown): GymData {
   const raw = (input && typeof input === 'object' ? input : {}) as RawData;
   const isV2 = raw.version === 2 && Array.isArray(raw.routines) && raw.routines.length > 0;
 
-  const routines = isV2 ? raw.routines! : [structuredClone(SEED_ROUTINE)];
+  // Data from before routines existed was logged with the one in the code; with no data at all, it is a new account.
+  const isOld = !isV2 && !!(raw.sessions || raw.drafts || raw.draft);
+
+  const routines = isV2 ? raw.routines! : [isOld ? structuredClone(SEED_ROUTINE) : firstRoutine()];
   const activeRoutineId = isV2 && routines.some((r) => r.id === raw.activeRoutineId)
     ? raw.activeRoutineId!
-    : (isV2 ? routines[0].id : SEED_ROUTINE.id);
+    : routines[0].id;
 
   const exercises: Record<string, ExerciseDef> = isV2
     ? { ...raw.exercises }
-    : Object.fromEntries(SEED_EXERCISES.map((exercise) => [exercise.id, { ...exercise }]));
+    : Object.fromEntries((isOld ? SEED_EXERCISES : []).map((exercise) => [exercise.id, { ...exercise }]));
 
   // Demo sessions were sample data from an old build; they are dropped, as before.
   const sessions = (raw.sessions ?? []).filter((session) => !session.demo)
@@ -267,9 +281,10 @@ export function migrate(input: unknown): GymData {
 
   const character = fixCharacter(raw.character);
   const characterName = fixName(raw.characterName);
+  const home = fixHome(raw.home);
   const blocks = fixBlocks(raw.blocks);
   return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(blocks && { blocks }), ...(character && { character }),
-    ...(characterName && { characterName }) };
+    ...(characterName && { characterName }), ...(home && { home }) };
 }
 
 // ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----

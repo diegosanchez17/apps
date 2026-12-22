@@ -1,0 +1,29 @@
+/* The rooms of the Minimis (home-art.ts), standing on the bottom edge of whatever holds them. The Minimi stands at
+   x = 400 of the 640 of the drawing. */
+.home { position: absolute; bottom: 0; width: 640px; height: 290px; pointer-events: none; }
+
+.pf-stage > .home { right: -161px; } /* 400 under the middle of .pf-me, 79px from the right. */
+/* Shade under the words, in the colour of the room. */
+.pf-stage::before { content: ""; position: absolute; z-index: 1; inset: 0 30% 0 0; background: linear-gradient(90deg, var(--shade) 30%, transparent); }
+.pf-stage > :not(.home) { z-index: 1; }
+/* What would tangle with the words. */
+.pf-stage .hm-side { display: none; }
+@media (max-width: 350px) { .pf-stage > .home { right: -181px; } }
+
+.fr-stage > .home { left: 50%; margin-left: -400px; }
+
+/* In the shop and the editor: the same room, smaller. */
+.home-thumb { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
+.home-thumb .home { left: 50%; width: auto; height: 116%; transform: translateX(-62.5%); }
+
+/* Few things move, and never in a thumbnail. */
+:is(.pf-stage, .fr-stage) .hm-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: hm-flame 900ms ease-in-out infinite alternate; }
+:is(.pf-stage, .fr-stage) .hm-flame.is-quick { animation-duration: 640ms; }
+:is(.pf-stage, .fr-stage) .hm-glow { animation: hm-glow 1.8s ease-in-out infinite alternate; }
+:is(.pf-stage, .fr-stage) .hm-blink { animation: hm-glow 2.6s ease-in-out infinite alternate; }
+:is(.pf-stage, .fr-stage) .hm-flakes { animation: hm-fall 7s linear infinite; }
+@keyframes hm-flame { from { transform: scale(1, .9); } to { transform: scale(.94, 1.08); } }
+@keyframes hm-glow { from { opacity: .7; } to { opacity: 1; } }
+@keyframes hm-fall { to { transform: translateY(80px); } }
+@media (prefers-reduced-motion: reduce) { .home :is(.hm-flame, .hm-glow, .hm-blink, .hm-flakes) { animation: none !important; } }
+:root[data-motion="reduce"] .home :is(.hm-flame, .hm-glow, .hm-blink, .hm-flakes) { animation: none !important; }
