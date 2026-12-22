@@ -173,6 +173,23 @@ describe('suggestions', () => {
   });
 });
 
+describe('the bell', () => {
+  it('opens the requests in a sheet that answers taps', async () => {
+    const { openSheet } = await import('./sheet');
+    const opened = openSheet as unknown as Mock;
+    opened.mockClear();
+    rows = [row('marta', 'received')];
+    await screen.refreshFriends();
+    expect(screen.handleFriendsClick(button('requests'))).toBe(true);
+    const [html, options] = opened.mock.calls[0];
+    expect(html).toContain('Recibidas · 1');
+    const listen = vi.fn();
+    options.setup({ querySelector: () => null, addEventListener: listen });
+    listen.mock.calls[0][1]({ target: { closest: () => button('accept', 'marta') } });
+    await vi.waitFor(() => expect(calls('answer_friend_request')).toBe(1));
+  });
+});
+
 describe('«+»', () => {
   it('opens the form in a sheet, ready to send', async () => {
     const { openSheet } = await import('./sheet');

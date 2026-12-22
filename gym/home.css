@@ -12,6 +12,15 @@
 
 .fr-stage > .home { left: 50%; margin-left: -400px; }
 
+/* In the list of friends, to the size of their Minimi. Alone in its row, the room takes the whole card, with the words over
+   it as in «Perfil»; red under them for who trained today. */
+.fr-tile .home { left: 50%; width: 474px; height: 215px; margin-left: -296px; }
+.fr-tiles > li:first-child:nth-last-child(odd) .home { left: auto; right: -110px; width: 557px; height: 252px; margin: 0; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-tile::before { content: ""; position: absolute; z-index: 1; inset: 0 30% 0 0; background: linear-gradient(90deg, var(--shade) 30%, transparent); }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-tile.is-today::before { background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 88%, transparent) 30%, transparent); }
+.fr-tiles > li:first-child:nth-last-child(odd) :is(.fr-who, .fr-fig > .chr) { z-index: 1; }
+.fr-tiles > li:first-child:nth-last-child(odd) .hm-side { display: none; }
+
 /* In the shop and the editor: the same room, smaller. */
 .home-thumb { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
 .home-thumb .home { left: 50%; width: auto; height: 116%; transform: translateX(-62.5%); }

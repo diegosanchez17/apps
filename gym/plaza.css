@@ -41,8 +41,22 @@
 /* On short screens the pennants reach the title: a veil of sky keeps it readable, and on the rest it is sky over sky. */
 .pz::after { content: ''; position: absolute; inset: 0 0 auto; height: 78px; background: linear-gradient(var(--pz-sky-1) 50%, transparent); pointer-events: none; }
 .pz-scene { position: absolute; overflow: visible; }
-.pz > .pz-scene :is(path, ellipse, circle, rect) { transition: fill 600ms ease; }
+/* The park and its people, all that comes near on entering. */
+.pz-world { position: absolute; inset: 0; }
+.pz .pz-scene :is(path, ellipse, circle, rect) { transition: fill 600ms ease; }
 .pz-people { position: absolute; inset: 0; }
+
+/* ---------- In and out ---------- */
+
+/* In: «Amigos» grows past the edges around the flower of its card and clears, while the plaza comes near under it
+   (comeNear). Out: the same, backwards and quicker. The points are set in main.ts. */
+[data-nav="dive"]::view-transition-old(root) { z-index: 1; mix-blend-mode: normal; transform-origin: var(--card-x) var(--card-y); animation: pz-dive 720ms cubic-bezier(.45, 0, .2, 1) both; }
+[data-nav="dive"]::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
+[data-nav="surface"]::view-transition-new(root) { z-index: 1; mix-blend-mode: normal; transform-origin: var(--card-x) var(--card-y); animation: pz-surface 520ms var(--ease-ios) both; }
+[data-nav="surface"]::view-transition-old(root) { mix-blend-mode: normal; transform-origin: var(--plaza-x) var(--plaza-y); animation: pz-away 520ms var(--ease-ios) both; }
+@keyframes pz-dive { 35% { opacity: 1; } 75%, to { opacity: 0; } to { transform: translate(calc(var(--plaza-x) - var(--card-x)), calc(var(--plaza-y) - var(--card-y))) scale(2.4); } }
+@keyframes pz-surface { from { opacity: 0; transform: translate(calc(var(--plaza-x) - var(--card-x)), calc(var(--plaza-y) - var(--card-y))) scale(1.8); } 45%, to { opacity: 1; } }
+@keyframes pz-away { to { transform: scale(.86); } }
 
 /* ---------- What moves by itself ---------- */
 
@@ -179,21 +193,30 @@
 
 /* ---------- The way in, first in «Amigos» ---------- */
 
+#app > .container:has(> .plaza-card) { padding-inline: 0; scrollbar-gutter: auto; }
+#app > .container:has(> .plaza-card) > :not(.plaza-card) { margin-inline: max(16px, calc((100% - 528px) / 2)); }
+/* From side to side and as tall as it can be with the first friend still in sight. */
 .plaza-card {
-  position: relative; display: block; width: 100%; height: 172px; margin: 14px 0 8px; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden; text-align: left;
-  touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform 160ms var(--ease-out);
+  position: relative; display: block; width: 100%; aspect-ratio: 390 / 514; min-height: 300px; max-height: min(500px, 62dvh); padding: 0; border: 0; border-radius: 0 0 28px 28px; overflow: hidden; text-align: left;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
-.plaza-card:active { transform: scale(.98); }
-.plaza-card:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
-.plaza-card > .pz-scene { inset: 0; width: 100%; height: 100%; }
-.pz-card-people { position: absolute; right: 22px; bottom: 12px; display: flex; gap: 2px; }
-.pz-card-people .chr { width: 50px; height: 106px; }
-.pz-card-text { position: absolute; left: 14px; bottom: 14px; padding: 7px 13px; border-radius: 15px; background: #fff; color: #1c1a1b; line-height: 1.25; }
-.pz-card-text b { display: block; font-family: var(--display); font-size: 20px; font-weight: 900; font-stretch: 118%; }
-.pz-card-text small { display: block; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.plaza-card > .icon { position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: #fff; color: #1c1a1b; }
+/* Always whole, in the middle: with room to spare, the scene goes on at both sides. */
+.pz-card-park { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 390 / 514; container-type: size; transform: translateX(-50%); transition: transform 240ms var(--ease-out); }
+.plaza-card:active .pz-card-park { transform: translateX(-50%) scale(1.02); }
+.plaza-card:focus-visible { outline: 3px solid var(--text); outline-offset: -5px; }
+.pz-card-park > .pz-scene { inset: 0; width: 100%; height: 100%; }
+/* By the feet, in proportion to the park. */
+.pz-card-one { position: absolute; width: calc(var(--size) * 15cqw); aspect-ratio: 84 / 178; transform: translate(-50%, -96%); }
+.pz-card-one::before { content: ''; position: absolute; left: 4%; right: 4%; bottom: 0; height: 9%; border-radius: 50%; background: var(--pz-shade); }
+.pz-card-one > .chr { position: relative; display: block; width: 100%; height: 100%; }
+/* In the clear sky between the lamps. */
+.pz-card-text { position: absolute; left: 8.5%; right: 8.5%; top: 2.4%; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--pz-ink); line-height: 1.1; }
+.pz-card-text b { font-family: var(--display); font-size: min(9.2cqw, 40px); font-weight: 900; font-stretch: 118%; }
+.pz-card-text .icon { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: #fff; color: #1c1a1b; }
 
 @media (prefers-reduced-motion: reduce) {
+  .pz-card-park { transition: none; }
+  .plaza-card:active .pz-card-park { transform: translateX(-50%); }
   .pz *, .pz-say, .pz-say.is-on { animation: none !important; }
   .pz :is(.pz-snow, .pz-drop, .pz-birds) { display: none; }
   .pz-say, .pz-say.is-on { transform: none; transition: opacity 160ms; }

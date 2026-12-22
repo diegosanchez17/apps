@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Friend, FriendKind } from './friends';
-import { addSheet, friendsCard, friendSheet, renderFriendLists, renderFriends, renderSuggestions, type FriendsState } from './friends-view';
+import { DEFAULT_CHARACTER } from './character';
+import { addSheet, friendsCard, friendSheet, renderFriendLists, renderFriends, renderRequests, renderSuggestions, requestsButton, requestsSheet, type FriendsState } from './friends-view';
 
 const person = (id: string, kind: FriendKind, over: Partial<Friend> = {}): Friend => ({ id, username: id, kind, card: null, ...over });
 const state = (friends: Friend[], over: Partial<FriendsState> = {}): FriendsState => ({ status: 'ready', friends, busy: new Set(), ...over });
 const card = { character: null, name: 'Kiko', level: 8, streak: 0, last_workout: null };
 
 describe('friend lists', () => {
-  it('shows only the sections with someone in them', () => {
-    const html = renderFriendLists(state([person('ana', 'friend', { card }), person('luis', 'friend')]));
+  it('keeps the requests out of the list', () => {
+    const html = renderFriendLists(state([person('ana', 'friend', { card }), person('luis', 'friend'), person('marta', 'received'), person('pablo', 'sent')]));
     expect(html).toContain('Tus amigos · 2');
-    expect(html).not.toContain('Solicitudes');
-    expect(html).not.toContain('Enviadas');
+    expect(html).not.toContain('marta');
+    expect(html).not.toContain('pablo');
+    expect(renderFriendLists(state([person('pablo', 'sent')]))).toContain('fr-empty');
   });
 
   it('invites to add someone when there is nobody', () => {
@@ -28,7 +30,8 @@ describe('friend lists', () => {
   });
 
   it('shows a request by its username and a silhouette, with its answers', () => {
-    const html = renderFriendLists(state([person('marta', 'received'), person('pablo', 'sent')]));
+    const html = renderRequests(state([person('marta', 'received'), person('pablo', 'sent')]));
+    expect(html).toMatch(/Recibidas · 1[\s\S]*Enviadas · 1/);
     expect(html.match(/fr-shadow/g)).toHaveLength(1);
     expect(html).toContain('data-friend-act="accept" data-id="marta"');
     expect(html).toContain('aria-label="Rechazar a marta"');
@@ -46,20 +49,35 @@ describe('friend lists', () => {
 
   it('escapes what other people wrote', () => {
     const evil = person('u1', 'friend', { username: '<b>x', card: { ...card, name: '<i>Kiko' } });
-    for (const html of [renderFriendLists(state([evil, person('u2', 'received', { username: '<b>x' })])), friendSheet(evil)]) {
+    for (const html of [renderFriendLists(state([evil])), requestsSheet(state([person('u2', 'received', { username: '<b>x' }), person('u3', 'sent', { username: '<b>x' })])), friendSheet(evil)]) {
       expect(html).not.toContain('<b>x');
       expect(html).not.toContain('<i>Kiko');
     }
   });
 
   it('switches off the buttons of whoever is being answered', () => {
-    const html = renderFriendLists(state([person('marta', 'received'), person('pablo', 'received')], { busy: new Set(['marta']) }));
+    const html = renderRequests(state([person('marta', 'received'), person('pablo', 'received')], { busy: new Set(['marta']) }));
     expect(html.match(/disabled/g)).toHaveLength(2);
   });
 
   it('offers to retry when the list never came', () => {
     expect(renderFriendLists(state([], { status: 'failed' }))).toContain('data-friend-act="retry"');
     expect(renderFriendLists(state([], { status: 'loading' }))).not.toContain('Aún no tienes');
+    expect(renderRequests(state([], { status: 'failed' }))).toContain('data-friend-act="retry"');
+    expect(renderRequests(state([]))).toContain('No hay solicitudes pendientes.');
+  });
+
+  it('counts on the bell only the requests waiting for an answer', () => {
+    const received = (count: number) => Array.from({ length: count }, (_, i) => person(`u${i}`, 'received'));
+    expect(requestsButton(state([person('pablo', 'sent')]))).not.toContain('fr-badge');
+    expect(requestsButton(state(received(2)))).toMatch(/aria-label="Solicitudes, 2 por responder"[\s\S]*fr-badge[^>]*>2</);
+    expect(requestsButton(state(received(12)))).toContain('>9+<');
+  });
+
+  it('puts each friend at home', () => {
+    const at = (home?: string) => renderFriendLists(state([person('ana', 'friend', { card: { ...card, character: { ...DEFAULT_CHARACTER, ...(home && { home }) } } as never })]));
+    expect(at('loft')).toContain('data-home="loft"');
+    expect(at()).toContain('data-home="habitacion"');
   });
 
   it('says what friends see, next to the form', () => {
@@ -121,10 +139,10 @@ describe('friendsCard', () => {
     expect(friendsCard(state([person('ana', 'friend', { card: today }), person('luis', 'friend', { card: today })]), now)).toContain('2 han entrenado hoy');
   });
 
-  it('wears the dot only for requests received', () => {
-    expect(friendsCard(state([person('pablo', 'sent')]))).not.toContain('fr-dot');
+  it('wears the number only for requests received', () => {
+    expect(friendsCard(state([person('pablo', 'sent')]))).not.toContain('fr-badge');
     const html = friendsCard(state([person('marta', 'received')]));
-    expect(html).toContain('fr-dot');
+    expect(html).toMatch(/fr-badge[^>]*>1</);
     expect(html).toContain('1 solicitud por responder');
   });
 });

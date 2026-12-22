@@ -6,7 +6,7 @@ import { askConfirm } from '../shared/confirm';
 import { showToast } from '../shared/toast';
 import { icon } from '../shared/icons';
 import { answerRequest, cancelRequest, cleanUsername, fetchFriends, removeFriend, SEARCH_FROM, searchUsers, sendMessage, sendRequest, type Friend } from './friends';
-import { addSheet, friendSheet, renderSuggestions, type FriendsState } from './friends-view';
+import { addSheet, friendSheet, renderRequests, renderSuggestions, requestsSheet, type FriendsState } from './friends-view';
 import { dismissSheet, openSheet } from './sheet';
 
 let status: FriendsState['status'] = 'loading';
@@ -120,6 +120,35 @@ function openAdd(): void {
   });
 }
 
+// Draws a list again with the focus where it was: on the same button if it is still there; once its row is gone, on the box.
+export function redrawList(box: HTMLElement, html: string): void {
+  const focused = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement.dataset : undefined;
+  box.innerHTML = html;
+  if (!focused) return;
+  const same = [...box.querySelectorAll<HTMLElement>('button:not(:disabled)')].find((one) => one.dataset.id === focused.id && one.dataset.friendAct === focused.friendAct);
+  (same ?? box).focus({ preventScroll: true });
+}
+
+// The requests, kept up to date while they are open: answering one leaves the rest in sight.
+let inbox: HTMLElement | null = null;
+onFriendsChange(() => { if (inbox?.isConnected) redrawList(inbox, renderRequests(friendsState())); });
+
+function openRequests(): void {
+  void refreshFriends();
+  openSheet(requestsSheet(friendsState()), {
+    initialFocus: (body) => body.querySelector<HTMLElement>('.fr-inbox'),
+    returnFocus: () => document.querySelector<HTMLElement>('.fr-bell'),
+    setup(body) {
+      inbox = body.querySelector<HTMLElement>('.fr-inbox');
+      body.addEventListener('click', (event) => {
+        const button = (event.target as HTMLElement).closest<HTMLElement>('[data-friend-act]');
+        if (button) handleFriendsClick(button);
+      });
+    },
+    onClose() { inbox = null; },
+  });
+}
+
 // Whether the button was one of «Amigos».
 export function handleFriendsClick(target: HTMLElement): boolean {
   const { friendAct, id = '' } = target.dataset;
@@ -128,6 +157,7 @@ export function handleFriendsClick(target: HTMLElement): boolean {
   else if (friendAct === 'cancel') void act(id, () => cancelRequest(id));
   else if (friendAct === 'open') openFriend(id);
   else if (friendAct === 'add') openAdd();
+  else if (friendAct === 'requests') openRequests();
   else if (friendAct === 'pick') pickUser(target);
   else if (friendAct === 'retry') {
     status = 'loading';

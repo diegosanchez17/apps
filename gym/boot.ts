@@ -18,6 +18,9 @@ const PULL_TIMEOUT_MS = 2500;
 const SESSION_TIMEOUT_MS = 3000;
 const root = document.getElementById('app')!;
 
+// iPhones ignore user-scalable=no in the page: this is their own event for a pinch.
+document.addEventListener('gesturestart', (event) => event.preventDefault());
+
 async function enter(userId: string, afterLogin = false): Promise<void> {
   if (await prepareUser(userId, () => pullAll(PULL_TIMEOUT_MS)) === 'needs-cloud') {
     showNeedsCloud(userId, afterLogin);

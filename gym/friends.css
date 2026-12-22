@@ -10,19 +10,24 @@
 .fr-card-text { flex: 1; min-width: 0; }
 .fr-card-text b { position: relative; font-family: var(--display); font-size: 22px; font-weight: 900; font-stretch: 118%; }
 .fr-card-text small { display: block; min-height: 1.3em; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); }
-.fr-dot { position: absolute; top: 2px; right: -14px; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
+/* How many requests wait, on the corner of what leads to them. */
+.fr-badge, .tab[data-badge]::after {
+  box-sizing: border-box; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--brand); color: var(--brand-on);
+  font-family: var(--font); font-size: 11px; font-weight: 800; font-stretch: 100%; font-style: normal; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: 0;
+}
+.fr-card-text .fr-badge { position: absolute; top: 0; left: calc(100% + 6px); }
+.fr-actions { display: flex; }
+.fr-bell { position: relative; }
+.fr-bell .fr-badge { position: absolute; top: 3px; left: 24px; box-shadow: 0 0 0 2px var(--bg); }
 /* Cut by the lower edge of the card, as if they were standing behind it. */
 .fr-peek { display: flex; flex: none; align-self: flex-end; }
 .fr-peek .chr { flex: none; width: 70px; height: 70px; }
 .fr-peek .chr + .chr { margin-left: -24px; }
 @media (max-width: 360px) { .fr-peek .chr:nth-child(n + 3) { display: none; } }
 
-/* The dot on the tab, on the shoulder of the face. */
+/* On the tab, on the shoulder of the face. */
 .tab { position: relative; }
-.tab.has-dot::after {
-  content: ''; position: absolute; top: 6px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%;
-  background: var(--brand); box-shadow: 0 0 0 2px var(--bg);
-}
+.tab[data-badge]::after { content: attr(data-badge); position: absolute; top: 2px; left: calc(50% + 6px); box-shadow: 0 0 0 2px var(--bg); }
 
 .fr-form { margin: 14px 0 0; }
 /* On the screen only while there is nobody; the rest of the time it is behind «+». */
@@ -36,7 +41,7 @@
   background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; transition: border-color 150ms var(--ease-out);
 }
 .fr-send input:focus-visible { outline: none; border-color: var(--brand); }
-.fr-send .btn, .fr-accept { background: var(--brand); color: var(--brand-on); font-weight: 800; touch-action: manipulation; }
+.fr-send .btn, .fr-request .btn.fr-accept { background: var(--brand); color: var(--brand-on); font-weight: 800; touch-action: manipulation; }
 .fr-send .btn { min-height: 50px; padding: 0 20px; }
 :is(.fr-form, .fr-lists) .btn { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
 :is(.fr-form, .fr-lists) .btn:active { transform: scale(.97); }
@@ -61,7 +66,13 @@
 .fr-plus { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--brand); color: var(--brand-on); }
 .fr-plus .icon { width: 17px; height: 17px; }
 
-.fr-lists:focus { outline: none; }
+/* Requests, in their sheet: panels on the sheet's own ground. */
+.fr-inbox { min-height: min(320px, 50dvh); padding-bottom: 8px; }
+.fr-inbox .fr-section:first-child { margin-top: 8px; }
+.fr-inbox .btn { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+.fr-inbox .btn:active { transform: scale(.97); }
+.fr-inbox button:disabled { opacity: .5; }
+:is(.fr-lists, .fr-inbox):focus { outline: none; }
 .fr-section { margin-top: 28px; }
 .fr-title { margin: 0 4px 10px; font-family: var(--display); font-size: 18px; font-weight: 850; font-stretch: 112%; font-variant-numeric: tabular-nums; }
 .fr-list { margin: 0; padding: 0; border-radius: var(--radius); background: var(--surface); list-style: none; overflow: hidden; }
@@ -71,18 +82,19 @@
 .fr-who b { font-size: 16px; font-weight: 750; }
 .fr-wait { font-size: 13px; font-weight: 600; color: var(--muted); }
 
-/* A friend: the Minimi whole, on a ground that says how the training goes. */
+/* A friend: the Minimi whole, at home (home.css), over a ground that says how the training goes. */
 .fr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .fr-tile {
   --ground: var(--surface); --quiet: var(--muted);
-  display: flex; flex-direction: column; justify-content: flex-end; width: 100%; height: 100%; padding: 14px 0 0; border: 0; border-radius: var(--radius); overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; position: relative; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden;
   background: var(--ground); color: var(--text); text-align: left; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform 160ms var(--ease-out);
 }
 .fr-tile:active { transform: scale(.98); }
 .fr-tile.is-today { --ground: var(--brand); --quiet: var(--brand-on); color: var(--brand-on); }
 .fr-tile.is-asleep { --ground: var(--sand); }
-.fr-fig { display: grid; grid-template-rows: minmax(0, 1fr); place-items: end center; height: 150px; }
-.fr-fig > .chr { grid-area: 1 / 1; width: auto; height: 100%; overflow: visible; }
+.fr-fig { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); place-items: end center; height: 172px; }
+.fr-tile .fr-fig { padding: 13px 0 9px; overflow: hidden; }
+.fr-fig > .chr { position: relative; grid-area: 1 / 1; width: auto; height: 100%; overflow: visible; }
 .is-asleep .fr-fig > .chr { height: 62%; }
 .fr-tile .fr-who { flex: none; width: 100%; padding: 10px 14px 14px; }
 .fr-tile .fr-who b { display: block; overflow: hidden; font-family: var(--display); font-size: 19px; font-weight: 850; font-stretch: 112%; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
@@ -90,12 +102,16 @@
 .fr-who small { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--quiet); font-variant-numeric: tabular-nums; }
 /* An odd one out would leave a hole: who trained last takes the whole first row. */
 .fr-tiles > li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
-.fr-tiles > li:first-child:nth-last-child(odd) .fr-tile { flex-flow: row-reverse; align-items: flex-end; padding-right: 22px; }
-.fr-tiles > li:first-child:nth-last-child(odd) .fr-fig { flex: none; height: 176px; min-width: 40%; }
-.fr-tiles > li:first-child:nth-last-child(odd) .fr-who { flex: 1; width: auto; min-width: 0; padding: 18px; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-tile { --quiet: rgb(255 255 255 / .85); flex-flow: row-reverse; align-items: flex-end; color: #fff; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-fig { position: static; flex: none; width: 170px; height: 196px; margin-right: 14px; padding: 10px 0; overflow: visible; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-who { position: relative; flex: 1; width: auto; min-width: 0; padding: 18px 0 18px 18px; text-shadow: 0 1px 6px rgb(0 0 0 / .35); }
 .fr-tiles > li:first-child:nth-last-child(odd) .fr-who b { font-size: 26px; }
+@media (max-width: 360px) {
+  .fr-tiles > li:first-child:nth-last-child(odd) .fr-fig { width: 130px; margin-right: 6px; }
+  .fr-tiles > li:first-child:nth-last-child(odd) .fr-who b { font-size: 22px; }
+}
 /* Two hops on arriving, only for who trained today. */
-.fr-tile.is-today .fr-fig { transform-origin: 50% 100%; animation: pz-hop 560ms 200ms 2; }
+.fr-tile.is-today .fr-fig > .chr { transform-origin: 50% 100%; animation: pz-hop 560ms 200ms 2; }
 :is(.fr-tile, .fr-stage) .zz text { animation: perch-z 2.4s ease-out infinite both; }
 :is(.fr-tile, .fr-stage) .zz text:nth-child(2) { animation-delay: .8s; }
 :is(.fr-tile, .fr-stage) .zz text:nth-child(3) { animation-delay: 1.6s; }
@@ -134,10 +150,10 @@ html:root:is([data-theme="dark"], [data-theme="midnight"], [data-theme="carbon"]
 .fr-sheet-user { flex: 1; min-width: 0; margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .fr-remove { color: var(--muted); }
 
-.friends-card:focus-visible, .fr-tile:focus-visible, :is(.fr-form, .fr-lists, .fr-sheet) .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.friends-card:focus-visible, .fr-tile:focus-visible, :is(.fr-form, .fr-lists, .fr-sheet, .fr-inbox) .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .fr-tile.is-today:focus-visible { outline-color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   .friends-card, .fr-tile, :is(.fr-form, .fr-lists) .btn { transition: none; }
-  .fr-tile .fr-fig, :is(.fr-tile, .fr-stage) .zz text { animation: none !important; }
+  .fr-tile .fr-fig > .chr, :is(.fr-tile, .fr-stage) .zz text { animation: none !important; }
 }
-:root[data-motion="reduce"] :is(.fr-tile .fr-fig, .fr-tile .zz text, .fr-stage .zz text) { animation: none !important; }
+:root[data-motion="reduce"] :is(.fr-tile .fr-fig > .chr, .fr-tile .zz text, .fr-stage .zz text) { animation: none !important; }

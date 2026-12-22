@@ -118,13 +118,29 @@ export function plazaNote(state: FriendsState): string {
 
 export const countText = (count: { today: number; total: number }): string => `Hoy: ${count.today} de ${count.total}`;
 
-// The way in, first thing in «Amigos»: a piece of the park with you and a couple of friends standing still.
-export function plazaCard(count: { today: number; total: number } | null, people: Character[], sky: Sky): string {
+// What the way in shows of the park, in units of the scene: from the sky over the pennants to the front walls.
+const CARD = { top: 128, height: 514 } as const;
+// Where they stand in it, by how many they are, from the back to the front: you, in the middle or beside the only friend.
+const CARD_SPOTS: readonly (readonly (readonly [x: number, y: number])[])[] = [
+  [], [[195, 572]], [[148, 570], [242, 570]], [[195, 580], [106, 552], [284, 552]], [[195, 584], [110, 562], [280, 562], [195, 508]], [[195, 586], [116, 566], [274, 566], [58, 540], [332, 540]],
+];
+
+// The middle of the mosaic: what the way in and out of the plaza turns around.
+export const FLOWER: Point = { x: 195, y: 555 };
+// Where it is on the screen, in the card.
+export function flowerInCard(card: HTMLElement): Point {
+  const { left, top, width, height } = card.querySelector('.pz-card-park')!.getBoundingClientRect();
+  return { x: left + (width * FLOWER.x) / 390, y: top + (height * (FLOWER.y - CARD.top)) / CARD.height };
+}
+
+// The way in, first thing in «Amigos»: the park from side to side with you and your friends in its middle, standing still.
+export function plazaCard(people: Character[], sky: Sky): string {
+  const shown = people.slice(0, 5);
+  const figures = shown.map((one, i) => ({ one, x: CARD_SPOTS[shown.length][i][0], y: CARD_SPOTS[shown.length][i][1] })).sort((a, b) => a.y - b.y);
   return `
     <button type="button" class="plaza-card" data-action="plaza" data-sky="${sky}"${isChristmas(new Date()) ? ' data-snow' : ''}>
-      ${sceneSvg('0 214 390 214')}
-      <span class="pz-card-people" aria-hidden="true">${people.slice(0, 3).map((one) => characterSvg(one, { view: '58 78 84 178', shake: false, print: false })).join('')}</span>
-      <span class="pz-card-text"><b>Plaza</b>${count ? `<small>${countText(count)}</small>` : ''}</span>
-      ${icon('chevron')}
+      <span class="pz-card-park">${sceneSvg(`0 ${CARD.top} 390 ${CARD.height}`)}
+        ${figures.map(({ one, x, y }) => `<span class="pz-card-one" aria-hidden="true" style="left:${(x / 3.9).toFixed(1)}%;top:${((y - CARD.top) / CARD.height * 100).toFixed(1)}%;--size:${(scaleAt(y) * 1.24).toFixed(2)}">${characterSvg(one, { view: '58 78 84 178', shake: false, print: false })}</span>`).join('')}
+        <span class="pz-card-text"><b>Plaza</b>${icon('chevron')}</span></span>
     </button>`;
 }

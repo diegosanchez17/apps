@@ -19,11 +19,11 @@ import { homeOf, ownedHomes, type HomeId } from './homes';
 import { medalSheet, navAvatar, renderMedals, renderProfile } from './profile';
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
-import { friendsCard, renderFriendLists, renderFriends } from './friends-view';
+import { friendsCard, renderFriendLists, renderFriends, requestsButton } from './friends-view';
 import { meFrom, peopleOf, pickIds, skyAt, todayCount } from './plaza';
-import { enterPlaza, leavePlaza, mountPlaza, plazaSlot, updatePlaza } from './plaza-stage';
-import { countText, plazaCard } from './plaza-view';
-import { friendsState, handleFriendsClick, onFriendsChange, openFriend, receivedCount, refreshFriends, submitRequest, suggest } from './friends-screen';
+import { comeNear, enterPlaza, flowerInPlaza, leavePlaza, mountPlaza, plazaSlot, updatePlaza } from './plaza-stage';
+import { countText, flowerInCard, plazaCard, type Point } from './plaza-view';
+import { friendsState, handleFriendsClick, onFriendsChange, openFriend, receivedCount, redrawList, refreshFriends, submitRequest, suggest } from './friends-screen';
 import { startCardSync } from './card-sync';
 import { navFor, navHtml, scrollPageTop, watchKeyboard } from './nav';
 import { levelFor } from './level';
@@ -121,17 +121,22 @@ function updateTabbar(): void {
     if (tab.dataset.view === navFor(view)) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   });
-  updateFriendsDot();
+  updateFriendsBadge();
   syncKeyboard();
 }
 
-// «Perfil» wears a dot while someone waits for an answer.
-function updateFriendsDot(): void {
+// «Perfil» wears how many wait for an answer.
+function updateFriendsBadge(): void {
   const tab = tabbar.querySelector<HTMLElement>('[data-view="profile"]');
-  const waiting = receivedCount() > 0;
-  tab?.classList.toggle('has-dot', waiting);
-  if (waiting) tab?.setAttribute('aria-label', 'Perfil, solicitudes de amistad');
-  else tab?.removeAttribute('aria-label');
+  if (!tab) return;
+  const waiting = receivedCount();
+  if (waiting) {
+    tab.dataset.badge = waiting > 9 ? '9+' : String(waiting);
+    tab.setAttribute('aria-label', `Perfil, solicitudes de amistad: ${waiting}`);
+  } else {
+    delete tab.dataset.badge;
+    tab.removeAttribute('aria-label');
+  }
 }
 
 tabbar.addEventListener('click', (event) => {
@@ -922,7 +927,7 @@ function render(animateEntry = false): void {
           </div>
           ${workoutDay() ? finishTopHtml()
             : view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
-            : view === 'friends' ? `<button class="menu-btn" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button>`
+            : view === 'friends' ? `<span class="fr-actions">${requestsButton(friendsState())}<button class="menu-btn" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button></span>`
             : view === 'plaza' ? `<span class="pz-count">${plazaCountText()}</span>`
             : view === 'routines' && !isEditingRoutine() ? `<button class="rt-bank-btn" data-action="rt-bank" aria-label="Banco de ejercicios">${icon('dumbbell')}<span aria-hidden="true">Ejercicios</span></button>`
             : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>' : '<span></span>'}
@@ -987,25 +992,42 @@ const plazaCountText = (): string => { const count = plazaCount(); return count 
 const plazaEntry = (): string => {
   const now = Date.now();
   const { friends } = friendsState();
-  return plazaCard(plazaCount(), peopleOf(meFrom(data, now), friends, pickIds(friends, 0)).map((person) => person.character), skyAt(now));
+  return plazaCard(peopleOf(meFrom(data, now), friends, pickIds(friends, 0)).map((person) => person.character), skyAt(now));
 };
 
-// The plaza opens from its card in «Amigos» and goes back to it.
+// Where both screens of the way in and out turn, for plaza.css.
+function aimPlaza(card: Point, plaza: Point): void {
+  const { style } = document.documentElement;
+  for (const [name, { x, y }] of [['card', card], ['plaza', plaza]] as const) {
+    style.setProperty(`--${name}-x`, `${x}px`);
+    style.setProperty(`--${name}-y`, `${y}px`);
+  }
+}
+
+// The plaza opens from its card in «Amigos», as if walking into it, and goes back to it.
 function togglePlaza(): void {
   const isOpen = view === 'plaza';
   void refreshFriends();
-  navigate(isOpen ? 'pop' : 'push', (animated) => {
+  const entry = app.querySelector<HTMLElement>('.plaza-card');
+  const before = isOpen ? flowerInPlaza() : entry && flowerInCard(entry);
+  navigate(isOpen ? 'surface' : 'dive', (animated) => {
     view = isOpen ? 'friends' : 'plaza';
     if (!isOpen) enterPlaza({ me: () => meFrom(data, Date.now()), state: friendsState, openCard: openFriend });
     render(!animated);
     scrollPageTop();
+    const card = app.querySelector<HTMLElement>('.plaza-card');
+    if (before && card) aimPlaza(flowerInCard(card), before);
+    else if (before) {
+      aimPlaza(before, flowerInPlaza());
+      comeNear(before);
+    }
     app.querySelector<HTMLElement>('[data-action="plaza"]')?.focus({ preventScroll: true });
   });
 }
 
 // News of the friends: only their part is redrawn, so a username being typed stays as it is.
 function showFriends(): void {
-  updateFriendsDot();
+  updateFriendsBadge();
   if (view === 'plaza') {
     updatePlaza();
     app.querySelector('.pz-count')!.textContent = plazaCountText();
@@ -1019,12 +1041,13 @@ function showFriends(): void {
   }
   const lists = app.querySelector<HTMLElement>('.fr-lists');
   if (lists) {
-    const focused = document.activeElement instanceof HTMLElement && lists.contains(document.activeElement) ? document.activeElement.dataset : undefined;
-    lists.innerHTML = renderFriendLists(friendsState());
-    if (!focused) return;
-    // The same button if it is still there; once its row is gone, the lists themselves.
-    const same = [...lists.querySelectorAll<HTMLElement>('button:not(:disabled)')].find((one) => one.dataset.id === focused.id && one.dataset.friendAct === focused.friendAct);
-    (same ?? lists).focus({ preventScroll: true });
+    const bell = app.querySelector<HTMLElement>('.fr-bell');
+    if (bell) {
+      const hadFocus = bell === document.activeElement;
+      bell.outerHTML = requestsButton(friendsState());
+      if (hadFocus) app.querySelector<HTMLElement>('.fr-bell')?.focus({ preventScroll: true });
+    }
+    redrawList(lists, renderFriendLists(friendsState()));
     return;
   }
   const card = app.querySelector<HTMLElement>('.friends-card');

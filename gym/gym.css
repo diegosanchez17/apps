@@ -85,8 +85,9 @@ html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 27%; 
 /* No rubber band: on iPhone a screen whose content fits would still drag up and down like loose paper.
    Screens taller than the phone scroll as before; sheets already keep their own scroll in. */
 html, body { overscroll-behavior-y: none; }
-/* No double-tap zoom anywhere; pinch-zoom stays for accessibility. Descendants inherit the restriction. */
-html { touch-action: manipulation; }
+/* An app, not a page: fingers scroll and never zoom, neither with a pinch nor with a double tap (asked for by the
+   user). It holds for everything inside, whatever its own touch-action. */
+html { touch-action: pan-x pan-y; }
 body { background: var(--bg); font-size: 16px; line-height: 1.45; }
 
 /* App shell: the bar stays put and only what is under it scrolls, so the scroll indicator starts below the bar.

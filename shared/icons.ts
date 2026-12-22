@@ -6,6 +6,7 @@ const PATHS = {
   upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
   arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>',
+  bell: '<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.25 2.25 0 0 0 4 0"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   chart: '<path d="M3 20h18M6 20v-7M11 20V5M16 20v-10"/>',

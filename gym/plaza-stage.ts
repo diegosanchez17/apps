@@ -2,11 +2,11 @@
 // goes about on their own; a change in the list touches only who changed. Everything stops when it is not in sight.
 
 import './plaza.css';
-import { prefersReducedMotion } from '../shared/motion';
+import { animate, prefersReducedMotion } from '../shared/motion';
 import type { FriendsState } from './friends-view';
 import { keepIds, labelOf, lineOf, moodOf, peopleOf, skyAt, type Person } from './plaza';
 import { createClock, type Clock } from './plaza-clock';
-import { bubbleHtml, figureArt, figureHtml, fitScene, headroom, plazaNote, scaleAt, spotsFor, walkTarget, type Point, type Spot } from './plaza-view';
+import { bubbleHtml, figureArt, figureHtml, fitScene, FLOWER, headroom, plazaNote, scaleAt, spotsFor, walkTarget, type Point, type Spot } from './plaza-view';
 import { frontAir, parkAir, SCENE, sceneSvg, skyAir } from './plaza-scene';
 import { isChristmas } from './character';
 
@@ -318,7 +318,7 @@ export function enterPlaza(given: PlazaContext): void {
   root.setAttribute('aria-label', 'Plaza');
   const snows = isChristmas(new Date());
   root.toggleAttribute('data-snow', snows);
-  root.innerHTML = `${skyAir()}${sceneSvg()}${parkAir()}<div class="pz-people"></div>${frontAir(snows)}<div class="pz-note"></div><p class="pz-live sr-only" role="status"></p>`;
+  root.innerHTML = `<div class="pz-world">${skyAir()}${sceneSvg()}${parkAir()}<div class="pz-people"></div>${frontAir(snows)}</div><div class="pz-note"></div><p class="pz-live sr-only" role="status"></p>`;
   root.addEventListener('click', onClick, { signal });
   root.addEventListener('focusin', (event) => { focused = event.target as Element; }, { signal });
   root.addEventListener('focusout', () => { focused = null; }, { signal });
@@ -343,6 +343,23 @@ export function mountPlaza(app: HTMLElement): void {
   layout();
   syncPause();
   if (held?.isConnected && document.activeElement === document.body) (held as HTMLElement).focus({ preventScroll: true });
+}
+
+// Where the middle of the mosaic is on the screen.
+export function flowerInPlaza(): Point {
+  const { left, top } = root!.getBoundingClientRect();
+  const { x, y } = onScreen(FLOWER);
+  return { x: left + x, y: top + y };
+}
+
+// The camera goes in: the park comes near from where its card had it. The sky behind does not move, and the drawing is
+// wider than the screen, so no edge is ever seen. The old screen goes by meanwhile (plaza.css, «dive»).
+export function comeNear(from: Point): void {
+  const to = flowerInPlaza();
+  const { x, y } = onScreen(FLOWER);
+  const world = root!.querySelector<HTMLElement>('.pz-world')!;
+  world.style.transformOrigin = `${x}px ${y}px`;
+  animate(world, [{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(.7)` }, { transform: 'none' }], { duration: 950, easing: 'cubic-bezier(.45, 0, .2, 1)' });
 }
 
 export function leavePlaza(): void {

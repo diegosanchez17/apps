@@ -79,9 +79,7 @@ function meadow(): string {
 
 // ---------- The square ----------
 
-const HEART = 'M0 54C-74 10-72-46-34-46-14-46-3-34 0-24 3-34 14-46 34-46 72-46 74 10 0 54Z';
-
-// Rings of slabs in perspective and, in the middle, a heart with a dumbbell cut out of it.
+// Rings of slabs in perspective and, in the middle, a flower in mosaic.
 function paving(): string {
   const [cx, cy] = [195, 555];
   const on = (angle: number, r: number): string => `${n(cx + Math.cos(angle) * 208 * r)} ${n(cy + Math.sin(angle) * 105 * r)}`;
@@ -94,15 +92,17 @@ function paving(): string {
     return `<path d="${d}" fill="${fill}" />`;
   };
   const oval = (r: number, attrs: string): string => `<ellipse cx="${cx}" cy="${cy}" rx="${n(208 * r)}" ry="${n(105 * r)}" ${attrs} />`;
+  const petal = (i: number): string => {
+    const angle = ((i + 0.5) * Math.PI) / 4;
+    return `<path d="M${on(angle, 0.08)}Q${on(angle - 0.5, 0.33)} ${on(angle, 0.48)}Q${on(angle + 0.5, 0.33)} ${on(angle, 0.08)}Z" fill="var(${i % 2 ? '--pz-gold' : '--pz-inlay'})" />`;
+  };
   return `
     <path d="M-900 528Q-200 520 195 526T1300 528V572Q600 584 195 580T-900 572Z" fill="var(--pz-pave-3)" /><path d="M-900 528Q-200 520 195 526T1300 528V566Q600 578 195 574T-900 566Z" fill="var(--pz-pave)" />
     <ellipse cx="${cx}" cy="${cy + 9}" rx="216" ry="111" fill="var(--pz-pave-3)" />${oval(1.04, 'fill="var(--pz-stone)"')}${oval(1, 'fill="var(--pz-pave)"')}
     ${ring(0.8, 0.97, 44, 'var(--pz-pave-2)')}${ring(0.61, 0.78, 32, 'var(--pz-pave-2)')}
     ${oval(0.79, 'fill="none" stroke="var(--pz-pave-3)" stroke-width="2"')}${oval(0.6, 'fill="none" stroke="var(--pz-pave-3)" stroke-width="2"')}
-    ${oval(0.54, 'fill="var(--pz-inlay)"')}${oval(0.5, 'fill="none" stroke="var(--pz-pave)" stroke-width="2.5"')}
-    <g transform="translate(${cx} ${cy + 1}) scale(1.12 .74)"><path d="${HEART}" transform="translate(0 6)" fill="var(--pz-pave-3)" /><path d="${HEART}" fill="var(--pz-pave)" />
-      <g transform="translate(0 -8) rotate(-16)" fill="var(--pz-inlay)"><rect x="-24" y="-5" width="48" height="10" /><rect x="-34" y="-20" width="13" height="40" rx="4.500" /><rect x="21" y="-20" width="13" height="40" rx="4.500" />
-        <rect x="-44" y="-13" width="8" height="26" rx="3.500" /><rect x="36" y="-13" width="8" height="26" rx="3.500" /></g></g>
+    ${oval(0.56, 'fill="var(--pz-mat-3)"')}${oval(0.52, 'fill="none" stroke="var(--pz-pave)" stroke-width="2.5"')}
+    <g stroke="var(--pz-pave)" stroke-width="2.5" stroke-linejoin="round">${range(8).map(petal).join('')}</g>${oval(0.12, 'fill="var(--pz-pave)"')}${oval(0.075, 'fill="var(--pz-mat-2)"')}
     ${snow('<path d="M6 600q26-14 46 4 20 12 34 26-52-6-80-30ZM300 634q30-8 48-26 18-8 34-6-22 28-82 32Z" opacity=".8" />')}`;
 }
 

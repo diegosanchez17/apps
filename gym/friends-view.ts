@@ -7,8 +7,8 @@ import { lastTrained, liveStreak, type Card } from './card';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg, poseSvg } from './character-art';
 import type { Friend, FriendKind } from './friends';
-import { homeSvg } from './home-art';
-import { DEFAULT_HOME } from './homes';
+import { homeShade, homeSvg } from './home-art';
+import { DEFAULT_HOME, type HomeId } from './homes';
 import { daysSince, FACE, moodOf, personOf, type Person } from './plaza';
 import { figureArt } from './plaza-view';
 
@@ -21,6 +21,7 @@ export interface FriendsState {
 }
 
 const of = (state: FriendsState, kind: FriendKind): Friend[] => state.friends.filter((friend) => friend.kind === kind);
+const homeOf = (card: Card | null): HomeId => card?.character?.home ?? DEFAULT_HOME;
 const weeks = (card: Card, now: number): string => { const streak = liveStreak(card, now); return streak ? `${streak} semanas` : ''; };
 
 // As in the plaza: arms up if they trained today, asleep on the floor after five days without.
@@ -37,8 +38,8 @@ function friendTile(friend: Friend, now: number): string {
   const person = personOf(friend);
   const { card } = friend;
   return `
-      <li><button type="button" class="fr-tile is-${moodOf(person, now)}" data-friend-act="open" data-id="${escapeHtml(friend.id)}">
-        <span class="fr-fig" aria-hidden="true">${figure(person, now)}</span>
+      <li><button type="button" class="fr-tile is-${moodOf(person, now)}" data-friend-act="open" data-id="${escapeHtml(friend.id)}" style="--shade:${homeShade(homeOf(card))}">
+        <span class="fr-fig" aria-hidden="true">${homeSvg(homeOf(card))}${figure(person, now)}</span>
         <span class="fr-who"><b>${escapeHtml(person.name)}</b>
           ${card ? `<span class="fr-last">${lastTrained(card, now)}</span><small>${[`Nivel ${card.level}`, weeks(card, now)].filter(Boolean).join(' · ')}</small>` : '<small>Sin datos todavía</small>'}</span>
       </button></li>`;
@@ -70,20 +71,48 @@ function sentRow(state: FriendsState, friend: Friend): string {
       </li>`;
 }
 
-export function renderFriendLists(state: FriendsState, now = Date.now()): string {
+// Nothing to show yet: the list is on its way or never came.
+function notReady(state: FriendsState): string | undefined {
   if (state.status === 'loading') return '<p class="fr-note">Cargando…</p>';
   if (state.status === 'failed') {
     return `
     <div class="fr-note"><p>No se ha podido cargar tu lista. Revisa la conexión.</p>
       <button type="button" class="btn fr-retry" data-friend-act="retry">Reintentar</button></div>`;
   }
-  // `fr-empty` brings out the form under the lists.
-  if (!state.friends.length) return '<p class="fr-note fr-empty">Aún no tienes amigos aquí. Pídeles su usuario y envíales una solicitud.</p>';
-  const friends = of(state, 'friend');
-  return section('Solicitudes', of(state, 'received').map((friend) => requestCard(state, friend)), 'fr-requests')
-    + section(`Tus amigos · ${friends.length}`, friends.map((friend) => friendTile(friend, now)), 'fr-tiles')
-    + section('Enviadas', of(state, 'sent').map((friend) => sentRow(state, friend)));
+  return undefined;
 }
+
+export function renderFriendLists(state: FriendsState, now = Date.now()): string {
+  const friends = of(state, 'friend');
+  // `fr-empty` brings out the form under the lists.
+  return notReady(state) ?? (friends.length ? section(`Tus amigos · ${friends.length}`, friends.map((friend) => friendTile(friend, now)), 'fr-tiles')
+    : '<p class="fr-note fr-empty">Aún no tienes amigos aquí. Pídeles su usuario y envíales una solicitud.</p>');
+}
+
+// How many wait for an answer of ours, on the corner of whatever leads to them. The words go in its label.
+const badge = (count: number): string => (count ? `<i class="fr-badge" aria-hidden="true">${count > 9 ? '9+' : count}</i>` : '');
+const waitingText = (count: number): string => `${count} ${count === 1 ? 'solicitud' : 'solicitudes'} por responder`;
+
+// Beside «+»: the requests, in a sheet of their own.
+export function requestsButton(state: FriendsState): string {
+  const waiting = of(state, 'received').length;
+  return `<button type="button" class="menu-btn fr-bell" data-friend-act="requests" aria-label="Solicitudes${waiting ? `, ${waiting} por responder` : ''}">${icon('bell')}${badge(waiting)}</button>`;
+}
+
+export function renderRequests(state: FriendsState): string {
+  const received = of(state, 'received');
+  const sent = of(state, 'sent');
+  return notReady(state) ?? ((section(`Recibidas · ${received.length}`, received.map((friend) => requestCard(state, friend)), 'fr-requests')
+    + section(`Enviadas · ${sent.length}`, sent.map((friend) => sentRow(state, friend)))) || '<p class="fr-note">No hay solicitudes pendientes.</p>');
+}
+
+export const requestsSheet = (state: FriendsState): string => `
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="sheet-title">Solicitudes</h2>
+      <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
+    </div>
+    <div class="fr-inbox" tabindex="-1">${renderRequests(state)}</div>`;
 
 // What goes under the field while a username is typed: `short` until there are enough letters, `failed` without an answer.
 export function renderSuggestions(found: string[] | 'short' | 'failed', term: string): string {
@@ -127,12 +156,12 @@ export const addSheet = (): string => `
     </div>
     <div class="fr-add">${requestForm('fr-username-sheet')}</div>`;
 
-// The entry in «Perfil»: the first friends looking over its edge, and a dot while someone waits for an answer.
+// The entry in «Perfil»: the first friends looking over its edge, and how many wait for an answer.
 export function friendsCard(state: FriendsState, now = Date.now()): string {
   const friends = of(state, 'friend');
   const waiting = of(state, 'received').length;
   const today = friends.filter(({ card }) => card && daysSince(card.last_workout, now) === 0).length;
-  const detail = waiting ? `${waiting} ${waiting === 1 ? 'solicitud' : 'solicitudes'} por responder`
+  const detail = waiting ? waitingText(waiting)
     : today ? `${today} ${today === 1 ? 'ha' : 'han'} entrenado hoy`
     : friends.length ? `${friends.length} ${friends.length === 1 ? 'amigo' : 'amigos'}`
     : state.status === 'ready' ? 'Añade a alguien' : '';
@@ -142,7 +171,7 @@ export function friendsCard(state: FriendsState, now = Date.now()): string {
   };
   return `
     <button type="button" class="friends-card" data-action="friends">
-      <span class="fr-card-text"><b>Amigos${waiting ? '<i class="fr-dot" aria-hidden="true"></i>' : ''}</b><small>${detail}</small></span>
+      <span class="fr-card-text"><b>Amigos${badge(waiting)}</b><small>${detail}</small></span>
       <span class="fr-peek" aria-hidden="true">${friends.slice(0, 3).map(bust).join('')}</span>
       ${icon('chevron')}
     </button>`;
@@ -159,7 +188,7 @@ export function friendSheet(friend: Friend, now = Date.now()): string {
       <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="fr-sheet">
-      <div class="fr-stage" aria-hidden="true">${homeSvg(card?.character?.home ?? DEFAULT_HOME)}<span class="fr-fig">${figure(person, now)}</span></div>
+      <div class="fr-stage" aria-hidden="true">${homeSvg(homeOf(card))}<span class="fr-fig">${figure(person, now)}</span></div>
       ${card ? `<dl class="fr-facts">
         ${fact('Nivel', String(card.level))}
         ${fact('Racha', weeks(card, now) || 'Sin racha')}

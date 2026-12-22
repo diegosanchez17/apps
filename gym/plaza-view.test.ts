@@ -122,9 +122,12 @@ describe('what is drawn', () => {
     expect(figureHtml(person('a', 9), now, { x: 1, y: 1, scale: 1, pose: 'lie' })).toContain('class="zz"');
   });
 
-  it('counts today on the card only with a list', () => {
-    expect(plazaCard(null, [], 'dia')).not.toContain('Hoy');
-    expect(plazaCard({ today: 3, total: 6 }, [DEFAULT_CHARACTER], 'dia')).toContain('Hoy: 3 de 6');
+  it('has a place on the card for up to five', () => {
+    for (const many of [0, 1, 2, 3, 4, 5, 9]) {
+      const html = plazaCard(Array.from({ length: many }, () => DEFAULT_CHARACTER), 'dia');
+      expect(html.match(/pz-card-one/g) ?? []).toHaveLength(Math.min(many, 5));
+      expect(html).not.toContain('NaN');
+    }
   });
 
   it('says why nobody else is there', () => {
