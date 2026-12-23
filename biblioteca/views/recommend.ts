@@ -10,7 +10,6 @@ import { openDialog } from '../ui/dialog';
 import { addFound } from '../ui/forms';
 import { icon } from '../ui/icons';
 import { bookHref, numberText, statusText } from '../ui/parts';
-import { toneOf } from '../ui/tones';
 
 const WAIT_MS = 25_000;
 // Already proposed since the app was opened: they go last the next time.
@@ -28,7 +27,10 @@ function questionHtml(step: number, answers: Answers): string {
   const all = questions();
   const { id, answers: options } = all[step];
   return `<p class="page-note">Pregunta ${step + 1} de ${all.length}</p>
-    <ul class="answers">${options.map((option, index) => `<li style="--i:${index}"><button type="button" data-do="answer" data-value="${option.id}" ${answers[id] === option.id ? 'aria-current="true"' : ''}><span>${option.label}</span>${option.hint ? `<small>${option.hint}</small>` : ''}</button></li>`).join('')}</ul>
+    <ul class="stack" style="--n:${options.length}">${options.map((option, index) => {
+    const chosen = answers[id] === option.id;
+    return `<li style="--i:${options.length - 1 - index}"><button type="button" data-do="answer" data-value="${option.id}" ${chosen ? 'aria-current="true"' : ''}><span>${option.label}</span>${option.hint ? `<small>${option.hint}</small>` : chosen ? icon('check') : ''}</button></li>`;
+  }).join('')}</ul>
     <div class="quiz-foot">${step ? `<button type="button" class="link" data-do="back">${icon('back')}Volver</button>` : ''}</div>`;
 }
 
@@ -42,11 +44,13 @@ function ideaText({ book, pages, missed }: Idea, answers: Answers): string {
 }
 
 const ideaHtml = (idea: Idea, answers: Answers, said: string): string => `${said ? `<p class="owned quiz-said" role="status">${icon('check')}${escapeHtml(said)}</p>` : ''}
-  <div class="idea"><div class="niche" style="--tone:${toneOf(idea.book.title).color}"><div class="niche-cover">${coverImage(idea.book.coverUrl, idea.book.title, idea.book.author, true)}</div></div>
+  <div class="idea"><div class="niche"><div class="niche-cover">${coverImage(idea.book.coverUrl, idea.book.title, idea.book.author, true)}</div></div>
     <div class="idea-text">${ideaText(idea, answers)}</div></div>
   <div class="quiz-foot"><button type="button" class="link" data-do="about">De qué va</button>${RESTART}</div>`;
 
-const LOADING = '<div class="idea is-loading"><div class="niche"><div class="niche-cover"><span class="bone"></span></div></div></div><div class="quiz-foot"></div>';
+const LOADING = '<div class="hunt" aria-hidden="true"><i></i><i></i><i></i></div>';
+const TAKE_MS = 240;
+const still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function openQuiz(): void {
   let step = 0;
@@ -126,16 +130,25 @@ export function openQuiz(): void {
   };
   const save = (status: Status): void => addFound(ideas[at].book, status, synopsis, true);
 
-  const actions: Record<string, (button: HTMLElement) => void> = {
-    answer: (button) => {
-      element.classList.remove('is-opening');
+  const actions: Record<string, (button: HTMLElement, byKeyboard: boolean) => void> = {
+    answer: (button, byKeyboard) => {
+      // One book per question, however many times it is pressed.
+      if (body.querySelector('.is-taken')) return;
       const all = questions();
       answers = { ...answers, [all[step].id]: button.dataset.value! };
-      step += 1;
-      if (step === all.length) void look();
-      else ask();
+      const next = (): void => {
+        if (!element.open) return;
+        element.classList.remove('is-opening');
+        step += 1;
+        if (step === all.length) void look();
+        else ask();
+      };
+      button.classList.add('is-taken');
+      // The book is pulled out of the pile before moving on.
+      if (byKeyboard || still()) next();
+      else setTimeout(next, TAKE_MS);
     },
-    back: () => { step -= 1; ask(); },
+    back: () => { if (body.querySelector('.is-taken')) return; step -= 1; ask(); },
     restart: () => { renew(); step = 0; answers = { mood: '', length: '', era: '' }; ask(); },
     retry: () => void look(),
     other: () => other(),
@@ -152,7 +165,7 @@ export function openQuiz(): void {
   };
   body.addEventListener('click', (event) => {
     const button = (event.target as Element).closest<HTMLElement>('[data-do]');
-    if (button) actions[button.dataset.do!]?.(button);
+    if (button) actions[button.dataset.do!]?.(button, (event as MouseEvent).detail === 0);
   });
   ask();
   // The offsets do not count the scale the window is starting from.
