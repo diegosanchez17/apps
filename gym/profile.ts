@@ -27,12 +27,13 @@ function petButton(data: GymData, now: number): string {
   return pet && !isBedtime(now) ? `<button type="button" class="hm-pet pf-pet" data-action="pet" aria-label="Acariciar a tu mascota: ${petName(pet).toLowerCase()}">${petSvg(pet)}</button>` : '';
 }
 
-// What it says, or an invitation to say something once there is somebody to say it.
+// What it says. With nothing to say, nothing hangs over the house: the phrase is written from the strip under it.
 export function saysButton(data: GymData, now = Date.now()): string {
   const { status } = data;
-  if (status) return `<button type="button" class="${saysClass(now)}" data-action="status" aria-label="Tu frase: ${escapeHtml(status)}. Cambiarla">${escapeHtml(status)}</button>`;
-  return data.character || data.characterName ? `<button type="button" class="hm-says is-empty" data-action="status">${icon('plus')}Tu frase</button>` : '';
+  return status ? `<button type="button" class="${saysClass(now)}" data-action="status" aria-label="Tu frase: ${escapeHtml(status)}. Cambiarla">${escapeHtml(status)}</button>` : '';
 }
+
+export const sayLabel = (data: GymData): string => (data.status ? 'Cambiar tu frase' : 'Escribir tu frase');
 
 export function profileHead(data: GymData, now = Date.now()): string {
   const name = data.characterName;
@@ -60,7 +61,8 @@ export function profileHead(data: GymData, now = Date.now()): string {
       <div class="pf-who">
         ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>`
     : data.character ? '<button type="button" class="pf-call" data-character="name">Ponle nombre</button>' : ''}
-        <p class="pf-rank"><b>Nivel ${level}</b> <span>${rank}</span></p>
+        <p class="pf-rank"><b>Nivel ${level}</b> <span>${rank}</span>${data.character || data.characterName
+    ? `<button type="button" class="icon-act pf-say" data-action="status" aria-label="${sayLabel(data)}">${icon('say')}</button>` : ''}</p>
         <p class="sr-only">${left} ${left === 1 ? 'entreno' : 'entrenos'} para el ${level + 1}</p>
         <ol class="pf-week" aria-label="Esta semana">${weekDots(data, now)}</ol>
       </div>

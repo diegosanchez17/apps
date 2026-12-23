@@ -106,8 +106,8 @@ export function figureHtml(person: Person, now: number, spot?: Spot): string {
   const { view: [x, y, width, height], anchor, below } = BOX[spot?.pose ?? 'stand'];
   const box = `--x:${x - anchor[0]};--y:${y - anchor[1]};--w:${width};--h:${height};--below:${below}`;
   return `<button type="button" class="pz-guy is-${spot?.pose ?? 'stand'}${spot === BAR[0] ? ' is-pulling' : ''}${spot && BENCH.includes(spot) ? ' is-bench' : ''}${person.isMe ? ' is-me' : ''}${moodOf(person, now) === 'sad' ? ' is-sad' : ''}" data-plaza-guy="${escapeHtml(person.id)}" aria-label="${escapeHtml(labelOf(person, now))}" style="${box}">
-      <span class="pz-hit"></span>${spot ? '' : '<span class="pz-shade"></span>'}
-      <span class="pz-fig"><span class="pz-jump">${figureArt(person, now, spot)}</span></span>
+      <span class="pz-hit"></span>
+      <span class="pz-fig">${spot ? '' : '<span class="pz-shade"></span>'}<span class="pz-jump">${figureArt(person, now, spot)}</span></span>
       <span class="pz-tag" aria-hidden="true">${escapeHtml(person.name)}</span>
     </button>`;
 }

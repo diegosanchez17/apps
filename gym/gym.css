@@ -240,7 +240,12 @@ html:has(#app[inert]) { overflow: hidden; }
   --room: 250px; max-width: 100%; overflow-wrap: anywhere; font-family: var(--display); font-size: clamp(16px, calc(var(--room) / var(--len)), 28px);
   font-weight: 900; font-stretch: 125%; line-height: 1.05; letter-spacing: -.02em;
 }
-.pf-rank { display: flex; }
+.pf-rank { display: flex; align-items: center; align-self: stretch; }
+/* Its phrase is written here, off the house. The row keeps its height. */
+.pf-rank .pf-say { width: 34px; height: 34px; margin: -6px 0 -6px auto; background: rgb(255 255 255 / .16); color: inherit; }
+.pf-rank .pf-say::after { inset: -5px; }
+.pf-rank .pf-say .icon { width: 22px; height: 22px; }
+@media (hover: hover) { .pf-rank .pf-say:hover { background: rgb(255 255 255 / .24); } }
 .pf-rank span {
   padding: 3px 9px; border-radius: 999px; background: var(--brand-on); color: var(--brand);
   font-family: var(--display); font-size: 12px; font-weight: 900; line-height: 1.2; white-space: nowrap;

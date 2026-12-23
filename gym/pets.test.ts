@@ -63,11 +63,14 @@ describe('the phrase', () => {
     for (const idea of STATUS_IDEAS) expect(fixStatus(idea)).toBe(idea);
   });
 
-  it('is said in «Perfil», where it can be changed, and invites whoever has a Minimi', () => {
+  it('is said in «Perfil»; with none, nothing hangs over the house and it is written from the strip under it', () => {
     expect(profileHead(mine({ status: '<b>Hola' }), noon)).toMatch(/class="hm-says" data-action="status"[^>]*>&#60;b&#62;Hola</);
     expect(profileHead(mine({ status: 'Hola' }), night)).toContain('hm-says is-dream');
-    expect(profileHead(mine(), noon)).toContain('hm-says is-empty');
-    expect(profileHead(migrate({ sessions: [] }), noon)).not.toContain('hm-says');
+    const [house, strip] = profileHead(mine(), noon).split('class="pf-id"');
+    expect(house).not.toMatch(/hm-says|data-action="status"/);
+    expect(strip).toContain('aria-label="Escribir tu frase"');
+    expect(profileHead(mine({ status: 'Hola' }), noon).split('class="pf-id"')[1]).toContain('aria-label="Cambiar tu frase"');
+    expect(profileHead(migrate({ sessions: [] }), noon)).not.toContain('data-action="status"');
   });
 
   it('reaches friends with the pet, inside the character, and never as markup', () => {

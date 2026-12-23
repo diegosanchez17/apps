@@ -6,6 +6,7 @@ import { animate, prefersReducedMotion } from '../shared/motion';
 import type { FriendsState } from './friends-view';
 import { keepIds, labelOf, lineOf, moodOf, statusOf, peopleOf, skyAt, type Person } from './plaza';
 import { createClock, type Clock } from './plaza-clock';
+import { poseOf, setOff, stepOn, type Pace, type Stride } from './plaza-steps';
 import { bubbleHtml, figureArt, figureHtml, fitScene, FLOWER, GRASS, grassFor, headroom, plazaNote, scaleAt, spotsFor, walkTarget, WALK_AREA, type Ground, type Point, type Spot } from './plaza-view';
 import { frontAir, parkAir, SCENE, sceneSvg, skyAir } from './plaza-scene';
 import { isChristmas } from './character';
@@ -24,9 +25,11 @@ interface Guy {
   ground: Ground;
   el: HTMLElement;
   place: Point;
-  walk?: { from: Point; to: Point; moves: Animation[] };
+  walk?: Walk;
   off: AbortController;
 }
+
+interface Walk { from: Point; to: Point; length: number; pace: Pace; lean: number; stride: Stride; sorted: number; limbs: HTMLElement[]; end(): void }
 
 export const plazaSlot = '<div class="plaza-slot"></div>';
 
@@ -51,6 +54,8 @@ let bubble: { guy: Guy; el: HTMLElement; off: AbortController } | undefined;
 let focused: Element | null = null;
 let leaving = new AbortController();
 let paused = false;
+let ticking = 0;
+let lastFrame = 0;
 
 const people = (): HTMLElement => root!.querySelector('.pz-people')!;
 const part = (guy: Guy, name: string): HTMLElement => guy.el.querySelector(`.pz-${name}`)!;
@@ -59,23 +64,20 @@ const part = (guy: Guy, name: string): HTMLElement => guy.el.querySelector(`.pz-
 
 const depth = (guy: Guy, point: Point): number => (guy.spot?.scale ?? scaleAt(point.y)) * fit.k;
 const onScreen = (point: Point): Point => ({ x: fit.left + point.x * fit.k, y: fit.top + point.y * fit.k });
-const moved = (point: Point): string => { const { x, y } = onScreen(point); return `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; };
+const moved = (point: Point): string => { const { x, y } = onScreen(point); return `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`; };
 const sized = (guy: Guy, point: Point): string => `scale(${depth(guy, point).toFixed(4)})`;
 
 function put(guy: Guy): void {
   guy.el.style.transform = moved(guy.place);
   guy.el.style.setProperty('--s', depth(guy, guy.place).toFixed(4));
   part(guy, 'fig').style.transform = sized(guy, guy.place);
-  // Resting ones by where their seat meets the ground, or the bar's posts.
-  guy.el.style.zIndex = String(Math.round(guy.place.y + (guy.spot?.pose === 'sit' ? 30 : guy.spot?.pose === 'hang' ? 124 : 0)));
+  if (!isHeld(guy)) sort(guy);
 }
 
-// Where a walk is right now.
-function along(guy: Guy): Point {
-  if (!guy.walk) return guy.place;
-  const { from, to, moves } = guy.walk;
-  const done = moves[0].effect?.getComputedTiming().progress ?? 0;
-  return { x: from.x + (to.x - from.x) * done, y: from.y + (to.y - from.y) * done };
+// Who is nearer goes in front; resting ones by where their seat meets the ground, or the bar's posts.
+function sort(guy: Guy): void {
+  const order = String(Math.round(guy.place.y + (guy.spot?.pose === 'sit' ? 30 : guy.spot?.pose === 'hang' ? 124 : 0)));
+  if (guy.el.style.zIndex !== order) guy.el.style.zIndex = order;
 }
 
 function layout(): void {
@@ -89,13 +91,7 @@ function layout(): void {
   const scene = root.querySelector<HTMLElement>('.pz-scene')!;
   Object.assign(scene.style, { left: `${fit.left}px`, top: `${fit.top}px`, width: `${SCENE.width * fit.k}px`, height: `${SCENE.bottom * fit.k}px` });
   for (const air of root.querySelectorAll<HTMLElement>('.pz-air')) Object.assign(air.style, { left: `${fit.left}px`, top: `${fit.top}px` });
-  for (const guy of guys.values()) {
-    put(guy);
-    if (!guy.walk) continue;
-    const { from, to, moves } = guy.walk;
-    (moves[0].effect as KeyframeEffect).setKeyframes([{ transform: moved(from) }, { transform: moved(to) }]);
-    (moves[1].effect as KeyframeEffect).setKeyframes([{ transform: sized(guy, from) }, { transform: sized(guy, to) }]);
-  }
+  for (const guy of guys.values()) put(guy);
   if (bubble) placeBubble();
 }
 
@@ -109,7 +105,7 @@ async function released(guy: Guy): Promise<void> {
 }
 
 // How each one goes about: units per second, how long a step takes and how far the legs swing.
-const PACE = { lively: { speed: 46, step: 300, swing: 15 }, calm: { speed: 28, step: 430, swing: 15 }, sad: { speed: 13, step: 720, swing: 9 } };
+const PACE: Record<'lively' | 'calm' | 'sad', Pace> = { lively: { speed: 46, step: 300, swing: 15 }, calm: { speed: 28, step: 430, swing: 15 }, sad: { speed: 13, step: 720, swing: 9 } };
 
 async function live(guy: Guy, first: number): Promise<void> {
   const { signal } = guy.off;
@@ -136,34 +132,79 @@ async function live(guy: Guy, first: number): Promise<void> {
   }
 }
 
-async function walk(guy: Guy, { speed, step, swing }: (typeof PACE)['calm']): Promise<void> {
+const limbsOf = (guy: Guy): HTMLElement[] => ['leg-l', 'leg-r', 'body'].map((name) => guy.el.querySelector<HTMLElement>(`.walk-${name}`)!);
+
+function walk(guy: Guy, pace: Pace): Promise<void> {
   const others = [...guys.values()].filter((one) => one !== guy && !one.spot).map((one) => one.walk?.to ?? one.place);
   const from = guy.place;
   const to = walkTarget(others, Math.random, [...spots.values()], guy.ground);
-  const timing: KeyframeAnimationOptions = { duration: Math.max(400, (Math.hypot(to.x - from.x, to.y - from.y) / speed) * 1000), fill: 'forwards' };
-  guy.el.style.setProperty('--step', `${step}ms`);
-  guy.el.style.setProperty('--swing', `${swing}deg`);
-  guy.el.style.setProperty('--lean', `${Math.max(-3, Math.min(3, (to.x - from.x) / 30)).toFixed(1)}deg`);
   act(guy, 'walk');
-  const moves = [
-    guy.el.animate([{ transform: moved(from) }, { transform: moved(to) }], timing),
-    part(guy, 'fig').animate([{ transform: sized(guy, from) }, { transform: sized(guy, to) }], timing),
-  ];
-  guy.walk = { from, to, moves };
-  if (paused) for (const move of moves) move.pause();
-  const stop = (): void => moves.forEach((move) => move.cancel());
-  guy.off.signal.addEventListener('abort', stop, { once: true });
-  // Who is nearer goes in front, also half way.
-  const order = window.setInterval(() => { if (!isHeld(guy)) guy.el.style.zIndex = String(Math.round(along(guy).y)); }, 200);
-  const arrived = await moves[0].finished.then(() => true, () => false);
-  window.clearInterval(order);
-  guy.off.signal.removeEventListener('abort', stop);
-  guy.walk = undefined;
-  if (!arrived) return;
-  guy.place = to;
+  return new Promise((resolve) => {
+    const end = (): void => {
+      guy.off.signal.removeEventListener('abort', end);
+      guy.walk = undefined;
+      resolve();
+    };
+    guy.off.signal.addEventListener('abort', end);
+    guy.walk = {
+      from, to, pace, end, length: Math.hypot(to.x - from.x, to.y - from.y), lean: Math.max(-3, Math.min(3, (to.x - from.x) / 30)), stride: setOff(), sorted: 0,
+      limbs: limbsOf(guy),
+    };
+    keepTicking();
+  });
+}
+
+// One frame for everybody, only while somebody walks and the plaza is in sight.
+function keepTicking(): void {
+  if (ticking || paused || ![...guys.values()].some((guy) => guy.walk)) return;
+  lastFrame = performance.now();
+  ticking = requestAnimationFrame(tick);
+}
+
+function stopTicking(): void {
+  cancelAnimationFrame(ticking);
+  ticking = 0;
+}
+
+function tick(now: number): void {
+  const ms = Math.max(0, now - lastFrame);
+  lastFrame = now;
+  ticking = 0;
+  for (const guy of guys.values()) if (guy.walk) onward(guy, guy.walk, ms);
+  if (!paused && [...guys.values()].some((guy) => guy.walk)) ticking = requestAnimationFrame(tick);
+}
+
+function onward(guy: Guy, walk: Walk, ms: number): void {
+  const { from, to, length, pace } = walk;
+  walk.stride = stepOn(walk.stride, length, pace, ms, isHeld(guy));
+  const { gone } = walk.stride;
+  const isThere = gone >= length;
+  const done = isThere ? 1 : gone / length;
+  guy.place = { x: from.x + (to.x - from.x) * done, y: from.y + (to.y - from.y) * done };
+  guy.el.style.transform = moved(guy.place);
+  part(guy, 'fig').style.transform = sized(guy, guy.place);
+  if (isThere) walk.stride = setOff();
+  pose(walk);
+  walk.sorted += ms;
+  if (walk.sorted > 200 && !isHeld(guy)) { walk.sorted = 0; sort(guy); }
+  if (!isThere) return;
   put(guy);
-  stop();
-  act(guy, 'idle');
+  if (!isHeld(guy)) act(guy, 'idle');
+  walk.end();
+}
+
+function pose({ stride, pace, lean, limbs: [left, right, body] }: Walk): void {
+  const { leg, up } = poseOf(stride, pace);
+  left.style.transform = `translateY(${(-3 * up).toFixed(2)}%) rotate(${leg.toFixed(2)}deg)`;
+  right.style.transform = `translateY(${(-3 * up).toFixed(2)}%) rotate(${(-leg).toFixed(2)}deg)`;
+  body.style.transform = `translateY(${(-2.4 * up).toFixed(2)}%) rotate(${(lean * stride.vigor).toFixed(2)}deg)`;
+}
+
+// Another drawing of the same one (a face for a moment, when touched) goes on from the same step.
+function redrawn({ walk, ...guy }: Guy): void {
+  if (!walk) return;
+  walk.limbs = limbsOf(guy);
+  pose(walk);
 }
 
 // ---------- What it says ----------
@@ -171,8 +212,8 @@ async function walk(guy: Guy, { speed, step, swing }: (typeof PACE)['calm']): Pr
 function placeBubble(): void {
   const { guy, el } = bubble!;
   const { width, height } = root!.getBoundingClientRect();
-  const point = onScreen(along(guy));
-  const s = depth(guy, along(guy));
+  const point = onScreen(guy.place);
+  const s = depth(guy, guy.place);
   const pose = guy.spot?.pose ?? 'stand';
   const above = point.y - headroom(pose) * s - el.offsetHeight - 10;
   const isBelow = above < insets.top;
@@ -196,10 +237,10 @@ function openBubble(guy: Guy, byHand: boolean): void {
   guy.el.after(el);
   bubble = { guy, el, off: new AbortController() };
   root!.querySelector('.pz-live')!.textContent = `${guy.person.name}: ${[statusOf(guy.person), lineOf(guy.person, now)].filter(Boolean).join('. ')}`;
-  guy.walk?.moves.forEach((move) => move.pause());
   guy.el.style.zIndex = '1000';
   const face = moodOf(guy.person, now) === 'sad' ? 'sonrisa' : pick(TOUCH_FACES);
   part(guy, 'jump').innerHTML = figureArt(guy.person, now, guy.spot, { face });
+  redrawn(guy);
   act(guy, guy.spot ? 'idle' : 'hop');
   navigator.vibrate?.(15);
   placeBubble();
@@ -218,10 +259,9 @@ function closeBubble(): void {
   root!.querySelector('.pz-live')!.textContent = '';
   if (guy.off.signal.aborted) return;
   part(guy, 'jump').innerHTML = guy.spot ? figureArt(guy.person, Date.now(), guy.spot) : standing(guy.person);
+  redrawn(guy);
   act(guy, guy.walk ? 'walk' : 'idle');
-  guy.el.style.zIndex = String(Math.round(along(guy).y));
-  if (!guy.walk) put(guy);
-  else if (!paused) guy.walk.moves.forEach((move) => move.play());
+  sort(guy);
 }
 
 function onClick(event: MouseEvent): void {
@@ -251,7 +291,7 @@ function arrive(person: Person, key: string, spot: Spot | undefined, ground: Gro
   holder.innerHTML = figureHtml(person, Date.now(), spot);
   const el = holder.firstElementChild as HTMLElement;
   const walkers = [...guys.values()].filter((one) => !one.spot).map((one) => one.walk?.to ?? one.place);
-  const place = spot ?? (before && !before.spot && before.ground === ground ? along(before) : walkTarget(walkers, Math.random, [...spots.values()], ground));
+  const place = spot ?? (before && !before.spot && before.ground === ground ? before.place : walkTarget(walkers, Math.random, [...spots.values()], ground));
   const guy: Guy = { person, key, spot, ground, el, place, off: new AbortController() };
   if (!spot) part(guy, 'jump').innerHTML = standing(person);
   act(guy, 'idle');
@@ -313,10 +353,7 @@ function syncPause(): void {
   if (next === paused) return;
   paused = next;
   root?.toggleAttribute('data-paused', paused);
-  if (paused) clock.pause(); else clock.resume();
-  for (const guy of guys.values()) {
-    if (guy.walk && !isHeld(guy)) for (const move of guy.walk.moves) { if (paused) move.pause(); else move.play(); }
-  }
+  if (paused) { clock.pause(); stopTicking(); } else { clock.resume(); keepTicking(); }
   if (!paused) updatePlaza();
 }
 
@@ -382,6 +419,7 @@ export function leavePlaza(): void {
   if (!root) return;
   closeBubble();
   leaving.abort();
+  stopTicking();
   for (const guy of guys.values()) send(guy);
   guys = new Map();
   spots = new Map();

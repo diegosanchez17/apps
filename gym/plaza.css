@@ -100,8 +100,10 @@
 /* ---------- Everyone ---------- */
 
 /* Its corner is the point it stands, sits or hangs from; --x, --y, --w and --h are the box of the drawing around it, in units,
-   and --s the pixels per unit at that depth. Moving is only ever a transform of whole layers. */
+   and --s the pixels per unit at that depth. Moving is only ever a transform of whole layers, and it is set frame by frame:
+   the transition every button has would drag them behind, and bring them back on arriving. */
 .pz-guy {
+  transition: none;
   position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; color: inherit; will-change: transform;
   touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
@@ -111,7 +113,7 @@
   --hit: 58; position: absolute; left: 0; top: calc(var(--y) * var(--s) * 1px); width: max(44px, calc(var(--hit) * var(--s) * 1px)); height: calc(var(--h) * var(--s) * 1px);
   border-radius: 14px; transform: translateX(-50%); z-index: 1;
 }
-.pz-shade { position: absolute; left: calc(-26 * var(--s) * 1px); top: calc(-5 * var(--s) * 1px); width: calc(52 * var(--s) * 1px); height: calc(12 * var(--s) * 1px); border-radius: 50%; background: rgb(20 30 40 / .2); }
+.pz-shade { position: absolute; left: -26px; top: -5px; width: 52px; height: 12px; border-radius: 50%; background: rgb(20 30 40 / .2); }
 .pz-fig { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
 .pz-jump { position: absolute; left: calc(var(--x) * 1px); top: calc(var(--y) * 1px); width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); transform-origin: 50% 100%; }
 .pz-jump .chr { position: absolute; left: 0; top: 0; width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); overflow: visible; }
@@ -127,20 +129,19 @@
 .is-hang .pz-tag { --room: 62; }
 .is-me .pz-tag { background: #b93232; color: #fff; }
 
-/* Steps: the legs swing from the hip in turns and the body bobs twice with each stride. */
+/* Steps: the legs swing from the hip in turns and the body bobs twice with each stride. In the plaza the page itself takes
+   them (plaza-steps.ts); these are for whoever paces at home (home.css). */
 .walk-leg, .walk-body { will-change: transform; }
 .walk-leg-l { transform-origin: 39% 65.3%; }
 .walk-leg-r { transform-origin: 61% 65.3%; }
 .walk-body { transform-origin: 50% 100%; }
-[data-act="walk"] .walk-leg { animation: pz-leg var(--step) ease-in-out infinite alternate; }
-[data-act="walk"] .walk-leg-r { animation-delay: calc(var(--step) * -1); }
-[data-act="walk"] .walk-body { animation: pz-bob var(--step) ease-in-out infinite alternate; }
 @keyframes pz-leg { from { transform: rotate(var(--swing, 15deg)); } 50% { transform: translateY(-3%); } to { transform: rotate(calc(var(--swing, 15deg) * -1)); } }
 @keyframes pz-bob { from, to { transform: rotate(var(--lean)); } 50% { transform: translateY(-2.4%) rotate(var(--lean)); } }
-[data-act="idle"] .walk-body { animation: pz-breathe 1.7s ease-in-out infinite alternate; }
-@keyframes pz-breathe { to { transform: scale(1.012, .985); } }
+/* Breathing never stops, whatever they do: it is on `scale`, apart from the steps and the sighs. */
+.pz-fig .walk-body { animation: pz-breathe 1.7s ease-in-out infinite alternate; }
+@keyframes pz-breathe { to { scale: 1.012 .985; } }
 /* Down in the dumps: a deep breath that ends lower than it began. Their cloud moves in home.css. */
-[data-act="sigh"] .walk-body { animation: pz-sigh 2.2s ease-in-out; }
+[data-act="sigh"] .walk-body { animation: pz-breathe 1.7s ease-in-out infinite alternate, pz-sigh 2.2s ease-in-out; }
 @keyframes pz-sigh { 0%, 100% { transform: none; } 30% { transform: scale(.985, 1.025); } 55%, 75% { transform: translateY(.4%) scale(1.025, .965); } }
 [data-act="cheer"] .pz-jump { animation: pz-hop 560ms infinite; }
 [data-act="hop"] .pz-jump { animation: pz-hop 560ms; }

@@ -19,7 +19,7 @@ import { blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './sh
 import { homeOf, ownedHomes, type HomeId } from './homes';
 import { ownedPets, petOf, type PetId } from './pets';
 import { openStatusSheet } from './status-sheet';
-import { medalSheet, navAvatar, renderMedals, renderProfile, saysButton } from './profile';
+import { medalSheet, navAvatar, renderMedals, renderProfile, sayLabel, saysButton } from './profile';
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
 import { friendsCard, renderFriendLists, renderFriends, requestsButton } from './friends-view';
@@ -198,13 +198,14 @@ function editStatus(): void {
     else delete data.status;
     persist();
     // Only the bubble: drawing the whole card again would replay its entrance.
-    const bubble = app.querySelector('.hm-says');
-    if (bubble) {
-      bubble.outerHTML = saysButton(data);
-      settleSays();
-    }
-    else render();
-    app.querySelector<HTMLElement>('[data-action="status"]')?.focus({ preventScroll: true });
+    const stage = app.querySelector('.pf-stage');
+    const button = app.querySelector<HTMLElement>('.pf-say');
+    if (!stage || !button) { render(); return; }
+    stage.querySelector('.hm-says')?.remove();
+    stage.insertAdjacentHTML('beforeend', saysButton(data));
+    settleSays();
+    button.setAttribute('aria-label', sayLabel(data));
+    button.focus({ preventScroll: true });
   });
 }
 

@@ -69,8 +69,6 @@ button.hm-says:active { transform: scale(.96); }
 button.hm-says::before { content: ""; position: absolute; inset: -8px -6px; }
 /* Pacing, it keeps to the other side: it would walk under its own words. */
 :is(.pf-stage, .fr-stage):has(.hm-says) .hm-pace { --roam: 30px; left: -30px; }
-.hm-says.is-empty { display: flex; align-items: center; gap: 5px; background: rgb(12 16 26 / .58); color: #fff; box-shadow: none; }
-.hm-says.is-empty .icon { width: 14px; height: 14px; }
 
 /* ---------- By day, up and about (home-life.ts) ---------- */
 
