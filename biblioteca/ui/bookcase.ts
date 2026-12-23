@@ -30,7 +30,7 @@ export function spine(item: Item, before = ''): string {
   const hash = hashOf(`${title}/${author}`);
   const room = roomOf(text);
   const lines = room <= 14 ? 1 : room <= 26 ? 2 : 3;
-  const letters = ['serif', 'sans', room <= 11 ? 'caps' : 'serif'][(hash >>> 9) % 3];
+  const letters = ['light', 'bold', room <= 11 ? 'caps' : 'light'][(hash >>> 9) % 3];
   const width = 25 + lines * 16 + (hash % 4) * 2;
   const height = 82 + ((hash >>> 4) % 5) * 4;
   const src = spineSrc(item);

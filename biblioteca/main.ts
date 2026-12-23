@@ -1,5 +1,4 @@
 // Mi biblioteca: opens the data, draws the menu and moves between screens.
-import '@fontsource-variable/cormorant-garamond/wght.css';
 import '@fontsource-variable/raleway/wght.css';
 import './biblioteca.css';
 import { registerServiceWorker } from '../shared/pwa';

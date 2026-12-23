@@ -10,7 +10,6 @@ import type { View } from './view';
 
 const MAX_FACING = 8;   // Two shelves of four on a phone.
 const MAX_PICKS = 4;
-const FIRST_YEAR = 2027;  // The shelf was made ready for 2027 before the year began.
 
 // This year's books, all of them, after the card with the year. On 1 January it starts again.
 function yearSpines(items: Item[], year: number): string {
@@ -46,7 +45,7 @@ function homeHtml(): string {
       <p class="lead">Busca el último libro que has leído y ponlo en la balda. Luego podrás valorarlo, escribir qué te pareció y copiar tus frases favoritas.</p>
       <a class="btn btn-dark" href="#/biblioteca">Buscar mi primer libro</a></section>`;
   }
-  const year = Math.max(thisYear(), FIRST_YEAR);
+  const year = thisYear();
   const want = wantItems(lib);
   const best = favoriteItems(lib).sort((a, b) => (b.entry.rating ?? 0) - (a.entry.rating ?? 0) || b.entry.updatedAt - a.entry.updatedAt);
   const more = (count: number, max: number, text: string): string => (count > max ? `Ver los ${count}` : text);

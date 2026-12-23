@@ -36,7 +36,7 @@ function ownRow(item: Item): string {
   const { book, entry } = item;
   return `<li><a class="result-main" href="${bookHref(book.id)}">${rowText(cover(item, true), book.title, [book.author, book.year, book.genre])}</a>
     <div class="result-actions"><span class="owned">${icon('check')}${statusText(item)}</span>
-    ${entry.status === 'none' ? `<button type="button" class="btn" data-action="want" data-id="${escapeHtml(book.id)}">Añadir a mi lista</button>` : ''}</div></li>`;
+    ${entry.status === 'none' ? `<button type="button" class="btn btn-dark" data-action="want" data-id="${escapeHtml(book.id)}">Añadir a mi lista</button>` : ''}</div></li>`;
 }
 
 function resultRow(found: Found, index: number, own: Set<string>): string {
@@ -46,7 +46,7 @@ function resultRow(found: Found, index: number, own: Set<string>): string {
   if (known) return ownRow(known);
   return `<li><button type="button" class="result-main" data-action="preview" data-index="${index}" data-focus="result-${index}">${rowText(coverImage(found.coverUrl, found.title, found.author), found.title, [found.author, found.year, found.genre, found.stars !== null && `${numberText(found.stars)}\u00a0de\u00a05`])}</button>
     <div class="result-actions">
-      <button type="button" class="btn" data-action="add" data-index="${index}" data-status="want">Añadir a mi lista</button>
+      <button type="button" class="btn btn-dark" data-action="add" data-index="${index}" data-status="want">Añadir a mi lista</button>
       <button type="button" class="btn" data-action="add" data-index="${index}" data-status="read">Ya lo he leído</button>
     </div></li>`;
 }

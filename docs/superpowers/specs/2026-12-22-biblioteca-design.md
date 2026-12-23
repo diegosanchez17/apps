@@ -64,17 +64,19 @@ mirando lo que contesta el catálogo; «que me haga llorar» y «parecido a otro
 De la referencia (MARGIN): papel crema, líneas finas marrones, arcos y los colores del logo. Sin dibujos: las pantallas
 vacías llevan solo texto (los grabados azules se quitaron el 23-12-2026).
 
-- **Tipos:** Cormorant Garamond (títulos, libros, frases) y Raleway (textos, botones, menús).
+- **Tipos:** Raleway para todo; los títulos, en seminegrita. Cormorant Garamond se quitó porque no convencía.
 - **Color:** papel `#F2EBDF`, tinta `#2B2521`, marrones para texto secundario y líneas. Del logo salen el marrón
   `#5B4337` (botones principales, arco del menú, avisos) y el rosa `#DBA8A3`, que hace de rotulador: marca lo activo y
   las palabras destacadas. En el cuestionario «No sé qué leer» las
   respuestas son una pila de libros en esos tonos, sobre papel: caen sobre la balda y se saca el que se elige.
+- **Menú:** un arco rosa por sección, el de la actual en la madera de la estantería, sin nada entre ellos, con iconos de línea.
+- **Botones:** el principal marrón y los demás rosas.
 - **Fondos:** cada libro tiene un pastel detrás de la portada, el mismo en su ficha y en Mis favoritos. Sale de su
   título y se cambia con la paleta (ocho colores en `data/tones.ts`, todos pastel).
 - **Baldas:** las portadas se apoyan en una línea fina continua, con título y autor debajo.
 - **Libros sin portada:** tapa de tela en tono apagado con título y autor, nunca un hueco gris.
-- **Inicio** es una estantería de madera clara, con la placa del año en la misma madera. Encima, el libro que se está leyendo; en las baldas, Quiero leer (de
-  frente), Leídos (de lomo, solo los del año en curso, todos; la balda empieza en 2027) y Mis favoritos (de frente). Quiero leer y favoritos
+- **Inicio** es una estantería de nogal oscuro con veta (`wood-*.webp`, dibujada por código), con la placa del año en la misma madera. Encima, el libro que se está leyendo; en las baldas, Quiero leer (de
+  frente), Leídos (de lomo, solo los del año en curso, todos) y Mis favoritos (de frente). Quiero leer y favoritos
   enseñan 8 libros pequeños: dos baldas de cuatro como mucho. Las cifras están en Estadísticas.
 - **Lomos:** no hay catálogo de lomos reales, así que cada uno se dibuja con los colores del borde izquierdo de su
   portada, y el título en un color de la propia cubierta que se lea bien. Sin portada, tela con su título.
