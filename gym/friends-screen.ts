@@ -5,6 +5,8 @@ import './friends.css';
 import { askConfirm } from '../shared/confirm';
 import { showToast } from '../shared/toast';
 import { icon } from '../shared/icons';
+import { liveAtHome } from './home-life';
+import { FACE, moodOf, personOf } from './plaza';
 import { answerRequest, cancelRequest, cleanUsername, fetchFriends, removeFriend, SEARCH_FROM, searchUsers, sendMessage, sendRequest, type Friend } from './friends';
 import { addSheet, friendSheet, renderRequests, renderSuggestions, requestsSheet, type FriendsState } from './friends-view';
 import { dismissSheet, openSheet } from './sheet';
@@ -68,6 +70,10 @@ export function openFriend(id: string, returnFocus: () => HTMLElement | null = (
   openSheet(friendSheet(friend), {
     returnFocus,
     setup(body) {
+      const person = personOf(friend);
+      const mood = moodOf(person, Date.now());
+      const still = liveAtHome(body.querySelector<HTMLElement>('.fr-stage'), { ...person.character, mood: FACE[mood] }, { isLively: mood === 'today' });
+      body.addEventListener('sheet:closed', still);
       body.querySelector('[data-friend-remove]')!.addEventListener('click', async () => {
         if (!await askConfirm({ title: `¿Eliminar a ${friend.username}?`, detail: 'Dejaréis de veros. No recibirá ningún aviso.', action: 'Eliminar' })) return;
         dismissSheet();

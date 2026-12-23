@@ -5,11 +5,12 @@ import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { lastTrained, liveStreak, type Card } from './card';
 import { DEFAULT_CHARACTER } from './character';
-import { characterSvg, poseSvg } from './character-art';
+import { homeFigure, homePet, homeSays } from './at-home';
+import { characterSvg } from './character-art';
 import type { Friend, FriendKind } from './friends';
 import { homeShade, homeSvg } from './home-art';
 import { DEFAULT_HOME, type HomeId } from './homes';
-import { daysSince, FACE, moodOf, personOf, type Person } from './plaza';
+import { daysSince, FACE, isBedtime, moodOf, personOf, type Person } from './plaza';
 import { figureArt } from './plaza-view';
 
 export interface FriendsState {
@@ -24,12 +25,9 @@ const of = (state: FriendsState, kind: FriendKind): Friend[] => state.friends.fi
 const homeOf = (card: Card | null): HomeId => card?.character?.home ?? DEFAULT_HOME;
 const weeks = (card: Card, now: number): string => { const streak = liveStreak(card, now); return streak ? `${streak} semanas` : ''; };
 
-// As in the plaza: arms up if they trained today, asleep on the floor after five days without.
-function figure(person: Person, now: number): string {
-  const mood = moodOf(person, now);
-  if (mood === 'asleep') return poseSvg({ ...person.character, mood: FACE.asleep }, 'lie', '16 82 172 116', { zz: true });
-  return figureArt(person, now, undefined, { armsUp: mood === 'today' });
-}
+// Asleep or moping about (at-home.ts); if not, as in the plaza, arms up if they trained today.
+const figure = (person: Person, now: number, home: HomeId): string =>
+  (homeFigure(person, now, home) ?? figureArt(person, now, undefined, { armsUp: moodOf(person, now) === 'today' })) + homePet(person, now);
 
 const section = (title: string, rows: string[], list = 'fr-list'): string => (rows.length ? `
     <section class="fr-section"><h2 class="fr-title">${title}</h2><ul class="${list}">${rows.join('')}</ul></section>` : '');
@@ -37,11 +35,12 @@ const section = (title: string, rows: string[], list = 'fr-list'): string => (ro
 function friendTile(friend: Friend, now: number): string {
   const person = personOf(friend);
   const { card } = friend;
+  const status = card?.character?.status;
   return `
       <li><button type="button" class="fr-tile is-${moodOf(person, now)}" data-friend-act="open" data-id="${escapeHtml(friend.id)}" style="--shade:${homeShade(homeOf(card))}">
-        <span class="fr-fig" aria-hidden="true">${homeSvg(homeOf(card))}${figure(person, now)}</span>
+        <span class="fr-fig" aria-hidden="true">${homeSvg(homeOf(card), isBedtime(now))}${figure(person, now, homeOf(card))}</span>
         <span class="fr-who"><b>${escapeHtml(person.name)}</b>
-          ${card ? `<span class="fr-last">${lastTrained(card, now)}</span><small>${[`Nivel ${card.level}`, weeks(card, now)].filter(Boolean).join(' · ')}</small>` : '<small>Sin datos todavía</small>'}</span>
+          ${card ? `<span class="fr-last">${lastTrained(card, now)}</span><small>${[`Nivel ${card.level}`, weeks(card, now)].filter(Boolean).join(' · ')}</small>${status ? `<span class="fr-says">«${escapeHtml(status)}»</span>` : ''}` : '<small>Sin datos todavía</small>'}</span>
       </button></li>`;
 }
 
@@ -136,7 +135,7 @@ const requestForm = (id: string): string => `
       </div>
       <p class="fr-result" role="status"></p>
       <div class="fr-suggest">${renderSuggestions('short', '')}</div>
-      <p class="fr-privacy">Tus amigos ven tu Minimi, nivel, racha y qué día entrenaste. El resto de usuarios solo puede encontrar tu nombre de usuario.</p>
+      <p class="fr-privacy">Tus amigos ven tu Minimi, su casa y su mascota, tu frase, nivel, racha y qué día entrenaste. El resto de usuarios solo puede encontrar tu nombre de usuario.</p>
     </form>`;
 
 // `plaza` is its card (plaza-view.ts), already drawn. The form stays out of the lists, which are redrawn with any news;
@@ -188,7 +187,8 @@ export function friendSheet(friend: Friend, now = Date.now()): string {
       <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="fr-sheet">
-      <div class="fr-stage" aria-hidden="true">${homeSvg(homeOf(card))}<span class="fr-fig">${figure(person, now)}</span></div>
+      <div class="fr-stage" aria-hidden="true">${homeSvg(homeOf(card), isBedtime(now))}<span class="fr-fig">${figure(person, now, homeOf(card))}</span>${homeSays(person, now)}</div>
+      ${card?.character?.status ? `<p class="sr-only">Dice: ${escapeHtml(card.character.status)}</p>` : ''}
       ${card ? `<dl class="fr-facts">
         ${fact('Nivel', String(card.level))}
         ${fact('Racha', weeks(card, now) || 'Sin racha')}

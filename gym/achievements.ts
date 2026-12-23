@@ -88,6 +88,9 @@ export function lifetimeStats(data: GymData): { workouts: number; hours: number;
   };
 }
 
+// Games added after the medal for playing them all.
+const GAMES_SINCE: Partial<Record<GameId, string>> = { crowns: '2026-12-24', munch: '2026-12-24' };
+
 type Def = Omit<Medal, 'unlocked' | 'at' | 'have'> & { progress(): { have: number; at?: string } };
 
 export function medalsFor(data: GymData): Medal[] {
@@ -118,9 +121,11 @@ export function medalsFor(data: GymData): Medal[] {
   };
   const games = () => {
     const played = new Set<GameId>();
+    // Won with the games there were on the day, it stays won when new ones come.
+    const missing = (date: string): boolean => GAME_IDS.some((id) => !played.has(id) && date >= (GAMES_SINCE[id] ?? ''));
     for (const session of sessions) {
       for (const game of session.games ?? []) played.add(game);
-      if (GAME_IDS.every((id) => played.has(id))) return { have: GAME_IDS.length, at: session.date };
+      if (!missing(session.date)) return { have: GAME_IDS.length, at: session.date };
     }
     return { have: played.size };
   };

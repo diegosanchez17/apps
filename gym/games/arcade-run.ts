@@ -15,6 +15,8 @@ export interface Fx {
   buzz(pattern: number | number[]): void;
 }
 
+export type Dir = 'up' | 'down' | 'left' | 'right';
+
 // What a game gives the runner. Coordinates handed to it are fractions of the canvas (0–1).
 export interface ArcadeSim {
   score(): number;
@@ -26,10 +28,17 @@ export interface ArcadeSim {
   move?(x: number, y: number): void;
   release?(x: number, y: number, fx: Fx): void;
   swipe?(direction: -1 | 1, fx: Fx): void;
+  // Dark in every theme: the score goes in white.
+  night?: boolean;
+  // Four ways: the finger can keep turning without being lifted.
+  steer?(direction: Dir, fx: Fx): void;
   key?(key: string, fx: Fx): boolean;
 }
 
 export type SimFactory = (rng: Rng) => ArcadeSim;
+
+// How far the finger goes to count as a turn.
+const STEER_PX = 16;
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; color: string; size: number }
 interface Floater { text: string; x: number; y: number; life: number; color: string; size: number }
@@ -141,7 +150,7 @@ export function mountArcade(canvas: HTMLCanvasElement, sim: ArcadeSim, options: 
       ctx.lineWidth = 6;
       ctx.strokeStyle = 'rgba(0,0,0,.25)';
       ctx.strokeText(String(shownScore), w / 2, 14);
-      ctx.fillStyle = theme.text;
+      ctx.fillStyle = sim.night ? '#fff' : theme.text;
       ctx.fillText(String(shownScore), w / 2, 14);
     } else {
       ctx.fillStyle = 'rgba(0,0,0,.45)';
@@ -196,7 +205,11 @@ export function mountArcade(canvas: HTMLCanvasElement, sim: ArcadeSim, options: 
   const onDown = (event: PointerEvent) => {
     event.preventDefault();
     if (ended) return;
-    if (!started) { start(); return; }
+    if (!started) {
+      start();
+      // The touch that starts it can already be the first turn.
+      if (!sim.steer) return;
+    }
     canvas.setPointerCapture?.(event.pointerId);
     const [x, y] = at(event);
     down = { x, y, px: event.clientX, py: event.clientY, id: event.pointerId };
@@ -212,6 +225,13 @@ export function mountArcade(canvas: HTMLCanvasElement, sim: ArcadeSim, options: 
         sim.swipe(dx > 0 ? 1 : -1, fx);
         down = undefined;
       }
+    }
+    if (down && sim.steer && event.pointerId === down.id) {
+      const dx = event.clientX - down.px;
+      const dy = event.clientY - down.py;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < STEER_PX) return;
+      sim.steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), fx);
+      down = { ...down, px: event.clientX, py: event.clientY };
     }
   };
   const onUp = (event: PointerEvent) => {

@@ -4,9 +4,9 @@
 import './plaza.css';
 import { animate, prefersReducedMotion } from '../shared/motion';
 import type { FriendsState } from './friends-view';
-import { keepIds, labelOf, lineOf, moodOf, peopleOf, skyAt, type Person } from './plaza';
+import { keepIds, labelOf, lineOf, moodOf, statusOf, peopleOf, skyAt, type Person } from './plaza';
 import { createClock, type Clock } from './plaza-clock';
-import { bubbleHtml, figureArt, figureHtml, fitScene, FLOWER, headroom, plazaNote, scaleAt, spotsFor, walkTarget, type Point, type Spot } from './plaza-view';
+import { bubbleHtml, figureArt, figureHtml, fitScene, FLOWER, GRASS, grassFor, headroom, plazaNote, scaleAt, spotsFor, walkTarget, WALK_AREA, type Ground, type Point, type Spot } from './plaza-view';
 import { frontAir, parkAir, SCENE, sceneSvg, skyAir } from './plaza-scene';
 import { isChristmas } from './character';
 
@@ -21,6 +21,7 @@ interface Guy {
   person: Person;
   key: string;
   spot?: Spot;
+  ground: Ground;
   el: HTMLElement;
   place: Point;
   walk?: { from: Point; to: Point; moves: Animation[] };
@@ -32,6 +33,7 @@ export const plazaSlot = '<div class="plaza-slot"></div>';
 const TOUCH_FACES = ['guino', 'lengua', 'enamorada', 'picara', 'beso'];
 const BUBBLE_MS = 6000;
 const HOP_MS = 560; // plaza.css: pz-hop
+const SIGH_MS = 2200; // plaza.css: pz-sigh
 const between = (from: number, to: number): number => from + Math.random() * (to - from);
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
@@ -42,6 +44,7 @@ let visit = Math.floor(Date.now() / 86_400_000);
 let ids: string[] = [];
 let guys = new Map<string, Guy>();
 let spots = new Map<string, Spot>();
+let onGrass = new Set<string>();
 let fit = { k: 1, left: 0, top: 0 };
 let insets = { top: 0, bottom: 0 };
 let bubble: { guy: Guy; el: HTMLElement; off: AbortController } | undefined;
@@ -105,30 +108,41 @@ async function released(guy: Guy): Promise<void> {
   while (isHeld(guy) && !guy.off.signal.aborted) await clock.wait(200, guy.off.signal);
 }
 
+// How each one goes about: units per second, how long a step takes and how far the legs swing.
+const PACE = { lively: { speed: 46, step: 300, swing: 15 }, calm: { speed: 28, step: 430, swing: 15 }, sad: { speed: 13, step: 720, swing: 9 } };
+
 async function live(guy: Guy, first: number): Promise<void> {
   const { signal } = guy.off;
-  const isLively = moodOf(guy.person, Date.now()) === 'today';
+  const mood = moodOf(guy.person, Date.now());
+  const isLively = mood === 'today';
+  const isSad = mood === 'sad';
   await clock.wait(first, signal);
   while (!signal.aborted) {
     await released(guy);
     if (signal.aborted) return;
-    await walk(guy, isLively);
+    await walk(guy, PACE[isLively ? 'lively' : isSad ? 'sad' : 'calm']);
     if (signal.aborted) return;
     if (isLively && !isHeld(guy)) {
       act(guy, 'cheer');
       await clock.wait(HOP_MS * 3, signal);
       if (!isHeld(guy)) act(guy, 'idle');
     }
+    if (isSad && !isHeld(guy)) {
+      act(guy, 'sigh');
+      await clock.wait(SIGH_MS, signal);
+      if (!isHeld(guy)) act(guy, 'idle');
+    }
     await clock.wait(isLively ? between(900, 1800) : between(900, 4200), signal);
   }
 }
 
-async function walk(guy: Guy, isLively: boolean): Promise<void> {
+async function walk(guy: Guy, { speed, step, swing }: (typeof PACE)['calm']): Promise<void> {
   const others = [...guys.values()].filter((one) => one !== guy && !one.spot).map((one) => one.walk?.to ?? one.place);
   const from = guy.place;
-  const to = walkTarget(others, Math.random, [...spots.values()]);
-  const timing: KeyframeAnimationOptions = { duration: Math.max(400, (Math.hypot(to.x - from.x, to.y - from.y) / (isLively ? 46 : 28)) * 1000), fill: 'forwards' };
-  guy.el.style.setProperty('--step', isLively ? '300ms' : '430ms');
+  const to = walkTarget(others, Math.random, [...spots.values()], guy.ground);
+  const timing: KeyframeAnimationOptions = { duration: Math.max(400, (Math.hypot(to.x - from.x, to.y - from.y) / speed) * 1000), fill: 'forwards' };
+  guy.el.style.setProperty('--step', `${step}ms`);
+  guy.el.style.setProperty('--swing', `${swing}deg`);
   guy.el.style.setProperty('--lean', `${Math.max(-3, Math.min(3, (to.x - from.x) / 30)).toFixed(1)}deg`);
   act(guy, 'walk');
   const moves = [
@@ -181,10 +195,10 @@ function openBubble(guy: Guy, byHand: boolean): void {
   el.innerHTML = bubbleHtml(guy.person, now);
   guy.el.after(el);
   bubble = { guy, el, off: new AbortController() };
-  root!.querySelector('.pz-live')!.textContent = `${guy.person.name}: ${lineOf(guy.person, now)}`;
+  root!.querySelector('.pz-live')!.textContent = `${guy.person.name}: ${[statusOf(guy.person), lineOf(guy.person, now)].filter(Boolean).join('. ')}`;
   guy.walk?.moves.forEach((move) => move.pause());
   guy.el.style.zIndex = '1000';
-  const face = moodOf(guy.person, now) === 'asleep' ? 'sorprendida' : pick(TOUCH_FACES);
+  const face = moodOf(guy.person, now) === 'sad' ? 'sonrisa' : pick(TOUCH_FACES);
   part(guy, 'jump').innerHTML = figureArt(guy.person, now, guy.spot, { face });
   act(guy, guy.spot ? 'idle' : 'hop');
   navigator.vibrate?.(15);
@@ -232,13 +246,13 @@ const standing = (person: Person): string => (moodOf(person, Date.now()) === 'to
   ? `<span class="pz-down">${figureArt(person, Date.now())}</span><span class="pz-up">${figureArt(person, Date.now(), undefined, { armsUp: true })}</span>`
   : figureArt(person, Date.now()));
 
-function arrive(person: Person, key: string, spot: Spot | undefined, before: Guy | undefined): Guy {
+function arrive(person: Person, key: string, spot: Spot | undefined, ground: Ground, before: Guy | undefined): Guy {
   const holder = document.createElement('div');
   holder.innerHTML = figureHtml(person, Date.now(), spot);
   const el = holder.firstElementChild as HTMLElement;
   const walkers = [...guys.values()].filter((one) => !one.spot).map((one) => one.walk?.to ?? one.place);
-  const place = spot ?? (before && !before.spot ? along(before) : walkTarget(walkers, Math.random, [...spots.values()]));
-  const guy: Guy = { person, key, spot, el, place, off: new AbortController() };
+  const place = spot ?? (before && !before.spot && before.ground === ground ? along(before) : walkTarget(walkers, Math.random, [...spots.values()], ground));
+  const guy: Guy = { person, key, spot, ground, el, place, off: new AbortController() };
   if (!spot) part(guy, 'jump').innerHTML = standing(person);
   act(guy, 'idle');
   put(guy);
@@ -259,17 +273,19 @@ export function updatePlaza(): void {
   ids = keepIds(ids, state.friends, visit);
   const cast = peopleOf(context.me(), state.friends, ids);
   spots = spotsFor(cast, now, spots);
+  onGrass = grassFor(cast, now, onGrass);
   const held = root.contains(document.activeElement) ? document.activeElement : null;
   const next = new Map<string, Guy>();
   const box = people();
   let last: Element | null = null;
   for (const person of cast) {
     const spot = spots.get(person.id);
-    const key = JSON.stringify([person.name, person.character, moodOf(person, now), spot, !person.card]);
+    const ground = onGrass.has(person.id) ? GRASS : WALK_AREA;
+    const key = JSON.stringify([person.name, person.character, moodOf(person, now), spot, ground, !person.card]);
     const old = guys.get(person.id);
     let guy = old;
     if (!old || old.key !== key) {
-      guy = arrive(person, key, spot, old);
+      guy = arrive(person, key, spot, ground, old);
       if (old) send(old);
       guys.set(person.id, guy);
       // After whoever goes before, so the tab order never changes; nobody else is moved, or their steps would start again.
@@ -369,6 +385,7 @@ export function leavePlaza(): void {
   for (const guy of guys.values()) send(guy);
   guys = new Map();
   spots = new Map();
+  onGrass = new Set();
   ids = [];
   root.remove();
   root = undefined;

@@ -531,7 +531,7 @@ html.games-open { overflow: hidden; }
 .an-yes { color: var(--ok); }
 .an-slots.is-solved .an-slot.is-on { background: var(--ok); color: #fff; animation: none; }
 .an-actions { display: flex; justify-content: center; gap: 8px; }
-.an-actions .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.an-actions .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 /* Clearing the whole word is the destructive one: red bin. */
 /* Icon-only edits (one letter, the whole word); only «Terminar» keeps words. */
 .an-actions .an-icon { min-width: 52px; padding: 0 14px; }
@@ -792,34 +792,161 @@ html.games-open { overflow: hidden; }
 
 /* ---------- Dibujo oculto ---------- */
 
-.nn-board { padding: 12px; }
-.nn-grid {
-  display: grid; grid-template-columns: auto repeat(var(--n), 1fr); gap: 4px; align-items: stretch;
-  max-width: 340px; margin: 0 auto;
+/* The plum of its card in the picker, in every theme: glossy tiles in dark wells, and the finished drawing behind. */
+.nn { --nn-tile: linear-gradient(#f7b6ff, #df5df0 58%, #cf43e2); --nn-gap: 5px; --nn-head: 46px; }
+.nn-board {
+  display: grid; grid-template: var(--nn-head) auto / var(--nn-head) minmax(0, 1fr); gap: 7px;
+  width: 100%; max-width: 400px; margin: 0 auto; padding: 12px; border-radius: 24px;
+  background: radial-gradient(130% 100% at 15% 0%, #5e1a6b, #341040 52%, #210a2a);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 18px 34px -22px rgb(33 10 42 / .9);
+  user-select: none; -webkit-user-select: none;
 }
+.nn-cols { grid-column: 2; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: var(--nn-gap); }
+.nn-rows { grid-column: 1; display: grid; grid-template-rows: repeat(var(--n), 1fr); gap: var(--nn-gap); }
+/* A tab per line. It lights up under the finger, turns green when it matches and red when there is one too many. */
 .nn-clue {
-  display: flex; gap: 4px; align-items: center; justify-content: flex-end; padding: 0 6px 0 2px;
-  font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--text); transition: opacity 200ms var(--ease-out);
+  display: flex; align-items: center; justify-content: center; border-radius: 10px;
+  background: rgb(255 255 255 / .08); color: #fbeaff;
+  font-family: var(--display); font-weight: 800; font-size: 17px; line-height: 1; font-variant-numeric: tabular-nums;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
-.nn-clue.is-col { flex-direction: column; justify-content: flex-end; gap: 0; padding: 0 0 4px; line-height: 1.15; }
-.nn-clue.is-done { opacity: .3; }
-.nn-cell {
-  aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; display: grid; place-items: center;
-  background: var(--raised); color: var(--muted); touch-action: manipulation;
-  transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+.nn-clue.is-row { gap: 7px; }
+.nn-clue.is-col { flex-direction: column; gap: 3px; }
+.nn-clue.is-lit { background: rgb(255 255 255 / .22); }
+.nn-clue.is-done { background: rgb(74 222 160 / .2); color: #86f0c2; }
+.nn-clue.is-done.is-lit { background: rgb(74 222 160 / .34); }
+.nn-clue.is-over { background: rgb(255 107 107 / .28); color: #ffc2bd; }
+
+.nn-field {
+  position: relative; grid-column: 2; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: var(--nn-gap);
+  touch-action: none; cursor: pointer; transform-origin: 0 0;
 }
-.nn-cell .icon { width: 55%; height: 55%; opacity: .7; }
-.nn-cell.is-fill { background: var(--day); }
-.nn-cell:active:not(:disabled) { transform: scale(.9); }
-.nn-cell:focus-visible { outline: 3px solid var(--day); outline-offset: 1px; }
-.nn-board.is-solved .nn-cell:not(.is-fill) { background: transparent; }
-.nn-board.is-solved .nn-cell .icon { display: none; }
-.nn-tools { display: flex; justify-content: center; gap: 8px; }
-.nn-mode { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--raised); }
+.nn-cell, .nn-tile { position: relative; aspect-ratio: 1; }
+.nn-cell { display: grid; place-items: center; padding: 0; border: 0; color: #f0b9fb; transition: none; }
+.nn-cell, .nn-front { border-radius: 11px; background: rgb(12 2 17 / .42); box-shadow: inset 0 2px 5px rgb(0 0 0 / .38), inset 0 -1px 0 rgb(255 255 255 / .07); }
+.nn-cell:active:not(:disabled) { transform: none; }
+/* The tile drops into its well and is lifted out faster than it lands. */
+.nn-cell i, .nn-front.is-fill::before {
+  position: absolute; inset: 0 0 3px; border-radius: 11px; background: var(--nn-tile);
+  box-shadow: 0 3px 0 #8d1fa0, 0 7px 10px -3px rgb(0 0 0 / .5), inset 0 1.5px 0 rgb(255 255 255 / .65);
+}
+.nn-cell i { opacity: 0; transform: scale(.72); transition: transform 130ms var(--ease-out), opacity 110ms var(--ease-out); }
+.nn-cell.is-fill i { opacity: 1; transform: none; transition: transform 320ms var(--spring), opacity 70ms linear; }
+.nn-front.is-fill::before { content: ""; }
+.nn-cell .icon { width: 46%; height: 46%; stroke-width: 2.6; opacity: 0; transform: scale(.6); transition: transform 160ms var(--ease-out), opacity 120ms var(--ease-out); }
+.nn-cell.is-cross .icon { opacity: .75; transform: none; }
+.nn-cell:focus-visible { outline: 3px solid #fff; outline-offset: 1px; z-index: 1; }
+
+/* What the finger does: a switch whose thumb slides under the chosen one. */
+.nn-tools { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 400px; margin: 4px auto 0; }
+.nn-mode { position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 18px; background: var(--surface); }
+.nn-mode::before {
+  content: ""; position: absolute; inset: 4px calc(50%) 4px 4px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 11%, var(--surface-2)); transition: transform 240ms var(--ease-ios);
+}
+.nn-mode[data-tool="cross"]::before { transform: translateX(100%); }
 .nn-tool {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
-  background: transparent; color: var(--muted); font-weight: 700; font-size: 14px;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 8px; border: 0; border-radius: 14px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; transition: color 160ms var(--ease-out);
 }
-.nn-tool .icon { width: 16px; height: 16px; }
-.nn-tool[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
-.nn-swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--day); }
+.nn-tool[aria-pressed="true"] { color: var(--text); }
+.nn-tool:active:not(:disabled) { transform: none; }
+.nn-swatch { position: relative; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--nn-tile); box-shadow: 0 2px 0 #8d1fa0, inset 0 1px 0 rgb(255 255 255 / .65); }
+.nn-swatch.is-cross { background: #341040; color: #f0b9fb; box-shadow: inset 0 1px 3px rgb(0 0 0 / .5); }
+.nn-swatch .icon { width: 12px; height: 12px; stroke-width: 3; }
+.nn-clear {
+  flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 18px; background: var(--surface); color: var(--text);
+  transition: opacity 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.nn-clear .icon { width: 20px; height: 20px; }
+.nn-clear:active:not(:disabled) { transform: scale(.95); }
+.nn-clear:disabled { opacity: .4; cursor: default; }
+
+/* Solved: the clues are gone and the drawing takes the whole board. */
+.nn-board.is-solved { display: block; }
+.is-solved .nn-field { cursor: default; touch-action: auto; }
+.nn-front, .nn-back, .nn-picture { position: absolute; inset: 0; }
+.nn-back, .nn-picture { border-radius: 11px; background-image: var(--pic); background-size: calc(var(--n) * 100%) calc(var(--n) * 100%); }
+.nn-back { background-position: calc(var(--c) / (var(--n) - 1) * 100%) calc(var(--r) / (var(--n) - 1) * 100%); }
+.nn-picture { border-radius: 14px; background-size: 100% 100%; box-shadow: 0 0 0 1px rgb(255 255 255 / .16); }
+/* Each tile turns over from the last one touched outwards; then the seams close and the drawing grows. */
+.is-revealing .nn-tile { transform-style: preserve-3d; animation: nn-turn 460ms var(--ease-ios) both; animation-delay: calc(var(--d) * 55ms); }
+.is-revealing :is(.nn-front, .nn-back) { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.is-revealing .nn-back { transform: rotateY(180deg); }
+.is-revealing .nn-picture { animation: nn-picture-in 260ms 740ms var(--ease-out) both; }
+.is-revealing .g-done { animation: nn-wait 1250ms; }
+@keyframes nn-turn { from { transform: perspective(420px) rotateY(0); } to { transform: perspective(420px) rotateY(180deg); } }
+@keyframes nn-picture-in { from { opacity: 0; } }
+@keyframes nn-wait { from, to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nn-cell i, .nn-cell.is-fill i, .nn-cell .icon, .nn-mode::before { transition-duration: 1ms; } }
+
+/* ---------- Coronas ---------- */
+
+/* A hall of its own in every theme: red velvet, a gold frame and seven stones that a gold crown reads well on. */
+.cr {
+  --cr-0: #c42548; --cr-1: #18a3b5; --cr-2: #e8693a; --cr-3: #2c62d6; --cr-4: #1b9a5f; --cr-5: #8446d0; --cr-6: #b9a9a4;
+}
+.cr-hall {
+  position: relative; width: min(100%, 400px, 74dvh); margin: 0 auto; padding: 40px 11px 12px; border-radius: 26px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, rgb(0 0 0 / .2) 0, rgb(255 255 255 / .05) 14px, rgb(0 0 0 / .2) 34px), radial-gradient(110% 80% at 50% 10%, #a12a48, #5a122a 62%, #360a19);
+  user-select: none; -webkit-user-select: none;
+}
+.cr-valance { position: absolute; inset: 0 0 auto; width: 100%; height: 32px; overflow: visible; }
+.cr-seats { display: flex; justify-content: center; gap: 7px; margin-bottom: 10px; }
+.cr-seat {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, rgb(255 255 255 / .5), transparent 45%), var(--c); box-shadow: 0 0 0 2px #e2aa3a, 0 0 0 3.5px #472605, inset 0 -4px 6px rgb(0 0 0 / .3);
+}
+.cr-seat svg { width: 21px; height: 21px; opacity: 0; transform: translateY(-5px) scale(.8); transition: transform 110ms var(--ease-out), opacity 90ms var(--ease-out); }
+.cr-seat.is-taken svg { opacity: 1; transform: none; transition: transform 320ms var(--spring) 120ms, opacity 70ms linear 120ms; }
+/* The frame, with a stone in each corner. */
+.cr-board {
+  position: relative; padding: 9px; border-radius: 18px; background: linear-gradient(135deg, #ffeeb0, #e0a436 26%, #94590f 52%, #f6cd6b 76%, #a96a16);
+  box-shadow: inset 0 0 0 1.5px #472605, inset 0 0 0 3px rgb(255 240 181 / .55), 0 12px 22px -8px rgb(0 0 0 / .6);
+}
+.cr-board > i { position: absolute; z-index: 2; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, transparent 38%), #e5304f; box-shadow: 0 0 0 1.5px #ffe08a, 0 0 0 3px #472605; }
+.cr-board > i:nth-of-type(1) { left: 3px; top: 3px; }
+.cr-board > i:nth-of-type(2) { right: 3px; top: 3px; background-color: #48b6ff; }
+.cr-board > i:nth-of-type(3) { left: 3px; bottom: 3px; background-color: #48b6ff; }
+.cr-board > i:nth-of-type(4) { right: 3px; bottom: 3px; }
+.cr-grid {
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); overflow: hidden; border-radius: 10px;
+  touch-action: none; cursor: pointer; background: #472605; box-shadow: 0 0 0 2px #472605;
+}
+.cr-enamel { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cr-cell { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; color: #fff; background: none; }
+.cr-cell:active:not(:disabled) { transform: none; }
+.cr-cell > * { grid-area: 1 / 1; opacity: 0; pointer-events: none; }
+.cr-cell .icon { width: 36%; height: 36%; stroke-width: 3; transform: scale(.7); transition: transform 140ms var(--ease-out), opacity 110ms var(--ease-out); }
+.cr-cell.is-cross .icon { opacity: .72; transform: none; }
+/* A crown drops in with a flash of light, and is lifted out faster. */
+.cr-crown { position: relative; width: 82%; height: 82%; filter: drop-shadow(0 2px 1px rgb(0 0 0 / .35)); transform: translateY(-22%) scale(.8); transition: transform 110ms var(--ease-out), opacity 90ms var(--ease-out); }
+.cr-cell.is-crown .cr-crown { opacity: 1; transform: none; transition: transform 340ms var(--spring), opacity 70ms linear; }
+.cr-cell::before { content: ""; grid-area: 1 / 1; width: 92%; height: 92%; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(rgb(255 240 181 / .75), transparent 68%); }
+.cr-cell.is-crown::before { opacity: .55; }
+.cr-cell[data-fresh]::before { animation: cr-flash 460ms var(--ease-out); }
+@keyframes cr-flash { 0% { opacity: 0; transform: scale(.5); } 30% { opacity: 1; transform: scale(1.5); } 100% { opacity: .55; transform: none; } }
+.cr-cell.is-wrong { background: repeating-linear-gradient(45deg, rgb(255 255 255 / .85) 0 4px, rgb(226 24 48 / .9) 4px 11px); box-shadow: inset 0 0 0 2.5px #fff; }
+.cr-cell.is-wrong::before { opacity: 0; animation: none; }
+.cr-cell:focus-visible { outline: 3px solid #fff; outline-offset: -4px; z-index: 2; }
+.cr-cell:disabled { cursor: default; opacity: 1; }
+.cr-how { min-height: 54px; }
+.cr-how.is-wrong { color: var(--danger); font-weight: 700; }
+.cr.is-solved .cr-grid { touch-action: auto; cursor: default; }
+/* Solved: the light comes on over the hall and the crowns bow, row after row. */
+.cr-hall::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(75% 60% at 50% 0, rgb(255 226 140 / .34), transparent); }
+.cr.is-solved .cr-hall::after { opacity: 1; animation: cr-light 700ms var(--ease-out); }
+@keyframes cr-light { from { opacity: 0; } }
+.cr.is-solved .is-crown .cr-crown { animation: cr-bow 520ms var(--ease-ios) calc(var(--d) * 60ms) both; }
+.cr.is-solved .is-cross .icon { opacity: .22; }
+@keyframes cr-bow { 40% { transform: translateY(-16%) rotate(-9deg) scale(1.14); } }
+/* On a short phone the board goes first. */
+@media (max-height: 640px) {
+  .cr-hall { padding-top: 28px; }
+  .cr-valance { height: 22px; }
+  .cr-seats { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-cell .icon, .cr-crown, .cr-cell.is-crown .cr-crown, .cr-seat svg, .cr-seat.is-taken svg { transition-duration: 1ms; }
+  .cr.is-solved .is-crown .cr-crown, .cr.is-solved .cr-hall::after, .cr-cell[data-fresh]::before { animation: none; }
+}

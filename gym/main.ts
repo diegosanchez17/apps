@@ -8,19 +8,22 @@ import { animate, navigate, pop, prefersReducedMotion, type NavKind } from '../s
 import { askChoice, askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
 import { nextPending, openExercise } from './focus';
+import { moreMenuHtml, setupMoreMenus } from './more-menu';
 import { formatSets, isSided, missingField, nextRow, nextWeight, previousSet, restsAfter, rowOrder, shouldRaiseWeight, type SideOrder } from './sides';
 import { openSessionEditor, type SessionEditorContext } from './session-editor';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
 import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
-import { blockPassed, coinsFor, recordGame, shopItem } from './shop';
+import { blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './shop';
 import { homeOf, ownedHomes, type HomeId } from './homes';
-import { medalSheet, navAvatar, renderMedals, renderProfile } from './profile';
+import { ownedPets, petOf, type PetId } from './pets';
+import { openStatusSheet } from './status-sheet';
+import { medalSheet, navAvatar, renderMedals, renderProfile, saysButton } from './profile';
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
 import { friendsCard, renderFriendLists, renderFriends, requestsButton } from './friends-view';
-import { meFrom, peopleOf, pickIds, skyAt, todayCount } from './plaza';
+import { meFrom, moodOf, peopleOf, pickIds, skyAt, todayCount } from './plaza';
 import { comeNear, enterPlaza, flowerInPlaza, leavePlaza, mountPlaza, plazaSlot, updatePlaza } from './plaza-stage';
 import { countText, flowerInCard, plazaCard, type Point } from './plaza-view';
 import { friendsState, handleFriendsClick, onFriendsChange, openFriend, receivedCount, redrawList, refreshFriends, submitRequest, suggest } from './friends-screen';
@@ -31,6 +34,7 @@ import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from
 import { syncSplash } from './character-splash';
 import { enableBuddies, perchHtml, restBuddyHtml } from './buddy';
 import { DEFAULT_CHARACTER } from './character';
+import { liveAtHome, pleasePet, settleSays } from './home-life';
 import { openEarnSheet, openItemSheet, renderShop } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
@@ -44,7 +48,7 @@ import { createStore, createSyncedStore, keepStorage } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import { accountInfo, loadAccount, openPasswordSheet, signOut } from './account';
 import {
-  closeRoutinesMenu, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
+  editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
 import { commitFocusedField, dismissSheet, isSheetOpen, openSheet } from './sheet';
@@ -166,13 +170,17 @@ function editCharacter(naming = false): void {
     naming,
     home: homeOf(data),
     homes: ownedHomes(data),
-    onSave(character, name, home) {
+    pet: petOf(data),
+    pets: ownedPets(data),
+    onSave(character, name, home, pet) {
       if (character) data.character = character;
       else delete data.character;
       if (name) data.characterName = name;
       else delete data.characterName;
       // Untouched, a choice waiting for its purchase to come back stays as it was.
       if (home !== homeOf(data)) data.home = home;
+      if (pet) data.pet = pet;
+      else if (petOf(data)) delete data.pet;
       persist();
       syncSplash(data.character);
     },
@@ -184,22 +192,42 @@ function editCharacter(naming = false): void {
   });
 }
 
+function editStatus(): void {
+  openStatusSheet(data.status, (status) => {
+    if (status) data.status = status;
+    else delete data.status;
+    persist();
+    // Only the bubble: drawing the whole card again would replay its entrance.
+    const bubble = app.querySelector('.hm-says');
+    if (bubble) {
+      bubble.outerHTML = saysButton(data);
+      settleSays();
+    }
+    else render();
+    app.querySelector<HTMLElement>('[data-action="status"]')?.focus({ preventScroll: true });
+  });
+}
+
+// By day the Minimi goes about its house while «Perfil» is on screen.
+let stillAtHome = (): void => {};
+function mountHome(): void {
+  stillAtHome();
+  stillAtHome = view !== 'profile' ? () => {}
+    : liveAtHome(app.querySelector<HTMLElement>('.pf-stage'), data.character ?? DEFAULT_CHARACTER, { isLively: moodOf(meFrom(data, Date.now()), Date.now()) === 'today', stature: 0.5 });
+}
+
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   // A question on top closes by itself, and only it.
   if (document.querySelector('dialog[open]')) return;
-  // One layer per press, topmost first: rest games, character editor, then bottom sheet, then the ⋯ menu of a routine.
+  // One layer per press, topmost first: rest games, character editor, then bottom sheet.
+  // An open ⋯ menu keeps the key for itself (more-menu.ts).
   if (isGamesOpen()) {
     closeGames();
   } else if (isCharacterEditorOpen()) {
     closeCharacterEditor();
-  } else if (dismissSheet()) {
-    // Closed.
-  } else if (view === 'routines') {
-    const menuRoutineId = closeRoutinesMenu();
-    if (!menuRoutineId) return;
-    render();
-    app.querySelector<HTMLElement>(`[data-action="rt-menu"][data-id="${CSS.escape(menuRoutineId)}"]`)?.focus();
+  } else {
+    dismissSheet();
   }
 });
 
@@ -378,20 +406,19 @@ function renderHero(day: RoutineDay): string {
     </section>`;
 }
 
-// The exercise's photo where its number was, covered by the day's colour and a tick once it is done. On the open
-// card it opens the «ficha técnica», with a «?» in its corner to say so. The photo is only the bank's own exercise
-// (a custom one shows a dumbbell, never a look-alike); its sheet may be the closest one, as before.
+// The exercise's picture where its number was, covered by the day's colour and a tick once it is done. On the open
+// card it opens the «ficha técnica», with a «?» in its corner to say so. A custom exercise shows the picture of that
+// same sheet, the closest one in the bank; the dumbbell is only for those with none.
 function thumbHtml(exerciseId: string, complete: boolean, open: boolean): string {
   const bank = bankIfLoaded();
   const def = data.exercises[exerciseId];
-  const own = bank && def ? bankForDef(def, bank) : undefined;
-  const sheet = open && bank && def ? bankSheetFor(def, bank) : undefined;
-  const picture = own
-    ? `<img src="${escapeHtml(previewOf(own))}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" />`
+  const sheet = bank && def ? bankSheetFor(def, bank) : undefined;
+  const picture = sheet
+    ? `<img src="${escapeHtml(previewOf(sheet))}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" />`
     : `<span class="ex-thumb-ph">${icon('dumbbell')}</span>`;
   const inner = `${picture}<span class="ex-thumb-done">${icon('check')}</span>`;
   const attrs = `class="ex-thumb${complete ? ' is-done' : ''}" data-thumb="${escapeHtml(exerciseId)}"`;
-  if (!sheet) return `<span ${attrs}>${inner}</span>`;
+  if (!open || !sheet) return `<span ${attrs}>${inner}</span>`;
   const name = escapeHtml(exerciseName(data, exerciseId));
   return `<button type="button" ${attrs} data-action="bank-info" data-bank="${escapeHtml(sheet.id)}"
             aria-label="Ficha técnica de ${name}" aria-haspopup="dialog">${inner}<span class="ex-thumb-help">${icon('help')}</span></button>`;
@@ -445,8 +472,11 @@ function canRemoveSet(sets: SetLog[], perSet: number): boolean {
   return sets.length > perSet && sets.slice(-perSet).every((set) => !set.done && !set.weight && !set.reps);
 }
 
-// A note, shown as its text once written. Tapping it (or the button, while there is none) opens the field,
-// which folds back into the text when it loses focus.
+// In the ⋯ menu.
+const noteLabel = (text: string | undefined): string => (text ? 'Editar nota' : 'Añadir nota');
+
+// A note, shown as its text once written. Tapping it (or its line in the ⋯ menu) opens the field, which folds back
+// into the text when it loses focus.
 function noteHtml(text: string | undefined, field: string, label: string, placeholder: string): string {
   return `
       <button type="button" class="note-view" data-action="note-open" aria-label="${label}: ${escapeHtml(text ?? '')}. Editar"${text === undefined ? ' hidden' : ''}>
@@ -454,8 +484,8 @@ function noteHtml(text: string | undefined, field: string, label: string, placeh
       <textarea class="ex-note" ${field} rows="2" maxlength="${MAX_NOTE_LENGTH}" placeholder="${placeholder}" aria-label="${label}" hidden>${escapeHtml(text ?? '')}</textarea>`;
 }
 
-// Under the sets, what is only for this workout: the note, swapping or skipping the exercise and, on the right, today's
-// sets with − and +. One that was left halfway offers to take it up again instead.
+// Under the sets, what is only for this workout: the ⋯ menu (the note, swapping or skipping the exercise) and, on the
+// right, today's sets with − and +. One that was left halfway offers to take it up again instead.
 function exerciseToolsHtml({ exercise, stopped }: TodayRow, sets: SetLog[], draft: Session): string {
   const id = exercise.exerciseId;
   const exId = escapeHtml(id);
@@ -467,13 +497,16 @@ function exerciseToolsHtml({ exercise, stopped }: TodayRow, sets: SetLog[], draf
   const extra = draft.extraSets?.[id] ?? 0;
   const complete = sets.every((set) => set.done);
   const day = currentDay();
-  const change = stopped || complete ? '' : `
-        <button type="button" class="icon-act" data-action="today-swap" data-ex-id="${exId}" aria-label="Cambiar ${name} por otro, solo hoy">${icon('swap')}</button>
-        <button type="button" class="icon-act" data-action="today-skip" data-ex-id="${exId}" aria-label="Saltar ${name}, solo hoy"
-                ${day && canSkip(draft, day, id) ? '' : 'disabled'}>${icon('skip')}</button>`;
+  const menu = moreMenuHtml({ key: 'ex-id', id, name: exerciseName(data, id), items: [
+    { action: 'note-open', icon: 'note', label: noteLabel(note) },
+    ...(stopped || complete ? [] : [
+      { action: 'today-swap', icon: 'swap', label: 'Cambiar ejercicio', hint: 'solo hoy' },
+      { action: 'today-skip', icon: 'skip', label: 'Saltar ejercicio', hint: 'solo hoy', disabled: !day || !canSkip(draft, day, id) },
+    ] as const),
+  ] });
   return `
       <div class="ex-tools">
-        <button type="button" class="icon-act" data-action="note-open"${note === undefined ? '' : ' hidden'} aria-label="Añadir una nota a ${name}">${icon('note')}</button>${change}
+        ${menu}
         ${stopped ? `<button type="button" class="ex-tool ex-resume" data-action="today-resume" data-ex-id="${exId}" aria-label="Recuperar las series de ${name}">Recuperar</button>` : `<div class="ex-sets-today" role="group" aria-label="Series de hoy">
           <span class="ex-sets-count${extra ? ' is-changed' : ''}">${count} ${count === 1 ? 'serie' : 'series'}${extra ? ` <small>hoy</small>` : ''}</span>
           <button type="button" class="set-step" data-action="set-remove" data-ex-id="${exId}" ${canRemoveSet(sets, perSet) ? '' : 'disabled'}
@@ -952,6 +985,7 @@ function render(animateEntry = false): void {
   const main = app.querySelector('main.container');
   if (main) main.scrollTop = scrolled;
   if (view === 'plaza') mountPlaza(app); else leavePlaza();
+  mountHome();
   // Seen once drawn in «Logros»: the red dots stay for this visit and are gone on the next one.
   if (view === 'medals') medalsSeen.save(medalsFor(data).filter((medal) => medal.unlocked).map((medal) => medal.id));
   bottomMode = '';
@@ -1267,13 +1301,21 @@ const celebrationStyle = (): CelebrationStyle => looks(data).celebration as Cele
 // An item of «Tienda» in its sheet. Using a theme or celebration puts it on right there; a palette's colours are
 // picked per day, so «Usar» takes you to Rutinas.
 function openShopItem(id: string): void {
+  const takeHome = (item: ShopItem): void => {
+    data.pet = item.id as PetId;
+    persist();
+    render();
+    showToast('¡Ya está en casa!', `${item.name} · en tu perfil`, { icon: icon('check') });
+  };
   openItemSheet(data, id, {
     bought(item) {
+      // With no other there, a new pet goes straight home.
+      if (item.kind === 'pet' && !petOf(data)) { takeHome(item); return; }
       persist();
       // A choice kept from before (say, after restoring an older backup) applies again as soon as it is owned.
       applyTheme(data);
       render();
-      showToast('¡Es tuya!', `${item.name} · ya puedes usarla`, { icon: coinMini() });
+      showToast('¡Es tuya!', `${item.name} · ya puedes ${item.kind === 'pet' ? 'llevarla a casa' : 'usarla'}`, { icon: coinMini() });
     },
     use(item) {
       if (item.kind === 'palette') {
@@ -1287,6 +1329,7 @@ function openShopItem(id: string): void {
         showToast('¡Mudanza hecha!', `${item.name} · se ve en tu perfil`, { icon: icon('check') });
         return;
       }
+      if (item.kind === 'pet') { takeHome(item); return; }
       if (item.kind === 'theme') settings.theme = item.id as GymSettings['theme'];
       else settings.celebration = item.id;
       saveSettings();
@@ -1295,7 +1338,7 @@ function openShopItem(id: string): void {
       showToast('Puesta', item.kind === 'theme' ? `Tema ${item.name}` : `${item.name} al terminar el entreno`, { icon: icon('check') });
     },
     tryIt: (item) => tryItem(item.id),
-    inUse: (item) => (item.kind === 'home' ? homeOf(data) : item.kind === 'theme' ? looks(data).theme : looks(data).celebration) === item.id,
+    inUse: (item) => (item.kind === 'home' ? homeOf(data) : item.kind === 'pet' ? petOf(data) : item.kind === 'theme' ? looks(data).theme : looks(data).celebration) === item.id,
   });
 }
 
@@ -1544,35 +1587,34 @@ function redrawExercises(exerciseId: string, action: string): void {
   (tool && !tool.disabled ? tool : list.querySelector<HTMLElement>('.exercise.is-open h3'))?.focus({ preventScroll: true });
 }
 
-// The note's field opens in place of its text (or of the button), and folds back when it loses focus.
-function noteParts(inside: Element): { field?: HTMLTextAreaElement; view?: HTMLElement; opener?: HTMLElement } {
+// The note's field opens in place of its text, and folds back when it loses focus.
+function noteParts(inside: Element): { field?: HTMLTextAreaElement; view?: HTMLElement; label?: HTMLElement } {
   const box = inside.closest('.exercise');
   return {
     field: box?.querySelector<HTMLTextAreaElement>('.ex-note') ?? undefined,
     view: box?.querySelector<HTMLElement>('.note-view') ?? undefined,
-    opener: box?.querySelector<HTMLElement>('[data-action="note-open"]:not(.note-view)') ?? undefined,
+    label: box?.querySelector<HTMLElement>('.more-menu [data-action="note-open"] span') ?? undefined,
   };
 }
 
 function openNote(button: HTMLElement): void {
-  const { field, view, opener } = noteParts(button);
+  const { field, view } = noteParts(button);
   if (!field) return;
   if (view) view.hidden = true;
-  if (opener) opener.hidden = true;
   field.hidden = false;
   field.focus();
   field.setSelectionRange(field.value.length, field.value.length);
 }
 
 function closeNote(field: HTMLTextAreaElement): void {
-  const { view, opener } = noteParts(field);
+  const { view, label } = noteParts(field);
   const text = field.value.trim();
   field.hidden = true;
   if (view) {
     view.hidden = !text;
     view.querySelector('span')!.textContent = field.value;
   }
-  if (opener) opener.hidden = Boolean(text);
+  if (label) label.textContent = noteLabel(text);
 }
 
 app.addEventListener('focusout', (event) => {
@@ -1647,6 +1689,7 @@ function goWorkout(): void {
   });
 }
 
+setupMoreMenus(app);
 app.addEventListener('click', async (event) => {
   const target = (event.target as HTMLElement).closest('button');
   if (!target) return;
@@ -1676,6 +1719,11 @@ app.addEventListener('click', async (event) => {
     if (exercise) openBankSheet(exercise);
   } else if (target.dataset.action === 'shop-item') {
     openShopItem(target.dataset.id!);
+  } else if (target.dataset.action === 'status') {
+    editStatus();
+  } else if (target.dataset.action === 'pet') {
+    navigator.vibrate?.(15);
+    pleasePet(target);
   } else if (target.dataset.action === 'shop-earn') {
     openEarnSheet();
   } else if (target.dataset.open) {

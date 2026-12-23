@@ -9,18 +9,21 @@ import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import type { GymData } from './data';
 import { homeThumb } from './home-art';
-import type { HomeId } from './homes';
+import { homeOf, type HomeId } from './homes';
 import { MASCOTS } from './mascots';
+import { petSvg } from './pet-art';
+import type { PetId } from './pets';
 import { closeSheet, openSheet } from './sheet';
 import { balance, buy, COIN_RULES, MAX_COINS, owns, shopFamily, shopItem, type CoinReason, type ShopItem, type ShopKind } from './shop';
 
 const FAMILIES: { kind: ShopKind; title: string; note: string }[] = [
   { kind: 'home', title: 'Casas', note: 'Donde vive tu Minimi' },
+  { kind: 'pet', title: 'Mascotas', note: 'Viven con tu Minimi' },
   { kind: 'theme', title: 'Temas', note: 'El fondo de toda la app' },
   { kind: 'celebration', title: 'Celebraciones', note: 'Lo que sale al terminar el entreno' },
   { kind: 'palette', title: 'Paletas', note: 'Colores nuevos para tus días' },
 ];
-const KIND_NAME: Record<ShopKind, string> = { theme: 'Tema', celebration: 'Celebración', palette: 'Paleta', home: 'Casa' };
+const KIND_NAME: Record<ShopKind, string> = { theme: 'Tema', celebration: 'Celebración', palette: 'Paleta', home: 'Casa', pet: 'Mascota' };
 
 // What each theme looks like, for its preview (the real colours live in gym.css). `accent`: the colour its day card
 // takes. `image`: the theme's own background tile (public/gym/mascots/), set inline so the relative URL resolves
@@ -42,7 +45,7 @@ const coins = (n: number): string => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
 const price = (n: number): string => `<span class="sh-price">${coinMini()}${n}</span>`;
 
 // A phone in miniature for a theme, the day's colours as chips for a palette, the animation's still for a celebration,
-// the room itself for a home.
+// the room itself for a home, the animal for a pet.
 function preview(item: ShopItem): string {
   switch (item.kind) {
     case 'palette':
@@ -57,6 +60,8 @@ function preview(item: ShopItem): string {
       return `<img class="sh-sample" src="${sample(item.id as CelebrationStyle)}" alt="" width="88" height="56">`;
     case 'home':
       return homeThumb(item.id as HomeId);
+    case 'pet':
+      return petSvg(item.id as PetId);
   }
 }
 
@@ -123,6 +128,13 @@ export function openEarnSheet(): void {
     </div>`);
 }
 
+// In its sheet, a home comes with one's own Minimi already in it, and a pet is at home with it.
+function largePreview(data: GymData, item: ShopItem): string {
+  if (item.kind !== 'home' && item.kind !== 'pet') return preview(item);
+  const tenant = characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '40 82 120 174', className: 'sh-tenant', shake: false });
+  return item.kind === 'home' ? preview(item) + tenant : homeThumb(homeOf(data)) + tenant + petSvg(item.id as PetId, 'hm-pet');
+}
+
 export interface ItemSheetActions {
   bought(item: ShopItem): void;      // Persist, re-render, say so.
   use(item: ShopItem): void;         // Put it on (a palette: off to Rutinas, where its colours are).
@@ -140,8 +152,8 @@ export function openItemSheet(data: GymData, id: string, actions: ItemSheetActio
   let main: string;
   if (owned) {
     main = actions.inUse(item)
-      ? `<button type="button" class="btn sh-main" disabled>${icon('check')} En uso</button>`
-      : `<button type="button" class="btn btn-primary sh-main" data-sheet-action="use">${item.kind === 'palette' ? 'Usar en Rutinas' : 'Usar'}</button>`;
+      ? `<button type="button" class="btn sh-main" disabled>${icon('check')} ${item.kind === 'pet' ? 'En casa' : 'En uso'}</button>`
+      : `<button type="button" class="btn btn-primary sh-main" data-sheet-action="use">${item.kind === 'palette' ? 'Usar en Rutinas' : item.kind === 'pet' ? 'Llevar a casa' : 'Usar'}</button>`;
   } else if (have >= item.price) {
     main = `<button type="button" class="btn btn-primary sh-main is-buy" data-sheet-action="buy">Comprar ${price(item.price)}</button>`;
   } else {
@@ -156,7 +168,7 @@ export function openItemSheet(data: GymData, id: string, actions: ItemSheetActio
       ${item.kind === 'celebration'
         // A celebration plays when its picture is tapped.
         ? `<button type="button" class="sh-preview sh-preview-lg sh-try" data-sheet-action="try" aria-label="Probar ${escapeHtml(item.name)}">${preview(item)}<span class="sh-try-hint">Toca para verla</span></button>`
-        : `<div class="sh-preview sh-preview-lg">${preview(item)}${item.kind === 'home' ? characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '40 82 120 174', className: 'sh-tenant', shake: false }) : ''}</div>`}
+        : `<div class="sh-preview sh-preview-lg">${largePreview(data, item)}</div>`}
       <p class="sh-sheet-kind">${KIND_NAME[item.kind]}</p>
       <h2 id="sheet-title" class="sh-sheet-title">${escapeHtml(item.name)}</h2>
       <p class="sh-sheet-note">${FAMILIES.find((family) => family.kind === item.kind)!.note} · ${note}</p>

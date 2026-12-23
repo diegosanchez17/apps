@@ -70,7 +70,7 @@ function meadow(): string {
     const x = -500 + random() * 1390;
     const y = 330 + random() * 470;
     const size = 0.6 + (y - 330) / 600;
-    if (((x - 195) / 236) ** 2 + ((y - 558) / 128) ** 2 < 1 || Math.abs(y - 548) < 34 || (y > 690 && y < 745 && x > -10 && x < 400)) continue;
+    if (((x - 195) / 236) ** 2 + ((y - 558) / 128) ** 2 < 1 || Math.abs(y - 548) < 34) continue;
     if (random() > 0.3) blades += `M${n(x)} ${n(y)}q${n(-1 * size)}${n(-5 * size)} ${n(-3 * size)}${n(-7 * size)}M${n(x)} ${n(y)}v${n(-9 * size)}M${n(x)} ${n(y)}q${n(size)}${n(-5 * size)} ${n(3 * size)}${n(-7 * size)}`;
     else flowers += `<circle cx="${n(x)}" cy="${n(y)}" r="${n(2.1 * size)}" fill="${COLOURS[Math.floor(random() * COLOURS.length)]}" /><circle cx="${n(x)}" cy="${n(y)}" r="${n(0.8 * size)}" fill="#fff6d8" />`;
   }
@@ -101,8 +101,8 @@ function paving(): string {
     <ellipse cx="${cx}" cy="${cy + 9}" rx="216" ry="111" fill="var(--pz-pave-3)" />${oval(1.04, 'fill="var(--pz-stone)"')}${oval(1, 'fill="var(--pz-pave)"')}
     ${ring(0.8, 0.97, 44, 'var(--pz-pave-2)')}${ring(0.61, 0.78, 32, 'var(--pz-pave-2)')}
     ${oval(0.79, 'fill="none" stroke="var(--pz-pave-3)" stroke-width="2"')}${oval(0.6, 'fill="none" stroke="var(--pz-pave-3)" stroke-width="2"')}
-    ${oval(0.56, 'fill="var(--pz-mat-3)"')}${oval(0.52, 'fill="none" stroke="var(--pz-pave)" stroke-width="2.5"')}
-    <g stroke="var(--pz-pave)" stroke-width="2.5" stroke-linejoin="round">${range(8).map(petal).join('')}</g>${oval(0.12, 'fill="var(--pz-pave)"')}${oval(0.075, 'fill="var(--pz-mat-2)"')}
+    ${oval(0.56, 'fill="var(--pz-rose)"')}${oval(0.52, 'fill="none" stroke="var(--pz-pave)" stroke-width="2.5"')}
+    <g stroke="var(--pz-pave)" stroke-width="2.5" stroke-linejoin="round">${range(8).map(petal).join('')}</g>${oval(0.12, 'fill="var(--pz-pave)"')}${oval(0.075, 'fill="var(--pz-rose-2)"')}
     ${snow('<path d="M6 600q26-14 46 4 20 12 34 26-52-6-80-30ZM300 634q30-8 48-26 18-8 34-6-22 28-82 32Z" opacity=".8" />')}`;
 }
 
@@ -150,8 +150,6 @@ const pennants = string(26) + range(17).map((i) => {
 const BULBS = range(13).map((i) => along((i + 1) / 14, 40, 190));
 const bulbs = string(40, 190) + BULBS.map(([x, y]) => `<path d="M${n(x)} ${n(y)}v4" stroke="var(--pz-steel)" stroke-width="3" /><circle cx="${n(x)}" cy="${n(y + 7)}" r="3.800" fill="var(--pz-lamp)" />`).join('');
 
-const mat = (x: number, fill: string): string => `<g transform="translate(${x} 724)">${shade(0, 9, 62, 7)}<path d="M-53-10H53L61 9H-61Z" fill="${fill}" /><path d="M-48-7H48L54 6H-54Z" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.500" /></g>`;
-
 // Wider than what must be seen, for landscape screens.
 export const sceneSvg = (view = `0 0 ${SCENE.width} ${SCENE.bottom}`): string => `
   <svg class="pz-scene" viewBox="${view}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -172,7 +170,6 @@ export const sceneSvg = (view = `0 0 ${SCENE.width} ${SCENE.bottom}`): string =>
     ${bulbs}${LAMPS.map(lamp).join('')}
     ${hedge(16, 464, 100, 31)}${hedge(272, 464, 100, 57)}${wall(13, 466, 28)}${wall(269, 466, 28)}
     ${wall(13, 620, 33)}${wall(269, 620, 33)}${hedge(14, 660, 104, 83)}${hedge(272, 660, 104, 19)}
-    ${mat(66, 'var(--pz-mat-1)')}${mat(195, 'var(--pz-mat-2)')}${mat(324, 'var(--pz-mat-3)')}
     <g class="pz-lit">${LAMPS.map(([x]) => `<circle cx="${x}" cy="166" r="70" fill="url(#pz-glow)" /><ellipse cx="${x}" cy="462" rx="110" ry="40" fill="url(#pz-glow)" />`).join('')}
       ${BULBS.map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y + 7)}" r="17" fill="url(#pz-glow)" />`).join('')}<ellipse cx="195" cy="552" rx="230" ry="110" fill="url(#pz-glow)" opacity=".55" /></g>
   </svg>`;

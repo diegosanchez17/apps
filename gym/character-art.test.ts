@@ -281,10 +281,9 @@ describe('Walking', () => {
 
 describe('Poses in the plaza', () => {
   const view = '64 88 72 150';
-  it('wear the printed hoodie and snore sitting only when asked', () => {
+  it('wear the printed hoodie only when asked', () => {
     const plain = poseSvg(DEFAULT_CHARACTER, 'sit', view);
-    expect(plain).not.toMatch(/base64|class="zz"/);
+    expect(plain).not.toContain('base64');
     expect(poseSvg(DEFAULT_CHARACTER, 'sit', view, { print: true })).toContain('base64');
-    expect(poseSvg(DEFAULT_CHARACTER, 'sit', view, { zz: true })).toContain('class="zz"');
   });
 });

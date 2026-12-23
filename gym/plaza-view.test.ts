@@ -3,7 +3,7 @@ import type { Card } from './card';
 import { DEFAULT_CHARACTER } from './character';
 import type { FriendsState } from './friends-view';
 import type { Person } from './plaza';
-import { bubbleHtml, figureHtml, fitScene, plazaCard, plazaNote, spotsFor, walkTarget, WALK_AREA } from './plaza-view';
+import { bubbleHtml, figureArt, figureHtml, fitScene, GRASS, grassFor, plazaCard, plazaNote, spotsFor, walkTarget, WALK_AREA } from './plaza-view';
 import { frontAir, SCENE } from './plaza-scene';
 
 const now = new Date(2026, 11, 22, 12).getTime();
@@ -18,7 +18,7 @@ const seeded = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 21
 
 describe('places', () => {
   it('finds one for whoever rests, however many they are, and never twice the same', () => {
-    for (const people of [crowd([9, 10]), crowd([3, 10]), crowd([3, 5], [9, 5]), crowd([3, 7], [9, 3])]) {
+    for (const people of [crowd([3, 10]), crowd([4, 10])]) {
       const spots = [...spotsFor(people, now).values()];
       expect(spots).toHaveLength(10);
       expect(new Set(spots.map(({ x, y }) => `${x},${y}`)).size).toBe(10);
@@ -32,6 +32,19 @@ describe('places', () => {
     expect(spotsFor([person('new', null, { card: null })], now).size).toBe(0);
   });
 
+  it('gives no seat to the sad ones: they wander, the first three on the grass', () => {
+    const people = crowd([9, 5], [1, 2]);
+    expect(spotsFor(people, now).size).toBe(0);
+    expect([...grassFor(people, now)]).toEqual(['p0', 'p1', 'p2']);
+    // Whoever was already there stays while they are sad.
+    expect([...grassFor(people, now, new Set(['p3', 'p6']))]).toEqual(['p3', 'p0', 'p1']);
+    const random = seeded(7919);
+    for (let i = 0; i < 50; i++) {
+      const { x, y } = walkTarget([], random, [], GRASS);
+      expect(x >= GRASS.left && x <= GRASS.right && y >= GRASS.top && y <= GRASS.bottom).toBe(true);
+    }
+  });
+
   it('keeps the place of whoever stays as they were', () => {
     const people = crowd([3, 4]);
     const before = spotsFor(people, now);
@@ -41,7 +54,7 @@ describe('places', () => {
 
   it('leaves room for a finger between neighbours on the narrowest phone', () => {
     const { k } = fitScene(320, 568, 58, 80);
-    for (const people of [crowd([9, 10]), crowd([3, 10]), crowd([0, 10])]) {
+    for (const people of [crowd([3, 10]), crowd([0, 10])]) {
       const spots = [...spotsFor(people, now).values()];
       for (const a of spots) for (const b of spots) if (a !== b && Math.abs(a.y - b.y) < 40) expect(Math.abs(a.x - b.x) * k).toBeGreaterThanOrEqual(44);
     }
@@ -116,10 +129,10 @@ describe('what is drawn', () => {
     expect(bubbleHtml(person('me', 0, { isMe: true, name: 'Tú' }), now)).not.toContain('Ver ficha');
   });
 
-  it('snores only asleep, lying down or on a wall', () => {
-    expect(figureHtml(person('a', 9), now, { x: 1, y: 1, scale: 1, pose: 'sit' })).toContain('class="zz"');
-    expect(figureHtml(person('a', 3), now, { x: 1, y: 1, scale: 1, pose: 'sit' })).not.toContain('class="zz"');
-    expect(figureHtml(person('a', 9), now, { x: 1, y: 1, scale: 1, pose: 'lie' })).toContain('class="zz"');
+  it('puts a cloud over the sad ones, which goes when somebody touches them', () => {
+    expect(figureHtml(person('a', 9), now)).toMatch(/is-sad[\s\S]*walk-gloom/);
+    expect(figureHtml(person('a', 1), now)).not.toMatch(/is-sad|walk-gloom/);
+    expect(figureArt(person('a', 9), now, undefined, { face: 'sonrisa' })).not.toContain('walk-gloom');
   });
 
   it('has a place on the card for up to five', () => {

@@ -88,6 +88,7 @@ export function createRope(): ArcadeSim {
   let size = { w: 1, h: 1 };
   let pulse = 0;
   return {
+    night: true,
     score: () => world.jumps,
     over: () => world.over,
     step(dt, fx: Fx, s) {

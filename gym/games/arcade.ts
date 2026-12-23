@@ -4,8 +4,8 @@
 
 import { createSyncedStore } from '../../shared/storage';
 
-export type ArcadeId = 'stack' | 'merge' | 'rope' | 'sprint';
-export const ARCADE_IDS: readonly ArcadeId[] = ['stack', 'merge', 'rope', 'sprint'];
+export type ArcadeId = 'stack' | 'merge' | 'rope' | 'sprint' | 'munch';
+export const ARCADE_IDS: readonly ArcadeId[] = ['stack', 'merge', 'rope', 'sprint', 'munch'];
 
 export interface ArcadeGame {
   score: number;
@@ -17,6 +17,7 @@ export const ARCADE_RULES: Record<ArcadeId, { target: number; unit: (n: number) 
   merge: { target: 150, unit: (n) => (n === 1 ? 'punto' : 'puntos') },
   rope: { target: 25, unit: (n) => (n === 1 ? 'salto' : 'saltos') },
   sprint: { target: 400, unit: () => 'm' },
+  munch: { target: 120, unit: (n) => (n === 1 ? 'punto' : 'puntos') },
 };
 
 export const isArcadeId = (id: string): id is ArcadeId => (ARCADE_IDS as readonly string[]).includes(id);

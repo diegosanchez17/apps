@@ -16,9 +16,10 @@ describe('shop catalog', () => {
       atardecer: 12, selva: 12, caramelo: 10, retro: 15,
       bubbles: 10, snow: 12, balloons: 15, dumbbells: 18,
       lavender: 25, peach: 25, carbon: 30, abyss: 35, vino: 35, kawaii: 50, trainer: 50,
-      cabana: 20, loft: 30, gamer: 40, atico: 50,
+      cabana: 20, playa: 25, loft: 30, dojo: 35, gamer: 40, castillo: 45, atico: 50, submarino: 60, nave: 75,
+      tortuga: 10, conejo: 15, gato: 20, perro: 20, loro: 25, dragon: 60,
     });
-    expect(SHOP_ITEMS.reduce((sum, item) => sum + item.price, 0)).toBe(686);
+    expect(SHOP_ITEMS.reduce((sum, item) => sum + item.price, 0)).toBe(1076);
     expect(SHOP_ITEMS.filter((item) => item.kind === 'theme')).toHaveLength(10);
     expect(SHOP_ITEMS.some((item) => ['font', 'sound'].includes(item.kind as string))).toBe(false);
     expect(SHOP_ITEMS.find((item) => item.id === 'gold')!.name).toBe('Tesoro');

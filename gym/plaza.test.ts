@@ -3,7 +3,7 @@ import type { Card } from './card';
 import { DEFAULT_CHARACTER } from './character';
 import { migrate } from './data';
 import type { Friend, FriendKind } from './friends';
-import { daysSince, keepIds, labelOf, lineOf, meFrom, moodOf, peopleOf, pickIds, skyAt, todayCount, type Person } from './plaza';
+import { daysSince, keepIds, labelOf, lineOf, meFrom, moodOf, peopleOf, pickIds, isBedtime, skyAt, todayCount, type Person } from './plaza';
 
 const now = new Date(2026, 11, 22, 12).getTime(); // A Tuesday.
 const day = (ago: number): string => `2026-12-${String(22 - ago).padStart(2, '0')}`;
@@ -16,8 +16,8 @@ const twenty = Array.from({ length: 20 }, (_, i) => friend(`f${i}`, day(i)));
 
 describe('how each one is', () => {
   it('follows the calendar days since the last workout', () => {
-    expect([0, 1, 2, 3, 4, 5, 20].map((ago) => moodOf(trained(ago), now))).toEqual(['today', 'recent', 'recent', 'resting', 'resting', 'asleep', 'asleep']);
-    expect(moodOf(person({}), now)).toBe('asleep');
+    expect([0, 1, 2, 3, 4, 5, 20].map((ago) => moodOf(trained(ago), now))).toEqual(['today', 'recent', 'recent', 'resting', 'resting', 'sad', 'sad']);
+    expect(moodOf(person({}), now)).toBe('sad');
     expect(moodOf(person(null), now)).toBe('unknown');
   });
 
@@ -35,16 +35,16 @@ describe('how each one is', () => {
 describe('what each one says', () => {
   it('has a line for every state', () => {
     expect([0, 1, 2, 3, 6].map((ago) => lineOf(trained(ago), now))).toEqual([
-      '¡Hoy ya está!', 'Entrené ayer.', 'Entrené hace 2 días.', 'Llevo 3 días de descanso.', 'Zzz… 6 días sin entrenar.',
+      '¡Hoy ya está!', 'Entrené ayer.', 'Entrené hace 2 días.', 'Llevo 3 días de descanso.', 'Jo… 6 días sin entrenar.',
     ]);
     expect(lineOf(person({}), now)).toBe('Mi primer entreno está por llegar.');
     expect(lineOf(person(null), now)).toBe('Aún no he abierto la versión nueva.');
   });
 
-  it('adds the streak from two weeks on, and never asleep', () => {
+  it('adds the streak from two weeks on, and never when sad', () => {
     expect(lineOf(trained(0, 5), now)).toBe('¡Hoy ya está! 5 semanas seguidas.');
     expect(lineOf(trained(0, 1), now)).toBe('¡Hoy ya está!');
-    expect(lineOf(trained(6, 5), now)).toBe('Zzz… 6 días sin entrenar.');
+    expect(lineOf(trained(6, 5), now)).toBe('Jo… 6 días sin entrenar.');
   });
 
   it('names the button with the state', () => {
@@ -107,4 +107,9 @@ describe('who comes out', () => {
 it('the sky follows the clock', () => {
   const at = (hour: number, minute: number): string => skyAt(new Date(2026, 11, 22, hour, minute).getTime());
   expect([at(6, 59), at(7, 0), at(17, 59), at(18, 0), at(20, 59), at(21, 0), at(0, 0)]).toEqual(['noche', 'dia', 'dia', 'tarde', 'tarde', 'noche', 'noche']);
+});
+
+it('it is time for bed from ten to seven', () => {
+  const at = (hour: number, minute: number): boolean => isBedtime(new Date(2026, 11, 22, hour, minute).getTime());
+  expect([at(21, 59), at(22, 0), at(3, 0), at(6, 59), at(7, 0), at(12, 0)]).toEqual([false, true, true, true, false, false]);
 });

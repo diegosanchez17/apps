@@ -5,6 +5,8 @@ import { SEED_EXERCISES, SEED_ROUTINE } from './routine';
 import { GAME_IDS, type GameId } from './games/state';
 import { fixCharacter, fixName, type Character } from './character';
 import { fixHome, type HomeId } from './homes';
+import { fixPet, type PetId } from './pets';
+import { fixStatus } from './status';
 import { MAX_COINS, SHOP_IDS } from './shop';
 import { isSideNote, isUnilateral, syncRows, type SideOrder } from './sides';
 import { fixToday, type TodayChanges } from './today';
@@ -101,6 +103,10 @@ export interface GymData {
   characterName?: string;
   // The room chosen for it; read it with homeOf (homes.ts), which checks it is owned.
   home?: HomeId;
+  // Its pet; read it with petOf (pets.ts), for the same reason.
+  pet?: PetId;
+  // What it says (status.ts).
+  status?: string;
 }
 
 export const draftKey = (routineId: string, dayId: string): string => `${routineId}:${dayId}`;
@@ -143,6 +149,8 @@ interface RawData {
   character?: unknown;
   characterName?: unknown;
   home?: unknown;
+  pet?: unknown;
+  status?: unknown;
 }
 
 const seedDay = (dayId: string | undefined) => SEED_ROUTINE.days.find((day) => day.id === dayId);
@@ -289,9 +297,11 @@ export function migrate(input: unknown): GymData {
   const character = fixCharacter(raw.character);
   const characterName = fixName(raw.characterName);
   const home = fixHome(raw.home);
+  const pet = fixPet(raw.pet);
+  const status = fixStatus(raw.status);
   const blocks = fixBlocks(raw.blocks);
   return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(blocks && { blocks }), ...(character && { character }),
-    ...(characterName && { characterName }), ...(home && { home }) };
+    ...(characterName && { characterName }), ...(home && { home }), ...(pet && { pet }), ...(status && { status }) };
 }
 
 // ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----

@@ -107,11 +107,14 @@ export const liftOf = (c: Character): number => ({ alta: -10, baja: 10 }[c.heigh
 // The layers over the hips are drawn at the average height: whoever stacks them moves them by `lift`.
 // Only the layers the opening screen stores.
 export function pieces(c: Character, lift = liftOf(c)): Pieces {
-  const { bodyBare: _body, limbs: _limbs, skirt: _skirt, ...stored } = parts(c, lift);
+  const { bodyBare: _body, limbs: _limbs, skirt: _skirt, arm: _arm, ...stored } = parts(c, lift);
   return stored;
 }
 
-function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: string; skirt: string } {
+// An arm hanging, in what bends on its own (rigSvg): `x` is the shoulder, and the elbow is 4 further out and 23 lower.
+interface ArmParts { x: number; tattooed: string; plain: string; cuff: string; hand: string; joint: string }
+
+function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: string; skirt: string; arm: ArmParts } {
   const skin = colorOf(c, 'skin');
   const isDeep = c.skin === 'moreno' || c.skin === 'ebano';
   // On deep skin the original brown of the mouth would not be seen.
@@ -177,9 +180,12 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   const down: Limb = [[left, 151], [left - 4, 174], [left - 4, 187]];
   const up: Limb = [[left, 151], [left - 14, 131], [left - 17, 113]];
   const upRight: Limb = up.map(([x, y]) => [200 - x, y] as const);
-  const hanging = (tattoo: string): string => `${limb(`M${left} 151l-4 23 0 13`, `M${left} 151l-3.2 18`, `M${left} 151l-2 10`, `M${left} 151l-2.4 12.2`, marked(down) + tattoo)}
-      ${isLong ? `<rect x="${left - 9}" y="185" width="10" height="5" rx="2.5" fill="${cuff}" />` : ''}
-      <circle cx="${left - 4}" cy="193" r="4.5" fill="${skin}" />`;
+  const sleeved = (tattoo: string): string => limb(`M${left} 151l-4 23 0 13`, `M${left} 151l-3.2 18`, `M${left} 151l-2 10`, `M${left} 151l-2.4 12.2`, marked(down) + tattoo);
+  const downCuff = isLong ? `<rect x="${left - 9}" y="185" width="10" height="5" rx="2.5" fill="${cuff}" />` : '';
+  const downHand = `<circle cx="${left - 4}" cy="193" r="4.5" fill="${skin}" />`;
+  const hanging = (tattoo: string): string => `${sleeved(tattoo)}
+      ${downCuff}
+      ${downHand}`;
 
   const lower = lowerParts({ top: c.top, bottom: c.bottom, bottomColor: colorOf(c, 'bottomColor'), shoes: c.shoes, shoesColor: colorOf(c, 'shoesColor') }, skin, scale, (markup) => widen(markup, scale), { body: bodySkin(c, skin), leg: legSkin(c, skin) }, lift);
   const legs = lower.under + lower.garment + lower.over;
@@ -229,6 +235,10 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
     // What moves with each leg when walking, and the skirt that does not (none: the garment moves with the legs).
     limbs: lower.isSkirt ? lower.under + lower.over : legs,
     skirt: lower.isSkirt ? lower.garment : '',
+    arm: {
+      x: left, tattooed: sleeved(armTattoo(c, down, bare)), plain: sleeved(''), cuff: downCuff, hand: downHand,
+      joint: `<circle cx="${left - 4}" cy="174" r="${((isLong ? arm : bare) / 2).toFixed(2)}" fill="${isLong ? longColor : skin}" />`,
+    },
   };
 }
 
@@ -261,8 +271,8 @@ export type Pose = 'sit' | 'peek' | 'hang' | 'lie';
 let clips = 0;
 
 // The figure in a pose, empty-handed. Seat, shoulders or hands at the anchor buddy.ts puts on a card's edge.
-// `print`: with the bitmap of the hoodie; `zz`: snoring while it sits (lying down it always does).
-export function poseSvg(character: Character, pose: Pose, view: string, options: { print?: boolean; zz?: boolean } = {}): string {
+// `print`: with the bitmap of the hoodie. Lying down it snores.
+export function poseSvg(character: Character, pose: Pose, view: string, options: { print?: boolean } = {}): string {
   const look = { ...dressForSeason(character), item: 'nada' };
   const p = parts(options.print || look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
   const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
@@ -282,7 +292,7 @@ export function poseSvg(character: Character, pose: Pose, view: string, options:
     body = `<defs>${clip('h', 0, 0, 200, hip)}${clip('u', 0, 0, 200, knee)}${clip('l', 0, knee - 0.5, 100, 99)}${clip('r', 100, knee - 0.5, 100, 99)}</defs>
       ${head(p.back)}<g clip-path="url(#${id}h)">${p.bodyBare}</g>${shin('l')}${shin('r')}
       <g transform="translate(0 ${hip}) scale(1 ${squash}) translate(0 ${-hip})"><g clip-path="url(#${id}u)">${p.legs}</g></g>
-      ${p.torso}${p.armCalm}${top}${options.zz ? '<g class="zz" fill="currentColor" font-weight="800"><text x="120" y="106" font-size="11">z</text><text x="128" y="95" font-size="14">z</text><text x="138" y="82" font-size="17">Z</text></g>' : ''}`;
+      ${p.torso}${p.armCalm}${top}`;
   } else if (pose === 'peek') {
     // Only the top half shows, so the legs layer (which carries the skin of the body) is left out: the body goes alone.
     body = `${head(p.back)}${p.bodyBare}${p.torso}${p.armsUp}${top}`;
@@ -302,15 +312,104 @@ export const WALK_VIEW = [50, 66, 100, 190] as const;
 
 // The figure on its feet, in three drawings of the same size, one over another: each leg and the body. Each moves as a
 // whole layer (plaza.css), so nothing is painted again at every step. Empty-handed, at the average height.
-export function walkerSvg(character: Character, options: { armsUp?: boolean } = {}): string {
+// `sad`: head down, with a little rain cloud over it in a layer of its own.
+export function walkerSvg(character: Character, options: { armsUp?: boolean; sad?: boolean } = {}): string {
   const p = parts({ ...dressForSeason(character), item: 'nada' }, 0);
   const id = `walk${++clips}`;
-  const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
+  const head = (markup: string): string => `<g transform="translate(0 ${options.sad ? '8) rotate(5 100 134' : '4'})">${markup}</g>`;
   const cut = (name: string, x: number, y: number, w: number, h: number, markup: string): string =>
     `<clipPath id="${id}${name}"><rect x="${x}" y="${y}" width="${w}" height="${h}" /></clipPath><g clip-path="url(#${id}${name})">${markup}</g>`;
   const layer = (className: string, markup: string): string => `<svg class="chr ${className}" viewBox="${WALK_VIEW.join(' ')}" aria-hidden="true"><g>${markup}</g></svg>`;
   // The legs start a little over the end of the hips, so no gap opens between them when they swing.
   return layer('walk-leg walk-leg-l', cut('l', 0, 194, 100, 90, p.limbs))
     + layer('walk-leg walk-leg-r', cut('r', 100, 194, 100, 90, p.limbs))
-    + layer('walk-body', `${head(p.back)}${cut('h', 0, 0, 200, 203, p.limbs)}${p.skirt && `<g class="walk-skirt">${p.skirt}</g>`}${p.torso}${options.armsUp ? p.armsUp : p.armCalm}${head(p.head + p.faceCalm)}`);
+    + layer('walk-body', `${head(p.back)}${cut('h', 0, 0, 200, 203, p.limbs)}${p.skirt && `<g class="walk-skirt">${p.skirt}</g>`}${p.torso}${options.armsUp ? p.armsUp : p.armCalm}${head(p.head + p.faceCalm)}`)
+    + (options.sad ? layer('walk-gloom', GLOOM) : '');
+}
+
+const DROPS = [[84, 0], [95, 0.55], [106, 0.25], [117, 0.8]];
+const GLOOM = `<g class="gloom"><g class="gloom-rain" stroke="#7cc4f2" stroke-width="2" stroke-linecap="round">${DROPS.map(([x, wait]) => `<path d="M${x} 74l-1.4 5" style="animation-delay:${-wait * 1.1}s" />`).join('')}</g>
+  <path d="M82 72a9 9 0 0 1-1-17.9 13 13 0 0 1 24-5.5 11 11 0 0 1 15 7.4 8.2 8.2 0 0 1-1 16Z" fill="#7b869c" /><path d="M81 54.1a13 13 0 0 1 24-5.5 11 11 0 0 1 15 7.4q-7-2-11 1.5-9-6-17-.5-5-4-11-2.9Z" fill="#98a3b8" /></g>`;
+
+// ---------- At home, up and about (home-life.ts) ----------
+
+const BELL = '<path d="M-7 0H7" stroke="#c9ced8" stroke-width="3" /><path d="M-8.5-5V5M8.5-5V5" stroke="#cd3b3b" stroke-width="4.4" stroke-linecap="round" />';
+const BAR = `<path d="M34 147H166" stroke="#c9ced8" stroke-width="3.2" stroke-linecap="round" />${both('<path d="M150 131V163" stroke="#cd3b3b" stroke-width="6.5" stroke-linecap="round" /><path d="M158 137V157" stroke="#2b303c" stroke-width="5.5" stroke-linecap="round" />')}`;
+const NOTE = '<path d="M0 0V-13L9-15.5V-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" /><ellipse cx="-2.6" cy="0" rx="3.4" ry="2.6" fill="currentColor" /><ellipse cx="6.4" cy="-3" rx="3.4" ry="2.6" fill="currentColor" />';
+
+// The figure as a puppet: hips, knees, shoulders, elbows and neck each turn on their own point, and home.css moves them
+// for whatever it is doing (`data-act`). Standing still it is the figure of the walk. What it uses comes along unseen.
+// `stature` is how much of the height shows, as in the calm pose.
+export function rigSvg(character: Character, className = '', stature = 0): string {
+  const look = { ...dressForSeason(character), item: 'nada' };
+  const lift = liftOf(look) * stature;
+  const p = parts(look, lift);
+  const id = `rig${++clips}`;
+  const hip = 203 + lift;
+  const knee = 212 + lift * 0.76;
+  let cuts = 0;
+  const cut = (x: number, from: number, to: number, markup: string, w = 100): string => {
+    const name = `${id}c${++cuts}`;
+    return `<clipPath id="${name}"><rect x="${x}" y="${from.toFixed(2)}" width="${w}" height="${(to - from).toFixed(2)}" /></clipPath><g clip-path="url(#${name})">${markup}</g>`;
+  };
+  // Whatever is inside turns and stretches around the point.
+  const joint = (x: number, y: number, name: string, markup: string): string =>
+    `<g transform="translate(${x} ${y.toFixed(2)})"><g class="${name}"><g transform="translate(${-x} ${(-y).toFixed(2)})">${markup}</g></g></g>`;
+  const limbs = `<use href="#${id}" />`;
+  const leg = (side: 'l' | 'r', x: number, at: number): string => joint(at, 190 + lift, `rg-leg rg-leg-${side}`,
+    cut(x, knee - 0.4, 290, limbs) + joint(at, knee, 'rg-thigh', cut(x, 194 + lift, knee, limbs)));
+  const { x, cuff, hand, joint: elbow } = p.arm;
+  const arm = (whole: string): string => joint(x, 151, 'rg-arm', `${elbow}${cut(0, 0, 174, whole)}${joint(x - 4, 174, 'rg-elbow',
+    `${joint(x - 4, 174, 'rg-fore', cut(0, 174, 290, whole) + cuff)}<g class="rg-hand"><g class="rg-bell" transform="translate(${x - 4} 193)">${BELL}</g>${hand}</g>`)}`);
+  const head = (markup: string): string => joint(100, 138, 'rg-head', `<g transform="translate(0 4)">${markup}</g>`);
+  const raise = (markup: string): string => (lift ? `<g transform="translate(0 ${lift})">${markup}</g>` : markup);
+  const rope = (side: string): string => joint(100, 180, `rg-rope rg-rope-${side}`, '<path d="M51 180C38 283 162 283 149 180" fill="none" stroke="#f5c542" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke" />');
+  return `<svg class="chr rig ${className}" viewBox="${WALK_VIEW.join(' ')}" data-act="idle" aria-hidden="true"><defs><g id="${id}">${p.limbs}</g></defs>
+    <ellipse class="rg-shade" cx="100" cy="253" rx="40" ry="6" fill="#000" opacity=".26" />
+    ${joint(100, 254, 'rg-all', `${rope('back')}${leg('l', 0, 89)}${leg('r', 100, 111)}
+      ${joint(100, hip, 'rg-body', `${raise(`<g class="rg-bar">${BAR}</g>${head(p.back)}`)}${cut(0, 0, hip, limbs, 200)}${p.skirt}
+        ${raise(`${p.torso}<g class="rg-l">${arm(p.arm.tattooed)}</g><g transform="matrix(-1 0 0 1 200 0)"><g class="rg-r">${arm(p.arm.plain)}</g></g>${head(p.head + p.faceCalm)}`)}`)}
+      ${rope('front')}`)}
+    <g class="rg-notes"><g transform="translate(58 98)"><g class="rg-note">${NOTE}</g></g><g transform="translate(142 88)"><g class="rg-note">${NOTE}</g></g></g>
+  </svg>`;
+}
+
+// ---------- Asleep ----------
+
+export interface Bedding { cloth: string; trim: string; wood: string }
+
+// Fast asleep in a bed seen from the side, which stands on y = 122 of a drawing of its own, at the scale of the calm pose:
+// on its side, facing us, with the head on the pillow at the left. In whatever they sleep: no hat (but the one of the
+// season, a fine nightcap; a scarf stays, it covers the hair on purpose), no glasses and empty hands.
+// The mattress goes over the hair, so that a long one ends on the pillow.
+// `onTop`: whoever sleeps on the blanket (pet-art.ts), which rises and falls with it.
+export function bedSvg(character: Character, { cloth, trim, wood }: Bedding, className = '', onTop = ''): string {
+  const p = parts({ ...dressForSeason(character.head === 'panuelo' ? character : { ...character, head: 'nada' }), mood: 'dormida', item: 'nada', glasses: 'ninguna' }, 0);
+  const skin = colorOf(character, 'skin');
+  const wash = darker(cloth, 0.16);
+  const light = mix(cloth, '#ffffff', 0.8);
+  const grain = darker(wood, 0.18);
+  const lying = (markup: string): string => `<g transform="translate(50 55) rotate(-82) translate(-100 -118)">${markup}</g>`;
+  const weight = (x: number, y: number, turn: number): string =>
+    `<path transform="translate(${x} ${y}) rotate(${turn})" d="M-4 0H4M-4.5-2.8V2.8M4.5-2.8V2.8M-7-1.6V1.6M7-1.6V1.6" fill="none" stroke="${light}" stroke-width="2" stroke-linecap="round" />`;
+  // Each end of the bed, seen edge on.
+  const end = (x: number, top: number): string =>
+    `<rect x="${x}" y="${top}" width="11" height="${122 - top}" rx="4" fill="${wood}" /><path d="M${x + 8.5} ${top + 5}V118" stroke="${grain}" stroke-width="3" stroke-linecap="round" /><circle cx="${x + 5.5}" cy="${top - 1}" r="6.5" fill="${wood}" /><circle cx="${x + 3.6}" cy="${top - 3}" r="1.9" fill="#fff" opacity=".35" />`;
+  return `<svg class="chr in-bed ${className}" viewBox="0 -8 190 134" aria-hidden="true">
+    <ellipse cx="95" cy="121.5" rx="92" ry="4.5" fill="#0b1030" opacity=".34" />
+    ${end(6, 26)}
+    <rect x="14" y="92" width="162" height="17" rx="3" fill="${wood}" /><path d="M17 106H173" stroke="${grain}" stroke-width="4" />
+    <path d="M18 74Q15 58 24 53 34 47 48 52 62 54 72 60 80 66 77 77 50 82 22 79 18 78 18 74Z" fill="#fffaf0" /><path d="M18 74Q46 80 78 72 79 75 77 77 50 82 22 79 18 78 18 74Z" fill="#d9deee" />
+    ${lying(`${p.back}<g transform="translate(18 -4.5) scale(.82 1)">${p.torso}</g>${p.head + p.faceCalm}`)}
+    <rect x="16" y="75" width="158" height="20" rx="7" fill="#fbf6ea" /><path d="M20 91H170" stroke="#d9dcea" stroke-width="4" stroke-linecap="round" />
+    <path d="M20 73Q32 67.5 48 71.5 62 74 77 72 79 75 77 77 50 82 22 79 18 77 20 73Z" fill="#fffaf0" /><path d="M23 78Q50 80.5 76 75.5L77 77Q50 82 22 79Z" fill="#d9deee" />
+    <g class="bed-breath"><path d="M73 103Q69 80 70 62 71 38 84 35 100 32 116 44 134 54 150 56 158 50 167 53 175 57 175 70V101Q167 105 158 101.5 149 98.5 140 102 131 105 122 102 113 98.5 104 102 95 105 87 102.5 80 100.5 73 103Z" fill="${cloth}" />
+      <path d="M71 79Q120 84 175 76V101Q167 105 158 101.5 149 98.5 140 102 131 105 122 102 113 98.5 104 102 95 105 87 102.5 80 100.5 73 103 71 92 71 79Z" fill="${wash}" opacity=".6" />
+      <path d="M95 41Q104 48 107 60M128 55Q126 64 129 72M150 57Q146 64 148 71" fill="none" stroke="${wash}" stroke-width="1.9" stroke-linecap="round" opacity=".85" />
+      ${weight(96, 62, -16)}${weight(119, 66, 14)}${weight(139, 66, -10)}${weight(162, 65, 12)}${weight(98, 91, 8)}${weight(124, 92, -10)}${weight(150, 90, 10)}
+      <path d="M73 103Q69 80 70 62 71 38 84 35 88 34 92 35 80 42 79.5 62 79.5 82 83 101.5 78 101.5 73 103Z" fill="${trim}" /><path d="M89 35.5Q80 42 79.5 62 79.5 82 83 101.5" fill="none" stroke="#0b1030" stroke-opacity=".16" stroke-width="2.2" />
+      <path d="M70 66q0-4.5 5.5-4.5 6.5 0 6.5 4.7t-6.5 4.7q-5.5 0-5.5-4.9Z" fill="${skin}" /><path d="M77.5 64.5h3M77.5 67.5h3" stroke="${darker(skin, 0.18)}" stroke-width=".9" stroke-linecap="round" />${onTop}</g>
+    ${end(173, 60)}
+    <g class="zz" fill="currentColor" font-weight="800"><text x="68" y="25" font-size="11">z</text><text x="78" y="14" font-size="14">z</text><text x="90" y="4" font-size="18">Z</text></g>
+  </svg>`;
 }

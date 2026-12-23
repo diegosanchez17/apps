@@ -4,6 +4,7 @@
 import { scrollPageTop } from './nav';
 import Sortable from 'sortablejs';
 import { icon } from '../shared/icons';
+import { moreMenuHtml } from './more-menu';
 import { escapeHtml } from '../shared/html';
 import { showToast } from '../shared/toast';
 import { animate, navigate } from '../shared/motion';
@@ -58,7 +59,6 @@ export const isRoutineChanged = (state: RoutinesState): boolean => state.screen 
   && ((JSON.stringify(findRoutine(state.copy.data, state.routineId)) ?? '') !== state.start || changedDefs(state.copy).length > 0);
 
 // UI state that must survive the re-renders triggered by the view itself.
-let menuId: string | undefined;
 let archivedOpen = false;
 let tabsScroll = 0;
 let sortables: Sortable[] = [];
@@ -69,18 +69,10 @@ export function setArchivedOpen(open: boolean): void {
   archivedOpen = open;
 }
 
-// Escape closes the open ⋯ menu; returns the id of the routine whose menu was open, if any.
-export function closeRoutinesMenu(): string | undefined {
-  const was = menuId;
-  menuId = undefined;
-  return was;
-}
-
 // Replaces the routines view state in place (the object is shared with main.ts).
 export function resetRoutines(state: RoutinesState, next: RoutinesState = { screen: 'list' }): void {
   for (const key of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[key];
   Object.assign(state, next);
-  menuId = undefined;
   openRow = undefined;
   tabsScroll = 0;
 }
@@ -110,19 +102,14 @@ function summary(data: GymData, routine: Routine, active: boolean): string {
   return range ? `${range} · ${workouts}` : days;
 }
 
-// The ⋯ button of a routine that is not the active one and, when open, its menu: «Duplicar» and «Borrar».
-function moreMenu(routine: Routine): { button: string; menu: string } {
-  const name = escapeHtml(routine.name);
-  const id = escapeHtml(routine.id);
-  const open = menuId === routine.id;
-  const button = `<button class="btn rt-btn rt-more" data-action="rt-menu" data-id="${id}" aria-expanded="${open}" aria-controls="rt-menu-${id}" aria-label="Más acciones de ${name}">${icon('more')}</button>`;
-  const menu = open ? `
-      <div class="rt-menu" id="rt-menu-${id}">
-        <button class="btn rt-btn" data-action="rt-dup" data-id="${id}" aria-label="Duplicar ${name}">${icon('copy')} Duplicar</button>
-        <button class="btn rt-btn rt-danger" data-action="rt-delete" data-id="${id}" aria-label="Borrar ${name}">${icon('trash')} Borrar</button>
-      </div>` : '';
-  return { button, menu };
-}
+// The ⋯ of a routine that is not the active one.
+const moreMenu = (routine: Routine): string => moreMenuHtml({
+  key: 'id', id: routine.id, name: routine.name, isEnd: true, buttonClass: 'btn rt-btn rt-more',
+  items: [
+    { action: 'rt-dup', icon: 'copy', label: 'Duplicar' },
+    { action: 'rt-delete', icon: 'trash', label: 'Borrar', isDanger: true },
+  ],
+});
 
 // The routine in use, open: each day with its colour, its first exercises and how many; a day opens the editor on it.
 function renderActive(data: GymData, routine: Routine): string {
@@ -162,7 +149,6 @@ function renderOther(data: GymData, routine: Routine, archived: boolean): string
   const name = escapeHtml(routine.name);
   const id = escapeHtml(routine.id);
   const dots = routine.days.map((day) => `<i class="dot" style="--c:${escapeHtml(day.color)}"></i>`).join('');
-  const { button, menu } = moreMenu(routine);
   return `
     <section class="card routine rt-other">
       <div class="rt-other-row">
@@ -172,8 +158,8 @@ function renderOther(data: GymData, routine: Routine, archived: boolean): string
           <span class="rt-dots" aria-hidden="true">${dots}</span>
         </button>
         <button class="btn rt-btn rt-activate" data-action="rt-activate" data-id="${id}" aria-label="Activar ${name}">Activar</button>
-        ${archived ? '' : button}
-      </div>${archived ? '' : menu}
+        ${archived ? '' : moreMenu(routine)}
+      </div>
     </section>`;
 }
 
@@ -731,16 +717,8 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
     const copy = duplicateRoutine(data, routine.id);
     ctx.persist();
     openEditor(ctx, editRoutine(data, copy.id));
-  } else if (action === 'rt-menu') {
-    menuId = menuId === routine.id ? undefined : routine.id;
-    ctx.rerender();
-    const selector = menuId
-      ? `#rt-menu-${CSS.escape(routine.id)} button`
-      : `[data-action="rt-menu"][data-id="${CSS.escape(routine.id)}"]`;
-    document.querySelector<HTMLElement>(selector)?.focus();
   } else if (action === 'rt-activate') {
     activateRoutine(data, routine.id);
-    menuId = undefined;
     ctx.persist();
     ctx.goWorkout();
     showToast('Rutina activada', routine.name, { color: routine.days[0]?.color });
@@ -754,7 +732,6 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
     }).then((ok) => {
       if (!ok || !findRoutine(data, routine.id)) return;
       const result = removeRoutine(data, routine.id);
-      menuId = undefined;
       ctx.persist();
       ctx.rerender();
       showToast(result === 'archived' ? 'Rutina archivada' : 'Rutina borrada', routine.name);

@@ -4,7 +4,7 @@
 import { DAY_COLORS, type GymData, type Session } from './data';
 import { GAME_IDS, type GameId } from './games/state';
 
-export type ShopKind = 'palette' | 'celebration' | 'theme' | 'home';
+export type ShopKind = 'palette' | 'celebration' | 'theme' | 'home' | 'pet';
 
 export interface ShopItem {
   id: string;
@@ -44,11 +44,22 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   // Named by the user after what inspired them; colours only, no characters or logos from either brand.
   { id: 'kawaii', kind: 'theme', name: 'Hello Kitty', price: 50 },
   { id: 'trainer', kind: 'theme', name: 'Pokémon', price: 50 },
-  // The other two homes are free (homes.ts).
+  // The other four homes are free (homes.ts).
   { id: 'cabana', kind: 'home', name: 'Cabaña', price: 20 },
+  { id: 'playa', kind: 'home', name: 'Casa en la playa', price: 25 },
   { id: 'loft', kind: 'home', name: 'Loft', price: 30 },
+  { id: 'dojo', kind: 'home', name: 'Dojo', price: 35 },
   { id: 'gamer', kind: 'home', name: 'Cuarto gamer', price: 40 },
+  { id: 'castillo', kind: 'home', name: 'Castillo', price: 45 },
   { id: 'atico', kind: 'home', name: 'Ático de noche', price: 50 },
+  { id: 'submarino', kind: 'home', name: 'Submarino', price: 60 },
+  { id: 'nave', kind: 'home', name: 'Nave espacial', price: 75 },
+  { id: 'tortuga', kind: 'pet', name: 'Tortuga', price: 10 },
+  { id: 'conejo', kind: 'pet', name: 'Conejo', price: 15 },
+  { id: 'gato', kind: 'pet', name: 'Gato', price: 20 },
+  { id: 'perro', kind: 'pet', name: 'Perro', price: 20 },
+  { id: 'loro', kind: 'pet', name: 'Loro', price: 25 },
+  { id: 'dragon', kind: 'pet', name: 'Dragón', price: 60 },
 ];
 
 // One family as the shop shows it: cheapest first; equal prices keep catalogue order.

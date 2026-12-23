@@ -5,7 +5,7 @@
   --pz-pave: #f3e3c6; --pz-pave-2: #e7cfa6; --pz-pave-3: #cbab7f; --pz-inlay: #cd3b3b; --pz-rubber: #3f6f9f; --pz-stone: #efe9de; --pz-stone-2: #cfc5b6; --pz-stone-3: #b5a999;
   --pz-trunk: #8a5a3c; --pz-leaf: #2f8a4e; --pz-leaf-2: #49a857; --pz-leaf-3: #74c465; --pz-fir: #226e4a; --pz-wood: #d9944f; --pz-wood-2: #b3703a; --pz-steel: #3f4a60; --pz-lamp: #fff3cf;
   --pz-gold: #ffd75e; --pz-gold-2: #e0a126; --pz-water: #6fd0ee; --pz-water-2: #3aa5d4; --pz-foam: #fff; --pz-orb: #ffd84d; --pz-cloud: #fff; --pz-cloud-2: #dcedf6; --pz-bird: #37607c;
-  --pz-bloom-1: #ff6b6b; --pz-bloom-2: #ffc93c; --pz-bloom-3: #fff; --pz-bloom-4: #c77dff; --pz-mat-1: #7a5cd6; --pz-mat-2: #e8734a; --pz-mat-3: #1f9d9a;
+  --pz-bloom-1: #ff6b6b; --pz-bloom-2: #ffc93c; --pz-bloom-3: #fff; --pz-bloom-4: #c77dff; --pz-rose: #1f9d9a; --pz-rose-2: #e8734a;
   --pz-shade: rgb(20 50 40 / .2); --pz-ink: #1c1a1b;
   background: linear-gradient(var(--pz-sky-1), var(--pz-sky-2) 46%); color: var(--pz-ink);
 }
@@ -20,7 +20,7 @@
   --pz-pave: #8a86a8; --pz-pave-2: #757297; --pz-pave-3: #4c4c70; --pz-inlay: #a83244; --pz-rubber: #2b3a68; --pz-stone: #a3a3c2; --pz-stone-2: #63668c; --pz-stone-3: #4d5075;
   --pz-trunk: #46333c; --pz-leaf: #1a4a4a; --pz-leaf-2: #246058; --pz-leaf-3: #357a66; --pz-fir: #143c42; --pz-wood: #94614f; --pz-wood-2: #704639; --pz-steel: #8791b4; --pz-lamp: #ffe9a8;
   --pz-gold: #ffd05a; --pz-gold-2: #b98230; --pz-water: #4d86c4; --pz-water-2: #2c5794; --pz-foam: #cfe6ff; --pz-cloud: #4a5590; --pz-cloud-2: #38427a;
-  --pz-bloom-1: #d0566a; --pz-bloom-2: #d8a94a; --pz-bloom-3: #c5c8e6; --pz-bloom-4: #9a69d0; --pz-mat-1: #5a48a6; --pz-mat-2: #a8553f; --pz-mat-3: #23716f; --pz-shade: rgb(5 10 30 / .34); --pz-ink: #fff;
+  --pz-bloom-1: #d0566a; --pz-bloom-2: #d8a94a; --pz-bloom-3: #c5c8e6; --pz-bloom-4: #9a69d0; --pz-rose: #23716f; --pz-rose-2: #a8553f; --pz-shade: rgb(5 10 30 / .34); --pz-ink: #fff;
 }
 .pz-snowy, .pz-lit { opacity: 0; }
 [data-snow] .pz-snowy, [data-sky="noche"] .pz-lit { opacity: 1; }
@@ -111,7 +111,6 @@
   --hit: 58; position: absolute; left: 0; top: calc(var(--y) * var(--s) * 1px); width: max(44px, calc(var(--hit) * var(--s) * 1px)); height: calc(var(--h) * var(--s) * 1px);
   border-radius: 14px; transform: translateX(-50%); z-index: 1;
 }
-.is-lie .pz-hit { --hit: 150; }
 .pz-shade { position: absolute; left: calc(-26 * var(--s) * 1px); top: calc(-5 * var(--s) * 1px); width: calc(52 * var(--s) * 1px); height: calc(12 * var(--s) * 1px); border-radius: 50%; background: rgb(20 30 40 / .2); }
 .pz-fig { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
 .pz-jump { position: absolute; left: calc(var(--x) * 1px); top: calc(var(--y) * 1px); width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); transform-origin: 50% 100%; }
@@ -126,7 +125,6 @@
 .is-sit .pz-tag { --room: 52; }
 .is-bench .pz-tag { --room: 68; }
 .is-hang .pz-tag { --room: 62; }
-.is-lie .pz-tag { --room: 120; }
 .is-me .pz-tag { background: #b93232; color: #fff; }
 
 /* Steps: the legs swing from the hip in turns and the body bobs twice with each stride. */
@@ -137,10 +135,13 @@
 [data-act="walk"] .walk-leg { animation: pz-leg var(--step) ease-in-out infinite alternate; }
 [data-act="walk"] .walk-leg-r { animation-delay: calc(var(--step) * -1); }
 [data-act="walk"] .walk-body { animation: pz-bob var(--step) ease-in-out infinite alternate; }
-@keyframes pz-leg { from { transform: rotate(15deg); } 50% { transform: translateY(-3%); } to { transform: rotate(-15deg); } }
+@keyframes pz-leg { from { transform: rotate(var(--swing, 15deg)); } 50% { transform: translateY(-3%); } to { transform: rotate(calc(var(--swing, 15deg) * -1)); } }
 @keyframes pz-bob { from, to { transform: rotate(var(--lean)); } 50% { transform: translateY(-2.4%) rotate(var(--lean)); } }
 [data-act="idle"] .walk-body { animation: pz-breathe 1.7s ease-in-out infinite alternate; }
 @keyframes pz-breathe { to { transform: scale(1.012, .985); } }
+/* Down in the dumps: a deep breath that ends lower than it began. Their cloud moves in home.css. */
+[data-act="sigh"] .walk-body { animation: pz-sigh 2.2s ease-in-out; }
+@keyframes pz-sigh { 0%, 100% { transform: none; } 30% { transform: scale(.985, 1.025); } 55%, 75% { transform: translateY(.4%) scale(1.025, .965); } }
 [data-act="cheer"] .pz-jump { animation: pz-hop 560ms infinite; }
 [data-act="hop"] .pz-jump { animation: pz-hop 560ms; }
 @keyframes pz-hop {
@@ -150,7 +151,7 @@
   80% { transform: scale(1.04, .95); }
 }
 
-/* At rest: swaying from the bar, one of them pulling up, swinging the shins, snoring. */
+/* At rest: swaying from the bar, one of them pulling up, swinging the shins. */
 .is-hang .pz-jump { transform-origin: 50% 11%; animation: pz-sway 2.2s ease-in-out infinite alternate; }
 @keyframes pz-sway { from { transform: rotate(5deg); } to { transform: rotate(-5deg); } }
 .is-pulling .pz-jump { animation: pz-pull 2.6s ease-in-out infinite; }
@@ -159,10 +160,6 @@
 .pz .shin-l { transform-origin: 89px 197px; }
 .pz .shin-r { transform-origin: 111px 197px; animation-delay: -.8s; }
 @keyframes pz-shin { from { transform: rotate(10deg); } to { transform: rotate(-8deg); } }
-.pz .zz { color: var(--pz-ink); }
-.pz .zz text { animation: perch-z 2.4s ease-out infinite both; }
-.pz .zz text:nth-child(2) { animation-delay: .8s; }
-.pz .zz text:nth-child(3) { animation-delay: 1.6s; }
 
 .pz[data-paused] * { animation-play-state: paused !important; }
 
@@ -174,6 +171,9 @@
   opacity: 0; transform: scale(.92); transform-origin: var(--tail) 100%; transition: opacity 140ms ease-out, transform 140ms ease-out;
 }
 .pz-say b { font-weight: 800; overflow-wrap: anywhere; }
+/* Their own words, over how the training goes. */
+.pz-status { margin: 1px 0 3px; font-size: 16px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.pz-status + span { color: #5f5a5c; font-size: 13px; }
 .pz-say.is-below { transform-origin: var(--tail) 0; }
 .pz-say.is-on { opacity: 1; transform: none; transition: opacity 180ms ease-out, transform 320ms var(--spring); }
 .pz-say:not(.is-on) { pointer-events: none; }

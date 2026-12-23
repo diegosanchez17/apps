@@ -4,19 +4,23 @@
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { isChristmas, type Character } from './character';
-import { characterSvg, poseSvg, WALK_VIEW, walkerSvg, type Pose } from './character-art';
+import { characterSvg, poseSvg, WALK_VIEW, walkerSvg } from './character-art';
 import type { FriendsState } from './friends-view';
-import { FACE, labelOf, lineOf, moodOf, type Mood, type Person, type Sky } from './plaza';
+import { FACE, labelOf, lineOf, moodOf, statusOf, type Mood, type Person, type Sky } from './plaza';
 import { SCENE, sceneSvg } from './plaza-scene';
 
 // ---------- Places ----------
 
-// In units of the scene, 390 wide. (x, y) is where the figure touches: its feet, the seat, the bar or the grass.
+// In units of the scene, 390 wide. (x, y) is where the figure touches: its feet, the seat or the bar.
 export interface Point { x: number; y: number }
-export interface Spot extends Point { scale: number; pose: Exclude<Pose, 'peek'> }
+export interface Spot extends Point { scale: number; pose: 'sit' | 'hang' }
 
-// The strip of paving between the walls of the back and the front ones.
-export const WALK_AREA = { left: 38, right: 352, top: 506, bottom: 590 } as const;
+// Where they walk: the strip of paving between the walls of the back and the front ones and, for the sad ones who keep
+// to themselves, the grass in front of everything.
+export interface Ground { left: number; right: number; top: number; bottom: number }
+export const WALK_AREA: Ground = { left: 38, right: 352, top: 506, bottom: 590 };
+export const GRASS: Ground = { left: 40, right: 350, top: 696, bottom: 726 };
+const ON_GRASS = 3; // More would not fit: the others mope on the paving.
 
 // Further away, smaller.
 export const scaleAt = (y: number): number => 0.62 + 0.26 * Math.min(1, Math.max(0, (y - 370) / 320));
@@ -24,11 +28,10 @@ export const scaleAt = (y: number): number => 0.62 + 0.26 * Math.min(1, Math.max
 const at = (pose: Spot['pose'], y: number, scale: number, ...xs: number[]): Spot[] => xs.map((x) => ({ x, y, scale, pose }));
 const BAR = at('hang', 262, 0.62, 74, 138);
 const BENCH = at('sit', 350, 0.62, 264, 334);
-const GRASS = at('lie', 722, 0.74, 66, 195, 324);
 const WALLS = [...at('sit', 466, 0.72, 296, 94, 350, 40), ...at('sit', 620, 0.83, 296, 94, 350, 40)];
 
 // The places each state looks for, in order. Who walks has none.
-const PLACES: Record<Mood, Spot[]> = { today: BAR, recent: [], resting: [...BENCH, ...WALLS], asleep: [...GRASS, ...WALLS], unknown: [] };
+const PLACES: Record<Mood, Spot[]> = { today: BAR, recent: [], resting: [...BENCH, ...WALLS], sad: [], unknown: [] };
 
 // Whoever was already in a place that is still theirs (`before`) stays there.
 export function spotsFor(people: Person[], now: number, before: ReadonlyMap<string, Spot> = new Map()): Map<string, Spot> {
@@ -50,16 +53,22 @@ export function spotsFor(people: Person[], now: number, before: ReadonlyMap<stri
   return spots;
 }
 
+// The first sad ones go to the grass. Whoever was there (`before`) and is still sad stays.
+export function grassFor(people: Person[], now: number, before: ReadonlySet<string> = new Set()): Set<string> {
+  const sad = people.filter((person) => moodOf(person, now) === 'sad').map(({ id }) => id);
+  return new Set([...sad.filter((id) => before.has(id)), ...sad.filter((id) => !before.has(id))].slice(0, ON_GRASS));
+}
+
 // Somewhere to walk to: of a few tries, the furthest from everyone else. Depth counts more, since it shows less.
 // In front of an occupied wall only if the rest is full: it would hide who sits there.
-export function walkTarget(taken: readonly Point[], random: () => number, spots: readonly Spot[] = []): Point {
+export function walkTarget(taken: readonly Point[], random: () => number, spots: readonly Spot[] = [], ground = WALK_AREA): Point {
   const seated = spots.filter((spot) => WALLS.includes(spot));
   let best: Point = { x: 0, y: 0 };
   let room = -1;
   for (let i = 0; i < 40 && room < 90; i++) {
-    const point = { x: WALK_AREA.left + random() * (WALK_AREA.right - WALK_AREA.left), y: WALK_AREA.top + random() * (WALK_AREA.bottom - WALK_AREA.top) };
+    const point = { x: ground.left + random() * (ground.right - ground.left), y: ground.top + random() * (ground.bottom - ground.top) };
     const nearest = Math.min(90, ...taken.map((one) => Math.hypot(one.x - point.x, (one.y - point.y) * 1.5)));
-    const value = seated.some((seat) => Math.abs(seat.x - point.x) < 45) ? nearest * 0.3 : nearest;
+    const value = ground === WALK_AREA && seated.some((seat) => Math.abs(seat.x - point.x) < 45) ? nearest * 0.3 : nearest;
     if (value > room) { best = point; room = value; }
   }
   return best;
@@ -80,23 +89,23 @@ const BOX: Record<Spot['pose'] | 'stand', { view: readonly number[]; anchor: [nu
   stand: { view: WALK_VIEW, anchor: [100, 253], below: 0 },
   hang: { view: [54, 88, 92, 166], anchor: [100, 106], below: 148 },
   sit: { view: [64, 88, 72, 150], anchor: [100, 197], below: 41 },
-  lie: { view: [16, 82, 172, 116], anchor: [100, 196], below: 0 },
 };
 
 // How far over the spot the figure reaches, for what it says.
-export const headroom = (pose: Spot['pose'] | 'stand'): number => ({ stand: 172, hang: 20, sit: 114, lie: 70 }[pose]);
+export const headroom = (pose: Spot['pose'] | 'stand'): number => ({ stand: 172, hang: 20, sit: 114 }[pose]);
 
+// Another `face` is for a moment, when touched: whoever was sad cheers up, and the cloud goes.
 export function figureArt(person: Person, now: number, spot?: Spot, options: { face?: string; armsUp?: boolean } = {}): string {
   const state = moodOf(person, now);
   const look = { ...person.character, mood: options.face ?? FACE[state] };
-  return spot ? poseSvg(look, spot.pose, BOX[spot.pose].view.join(' '), { print: true, zz: state === 'asleep' }) : walkerSvg(look, { armsUp: options.armsUp });
+  return spot ? poseSvg(look, spot.pose, BOX[spot.pose].view.join(' '), { print: true }) : walkerSvg(look, { armsUp: options.armsUp, sad: state === 'sad' && !options.face });
 }
 
 // Without a spot it is on its feet. The sizes are in units: plaza-stage.ts sets --pz-s, the pixels per unit at that depth.
 export function figureHtml(person: Person, now: number, spot?: Spot): string {
   const { view: [x, y, width, height], anchor, below } = BOX[spot?.pose ?? 'stand'];
   const box = `--x:${x - anchor[0]};--y:${y - anchor[1]};--w:${width};--h:${height};--below:${below}`;
-  return `<button type="button" class="pz-guy is-${spot?.pose ?? 'stand'}${spot === BAR[0] ? ' is-pulling' : ''}${spot && BENCH.includes(spot) ? ' is-bench' : ''}${person.isMe ? ' is-me' : ''}" data-plaza-guy="${escapeHtml(person.id)}" aria-label="${escapeHtml(labelOf(person, now))}" style="${box}">
+  return `<button type="button" class="pz-guy is-${spot?.pose ?? 'stand'}${spot === BAR[0] ? ' is-pulling' : ''}${spot && BENCH.includes(spot) ? ' is-bench' : ''}${person.isMe ? ' is-me' : ''}${moodOf(person, now) === 'sad' ? ' is-sad' : ''}" data-plaza-guy="${escapeHtml(person.id)}" aria-label="${escapeHtml(labelOf(person, now))}" style="${box}">
       <span class="pz-hit"></span>${spot ? '' : '<span class="pz-shade"></span>'}
       <span class="pz-fig"><span class="pz-jump">${figureArt(person, now, spot)}</span></span>
       <span class="pz-tag" aria-hidden="true">${escapeHtml(person.name)}</span>
@@ -104,7 +113,7 @@ export function figureHtml(person: Person, now: number, spot?: Spot): string {
 }
 
 export const bubbleHtml = (person: Person, now: number): string => `
-    <b>${escapeHtml(person.name)}</b><span>${escapeHtml(lineOf(person, now))}</span>
+    <b>${escapeHtml(person.name)}</b>${statusOf(person) ? `<span class="pz-status">${escapeHtml(statusOf(person)!)}</span>` : ''}<span>${escapeHtml(lineOf(person, now))}</span>
     ${person.isMe ? '' : `<button type="button" class="pz-more" data-plaza-card="${escapeHtml(person.id)}">Ver ficha</button>`}`;
 
 // Why there is nobody else, if so.

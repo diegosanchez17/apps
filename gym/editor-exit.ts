@@ -2,6 +2,7 @@
 // them, asking first when there is something to lose.
 
 import { askChoice } from '../shared/confirm';
+import { pushLayerEntry } from './swipe-nav';
 
 export interface EditorExit {
   // Call once the editor is on screen.
@@ -25,7 +26,7 @@ export function editorExit(key: string, editor: {
   let isLeaving = false;
   let isAsking = false;
   const hasEntry = (): boolean => !!(history.state as Record<string, unknown> | null)?.[key];
-  const addEntry = (): void => { history.pushState({ [key]: true }, ''); };
+  const addEntry = (): void => pushLayerEntry(key);
 
   function leave(): void {
     if (isLeaving) return;

@@ -3,48 +3,67 @@
 
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
+import { homeFigure, saysClass } from './at-home';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import type { GymData } from './data';
 import { homeShade, homeSvg } from './home-art';
+import { isBedtime, meFrom } from './plaza';
 import { homeOf } from './homes';
 import { levelFor } from './level';
+import { petSvg } from './pet-art';
+import { petName, petOf } from './pets';
 import { lifetimeStats, MEDAL_GROUPS, medalsFor, type Medal } from './achievements';
 import { medalSvg } from './medal-art';
 import { weekDots } from './progress';
 
-// The painted card at the top of the profile.
-// The ring round the level number: open only where «Nivel» and the rank sit, at the bottom right. It runs clockwise for
-// 290° from just left of the rank pill (155.5° from twelve o'clock) to just above «Nivel» (85°), on a circle of radius 54
-// in a 120 box: both ends stop the same distance from the words.
-const RING_ARC = 'M82.4 109.1A54 54 0 1 1 113.8 55';
+// The card at the top of the profile: its whole house with the Minimi in the middle and, under it, who it is.
+// The level fills its ring clockwise from twelve o'clock, on a circle of radius 54 in a 120 box.
+const RING = 'M60 6a54 54 0 1 1 0 108 54 54 0 1 1 0-108';
+
+// Beside the Minimi, by day: a touch and it jumps (main.ts).
+function petButton(data: GymData, now: number): string {
+  const pet = petOf(data);
+  return pet && !isBedtime(now) ? `<button type="button" class="hm-pet pf-pet" data-action="pet" aria-label="Acariciar a tu mascota: ${petName(pet).toLowerCase()}">${petSvg(pet)}</button>` : '';
+}
+
+// What it says, or an invitation to say something once there is somebody to say it.
+export function saysButton(data: GymData, now = Date.now()): string {
+  const { status } = data;
+  if (status) return `<button type="button" class="${saysClass(now)}" data-action="status" aria-label="Tu frase: ${escapeHtml(status)}. Cambiarla">${escapeHtml(status)}</button>`;
+  return data.character || data.characterName ? `<button type="button" class="hm-says is-empty" data-action="status">${icon('plus')}Tu frase</button>` : '';
+}
 
 export function profileHead(data: GymData, now = Date.now()): string {
   const name = data.characterName;
   const { level, rank, done, needed } = levelFor(data.sessions.length);
   const left = needed - done;
   const home = homeOf(data);
-  // Its home: the name at the top, the level below it, the Minimi standing whole on the right, with its shadow.
+  // With no workout yet there is nothing to be sad about, only a first day ahead.
+  const special = data.sessions.length || isBedtime(now) ? homeFigure(meFrom(data, now), now, home, 'pf-guy') : undefined;
+  const figure = special ?? characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '58 86 84 168', className: 'pf-guy hm-calm', stature: 0.5 });
+  // Over the house, only what it says.
   return `
-    <div class="pf-stage" style="--shade:${homeShade(home)}">
-      ${homeSvg(home)}
-      <ol class="pf-week" aria-label="Esta semana">${weekDots(data, now)}</ol>
-      ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>` : ''}
-      <div class="pf-text">
-        <p class="pf-level">
-          <span class="pf-num" style="--done:${done / needed}" aria-hidden="true">
-            <svg class="pf-ring" viewBox="0 0 120 120"><path class="pf-ring-track" d="${RING_ARC}"/>${done ? `<path class="pf-ring-fill" pathLength="1" d="${RING_ARC}"/>` : ''}</svg>
-            <b>${level}</b>
-          </span>
-          <span class="pf-rank"><small aria-hidden="true">Nivel</small><b>Nivel ${level}</b> <span>${rank}</span></span>
-        </p>
-        <p class="pf-next sr-only">${left} ${left === 1 ? 'entreno' : 'entrenos'} para el ${level + 1}</p>
-        ${data.character && !name ? '<button type="button" class="pf-call" data-character="name">Ponle nombre</button>' : ''}
-      </div>
+    <div class="pf-stage">
+      ${homeSvg(home, isBedtime(now))}
       <button type="button" class="pf-me" data-character aria-label="${data.character || data.characterName ? 'Editar tu Minimi' : 'Crear tu Minimi'}">
         <span class="pf-shadow" aria-hidden="true"></span>
-        ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '58 86 84 168', className: 'pf-guy', stature: 0.5 })}
+        ${figure}
       </button>
+      ${petButton(data, now)}${saysButton(data, now)}
+    </div>
+    <div class="pf-id" style="--shade:${homeShade(home)}">
+      <span class="pf-num" style="--done:${done / needed};--digits:${String(level).length}" aria-hidden="true">
+        <svg class="pf-ring" viewBox="0 0 120 120"><path class="pf-ring-track" d="${RING}"/>${done ? `<path class="pf-ring-fill" pathLength="1" d="${RING}"/>` : ''}</svg>
+        <b>${level}</b><small>Nivel</small>
+      </span>
+      <div class="pf-who">
+        ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>`
+    : data.character ? '<button type="button" class="pf-call" data-character="name">Ponle nombre</button>' : ''}
+        <p class="pf-rank"><b>Nivel ${level}</b> <span>${rank}</span></p>
+        <p class="sr-only">${left} ${left === 1 ? 'entreno' : 'entrenos'} para el ${level + 1}</p>
+        <ol class="pf-week" aria-label="Esta semana">${weekDots(data, now)}</ol>
+      </div>
     </div>
     ${data.character || data.characterName ? '' : `<button type="button" class="pf-create" data-character>Crea tu Minimi ${icon('chevron')}</button>`}`;
 }

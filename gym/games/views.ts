@@ -2,6 +2,7 @@
 
 import { escapeHtml } from '../../shared/html';
 import { icon, type IconName } from '../../shared/icons';
+import { CROWN } from './crowns-view';
 import { CW_HINTS, wordCells, wordsAt, type CrossWord, type CrosswordGame } from './crossword';
 import { hiddenStatus, keyMarks, MAX_GUESSES, scoreGuess, WORD_LENGTH, type HiddenGame } from './hidden';
 import { renderKeyboard } from './keyboard';
@@ -38,10 +39,12 @@ export const GAME_INFO: Record<GameId, { name: string; icon: IconName; blurb: st
   slide: { name: 'Desliza y ordena', icon: 'move', blurb: 'Del 1 al 8, con un solo hueco' },
   nim: { name: 'El último disco', icon: 'trophy', blurb: 'Estrategia contra la máquina' },
   nono: { name: 'Dibujo oculto', icon: 'image', blurb: 'Rellena según las pistas' },
+  crowns: { name: 'Coronas', icon: 'medal', blurb: 'Una por fila, columna y color' },
   stack: { name: 'Torre de discos', icon: 'plate', blurb: 'Apila sin fallar, 12 discos' },
   merge: { name: 'Fusiona pesos', icon: 'sparkle', blurb: 'Junta discos iguales, 150 puntos' },
   rope: { name: 'Comba infinita', icon: 'rope', blurb: 'Salta a tiempo, 25 saltos' },
   sprint: { name: 'Sprint', icon: 'shoe', blurb: 'Esquiva y corre, 400 m' },
+  munch: { name: 'Comecocos', icon: 'kettlebell', blurb: 'Limpia el laberinto, 120 puntos' },
 };
 
 // Pieces of the picker art for Sal del parking and Todos a bordo: a car seen from above and a person.
@@ -272,7 +275,8 @@ export const GAME_LOOK: Record<GameId, { color: string; art: string }> = {
     color: '#c026d3',
     // A 5×5 board with its number clues, a heart half drawn in and a cross on a sure-empty square.
     art: `<svg viewBox="0 0 120 72" aria-hidden="true">
-      <defs><linearGradient id="nna-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a0d55"/><stop offset="1" stop-color="#16041b"/></linearGradient></defs>
+      <defs><linearGradient id="nna-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5e1a6b"/><stop offset="1" stop-color="#210a2a"/></linearGradient>
+        <linearGradient id="nna-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7b6ff"/><stop offset="1" stop-color="#cf43e2"/></linearGradient></defs>
       <rect width="120" height="72" fill="url(#nna-bg)"/>
       ${(() => {
         const drawn = new Set([1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17]);
@@ -282,7 +286,7 @@ export const GAME_LOOK: Record<GameId, { color: string; art: string }> = {
         const cells = Array.from({ length: 25 }, (_, i) => {
           const x = x0 + (i % 5) * s;
           const y = y0 + Math.floor(i / 5) * s;
-          const fill = drawn.has(i) ? '<rect x="' + (x + 0.9) + '" y="' + (y + 0.9) + '" width="' + (s - 1.8) + '" height="' + (s - 1.8) + '" rx="1.6" fill="#e879f9"/>' : '';
+          const fill = drawn.has(i) ? '<rect x="' + (x + 0.9) + '" y="' + (y + 0.9) + '" width="' + (s - 1.8) + '" height="' + (s - 1.8) + '" rx="1.6" fill="url(#nna-tile)"/>' : '';
           const cross = i === 0 || i === 4 || i === 15 ? '<path d="M' + (x + 3) + ' ' + (y + 3) + 'l' + (s - 6) + ' ' + (s - 6) + 'm0 -' + (s - 6) + 'l-' + (s - 6) + ' ' + (s - 6) + '" stroke="#f0abfc" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/>' : '';
           return '<rect x="' + x + '" y="' + y + '" width="' + s + '" height="' + s + '" fill="#fff" fill-opacity=".04" stroke="#f0abfc" stroke-opacity=".25" stroke-width=".6"/>' + fill + cross;
         }).join('');
@@ -290,6 +294,41 @@ export const GAME_LOOK: Record<GameId, { color: string; art: string }> = {
         const rows = ['1 1', '5', '5', '3', '1'].map((t, r) => '<text x="' + (x0 - 7) + '" y="' + (y0 + r * s + s / 2 + 2.2) + '" style="font:800 6px system-ui,sans-serif;fill:#f5d0fe;white-space:pre;word-spacing:2px">' + t + '</text>').join('');
         return cells + cols + rows;
       })()}
+    </svg>`,
+  },
+  crowns: {
+    color: '#ca8a04',
+    // The throne room: the board as an enamel floor and, on its cushion under the light, the crown still to be placed.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs>
+        <radialGradient id="cra-bg" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#b8304f"/><stop offset=".55" stop-color="#6b152f"/><stop offset="1" stop-color="#2c0714"/></radialGradient>
+        <radialGradient id="cra-glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/><stop offset=".45" stop-color="#ffd166" stop-opacity=".3"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
+        <linearGradient id="cra-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c0714" stop-opacity=".5"/><stop offset=".5" stop-color="#2c0714" stop-opacity="0"/></linearGradient>
+        <linearGradient id="cra-cushion" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5f7d"/><stop offset=".5" stop-color="#d3264a"/><stop offset="1" stop-color="#7d0f2a"/></linearGradient>
+      </defs>
+      <rect width="120" height="72" fill="url(#cra-bg)"/>
+      <path d="${Array.from({ length: 11 }, (_, k) => `M${k * 12} 0q${k % 2 ? 2.5 : -2.5} 22 0 46`).join('')}" fill="none" stroke="#22050f" stroke-opacity=".38" stroke-width="3.5"/>
+      ${(() => {
+        // The floor goes away from us: straight lines that meet far behind the crown.
+        const paint = ['#c42548', '#18a3b5', '#e8693a', '#2c62d6', '#1b9a5f', '#8446d0', '#c9bab4'];
+        const map = ['0011122', '0331442', '5334466', '5534466'];
+        const rows = [42, 47, 54, 63, 75];
+        const at = (r: number, c: number): string => `${(60 + (c - 3.5) * (13 + (rows[r] - 42) * 0.42)).toFixed(1)} ${rows[r]}`;
+        const quad = (r: number, c: number): string => `M${at(r, c)}L${at(r, c + 1)}L${at(r + 1, c + 1)}L${at(r + 1, c)}Z`;
+        const tiles = map.map((row, r) => [...row].map((k, c) => `<path d="${quad(r, c)}" fill="${paint[Number(k)]}" stroke="#000" stroke-opacity=".25" stroke-width=".7"/><path d="M${at(r, c)}L${at(r, c + 1)}" stroke="#fff" stroke-opacity=".35" stroke-width=".6"/>`).join('')).join('');
+        const wire = map.map((row, r) => [...row].map((k, c) => (row[c + 1] && row[c + 1] !== k ? `M${at(r, c + 1)}L${at(r + 1, c + 1)}` : '') + (map[r + 1] && map[r + 1][c] !== k ? `M${at(r + 1, c)}L${at(r + 1, c + 1)}` : '')).join('')).join('');
+        const edge = `M${at(4, 0)}L${at(0, 0)}L${at(0, 7)}L${at(4, 7)}`;
+        return `${tiles}<path d="${wire}${edge}" fill="none" stroke="#472605" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="${wire}${edge}" fill="none" stroke="#f2b93f" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M${at(4, 0)}L${at(0, 0)}L${at(0, 7)}L${at(4, 7)}Z" fill="url(#cra-fade)"/>`;
+      })()}
+      <path d="M46-4H74L98 58H22Z" fill="#ffe9a8" opacity=".13"/>
+      <circle cx="60" cy="27" r="34" fill="url(#cra-glow)"/>
+      <ellipse cx="60" cy="60.5" rx="29" ry="4" fill="#12030a" opacity=".55"/>
+      <path d="M33.5 48.5Q46 45 60 45T86.5 48.5Q84 53.5 87 59.5Q74 62.5 60 62.5T33 59.5Q36 53.5 33.5 48.5Z" fill="url(#cra-cushion)" stroke="#4b0717" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M35.5 54Q48 57 60 57T84.5 54" fill="none" stroke="#ffd166" stroke-width="1.1"/><path d="M41 49.5Q50 47.2 58 47.2" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" stroke-linecap="round"/>
+      ${[[33.5, 48.5], [86.5, 48.5], [33, 59.5], [87, 59.5]].map(([x, y]) => `<path d="M${x - 1.6} ${y + 1}h3.2l1 4.6h-5.2Z" fill="#e2aa3a" stroke="#4b2505" stroke-width=".6"/><circle cx="${x}" cy="${y}" r="1.9" fill="#ffe08a" stroke="#4b2505" stroke-width=".6"/>`).join('')}
+      <ellipse cx="60" cy="49.5" rx="15" ry="2.3" fill="#4b0717" opacity=".6"/>
+      <g transform="translate(37.2 5.5) scale(1.9)">${CROWN}</g>
+      ${[[27, 17, 1], [93, 13, 1.25], [88, 33, 0.7], [34, 36, 0.65]].map(([x, y, k]) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0-5Q.7-.7 5 0 .7.7 0 5-.7.7-5 0-.7-.7 0-5Z" fill="#fff3c4"/>`).join('')}
     </svg>`,
   },
   stack: {
@@ -412,6 +451,47 @@ export const GAME_LOOK: Record<GameId, { color: string; art: string }> = {
       <rect x="59.1" y="44.6" width="1.8" height="2.2" fill="#e8b48a"/>
       <circle cx="57.6" cy="43" r=".7" fill="#e8b48a"/><circle cx="62.4" cy="43" r=".7" fill="#e8b48a"/>
       <circle cx="60" cy="42.4" r="2.6" fill="#2b2118"/>
+    </svg>`,
+  },
+  munch: {
+    color: '#4f46e5',
+    // The chase, close up: two pillows just out of bed after the kettlebell, which is about to reach a shake.
+    art: `<svg viewBox="0 0 120 72" aria-hidden="true">
+      <defs>
+        <radialGradient id="mua-floor" cx=".6" cy=".5" r=".75"><stop offset="0" stop-color="#3a4c80"/><stop offset="1" stop-color="#10162d"/></radialGradient>
+        <radialGradient id="mua-bell" cx=".34" cy=".3" r=".8"><stop offset="0" stop-color="#ffb39c"/><stop offset=".42" stop-color="#ff6442"/><stop offset="1" stop-color="#bf3218"/></radialGradient>
+        <radialGradient id="mua-pink" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#ffc9e0"/><stop offset=".5" stop-color="#ff8fbd"/><stop offset="1" stop-color="#cf4f8c"/></radialGradient>
+        <radialGradient id="mua-gold" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#ffd45e"/><stop offset="1" stop-color="#cc901f"/></radialGradient>
+        <radialGradient id="mua-glow"><stop offset="0" stop-color="#ff6eb9" stop-opacity=".85"/><stop offset="1" stop-color="#ff6eb9" stop-opacity="0"/></radialGradient>
+        <clipPath id="mua-bite"><path d="M-1.5 1.5L10.3-8A13.2 13.2 0 1 0 10.3 9.8Z"/></clipPath>
+      </defs>
+      <rect width="120" height="72" fill="url(#mua-floor)"/>
+      ${Array.from({ length: 60 }, (_, i) => `<rect x="${((i * 0.754877) % 1 * 120).toFixed(1)}" y="${(14 + (i * 0.56984) % 1 * 50).toFixed(1)}" width="${1 + (i % 3) * 0.4}" height=".9" rx=".3" fill="${i % 6 ? '#6d86c6' : '#e7c56a'}" opacity=".35"/>`).join('')}
+      ${[[-6, 78, -3], [97, 130, -3], [-6, 40, 65], [59, 130, 65]].map(([a, b, y]) => `<rect x="${a}" y="${y + 6}" width="${b - a}" height="14" rx="7" fill="#000" opacity=".35"/><rect x="${a}" y="${y + 3}" width="${b - a}" height="13" rx="6.5" fill="#1d3a80"/><rect x="${a}" y="${y - 1}" width="${b - a}" height="13" rx="6.5" fill="#3f78ea"/><rect x="${a + 2.6}" y="${y + 1.6}" width="${b - a - 5.2}" height="7.8" rx="3.9" fill="none" stroke="#6fa0ff" stroke-width="1"/><path d="M${a + 7} ${y + 1.2}H${b - 7}" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" stroke-linecap="round"/>`).join('')}
+      <path d="M25 30h12M22 44h11M44 25h7M42 50h8" stroke="#fff" stroke-opacity=".3" stroke-width="1.5" stroke-linecap="round"/>
+      ${[[90.5, 38], [87.5, 17], [87.5, 5], [49.5, 62], [49.5, 70]].map(([x, y]) => `<ellipse cx="${x + 0.3}" cy="${y + 2.4}" rx="2.4" ry="1" fill="#000" opacity=".4"/><circle cx="${x}" cy="${y}" r="2.5" fill="#e59a2b"/><circle cx="${x - 0.2}" cy="${y - 0.3}" r="1.9" fill="#ffd98a"/><circle cx="${x - 0.8}" cy="${y - 0.9}" r=".7" fill="#fffdf0"/>`).join('')}
+      <circle cx="106" cy="38" r="17" fill="url(#mua-glow)"/><ellipse cx="106" cy="50" rx="6" ry="1.8" fill="#000" opacity=".45"/>
+      <g transform="translate(106 38) rotate(8)" stroke-linejoin="round">
+        <path d="M-6-5H6L4.8 10.5H-4.8Z" fill="#ff5fae" stroke="#5e1440" stroke-width="1.7"/><path d="M-5.7-5H5.7L5.4-1.4H-5.4Z" fill="#ffd9ec"/><path d="M-3.7-3.5l.6 12" stroke="#fff" stroke-opacity=".6" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M2-.6-1.6 4.2H.7L-.5 8.5 3.3 3H1Z" fill="#fff"/><rect x="-7.2" y="-9" width="14.4" height="4.4" rx="1.5" fill="#f4f6ff" stroke="#5e1440" stroke-width="1.5"/><rect x="-.5" y="-11.5" width="4.6" height="2.9" rx=".9" fill="#ffc62e" stroke="#5e1440" stroke-width="1"/>
+      </g>
+      ${[['mua-gold', '#8f5c0a', '#ffd45e', 'translate(12 41) rotate(-7) scale(.92)', '<g fill="#ff6f91" stroke="#8d2142" stroke-width="1.1"><rect x="-10.5" y="-15" width="6" height="5.4" rx="1.7" transform="rotate(-10 -7 -12)"/><rect x="-3" y="-16.5" width="6" height="5.4" rx="1.7"/><rect x="4.5" y="-15" width="6" height="5.4" rx="1.7" transform="rotate(10 7 -12)"/></g>', 1.1],
+        ['mua-pink', '#8f2358', '#ff8fbd', 'translate(37 36) rotate(6)', '<path d="M10-10Q5.6-24-5-22.5-15-21-15.5-12.5-8.5-17-10-10Z" fill="#7b5cf0" stroke="#37237f" stroke-width="1.3" stroke-linejoin="round"/><path d="M-9.5-9.8Q0-12.5 9.5-9.8" fill="none" stroke="#37237f" stroke-width="4.6" stroke-linecap="round"/><path d="M-9.5-9.8Q0-12.5 9.5-9.8" fill="none" stroke="#fff6dd" stroke-width="2.9" stroke-linecap="round"/><circle cx="-15.5" cy="-11" r="2.9" fill="#fff6dd" stroke="#37237f" stroke-width="1.1"/>', 2.6]].map(([fill, seam, lid, move, wear, yawn]) => `<g transform="${move}">
+        <ellipse cy="15" rx="12" ry="2.4" fill="#000" opacity=".4"/>
+        <path d="M-13.5-12.4Q-5-10 0-10.5 5-10 13.5-12.4 10.8 0 13.5 13.2 5 11.3 0 11.9-5 11.3-13.5 13.2-10.8 0-13.5-12.4Z" fill="url(#${fill})" stroke="${seam}" stroke-width="1.7" stroke-linejoin="round"/>
+        <ellipse cx="-8" cy="5" rx="2" ry="1.3" fill="#ff506e" opacity=".45"/><ellipse cx="8.5" cy="5" rx="2" ry="1.3" fill="#ff506e" opacity=".45"/>
+        ${[-4, 5].map((x) => `<circle cx="${x}" cy=".3" r="3.5" fill="#fff" stroke="#241a35" stroke-width=".9"/><circle cx="${x + 1.3}" cy="1" r="1.8" fill="#241a35"/><path d="M${x - 3.9} 0a3.9 3.9 0 0 1 7.8 0Z" fill="${lid}"/><path d="M${x - 3.9} 0h7.8" stroke="#241a35" stroke-width="1.1" stroke-linecap="round"/>`).join('')}
+        <ellipse cx=".5" cy="7.3" rx="${1.3 + Number(yawn) * 0.35}" ry="${yawn}" fill="#4a1430"/>${wear}</g>`).join('')}
+      <ellipse cx="69" cy="54" rx="12.5" ry="2.6" fill="#000" opacity=".45"/>
+      <g transform="translate(69 39) rotate(-5)" stroke-linecap="round" stroke-linejoin="round">
+        ${[['#2b3350', 6.4], ['#a3aec6', 3.9]].map(([paint, width]) => `<path d="M-9-6C-14-15.5-10-18.5-4.5-18.5H3C8.5-18.5 12.5-15.5 7.5-6" fill="none" stroke="${paint}" stroke-width="${width}"/>`).join('')}<path d="M-11-11.5C-11.5-17.5-8-19-4.5-19H2.5" fill="none" stroke="#f4f7ff" stroke-width="1.4"/>
+        <circle r="13" fill="#3f0a10"/><ellipse cx="6" cy="6.5" rx="6.5" ry="3.6" transform="rotate(24 6 6.5)" fill="#ff7f93"/>
+        <path d="M-1.5 1.5L10.3-8A13.2 13.2 0 1 0 10.3 9.8Z" fill="url(#mua-bell)" stroke="#6b190b" stroke-width="1.9"/>
+        <path d="M4.5-1.8L9.6-5.9" stroke="#fff" stroke-width="2.3"/>
+        <g clip-path="url(#mua-bite)" fill="none"><path d="M-14-6.5Q0-12.5 14-6.5" stroke="#fff" stroke-width="3.8"/><path d="M-14-6.5Q0-12.5 14-6.5" stroke="#2f6bff" stroke-width="1.4"/></g>
+        <ellipse cx="-8" cy="1.5" rx="1.5" ry="3.4" transform="rotate(24 -8 1.5)" fill="#fff" opacity=".6"/>
+        <circle cx="1.5" cy="-4.2" r="3.7" fill="#fff" stroke="#241a35" stroke-width=".9"/><circle cx="2.7" cy="-3.9" r="1.9" fill="#241a35"/><circle cx="3.2" cy="-4.6" r=".65" fill="#fff"/><path d="M-2.5-9L5-7" stroke="#241a35" stroke-width="1.8"/>
+      </g>
     </svg>`,
   },
 };
@@ -1096,13 +1176,14 @@ export function renderFlow(game: FlowGame): string {
     </div>`;
 }
 
-// ---------- Arcade: Torre de discos, Fusiona pesos, Comba infinita, Sprint ----------
+// ---------- Arcade: Torre de discos, Fusiona pesos, Comba infinita, Sprint, Comecocos ----------
 
 const ARCADE_HOW: Record<ArcadeId, string> = {
   stack: 'Toca para soltar el disco encima de la torre. Lo que sobresale se cae.',
   merge: 'Arrastra para apuntar y suelta. Dos discos iguales se fusionan en uno mayor.',
   rope: 'Toca para saltar justo cuando la comba pasa por los pies.',
   sprint: 'Desliza o toca un lado para cambiar de carril. Coge los batidos.',
+  munch: 'Desliza el dedo hacia donde quieras ir, sin levantarlo. Con un batido te comes tú a las almohadas.',
 };
 
 export function arcadeProgress(id: ArcadeId, best: number): string {

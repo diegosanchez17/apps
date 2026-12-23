@@ -52,7 +52,7 @@ const HEADWEAR: Record<string, Headwear> = {
         ${line('M86.2 105.2v4M90.6 103.8v4M109.4 103.8v4M113.8 105.2v4', dark, 0.8)}<rect x="96.4" y="102.8" width="7.2" height="4.4" rx=".9" fill="#f4efe4" />${line('M98.2 105h3.6', '#8a8172', 0.8)}`;
     },
   },
-  // Not in the list: the season puts it on whoever wears nothing on the head (see dressForSeason).
+  // Not in the list: the season puts it on (see dressForSeason).
   navidad: {
     covers: true, height: 8, isFixed: true,
     art: () => `<path d="M83 108Q81.4 92.6 95 88.6Q106.4 85.6 115.2 88.4Q122.6 91.2 124.2 99.4Q120.6 93.6 114.6 94.2Q117.8 100 117 108Z" fill="#d7263d" />

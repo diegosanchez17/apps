@@ -1,22 +1,12 @@
 // The rooms where the Minimis live (homes.ts), drawn like the plaza: flat colours, no outlines. Every scene is the same
-// 640 x 290 (y from -40) with its floor at 204, and the Minimi stands at x = 400: «Perfil» puts that point at its right
-// and the friend's sheet in the middle, so what matters sits around it. `hm-side` marks what would tangle with the words
-// of «Perfil»; hm-glow, hm-blink, hm-flame and hm-flakes are the few things that move (home.css).
+// 640 x 290 (y from -40) with its floor at 204, and the Minimi stands at x = 400, in the middle of
+// «Perfil» and of the friend's sheet, so what matters sits around it. `hm-side` marks what would tangle with the words of
+// a friend alone in its row; hm-glow, hm-blink, hm-flame and hm-flakes are the few things that move (home.css).
 
+import type { Bedding } from './character-art';
+import { boards, dumbbell, kettle, line, oval, p, r, range } from './home-bits';
+import { castillo, dojo, nave, patio, playa, submarino, vestuario } from './home-rooms';
 import type { HomeId } from './homes';
-
-const range = (count: number, draw: (i: number) => string): string => Array.from({ length: count }, (_, i) => draw(i)).join('');
-const r = (x: number, y: number, w: number, h: number, fill: string, rx = 0, more = ''): string => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" ${more}/>`;
-const p = (d: string, fill: string, more = ''): string => `<path d="${d}" fill="${fill}" ${more}/>`;
-const line = (d: string, stroke: string, w = 2, more = ''): string => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
-const oval = (x: number, y: number, rx: number, ry: number, fill: string, more = ''): string => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
-// Floorboards running towards the viewer.
-const boards = (y: number, base: string, seam: string): string =>
-  r(0, y, 640, 250 - y, base) + line(range(17, (i) => { const x = i * 40; return `M${x} ${y}L${Math.round(400 + (x - 400) * 1.35)} 250`; }), seam, 1.5);
-const dumbbell = (x: number, y: number, size: number, plate: string, bar: string): string =>
-  `<g transform="translate(${x} ${y}) scale(${size})">${r(-15, -3, 30, 6, bar, 2)}${r(-22, -11, 9, 22, plate, 3)}${r(13, -11, 9, 22, plate, 3)}${r(-27, -7, 6, 14, plate, 2.5)}${r(21, -7, 6, 14, plate, 2.5)}${r(-20, -8, 2, 13, '#ffffff44', 1)}${r(15, -8, 2, 13, '#ffffff44', 1)}</g>`;
-const kettle = (x: number, y: number, size: number, fill: string, light: string): string =>
-  `<g transform="translate(${x} ${y}) scale(${size})">${line('M-9-20C-13-38 13-38 9-20', fill, 5)}${p('M-16-9a16 15 0 0 1 32 0q0 6-5 9h-22q-5-3-5-9Z', fill)}${line('M-11-12q2-7 8-8', light, 2.5)}</g>`;
 
 // ---------- The rooms ----------
 
@@ -34,11 +24,11 @@ const habitacion = (): string => `
     ${p('M240 137v-4h16v4ZM246 133v-6h4v6ZM240 112h16q0 15-8 16-8-1-8-16Z', '#f2c14b')}${line('M240 115q-6 0-4 5 2 4 6 3M256 115q6 0 4 5-2 4-6 3', '#f2c14b', 2)}</g>
     <!-- window behind the Minimi -->
     ${r(337, -2, 126, 130, '#f4ece0', 4)}${r(344, 5, 112, 116, '#a9dcf0', 1)}
-    <svg x="344" y="5" width="112" height="116" viewBox="344 5 112 116">${oval(437, 26, 11, 11, '#fff0b8')}<g fill="#fff">${oval(366, 34, 15, 6, '#fff')}${oval(373, 29, 9, 7, '#fff')}${oval(433, 58, 13, 5, '#fff')}${oval(427, 54, 7, 6, '#fff')}</g>${p('M340 98q26-24 54-8t66-14v50H340Z', '#8cc487')}${p('M340 110q40-15 70-5t50-6v30H340Z', '#6aad6d')}</svg>
+    <svg x="344" y="5" width="112" height="116" viewBox="344 5 112 116">${oval(437, 26, 11, 11, '#fff0b8', 'class="hm-sun"')}<g fill="#fff">${oval(366, 34, 15, 6, '#fff')}${oval(373, 29, 9, 7, '#fff')}${oval(433, 58, 13, 5, '#fff')}${oval(427, 54, 7, 6, '#fff')}</g>${p('M340 98q26-24 54-8t66-14v50H340Z', '#8cc487')}${p('M340 110q40-15 70-5t50-6v30H340Z', '#6aad6d')}</svg>
     ${r(397, 5, 6, 116, '#f4ece0')}${r(344, 54, 112, 5, '#f4ece0')}${r(331, 124, 138, 9, '#fffaf0', 3)}${r(337, 133, 126, 3, '#2f5c66', 1)}
     ${p('M334-6h30q4 58-16 92-6 18-4 40h-15q-3-66 5-132Z', '#f2a65a')}${p('M466-6h-30q-4 58 16 92 6 18 4 40h15q3-66-5-132Z', '#f2a65a')}${line('M342-4q2 60-8 126M352-4q0 50-14 90M458-4q-2 60 8 126M448-4q0 50 14 90', '#dc8a3e', 2)}${r(320, -9, 160, 6, '#8a5a36', 3)}${r(327, 82, 21, 6, '#cf5a45', 3)}${r(452, 82, 21, 6, '#cf5a45', 3)}
-    <!-- bed -->
-    ${oval(566, 210, 86, 7, '#00000030')}${r(624, 104, 12, 104, '#8a5a36', 5)}${r(484, 150, 9, 58, '#8a5a36', 4)}${r(488, 178, 140, 20, '#9d6a42', 3)}${r(490, 160, 138, 22, '#f4ece0', 7)}${p('M489 164q0-9 10-9h84q8 16 0 36h-94Z', '#cf5a45')}${p('M575 155h12q8 16 0 36h-12q6-18 0-36Z', '#f0c791')}${line('M504 156v34M524 156v34M544 156v34', '#b94a38', 3)}<rect x="588" y="142" width="36" height="20" rx="8" fill="#fffaf0" transform="rotate(-7 606 152)"/>
+    <!-- bed: at night it is the one they sleep in -->
+    <g class="hm-bed">${oval(566, 210, 86, 7, '#00000030')}${r(624, 104, 12, 104, '#8a5a36', 5)}${r(484, 150, 9, 58, '#8a5a36', 4)}${r(488, 178, 140, 20, '#9d6a42', 3)}${r(490, 160, 138, 22, '#f4ece0', 7)}${p('M489 164q0-9 10-9h84q8 16 0 36h-94Z', '#cf5a45')}${p('M575 155h12q8 16 0 36h-12q6-18 0-36Z', '#f0c791')}${line('M504 156v34M524 156v34M544 156v34', '#b94a38', 3)}<rect x="588" y="142" width="36" height="20" rx="8" fill="#fffaf0" transform="rotate(-7 606 152)"/></g>
     <!-- shelf over the bed -->
     ${r(500, 82, 100, 6, '#f0c791', 2)}${r(508, 56, 8, 26, '#cd3b3b', 1)}${r(517, 60, 7, 22, '#f2c14b', 1)}${r(525, 54, 9, 28, '#f4ece0', 1)}${r(535, 62, 7, 20, '#2f5c66', 1)}${kettle(568, 82, .75, '#2b2d33', '#7d828c')}
     <!-- rug and weights -->
@@ -189,23 +179,51 @@ const atico = (night: string): string => `
     ${p('M342 204l-4-28h28l-4 28Z', '#efe6da')}${p('M352 178q-24-10-20-40 22 8 20 40ZM352 178q-10-34 6-56 16 24-6 56ZM352 178q2-28 26-36 2 28-26 36Z', '#3f9a6b')}${line('M352 176q-4-26 6-46M352 176q-12-12-17-30', '#2c7550', 1.8)}
     ${oval(400, 236, 106, 13, '#d9563f')}${oval(400, 235.5, 92, 9.5, '#e8775c')}`;
 
+// ---------- Night ----------
+
+const moon = (x: number, y: number, size = 11): string => `<circle cx="${x}" cy="${y}" r="${size * 1.9}" fill="#f6efcf" opacity=".14"/><circle cx="${x}" cy="${y}" r="${size}" fill="#f6efcf"/>${oval(x - size * .3, y - size * .25, size * .24, size * .2, '#ddd3a8')}${oval(x + size * .35, y + size * .3, size * .17, size * .14, '#ddd3a8')}`;
+const stars = (...at: [x: number, y: number][]): string => `<g class="hm-blink" fill="#fff">${at.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1 : 1.6}"/>`).join('')}</g>`;
+type Lamp = (x: number, y: number, size: number) => string;
+
 // ---------- Out ----------
 
-// `shade` darkens the side of the words in «Perfil», in the room's own colour.
-const ROOMS: Record<HomeId, { draw: (uid: string) => string; shade: string }> = {
-  habitacion: { draw: habitacion, shade: '#274f58cc' },
-  garaje: { draw: garaje, shade: '#27384acc' },
-  cabana: { draw: cabana, shade: '#2a1710cc' },
-  loft: { draw: loft, shade: '#4a2015d0' },
-  gamer: { draw: gamer, shade: '#0f182bb8' },
-  atico: { draw: atico, shade: '#0d1730b8' },
+// `shade`, the room's own colour, goes under the words in «Perfil» and in the list of friends. `bed` is what they sleep in there.
+// `night` goes over the dark: the moon in its window and the lights still on. `dim` is how dark, less where it already is.
+interface Room { draw: (uid: string) => string; shade: string; bed: Bedding; dim?: string; night?: (lamp: Lamp) => string }
+const DIM = '#48549a';
+const bed = (cloth: string, trim: string, wood: string): Bedding => ({ cloth, trim, wood });
+const ROOMS: Record<HomeId, Room> = {
+  habitacion: { draw: habitacion, shade: '#274f58cc', bed: bed('#cf5a45', '#fff3df', '#9d6a42'), night: () => moon(436, 28) + stars([356, 20], [376, 42], [388, 16], [412, 18], [366, 76], [446, 72]) },
+  garaje: { draw: garaje, shade: '#27384acc', bed: bed('#3d6fa8', '#f4ece0', '#4a5566'), night: (lamp) => stars([344, 54], [356, 62], [380, 53], [414, 60], [424, 53]) + moon(452, 58, 5) + lamp(284, 40, 80) },
+  patio: { draw: patio, shade: '#173f63f5', bed: bed('#e0a13c', '#fffaf0', '#a8653a'), night: (lamp) => moon(476, -14, 12) + stars([330, -26], [358, -6], [392, -22], [420, -8], [528, -24], [566, -4], [610, -22], [260, -12]) + lamp(400, 40, 120) },
+  vestuario: { draw: vestuario, shade: '#173f46f5', bed: bed('#2f9e8f', '#fff3df', '#5a6b86'), night: (lamp) => lamp(400, -20, 150) },
+  cabana: { draw: cabana, shade: '#2a1710cc', bed: bed('#a63a35', '#f0dfc0', '#5a3421'), dim: '#8088c4', night: (lamp) => lamp(400, 180, 190) },
+  playa: { draw: playa, shade: '#0f4a5df5', bed: bed('#2fb0b8', '#fff3df', '#c08d43'), night: () => moon(446, 14, 13) + stars([340, 0], [372, 22], [402, 4], [482, 34], [530, 2], [572, 18], [612, 36]) + line('M430 94h32M436 102h20M426 112h38M438 122h16', '#f6efcf', 2, 'opacity=".55"') },
+  loft: { draw: loft, shade: '#4a2015d0', bed: bed('#e0a13c', '#efe6da', '#4b3a30'), night: (lamp) => moon(526, 0) + stars([346, -18], [372, 0], [392, -22], [424, -10], [452, 8], [494, -20], [464, -24]) + p('M340 82h4v4h-4ZM358 66h4v4h-4ZM358 78h4v4h-4ZM382 74h4v4h-4ZM418 66h4v4h-4ZM426 84h4v4h-4ZM442 88h4v4h-4ZM456 62h4v4h-4ZM462 78h4v4h-4ZM500 58h4v4h-4ZM508 76h4v4h-4ZM530 74h4v4h-4ZM544 82h4v4h-4Z', '#ffd27a') + lamp(306, 32, 90) },
+  dojo: { draw: dojo, shade: '#341d13ee', bed: bed('#c8473c', '#fff3df', '#4a2f22'), night: (lamp) => moon(434, 44, 14) + stars([362, 50], [382, 60], [408, 52], [414, 26]) + lamp(316, 44, 70) + lamp(484, 44, 70) + lamp(604, 30, 60) },
+  gamer: { draw: gamer, shade: '#0f182bb8', bed: bed('#6a3fd0', '#39d5e0', '#0c1222'), dim: '#8d98d6', night: () => r(0, 6, 640, 4, '#39d5e0') + r(0, 195, 640, 2.5, '#ff5f8f') },
+  castillo: { draw: castillo, shade: '#2b2e40cc', bed: bed('#b5302f', '#f2c14b', '#5b3a29'), night: (lamp) => moon(426, 22, 10) + stars([358, 34], [376, 14], [388, 40], [440, 48], [412, -4]) + lamp(312, 78, 90) + lamp(488, 78, 90) },
+  atico: { draw: atico, shade: '#0d1730b8', bed: bed('#d9563f', '#efe6da', '#2a3350'), dim: '#8f9ad8', night: (lamp) => lamp(330, 50, 60) + lamp(512, 60, 60) + lamp(580, 46, 60) },
+  submarino: { draw: submarino, shade: '#0f3a47cc', bed: bed('#e0a63c', '#fff3df', '#a8502f'), dim: '#6472b8', night: (lamp) => lamp(588, 82, 60) },
+  nave: { draw: nave, shade: '#25284fee', bed: bed('#6a4fc0', '#dfe4f5', '#7f89ad'), dim: '#5f6bb4', night: () => line('M0-6H300M556-6H640', '#7ff0ff', 2) },
 };
 
 export const homeShade = (id: HomeId): string => ROOMS[id].shade;
+export const homeBed = (id: HomeId): Bedding => ROOMS[id].bed;
+
+// Lights out. The last glow, faint, is on whoever sleeps in the middle.
+function nightfall({ dim = DIM, night }: Room, uid: string): string {
+  const lamp: Lamp = (x, y, size) => `<circle cx="${x}" cy="${y}" r="${size}" fill="url(#${uid})"/>`;
+  return `<defs><radialGradient id="${uid}"><stop offset="0" stop-color="#ffd590" stop-opacity=".5"/><stop offset=".45" stop-color="#ffc270" stop-opacity=".18"/><stop offset="1" stop-color="#ffc270" stop-opacity="0"/></radialGradient></defs>
+    ${r(0, -40, 640, 290, dim, 0, 'style="mix-blend-mode:multiply"')}${night?.(lamp) ?? ''}${lamp(400, 170, 150)}`;
+}
 
 // Several can be on screen at once, so each drawing gets ids of its own.
 let drawn = 0;
 // `homeThumb` is the same room in a small frame that clips it (home.css).
 export const homeThumb = (id: HomeId): string => `<span class="home-thumb">${homeSvg(id)}</span>`;
 
-export const homeSvg = (id: HomeId): string => `<svg class="home" data-home="${id}" viewBox="0 -40 640 290" aria-hidden="true">${ROOMS[id].draw(`home${++drawn}`)}</svg>`;
+export function homeSvg(id: HomeId, isNight = false): string {
+  const uid = `home${++drawn}`;
+  return `<svg class="home${isNight ? ' is-night' : ''}" data-home="${id}" viewBox="0 -40 640 290" aria-hidden="true">${ROOMS[id].draw(uid)}${isNight ? nightfall(ROOMS[id], `${uid}n`) : ''}</svg>`;
+}

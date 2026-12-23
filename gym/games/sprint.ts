@@ -106,6 +106,7 @@ export function createSprint(rng: Rng): ArcadeSim {
     return { x: size.w / 2 + (lane - 1) * laneW * s, y: horizon + (base - horizon) * s, s };
   };
   return {
+    night: true,
     score: () => sprintScore(world),
     over: () => world.over,
     step(dt, fx: Fx, s) {

@@ -1,4 +1,5 @@
-// Markup of the four thinking games: Apaga los focos, Desliza y ordena, El último disco and Dibujo oculto.
+// Markup of three of the thinking games: Apaga los focos, Desliza y ordena and El último disco (Dibujo oculto has its
+// own, nono-view.ts).
 // Pure like views.ts: the game plus the screen's passing UI state in, HTML out.
 
 import { escapeHtml } from '../../shared/html';
@@ -6,7 +7,6 @@ import { icon } from '../../shared/icons';
 import { isLightsDone, litCount, type LightsGame } from './lights';
 import { isSlideDone, slideLine, SL_SIZE, type SlideGame } from './slide';
 import { nimLeft, type NimGame } from './nim';
-import { colClues, colDone, isNonoDone, nonoFilled, nonoTarget, rowClues, rowDone, type NonoGame } from './nono';
 
 const done = (title: string, detail = '', again = 'Otra'): string => `
   <div class="g-done" role="status">
@@ -99,48 +99,6 @@ export function renderNim(game: NimGame, ui: NimUi): string {
     <div class="th nm">
       <p class="nm-said" role="status">${over ? '' : escapeHtml(said)}</p>
       <div class="g-board nm-board">${bars}</div>
-      ${end}
-    </div>`;
-}
-
-// ---------- Dibujo oculto ----------
-
-export type NonoTool = 'fill' | 'cross';
-
-export const nonoProgress = (game: NonoGame): string => `${nonoFilled(game)}/${nonoTarget(game)} casillas`;
-
-export function renderNono(game: NonoGame, tool: NonoTool): string {
-  const out = isNonoDone(game);
-  const n = game.size;
-  const rows = rowClues(game);
-  const cols = colClues(game);
-  const clue = (list: number[]) => (list.length ? list : [0]).map((v) => `<b>${v}</b>`).join('');
-  const top = cols.map((c, i) => `<span class="nn-clue is-col ${colDone(game, i) ? 'is-done' : ''}">${clue(c)}</span>`).join('');
-  const body = Array.from({ length: n }, (_, r) => {
-    const left = `<span class="nn-clue is-row ${rowDone(game, r) ? 'is-done' : ''}">${clue(rows[r])}</span>`;
-    const cells = Array.from({ length: n }, (_, c) => {
-      const i = r * n + c;
-      const m = game.marks[i];
-      const state = m === 1 ? 'rellena' : m === 2 ? 'tachada' : 'vacía';
-      return `<button type="button" class="nn-cell ${m === 1 ? 'is-fill' : m === 2 ? 'is-cross' : ''}" data-nn="${i}" ${out ? 'disabled' : ''}
-        aria-label="Fila ${r + 1}, columna ${c + 1}, ${state}">${m === 2 ? icon('close') : ''}</button>`;
-    }).join('');
-    return left + cells;
-  }).join('');
-  const end = out
-    ? done(`¡Es ${game.name}!`, 'Dibujo completo')
-    : `<div class="nn-tools">
-        <div class="nn-mode" role="group" aria-label="Herramienta">
-          <button type="button" class="nn-tool" data-g="nn-fill" aria-pressed="${tool === 'fill'}"><i class="nn-swatch"></i>Rellenar</button>
-          <button type="button" class="nn-tool" data-g="nn-cross" aria-pressed="${tool === 'cross'}">${icon('close')}Tachar</button>
-        </div>
-        <button type="button" class="btn-ghost an-icon" data-g="nn-clear" ${game.marks.some(Boolean) ? '' : 'disabled'} aria-label="Borrar todo" title="Borrar todo">${icon('trash')}</button>
-      </div>${how('Los números dicen cuántas casillas seguidas hay que rellenar en cada fila y columna, en ese orden.')}`;
-  return `
-    <div class="th nn">
-      <div class="g-board nn-board ${out ? 'is-solved' : ''}">
-        <div class="nn-grid" style="--n:${n}"><span></span>${top}${body}</div>
-      </div>
       ${end}
     </div>`;
 }

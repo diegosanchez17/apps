@@ -2,28 +2,212 @@
    x = 400 of the 640 of the drawing. */
 .home { position: absolute; bottom: 0; width: 640px; height: 290px; pointer-events: none; }
 
-.pf-stage > .home { right: -161px; } /* 400 under the middle of .pf-me, 79px from the right. */
-/* Shade under the words, in the colour of the room. */
-.pf-stage::before { content: ""; position: absolute; z-index: 1; inset: 0 30% 0 0; background: linear-gradient(90deg, var(--shade) 30%, transparent); }
-.pf-stage > :not(.home) { z-index: 1; }
-/* What would tangle with the words. */
-.pf-stage .hm-side { display: none; }
-@media (max-width: 350px) { .pf-stage > .home { right: -181px; } }
+/* In «Perfil», the Minimi in the middle and the furniture around it; on a wide card it grows to reach both sides, and on
+   the narrowest phones it shrinks so that nothing is left out. */
+.pf-stage > .home { left: 50%; width: max(640px, 133.4%); height: auto; aspect-ratio: 640 / 290; transform: translateX(-62.5%); }
+@media (max-width: 360px) { .pf-stage > .home { width: 540px; } }
 
 .fr-stage > .home { left: 50%; margin-left: -400px; }
 
 /* In the list of friends, to the size of their Minimi. Alone in its row, the room takes the whole card, with the words over
-   it as in «Perfil»; red under them for who trained today. */
+   it, on a shade of its colour; red under them for who trained today. */
 .fr-tile .home { left: 50%; width: 474px; height: 215px; margin-left: -296px; }
 .fr-tiles > li:first-child:nth-last-child(odd) .home { left: auto; right: -110px; width: 557px; height: 252px; margin: 0; }
 .fr-tiles > li:first-child:nth-last-child(odd) .fr-tile::before { content: ""; position: absolute; z-index: 1; inset: 0 30% 0 0; background: linear-gradient(90deg, var(--shade) 30%, transparent); }
 .fr-tiles > li:first-child:nth-last-child(odd) .fr-tile.is-today::before { background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 88%, transparent) 30%, transparent); }
-.fr-tiles > li:first-child:nth-last-child(odd) :is(.fr-who, .fr-fig > .chr) { z-index: 1; }
+.fr-tiles > li:first-child:nth-last-child(odd) :is(.fr-who, .fr-fig > :is(.chr, .hm-pace)) { z-index: 1; }
 .fr-tiles > li:first-child:nth-last-child(odd) .hm-side { display: none; }
 
 /* In the shop and the editor: the same room, smaller. */
 .home-thumb { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
 .home-thumb .home { left: 50%; width: auto; height: 116%; transform: translateX(-62.5%); }
+
+/* ---------- Its pet and what it says ---------- */
+
+/* The pet, at the scale of whoever it lives with, sitting at its feet on the right. The bed brings it already drawn. */
+.pet { display: block; overflow: visible; }
+.hm-pet { position: absolute; z-index: 1; left: 50%; bottom: 10px; width: 76px; height: 76px; transform: translateX(55%); }
+.fr-tile .hm-pet { bottom: 4px; width: 50px; height: 50px; }
+.fr-tiles > li:first-child:nth-last-child(odd) .hm-pet { left: auto; right: 24px; bottom: 6px; transform: none; }
+@media (max-width: 360px) { .fr-tiles > li:first-child:nth-last-child(odd) .hm-pet { right: 4px; } }
+.fr-stage .hm-pet { bottom: 6px; width: 68px; height: 68px; }
+.sh-preview-lg .hm-pet { bottom: 4px; width: 60px; height: 60px; }
+.pf-pet { padding: 0; border: 0; border-radius: 18px; background: transparent; touch-action: manipulation; }
+.pf-pet .pet { width: 100%; height: 100%; transform-origin: 50% 94%; }
+.hm-heart { position: absolute; z-index: 2; margin-left: -9px; color: #ff5d73; pointer-events: none; }
+.hm-heart .icon { display: block; width: 18px; height: 18px; fill: currentColor; }
+
+.pet-tail, .pet-ear, .pet-wing { transform-box: fill-box; }
+.pet-tail { transform-origin: 0 100%; animation: pet-wag 900ms ease-in-out infinite alternate; }
+:is([data-pet-id="gato"], [data-pet-id="dragon"]) .pet-tail { animation-duration: 1.9s; }
+@keyframes pet-wag { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+.pet-ear { transform-origin: 60% 100%; animation: pet-ear 4.8s ease-in-out infinite; }
+@keyframes pet-ear { 0%, 84%, 100% { transform: none; } 88%, 96% { transform: rotate(-9deg); } 92% { transform: rotate(3deg); } }
+.pet-wing { transform-origin: 100% 100%; animation: pet-wing 3.6s ease-in-out infinite; }
+:is(.is-right, [data-pet-id="loro"] .pet-wing).pet-wing { transform-origin: 0 100%; animation-name: pet-wing-right; }
+@keyframes pet-wing { 0%, 76%, 100% { transform: none; } 82%, 94% { transform: rotate(9deg); } 88% { transform: rotate(-3deg); } }
+@keyframes pet-wing-right { 0%, 76%, 100% { transform: none; } 82%, 94% { transform: rotate(-9deg); } 88% { transform: rotate(3deg); } }
+.pet-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: pet-blink 5.2s linear infinite; }
+@keyframes pet-blink { 0%, 95%, 100% { transform: none; } 97%, 98% { transform: scaleY(.08); } }
+.pet-breath { transform-box: fill-box; transform-origin: 50% 100%; animation: bed-breath 1.7s ease-in-out infinite alternate; }
+
+/* The bubble starts beside the head; from its bed, over the blanket, the Zs lead to it. */
+.hm-says {
+  position: absolute; z-index: 1; top: 14px; left: calc(50% + 38px); width: max-content; max-width: min(150px, calc(50% - 44px)); padding: 8px 10px; border: 0; border-radius: 15px;
+  background: #fffdf8; color: #1c2230; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: left; text-wrap: balance; overflow-wrap: anywhere; box-shadow: 0 8px 18px -10px rgb(0 0 0 / .55);
+}
+.hm-says::after { content: ""; position: absolute; left: -7px; top: 14px; width: 14px; height: 12px; background: inherit; clip-path: polygon(100% 0, 0 88%, 100% 78%); }
+.hm-says.is-dream { left: calc(50% + 26px); max-width: min(166px, calc(50% - 34px)); border-radius: 20px; background: #e9ecfb; }
+.hm-says.is-dream::after { left: 2px; top: auto; bottom: -5px; width: 9px; height: 9px; border-radius: 50%; clip-path: none; }
+/* On its other side when there is no room on this one; gone while it changes sides (home-life.ts). */
+.hm-says.is-left::after { left: auto; right: -7px; clip-path: polygon(0 0, 100% 88%, 0 78%); }
+.hm-says { transition: opacity 160ms var(--ease-out); }
+.hm-says.is-hushed { opacity: 0; pointer-events: none; }
+button.hm-says { touch-action: manipulation; transform-origin: 0 24px; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+button.hm-says.is-left { transform-origin: 100% 24px; }
+button.hm-says:active { transform: scale(.96); }
+button.hm-says::before { content: ""; position: absolute; inset: -8px -6px; }
+/* Pacing, it keeps to the other side: it would walk under its own words. */
+:is(.pf-stage, .fr-stage):has(.hm-says) .hm-pace { --roam: 30px; left: -30px; }
+.hm-says.is-empty { display: flex; align-items: center; gap: 5px; background: rgb(12 16 26 / .58); color: #fff; box-shadow: none; }
+.hm-says.is-empty .icon { width: 14px; height: 14px; }
+
+/* ---------- By day, up and about (home-life.ts) ---------- */
+
+.pf-me, .hm-live { transform-origin: 50% 100%; }
+.hm-live { position: relative; grid-area: 1 / 1; display: block; width: 106px; height: 202px; }
+.hm-live > .chr { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hm-calm.is-away { visibility: hidden; }
+.hm-calm.is-away * { animation: none !important; }
+/* The puppet over the calm pose, foot by foot: both at 200 / 168 pixels per unit. */
+.pf-me > .hm-rig { position: absolute; left: 50%; bottom: -2.4px; width: 119px; height: 226.2px; margin-left: -59.5px; overflow: visible; transform-origin: 50% 100%; transition: transform 460ms var(--spring); }
+.pf-me:active > .hm-rig { transform: scale(.97); }
+.pf-me .rg-shade { display: none; }
+.fr-stage .hm-calm:not(.is-away) .sip { animation: sp-sip 1438ms 500ms both; }
+.fr-stage .hm-calm:not(.is-away) .sip-smile { animation: sp-smile 1438ms 500ms both; }
+.fr-stage .hm-calm:not(.is-away) .sip-lips { animation: sp-lips 1438ms 500ms both; }
+.fr-stage .hm-calm:not(.is-away) .sip-straw { animation: sp-straw 1438ms 500ms both; }
+
+/* Every joint turns around the origin of its own group. Left and right are mirrored: the same turn opens both arms. */
+.rig { --step: 420ms; --swing: 12deg; --lean: 0deg; }
+.rg-bell, .rg-bar, .rg-rope, .rg-notes { opacity: 0; transition: opacity 200ms var(--ease-out); }
+[data-act="idle"] .rg-body { animation: rg-breathe 1.7s ease-in-out infinite alternate; }
+@keyframes rg-breathe { to { transform: scale(1.008, .986); } }
+
+[data-act="walk"] .rg-leg { animation: rg-leg var(--step) ease-in-out infinite alternate; }
+[data-act="walk"] .rg-leg-r { animation-delay: calc(var(--step) * -1); }
+[data-act="walk"] .rg-body { animation: rg-bob var(--step) ease-in-out infinite alternate; }
+[data-act="walk"] .rg-arm { animation: rg-swing var(--step) ease-in-out infinite alternate; }
+[data-act="walk"] .rg-r .rg-arm { animation-delay: calc(var(--step) * -1); }
+@keyframes rg-leg { from { transform: rotate(var(--swing)); } 50% { transform: translateY(-5px); } to { transform: rotate(calc(var(--swing) * -1)); } }
+@keyframes rg-bob { from, to { transform: rotate(var(--lean)); } 50% { transform: translateY(-4px) rotate(var(--lean)); } }
+@keyframes rg-swing { from { transform: rotate(-2deg); } to { transform: rotate(13deg); } }
+
+/* Good morning, with the hand its bubble does not cover. */
+[data-act="wave"]:not(.is-lefty) .rg-r .rg-arm, [data-act="wave"].is-lefty .rg-l .rg-arm { transform: rotate(122deg); }
+[data-act="wave"]:not(.is-lefty) .rg-r .rg-elbow, [data-act="wave"].is-lefty .rg-l .rg-elbow { animation: rg-wave 380ms ease-in-out infinite alternate; }
+[data-act="wave"] .rg-head { transform: rotate(5deg); }
+[data-act="wave"].is-lefty .rg-head { transform: rotate(-5deg); }
+@keyframes rg-wave { from { transform: rotate(8deg); } to { transform: rotate(56deg); } }
+
+/* Dumbbells, one arm after the other: seen from the front, the forearm shortens until it points up. */
+[data-act="curl"] .rg-bell { opacity: 1; }
+[data-act="curl"] .rg-arm { transform: rotate(9deg); }
+[data-act="curl"] .rg-fore { animation: rg-curl 1.3s ease-in-out infinite; }
+[data-act="curl"] .rg-hand { animation: rg-lift 1.3s ease-in-out infinite; }
+[data-act="curl"] .rg-r :is(.rg-fore, .rg-hand) { animation-delay: -.65s; }
+@keyframes rg-curl { 0%, 12%, 100% { transform: none; } 48%, 58% { transform: scaleY(-.92); } }
+@keyframes rg-lift { 0%, 12%, 100% { transform: none; } 48%, 58% { transform: translateY(-36.5px); } }
+
+/* Squats with the bar on its back: the thighs shorten and everything over them comes down as much. */
+[data-act="squat"] .rg-bar { opacity: 1; }
+[data-act="squat"] .rg-arm { transform: rotate(38deg); }
+[data-act="squat"] .rg-elbow { transform: rotate(142deg); }
+[data-act="squat"] .rg-leg-l { transform: rotate(9deg); }
+[data-act="squat"] .rg-leg-r { transform: rotate(-9deg); }
+[data-act="squat"] .rg-thigh { animation: rg-bend 1.7s ease-in-out infinite; }
+[data-act="squat"] .rg-body { animation: rg-sink 1.7s ease-in-out infinite; }
+@keyframes rg-bend { 0%, 14%, 100% { transform: none; } 48%, 60% { transform: scaleY(.2); } }
+@keyframes rg-sink { 0%, 14%, 100% { transform: none; } 48%, 60% { transform: translateY(14.4px); } }
+
+/* The rope goes over the head from behind and under the feet from the front, just as they leave the floor. */
+[data-act="rope"] .rg-arm { transform: rotate(22deg); }
+[data-act="rope"] .rg-elbow { animation: rg-wrist 640ms linear infinite; }
+[data-act="rope"] .rg-all { animation: rg-skip 640ms infinite; }
+[data-act="rope"] .rg-rope { opacity: 1; }
+[data-act="rope"] .rg-rope-back { animation: rg-rope 640ms infinite, rg-behind 640ms steps(1) infinite; }
+[data-act="rope"] .rg-rope-front { animation: rg-rope 640ms infinite, rg-before 640ms steps(1) infinite; }
+@keyframes rg-rope { 0%, 100% { transform: none; animation-timing-function: cubic-bezier(.37, 0, .63, 1); } 50% { transform: scaleY(-1.4); animation-timing-function: cubic-bezier(.37, 0, .63, 1); } }
+@keyframes rg-behind { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes rg-before { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes rg-skip { 0%, 100% { transform: translateY(-10px); animation-timing-function: cubic-bezier(.5, 0, 1, .5); } 28% { transform: none; } 46% { transform: scale(1.02, .975); } 66% { transform: none; animation-timing-function: cubic-bezier(.2, .6, .4, 1); } }
+@keyframes rg-wrist { 0%, 100% { transform: rotate(44deg); } 50% { transform: rotate(58deg); } }
+
+[data-act="stretch"] .rg-arm { transform: rotate(164deg); }
+[data-act="stretch"] .rg-body { animation: rg-stretch 3.4s ease-in-out infinite; }
+@keyframes rg-stretch { 0%, 100% { transform: none; } 22%, 34% { transform: rotate(-13deg); } 50% { transform: none; } 72%, 84% { transform: rotate(13deg); } }
+
+[data-act="dance"] .rg-body { animation: rg-groove 1s ease-in-out infinite; }
+[data-act="dance"] .rg-head { animation: rg-nod 500ms ease-in-out infinite alternate; }
+[data-act="dance"] .rg-l .rg-arm { animation: rg-arms 1s ease-in-out infinite; }
+[data-act="dance"] .rg-r .rg-arm { animation: rg-arms 1s -.5s ease-in-out infinite; }
+[data-act="dance"] .rg-elbow { transform: rotate(38deg); }
+[data-act="dance"] .rg-leg-l { animation: rg-knee 1s ease-in-out infinite; }
+[data-act="dance"] .rg-leg-r { animation: rg-knee 1s -.5s ease-in-out infinite; }
+[data-act="dance"] .rg-notes { opacity: 1; }
+[data-act="dance"] .rg-note { animation: rg-note 1.8s ease-out infinite both; }
+[data-act="dance"] g:nth-child(2) > .rg-note { animation-delay: .9s; }
+@keyframes rg-groove { 0%, 100% { transform: translate(-3px, 0) rotate(-5deg); } 25%, 75% { transform: translateY(-3px); } 50% { transform: translate(3px, 0) rotate(5deg); } }
+@keyframes rg-nod { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes rg-arms { 0%, 100% { transform: rotate(112deg); } 50% { transform: rotate(26deg); } }
+@keyframes rg-knee { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-6px) rotate(6deg); } }
+@keyframes rg-note { 0% { transform: translateY(12px) scale(.7); opacity: 0; } 25%, 60% { opacity: 1; } 100% { transform: translate(5px, -22px) rotate(12deg); opacity: 0; } }
+
+[data-act="look"] .rg-head { animation: rg-look 2.6s ease-in-out; }
+@keyframes rg-look { 0%, 100% { transform: none; } 18%, 42% { transform: translateX(-2.6px) rotate(-6deg); } 60%, 84% { transform: translateX(2.6px) rotate(6deg); } }
+
+[data-act="cheer"] .rg-arm { transform: rotate(158deg); }
+[data-act="cheer"] .rg-all { animation: rg-hop 560ms infinite; }
+@keyframes rg-hop {
+  0%, 100% { transform: none; }
+  18% { transform: scale(1.06, .92); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  50% { transform: translateY(-24px) scale(.97, 1.04); animation-timing-function: cubic-bezier(.5, 0, 1, .5); }
+  80% { transform: scale(1.04, .95); }
+}
+
+/* Down beside its pet, which sits on the right. */
+[data-act="pet"] .rg-thigh { transform: scaleY(.2); }
+[data-act="pet"] .rg-body { transform: translateY(14.4px) rotate(9deg); }
+[data-act="pet"] .rg-head { transform: rotate(7deg); }
+[data-act="pet"] .rg-r .rg-arm { animation: rg-stroke 450ms ease-in-out infinite alternate; }
+@keyframes rg-stroke { from { transform: rotate(38deg); } to { transform: rotate(58deg); } }
+
+[data-paused] .hm-rig * { animation-play-state: paused !important; }
+
+/* ---------- At night, and in low spirits ---------- */
+
+/* The dark multiplies only the room: the moon takes the place of the sun, and the bed of «Habitación» is the one in use. */
+.home.is-night { isolation: isolate; }
+.is-night :is(.hm-sun, .hm-bed) { display: none; }
+.in-bed .bed-breath { transform-box: fill-box; transform-origin: 50% 100%; animation: bed-breath 2.4s ease-in-out infinite alternate; }
+@keyframes bed-breath { to { transform: scale(1.012, 1.045); } }
+.in-bed .zz { color: #fff; font-family: var(--display); }
+.in-bed .zz text { animation: perch-z 3.2s ease-out infinite both; }
+.in-bed .zz text:nth-child(2) { animation-delay: 1s; }
+.in-bed .zz text:nth-child(3) { animation-delay: 2s; }
+/* Five days without training: up and down the room, head down, with a cloud of its own (also in the plaza). */
+.hm-pace { --roam: 26px; --step: 720ms; --swing: 9deg; --lean: 0deg; position: relative; display: grid; grid-template-rows: minmax(0, 1fr); animation: hm-pace 6.5s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+.hm-pace > .chr { grid-area: 1 / 1; width: auto; height: 100%; overflow: visible; }
+.hm-pace .walk-leg { animation: pz-leg var(--step) ease-in-out infinite alternate; }
+.hm-pace .walk-leg-r { animation-delay: calc(var(--step) * -1); }
+.hm-pace .walk-body { animation: pz-bob var(--step) ease-in-out infinite alternate; }
+@keyframes hm-pace { from { transform: translateX(calc(var(--roam) * -1)); } to { transform: translateX(var(--roam)); } }
+.gloom { animation: gloom-drift 3.4s ease-in-out infinite alternate; }
+@keyframes gloom-drift { from { transform: translate(-3px, 0); } to { transform: translate(4px, -2px); } }
+.gloom-rain path { animation: gloom-rain 1.1s linear infinite; }
+@keyframes gloom-rain { 0% { transform: translateY(-4px); opacity: 0; } 25%, 70% { opacity: 1; } 100% { transform: translate(-3px, 11px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { :is(.bed-breath, .hm-pace, .hm-pace > .chr, .gloom, .gloom-rain path, .pet *), .in-bed :is(.zz text, .pet-breath) { animation: none !important; } }
+:root[data-motion="reduce"] :is(.bed-breath, .hm-pace, .hm-pace > .chr, .gloom, .gloom-rain path, .pet *, .in-bed .zz text, .in-bed .pet-breath) { animation: none !important; }
 
 /* Few things move, and never in a thumbnail. */
 :is(.pf-stage, .fr-stage) .hm-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: hm-flame 900ms ease-in-out infinite alternate; }

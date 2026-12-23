@@ -172,11 +172,12 @@ export function fixCharacter(raw: unknown): Character | undefined {
 }
 
 // The name given to the Minimi: one short line, or none.
-// December and up to Twelfth Night (6 January): whoever wears nothing on the head gets a Christmas hat.
+// December and up to Twelfth Night (6 January): everyone gets a Christmas hat in place of what they wear on the head.
+// Not over a scarf, which covers the hair on purpose.
 // Only on the drawings of the app; the character itself and the editor stay as chosen.
 export const isChristmas = (now: Date): boolean => now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
 export const dressForSeason = (character: Character, now = new Date()): Character =>
-  (character.head === 'nada' && isChristmas(now) ? { ...character, head: 'navidad' } : character);
+  (character.head !== 'panuelo' && isChristmas(now) ? { ...character, head: 'navidad' } : character);
 
 export const NAME_LENGTH = 12;
 export const fixName = (raw: unknown): string | undefined =>

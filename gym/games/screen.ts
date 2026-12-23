@@ -6,6 +6,7 @@ import { animate, pop, prefersReducedMotion } from '../../shared/motion';
 import { icon } from '../../shared/icons';
 import { celebrate, type CelebrationStyle } from '../celebrate';
 import { MASCOTS } from '../mascots';
+import { pushLayerEntry } from '../swipe-nav';
 import { CW_HINTS, isCrosswordDone, revealLetter, wordCells, wordsAt, wrongCells, type CrosswordGame } from './crossword';
 import { deleteLetter, hiddenStatus, submitGuess, typeLetter, type HiddenGame } from './hidden';
 import { keyFromEvent } from './keyboard';
@@ -25,9 +26,12 @@ import { flowGrab, flowStep, isFlowDone, type FlowGame } from './flow';
 import { isLightsDone, resetLights, tapLight, undoLights } from './lights';
 import { isSlideDone, resetSlide, slideTap } from './slide';
 import { isNimDone, playNim } from './nim';
-import { clearNono, isNonoDone, markNono } from './nono';
+import { clearNono, isNonoDone, markNono, NN_SIZE, paintNono, strokeNono, type NonoGame, type NonoStroke, type NonoTool } from './nono';
+import { clearCrowns, isCrownsDone, paintCrowns, strokeCrowns, tapCrowns, undoCrowns, type CrownsGame, type CrownsStroke } from './crowns';
+import { crownsProgress, renderCrowns, syncCrowns } from './crowns-view';
+import { lightNono, NN_REVEAL_MS, nonoProgress, renderNono, syncNono } from './nono-view';
 import {
-  lightsProgress, nimProgress, nonoProgress, renderLights, renderNim, renderNono, renderSlide, slideProgress, type NimUi, type NonoTool,
+  lightsProgress, nimProgress, renderLights, renderNim, renderSlide, slideProgress, type NimUi,
 } from './thinking-views';
 import { bestScore, isArcadeDone, isArcadeId, saveBest, type ArcadeId } from './arcade';
 import { mountArcade, stopArcade, type SimFactory } from './arcade-run';
@@ -35,6 +39,7 @@ import { createStack } from './stack';
 import { createMerge } from './merge';
 import { createRope } from './rope';
 import { createSprint } from './sprint';
+import { createMunch } from './munch-view';
 import { createRng, randomSeed } from './random';
 import { blockDone, GAME_IDS, gamesStore, hasProgress, isLocked, isWon, loadGames, saveGames, startGame, type GameId, type GamesState } from './state';
 import {
@@ -81,6 +86,8 @@ let anUi: AnagramUi = {};
 let bdUi: BoardingUi = {};
 let nmUi: NimUi = {};
 let nnTool: NonoTool = 'fill';
+// The last square of the game just solved: its tiles turn over from there, once.
+let nnReveal: number | undefined;
 let boardingTimer = 0;
 let anagramTimer = 0;
 let pairsTimer = 0;
@@ -105,13 +112,15 @@ const isDone: Record<GameId, (game: never) => boolean> = {
   slide: isSlideDone as (game: never) => boolean,
   nim: isNimDone as (game: never) => boolean,
   nono: isNonoDone as (game: never) => boolean,
+  crowns: isCrownsDone as (game: never) => boolean,
   stack: isArcadeDone as (game: never) => boolean,
   merge: isArcadeDone as (game: never) => boolean,
   rope: isArcadeDone as (game: never) => boolean,
   sprint: isArcadeDone as (game: never) => boolean,
+  munch: isArcadeDone as (game: never) => boolean,
 };
 
-const ARCADE: Record<ArcadeId, SimFactory> = { stack: createStack, merge: createMerge, rope: createRope, sprint: createSprint };
+const ARCADE: Record<ArcadeId, SimFactory> = { stack: createStack, merge: createMerge, rope: createRope, sprint: createSprint, munch: createMunch };
 // Whether the run just ended set a new record (shown on its result).
 let arcadeRecord = false;
 
@@ -149,7 +158,7 @@ function ensureLayer(): HTMLElement {
   layer.addEventListener('pointerdown', onPointerDown);
   layer.addEventListener('pointermove', onPointerMove);
   layer.addEventListener('pointerup', onPointerUp);
-  layer.addEventListener('pointercancel', () => { drag = undefined; parkingCancel(); flowCancel(); });
+  layer.addEventListener('pointercancel', () => { drag = undefined; parkingCancel(); flowCancel(); nonoEnd(); crownsEnd(false); });
   // On the document, so keys still arrive when a re-render took the focused button away.
   document.addEventListener('keydown', (event) => { if (isGamesOpen()) onKeyDown(event); });
   return layer;
@@ -193,7 +202,7 @@ export function openGames(restClock: RestClock, options: GamesOptions = {}): voi
   root.inert = false;
   root.classList.add('open');
   root.querySelector('.games-body')!.scrollTop = 0;
-  history.pushState({ games: true }, '');
+  pushLayerEntry('games');
   root.focus({ preventScroll: true });
 }
 
@@ -214,7 +223,7 @@ function hide(): void {
   opener = null;
 }
 
-// Closing goes through history so the phone's back gesture and the ✕ end in the same place.
+// Closing goes through history (where there is an entry) so Android's «back» and the ✕ end in the same place.
 export function closeGames(): boolean {
   if (!isGamesOpen()) return false;
   if ((history.state as { games?: boolean } | null)?.games) history.back();
@@ -291,7 +300,8 @@ function progressOf(id: GameId): string {
     case 'slide': return slideProgress(state.slide!);
     case 'nim': return nimProgress(state.nim!);
     case 'nono': return nonoProgress(state.nono!);
-    case 'stack': case 'merge': case 'rope': case 'sprint': return arcadeProgress(id, bestScore(id));
+    case 'crowns': return crownsProgress(state.crowns!);
+    case 'stack': case 'merge': case 'rope': case 'sprint': case 'munch': return arcadeProgress(id, bestScore(id));
   }
 }
 
@@ -312,8 +322,9 @@ function renderGame(id: GameId): string {
     case 'lights': return renderLights(state.lights!);
     case 'slide': return renderSlide(state.slide!);
     case 'nim': return renderNim(state.nim!, nmUi);
-    case 'nono': return renderNono(state.nono!, nnTool);
-    case 'stack': case 'merge': case 'rope': case 'sprint': return renderArcade(id, state[id]!, { best: bestScore(id), record: arcadeRecord });
+    case 'nono': return renderNono(state.nono!, nnTool, nnReveal);
+    case 'crowns': return renderCrowns(state.crowns!);
+    case 'stack': case 'merge': case 'rope': case 'sprint': case 'munch': return renderArcade(id, state[id]!, { best: bestScore(id), record: arcadeRecord });
   }
 }
 
@@ -413,7 +424,7 @@ function renderCurrent(): void {
   // The re-render replaces the focused button; focus goes back to its twin (same key, cell or card), else the layer.
   const focused = document.activeElement as HTMLElement | null;
   const twin = focused && container.contains(focused)
-    ? (['key', 'cell', 'card', 'sq', 'an', 'car', 'bay', 'call', 'lt', 'sl', 'nim', 'nn', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
+    ? (['key', 'cell', 'card', 'sq', 'an', 'car', 'bay', 'call', 'lt', 'sl', 'nim', 'nn', 'cr', 'g'] as const).map((name) => focused.dataset[name] !== undefined ? `[data-${name}="${CSS.escape(focused.dataset[name]!)}"]` : '').find(Boolean)
     : undefined;
   container.innerHTML = gameHtml(id);
   layer.querySelector('.games-progress')!.textContent = progressOf(id);
@@ -520,9 +531,18 @@ function onClick(event: MouseEvent): void {
   else if (id === 'slide' && action === 'sl-reset' && state.slide) update('slide', resetSlide(state.slide));
   else if (id === 'nim' && button.dataset.nim) nimPick(button.dataset.nim);
   else if (id === 'nim' && action === 'nm-take') nimTake();
-  else if (id === 'nono' && button.dataset.nn && state.nono) update('nono', markNono(state.nono, Number(button.dataset.nn), nnTool));
-  else if (id === 'nono' && (action === 'nn-fill' || action === 'nn-cross')) { nnTool = action === 'nn-fill' ? 'fill' : 'cross'; renderCurrent(); }
-  else if (id === 'nono' && action === 'nn-clear' && state.nono) update('nono', clearNono(state.nono));
+  else if (id === 'nono' && button.dataset.nn && state.nono) {
+    // The finger already drew on its way down (nonoDown); a click alone comes from the keyboard or a screen reader.
+    if (performance.now() - nnLifted > NN_CLICK_MS) setNono(markNono(state.nono, Number(button.dataset.nn), nnTool), Number(button.dataset.nn));
+  } else if (id === 'nono' && (action === 'nn-fill' || action === 'nn-cross') && state.nono) {
+    nnTool = action === 'nn-fill' ? 'fill' : 'cross';
+    syncNono(layer!, state.nono, nnTool);
+  } else if (id === 'nono' && action === 'nn-clear' && state.nono) setNono(clearNono(state.nono), 0);
+  else if (id === 'crowns' && button.dataset.cr && state.crowns) {
+    // As above: a click alone comes from the keyboard or a screen reader.
+    if (performance.now() - crLifted > NN_CLICK_MS) setCrowns(tapCrowns(state.crowns, Number(button.dataset.cr)));
+  } else if (id === 'crowns' && action === 'cr-undo' && state.crowns) setCrowns(undoCrowns(state.crowns));
+  else if (id === 'crowns' && action === 'cr-clear' && state.crowns) setCrowns(clearCrowns(state.crowns));
 }
 
 // ---------- El último disco ----------
@@ -618,6 +638,14 @@ function onPointerDown(event: PointerEvent): void {
     flowDown(event);
     return;
   }
+  if (state.last === 'nono' && !picking) {
+    nonoDown(event);
+    return;
+  }
+  if (state.last === 'crowns' && !picking) {
+    crownsDown(event);
+    return;
+  }
   if (state.last !== 'wordsearch' || picking || !(event.target as HTMLElement).closest('[data-ws-board]')) return;
   const cell = cellAt(event.clientX, event.clientY);
   if (!cell || isWordSearchDone(state.wordsearch!)) return;
@@ -638,6 +666,14 @@ function onPointerMove(event: PointerEvent): void {
     flowMove(event);
     return;
   }
+  if (nnDrag) {
+    nonoMove(event);
+    return;
+  }
+  if (crDrag) {
+    crownsMove(event);
+    return;
+  }
   if (!drag || event.pointerId !== drag.pointer) return;
   const cell = cellAt(event.clientX, event.clientY);
   if (!cell) return;
@@ -655,6 +691,14 @@ function onPointerUp(event: PointerEvent): void {
   }
   if (flDrag) {
     flowUp(event);
+    return;
+  }
+  if (nnDrag) {
+    if (event.pointerId === nnDrag.pointer) nonoEnd();
+    return;
+  }
+  if (crDrag) {
+    if (event.pointerId === crDrag.pointer) crownsEnd(true);
     return;
   }
   if (!drag || event.pointerId !== drag.pointer) return;
@@ -843,6 +887,158 @@ function flowCancel(): void {
   const game = flDrag.game;
   flDrag = undefined;
   update('flow', game);
+}
+
+// ---------- Dibujo oculto ----------
+// The finger marks every square it goes over; only what changes is patched, and the game is saved when it lifts.
+
+let nnDrag: { stroke: NonoStroke; pointer: number; last: number; field: HTMLElement } | undefined;
+// When the finger last lifted: the click it leaves behind (on iPhone, a little later) has already been drawn.
+let nnLifted = -Infinity;
+const NN_CLICK_MS = 700;
+
+function gridCell(field: HTMLElement, x: number, y: number, size: number): number | undefined {
+  const box = field.getBoundingClientRect();
+  const c = Math.floor(((x - box.left) / box.width) * size);
+  const r = Math.floor(((y - box.top) / box.height) * size);
+  return r >= 0 && r < size && c >= 0 && c < size ? r * size + c : undefined;
+}
+
+// Shows the game; solved, it counts at once and the drawing comes out before the party.
+function setNono(game: NonoGame, cell: number, save = true): void {
+  const wasDone = !!state.nono && isNonoDone(state.nono);
+  state.nono = game;
+  if (wasDone || !isNonoDone(game)) {
+    if (save) persist();
+    syncNono(layer!, game, nnTool);
+    layer!.querySelector('.games-progress')!.textContent = nonoProgress(game);
+    return;
+  }
+  persist();
+  reportFinished?.('nono');
+  clearTimeout(finishTimer);
+  if (prefersReducedMotion()) {
+    renderCurrent();
+    finished('nono', false);
+    return;
+  }
+  const before = layer!.querySelector('.nn-field')?.getBoundingClientRect();
+  nnReveal = cell;
+  renderCurrent();
+  nnReveal = undefined;
+  // The tiles turn where they were; then the drawing grows into the room the clues leave.
+  const field = layer!.querySelector<HTMLElement>('.nn-field');
+  const after = field?.getBoundingClientRect();
+  if (field && before && after) {
+    const from = `translate(${before.left - after.left}px, ${before.top - after.top}px) scale(${before.width / after.width})`;
+    field.animate([{ transform: from }, { transform: 'none' }], { duration: 480, delay: NN_REVEAL_MS - 480, easing: 'cubic-bezier(0.77, 0, 0.175, 1)', fill: 'backwards' });
+  }
+  finishTimer = window.setTimeout(() => {
+    if (state.last === 'nono' && !picking && state.nono && isNonoDone(state.nono)) finished('nono', false);
+  }, NN_REVEAL_MS);
+}
+
+function nonoDown(event: PointerEvent): void {
+  const field = (event.target as Element).closest<HTMLElement>('[data-nn-board]');
+  const game = state.nono;
+  if (!field || !game || nnDrag || event.button) return;
+  const cell = gridCell(field, event.clientX, event.clientY, game.size);
+  if (cell === undefined) return;
+  field.setPointerCapture(event.pointerId);
+  nnDrag = { stroke: strokeNono(game, cell, nnTool), pointer: event.pointerId, last: cell, field };
+  nonoPaint(cell);
+}
+
+function nonoPaint(cell: number): void {
+  const next = paintNono(state.nono!, cell, nnDrag!.stroke);
+  lightNono(layer!, next.size, cell);
+  if (next === state.nono) return;
+  navigator.vibrate?.(4);
+  if (isNonoDone(next)) nonoEnd();
+  setNono(next, cell, false);
+}
+
+function nonoMove(event: PointerEvent): void {
+  const d = nnDrag!;
+  if (event.pointerId !== d.pointer) return;
+  const n = state.nono!.size;
+  const target = gridCell(d.field, event.clientX, event.clientY, n);
+  if (target === undefined || target === d.last) return;
+  // A fast pass skips squares: the ones on the straight line between two readings are marked too.
+  const [r0, c0, r1, c1] = [Math.floor(d.last / n), d.last % n, Math.floor(target / n), target % n];
+  const steps = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0));
+  d.last = target;
+  for (let k = 1; k <= steps && nnDrag; k++) nonoPaint(Math.round(r0 + ((r1 - r0) * k) / steps) * n + Math.round(c0 + ((c1 - c0) * k) / steps));
+}
+
+function nonoEnd(): void {
+  if (!nnDrag) return;
+  nnDrag = undefined;
+  lightNono(layer!, NN_SIZE);
+  nnLifted = performance.now();
+  persist();
+}
+
+// ---------- Coronas ----------
+// A tap goes round (cross, crown, empty) when it lifts; dragged, the finger crosses out what it goes over.
+
+let crDrag: { from: number; last: number; stroke?: CrownsStroke; pointer: number; field: HTMLElement } | undefined;
+let crLifted = -Infinity;
+
+function setCrowns(game: CrownsGame, save = true): void {
+  if (game === state.crowns) return;
+  // The last crown: the board is drawn again, solved, and it counts.
+  if (isCrownsDone(game)) { crDrag = undefined; update('crowns', game); return; }
+  state.crowns = game;
+  if (save) persist();
+  syncCrowns(layer!, game);
+  layer!.querySelector('.games-progress')!.textContent = crownsProgress(game);
+}
+
+function crownsDown(event: PointerEvent): void {
+  const field = (event.target as Element).closest<HTMLElement>('[data-cr-board]');
+  const game = state.crowns;
+  if (!field || !game || isCrownsDone(game) || crDrag || event.button) return;
+  const cell = gridCell(field, event.clientX, event.clientY, game.size);
+  if (cell === undefined) return;
+  field.setPointerCapture(event.pointerId);
+  crDrag = { from: cell, last: cell, pointer: event.pointerId, field };
+}
+
+function crownsMove(event: PointerEvent): void {
+  const d = crDrag!;
+  if (event.pointerId !== d.pointer) return;
+  const n = state.crowns!.size;
+  const target = gridCell(d.field, event.clientX, event.clientY, n);
+  if (target === undefined || target === d.last) return;
+  const paint = (cell: number, first = false): void => setCrowns(paintCrowns(state.crowns!, cell, d.stroke!, first), false);
+  if (!d.stroke) {
+    d.stroke = strokeCrowns(state.crowns!, d.from);
+    crFresh = true;
+  }
+  const [r0, c0, r1, c1] = [Math.floor(d.last / n), d.last % n, Math.floor(target / n), target % n];
+  const steps = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0));
+  for (let k = d.last === d.from && crFresh ? 0 : 1; k <= steps; k++) {
+    const before = state.crowns;
+    paint(Math.round(r0 + ((r1 - r0) * k) / steps) * n + Math.round(c0 + ((c1 - c0) * k) / steps), crFresh);
+    if (state.crowns !== before) crFresh = false;
+  }
+  d.last = target;
+}
+// Whether the stroke has changed nothing yet: its first change opens a step of «Deshacer».
+let crFresh = false;
+
+function crownsEnd(tap: boolean): void {
+  const d = crDrag;
+  if (!d) return;
+  crDrag = undefined;
+  crLifted = performance.now();
+  if (d.stroke) persist();
+  else if (tap) {
+    const next = tapCrowns(state.crowns!, d.from);
+    navigator.vibrate?.(next.marks[d.from] === 2 ? 12 : 4);
+    setCrowns(next);
+  }
 }
 
 // ---------- Mini crucigrama ----------

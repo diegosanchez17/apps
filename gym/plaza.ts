@@ -7,7 +7,8 @@ import type { GymData } from './data';
 import type { Friend } from './friends';
 
 // `unknown`: a friend without a card yet, who has not opened the version that sends it.
-export type Mood = 'today' | 'recent' | 'resting' | 'asleep' | 'unknown';
+// `sad`: five days or more without training.
+export type Mood = 'today' | 'recent' | 'resting' | 'sad' | 'unknown';
 export interface Person { id: string; name: string; isMe: boolean; character: Character; card: Card | null }
 export type Sky = 'dia' | 'tarde' | 'noche';
 
@@ -26,17 +27,20 @@ export function daysSince(day: string | null, now: number): number | undefined {
 export function moodOf(person: Person, now: number): Mood {
   if (!person.card) return 'unknown';
   const days = daysSince(person.card.last_workout, now);
-  if (days === undefined || days >= 5) return 'asleep';
+  if (days === undefined || days >= 5) return 'sad';
   return days === 0 ? 'today' : days <= 2 ? 'recent' : 'resting';
 }
 
-export const FACE: Record<Mood, string> = { today: 'carcajada', recent: 'sonrisa', resting: 'seria', asleep: 'cansada', unknown: 'sonrisa' };
+export const FACE: Record<Mood, string> = { today: 'carcajada', recent: 'sonrisa', resting: 'seria', sad: 'cansada', unknown: 'sonrisa' };
+
+// The phrase they wrote, before how the training goes.
+export const statusOf = (person: Person): string | undefined => person.card?.character?.status;
 
 export function lineOf(person: Person, now: number): string {
   if (!person.card) return 'Aún no he abierto la versión nueva.';
   const days = daysSince(person.card.last_workout, now);
   if (days === undefined) return 'Mi primer entreno está por llegar.';
-  if (days >= 5) return `Zzz… ${days} días sin entrenar.`;
+  if (days >= 5) return `Jo… ${days} días sin entrenar.`;
   const streak = liveStreak(person.card, now);
   const line = days === 0 ? '¡Hoy ya está!' : days === 1 ? 'Entrené ayer.' : days === 2 ? 'Entrené hace 2 días.' : `Llevo ${days} días de descanso.`;
   return streak ? `${line} ${streak} semanas seguidas.` : line;
@@ -83,6 +87,12 @@ export function peopleOf(me: Person, friends: Friend[], ids: string[]): Person[]
 export function todayCount(me: Person, friends: Friend[], now: number): { today: number; total: number } {
   const cards = [me.card, ...onlyFriends(friends).map((friend) => friend.card)];
   return { today: cards.filter((card) => card && daysSince(card.last_workout, now) === 0).length, total: cards.length };
+}
+
+// At home everyone goes to bed, whatever they did that day; in the plaza nobody does.
+export function isBedtime(now: number): boolean {
+  const hour = new Date(now).getHours();
+  return hour >= 22 || hour < 7;
 }
 
 export function skyAt(now: number): Sky {

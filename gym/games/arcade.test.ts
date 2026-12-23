@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { isArcadeGame, isArcadePassed } from './arcade';
 import { dropStack, newStack, STACK_BASE, stackScore, stepStack } from './stack';
-import { dangerLine, dropDisc, MG_HEIGHT, MG_LINE, MG_POINTS, MG_TIERS, newMerge, nextTier, stepMerge } from './merge';
+import { dangerLine, dropDisc, MG_HEIGHT, MG_LINE, MG_LINE_LOWEST, MG_POINTS, MG_TIERS, newMerge, nextTier, stepMerge } from './merge';
 import { jumpRope, newRope, RP_AIR, stepRope } from './rope';
 import { moveLane, newSprint, sprintScore, stepSprint, SP_LANES } from './sprint';
+import { isOpen, MAZES, MU_COLS, MU_LIVES, MU_POINTS, MU_ROWS, newMunch, STEP, steerMunch, stepMunch, whereIs } from './munch';
 import { createRng } from './random';
 
 const run = <T,>(n: number, f: () => T) => { for (let i = 0; i < n; i++) f(); };
@@ -102,7 +103,10 @@ describe('Fusiona pesos', () => {
 
   it('gets harder as the run goes on', () => {
     expect(dangerLine(0)).toBe(MG_LINE);
-    expect(dangerLine(400)).toBeGreaterThan(MG_LINE);
+    // The line is felt within a rest: moving by the 15th plate and halfway down the bucket by the 60th.
+    expect(dangerLine(15)).toBeGreaterThan(MG_LINE);
+    expect(dangerLine(60)).toBeGreaterThan(MG_HEIGHT / 2 - 0.02);
+    expect(dangerLine(400)).toBe(MG_LINE_LOWEST);
     const rng = createRng(6);
     const heavy = (drops: number) => Array.from({ length: 500 }, () => nextTier(drops, rng)).filter((t) => t >= 2).length;
     expect(heavy(300)).toBeGreaterThan(heavy(0) * 2);
@@ -173,5 +177,96 @@ describe('Sprint', () => {
     expect(stepSprint(world, 1 / 60, rng).some((e) => e.kind === 'hit')).toBe(true);
     expect(world.over).toBe(true);
     expect(sprintScore(world)).toBeGreaterThanOrEqual(15);
+  });
+});
+
+describe('Comecocos', () => {
+  // Past the opening pause, with every pillow shut in its bedroom for good.
+  const alone = (seed = 1) => {
+    const rng = createRng(seed);
+    const world = newMunch(rng);
+    stepMunch(world, 2, rng);
+    for (const pillow of world.pillows) Object.assign(pillow, { r: 9, c: 6, t: 0, mode: 'bed', wait: Infinity });
+    return { world, rng };
+  };
+
+  it('has mazes with no dead ends and everything within reach', () => {
+    for (const maze of MAZES) {
+      expect(maze).toHaveLength(MU_ROWS);
+      expect(new Set(maze.map((row) => row.length))).toEqual(new Set([MU_COLS]));
+      const start = 16 * MU_COLS + 6;
+      const seen = new Set([start]);
+      for (const cell of seen) {
+        const [r, c] = [Math.floor(cell / MU_COLS), cell % MU_COLS];
+        const ways = Object.values(STEP).filter(([dr, dc]) => isOpen(maze, r + dr, c + dc));
+        expect(ways.length).toBeGreaterThan(1);
+        for (const [dr, dc] of ways) seen.add((r + dr) * MU_COLS + ((c + dc + MU_COLS) % MU_COLS));
+      }
+      maze.forEach((row, r) => [...row].forEach((cell, c) => { if ('.o'.includes(cell)) expect(seen.has(r * MU_COLS + c)).toBe(true); }));
+      expect(maze.join('').split('o')).toHaveLength(5);
+    }
+  });
+
+  it('eats what it goes over and stops at the wall', () => {
+    const { world, rng } = alone();
+    run(180, () => stepMunch(world, 1 / 60, rng));
+    expect(world.player).toMatchObject({ r: 16, c: 1, moving: false });
+    expect(world.score).toBeGreaterThan(3);
+    expect(world.score).toBe((world.total - world.left) * MU_POINTS.dot);
+  });
+
+  it('keeps a turn until there is a gap for it, and turns back at once', () => {
+    const { world, rng } = alone();
+    steerMunch(world, 'up');
+    run(180, () => stepMunch(world, 1 / 60, rng));
+    expect(world.player.r).toBeLessThan(16);
+    const before = { ...world.player };
+    world.player.t = 0.4;
+    const at = whereIs(world.player);
+    steerMunch(world, before.dir === 'up' ? 'down' : before.dir === 'left' ? 'right' : before.dir === 'right' ? 'left' : 'up');
+    expect(whereIs(world.player).r).toBeCloseTo(at.r);
+    expect(whereIs(world.player).c).toBeCloseTo(at.c);
+    expect(world.player.dir).not.toBe(before.dir);
+  });
+
+  it('loses a life to a pillow, and the run with the last one', () => {
+    const { world, rng } = alone();
+    for (let lives = MU_LIVES; lives > 0; lives--) {
+      expect(world.lives).toBe(lives);
+      Object.assign(world.pillows[0], { ...whereIs(world.player), t: 0, mode: 'roam', scared: false });
+      expect(stepMunch(world, 1 / 60, rng).some((e) => e.kind === 'hit')).toBe(true);
+      stepMunch(world, 5, rng);
+      stepMunch(world, 5, rng);
+    }
+    expect(world.over).toBe(true);
+  });
+
+  it('turns the chase round with a shake: each pillow caught is worth more', () => {
+    const { world, rng } = alone();
+    const cell = world.player.r * MU_COLS + world.player.c - 1;
+    world.food[cell] = 2;
+    const events = [];
+    for (let i = 0; i < 30 && !world.fright; i++) events.push(...stepMunch(world, 1 / 60, rng));
+    expect(events.some((e) => e.kind === 'shake')).toBe(true);
+    const points = [0, 1].map((k) => {
+      Object.assign(world.pillows[k], { ...whereIs(world.player), t: 0, mode: 'roam', scared: true });
+      return stepMunch(world, 1 / 600, rng).flatMap((e) => (e.kind === 'pillow' ? [e.points] : []))[0];
+    });
+    expect(points).toEqual([MU_POINTS.pillow, MU_POINTS.pillow * 2]);
+    expect(world.pillows[0].mode).toBe('home');
+  });
+
+  it('opens the next maze, faster, when this one is clean', () => {
+    const { world, rng } = alone();
+    const { maze } = world;
+    world.food.fill(0);
+    world.food[world.player.r * MU_COLS + world.player.c - 1] = 1;
+    world.left = 1;
+    const events = [];
+    for (let i = 0; i < 30 && !world.pause; i++) events.push(...stepMunch(world, 1 / 60, rng));
+    expect(events.some((e) => e.kind === 'clear')).toBe(true);
+    stepMunch(world, 2, rng);
+    expect(world).toMatchObject({ level: 2, maze: (maze + 1) % MAZES.length, lives: MU_LIVES });
+    expect(world.left).toBeGreaterThan(90);
   });
 });

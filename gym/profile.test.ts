@@ -27,6 +27,14 @@ describe('Profile', () => {
     expect(profileHead(data)).not.toContain('Ponle nombre');
   });
 
+  it('writes nothing over the house: only the Minimi stands in it', () => {
+    const data = migrate({ sessions: [], character: DEFAULT_CHARACTER, characterName: 'Kiko' });
+    const [stage, words] = profileHead(data, now).split('class="pf-id"');
+    expect(stage).toMatch(/class="home"[\s\S]*class="pf-me"/);
+    expect(stage).not.toMatch(/Kiko|Nivel|pf-week/);
+    for (const word of ['Kiko', 'Nivel 1', 'pf-week']) expect(words).toContain(word);
+  });
+
   it('leaves «Ajustes» to the gear of the top bar', () => {
     const html = renderProfile(migrate({ sessions: [] }), new Set());
     expect(html).toContain('profile-card');

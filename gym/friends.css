@@ -86,23 +86,27 @@
 .fr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .fr-tile {
   --ground: var(--surface); --quiet: var(--muted);
-  display: flex; flex-direction: column; justify-content: flex-end; position: relative; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden;
+  display: flex; flex-direction: column; position: relative; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden;
   background: var(--ground); color: var(--text); text-align: left; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform 160ms var(--ease-out);
 }
 .fr-tile:active { transform: scale(.98); }
 .fr-tile.is-today { --ground: var(--brand); --quiet: var(--brand-on); color: var(--brand-on); }
-.fr-tile.is-asleep { --ground: var(--sand); }
+.fr-tile.is-sad { --ground: var(--sand); }
 .fr-fig { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); place-items: end center; height: 172px; }
 .fr-tile .fr-fig { padding: 13px 0 9px; overflow: hidden; }
 .fr-fig > .chr { position: relative; grid-area: 1 / 1; width: auto; height: 100%; overflow: visible; }
-.is-asleep .fr-fig > .chr { height: 62%; }
+.fr-fig > .hm-pace { grid-area: 1 / 1; height: 87%; }
+/* The bed is wider than tall: as wide as the card lets it. */
+.fr-fig > .in-bed { width: 94%; height: auto; }
 .fr-tile .fr-who { flex: none; width: 100%; padding: 10px 14px 14px; }
 .fr-tile .fr-who b { display: block; overflow: hidden; font-family: var(--display); font-size: 19px; font-weight: 850; font-stretch: 112%; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .fr-last { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.35; }
 .fr-who small { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--quiet); font-variant-numeric: tabular-nums; }
+/* What they say, in two lines at most: their sheet has the bubble. */
+.fr-tile .fr-says { display: -webkit-box; margin-top: 6px; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 /* An odd one out would leave a hole: who trained last takes the whole first row. */
 .fr-tiles > li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
-.fr-tiles > li:first-child:nth-last-child(odd) .fr-tile { --quiet: rgb(255 255 255 / .85); flex-flow: row-reverse; align-items: flex-end; color: #fff; }
+.fr-tiles > li:first-child:nth-last-child(odd) .fr-tile { --quiet: rgb(255 255 255 / .85); flex-flow: row-reverse; align-items: flex-end; justify-content: flex-end; color: #fff; }
 .fr-tiles > li:first-child:nth-last-child(odd) .fr-fig { position: static; flex: none; width: 170px; height: 196px; margin-right: 14px; padding: 10px 0; overflow: visible; }
 .fr-tiles > li:first-child:nth-last-child(odd) .fr-who { position: relative; flex: 1; width: auto; min-width: 0; padding: 18px 0 18px 18px; text-shadow: 0 1px 6px rgb(0 0 0 / .35); }
 .fr-tiles > li:first-child:nth-last-child(odd) .fr-who b { font-size: 26px; }
@@ -111,10 +115,7 @@
   .fr-tiles > li:first-child:nth-last-child(odd) .fr-who b { font-size: 22px; }
 }
 /* Two hops on arriving, only for who trained today. */
-.fr-tile.is-today .fr-fig > .chr { transform-origin: 50% 100%; animation: pz-hop 560ms 200ms 2; }
-:is(.fr-tile, .fr-stage) .zz text { animation: perch-z 2.4s ease-out infinite both; }
-:is(.fr-tile, .fr-stage) .zz text:nth-child(2) { animation-delay: .8s; }
-:is(.fr-tile, .fr-stage) .zz text:nth-child(3) { animation-delay: 1.6s; }
+.fr-tile.is-today .fr-fig > .chr:not(.in-bed) { transform-origin: 50% 100%; animation: pz-hop 560ms 200ms 2; }
 
 .fr-requests { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .fr-request { display: flex; align-items: flex-end; gap: 14px; padding: 0 16px; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
@@ -139,7 +140,8 @@ html:root:is([data-theme="dark"], [data-theme="midnight"], [data-theme="carbon"]
 .fr-stage { position: relative; display: grid; align-items: end; height: 220px; border-radius: 24px; overflow: hidden; color: #fff; }
 .fr-stage .fr-fig { position: relative; height: 214px; padding-bottom: 12px; }
 .fr-stage .fr-fig > .chr { max-width: 100%; height: 202px; }
-.fr-stage .fr-fig:has(.zz) > .chr { height: 100px; }
+.fr-stage .fr-fig > .in-bed { width: 236px; height: auto; }
+.fr-stage .fr-fig > .hm-pace { --roam: 62px; height: 180px; animation-duration: 9s; }
 .fr-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
 .fr-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .fr-facts dt { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); }
@@ -154,6 +156,6 @@ html:root:is([data-theme="dark"], [data-theme="midnight"], [data-theme="carbon"]
 .fr-tile.is-today:focus-visible { outline-color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   .friends-card, .fr-tile, :is(.fr-form, .fr-lists) .btn { transition: none; }
-  .fr-tile .fr-fig > .chr, :is(.fr-tile, .fr-stage) .zz text { animation: none !important; }
+  .fr-tile .fr-fig > .chr { animation: none !important; }
 }
-:root[data-motion="reduce"] :is(.fr-tile .fr-fig > .chr, .fr-tile .zz text, .fr-stage .zz text) { animation: none !important; }
+:root[data-motion="reduce"] .fr-tile .fr-fig > .chr { animation: none !important; }

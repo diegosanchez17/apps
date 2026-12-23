@@ -1,15 +1,20 @@
-// The card friends see: the Minimi, its name and how the training goes, never the workouts themselves. Pure;
+// The card friends see: the Minimi (its home, its pet and its phrase too), its name and how the training goes, never the workouts themselves. Pure;
 // card-sync.ts uploads it and supabase/friends.sql decides who reads it.
 
 import { DEFAULT_CHARACTER, fixCharacter, fixName, type Character } from './character';
 import type { GymData } from './data';
 import { DEFAULT_HOME, fixHome, homeOf, type HomeId } from './homes';
 import { levelFor } from './level';
+import { fixPet, petOf, type PetId } from './pets';
 import { lastTrainedLabel, weekStart, weekStreak } from './progress';
+import { fixStatus } from './status';
+
+interface Extras { home?: HomeId; pet?: PetId; status?: string }
 
 export interface Card {
-  // Its home travels inside: every key of the card is a column, and this one is free-form. Older versions ignore it.
-  character: (Character & { home?: HomeId }) | null;
+  // Its home, its pet and what it says travel inside: every key of the card is a column, and this one is free-form.
+  // Older versions ignore them.
+  character: (Character & Extras) | null;
   name: string | null;
   level: number;
   streak: number;
@@ -28,7 +33,9 @@ const startOf = (day: string): string => `${day}T00:00:00`;
 // The usual bedroom is left out, so whoever never chose keeps the same card as before.
 function characterFrom(data: GymData): Card['character'] {
   const home = homeOf(data);
-  return home === DEFAULT_HOME ? data.character ?? null : { ...(data.character ?? DEFAULT_CHARACTER), home };
+  const pet = petOf(data);
+  const extras: Extras = { ...(home !== DEFAULT_HOME && { home }), ...(pet && { pet }), ...(data.status && { status: data.status }) };
+  return Object.keys(extras).length ? { ...(data.character ?? DEFAULT_CHARACTER), ...extras } : data.character ?? null;
 }
 
 export function cardFrom(data: GymData, now = Date.now()): Card {
@@ -50,9 +57,12 @@ export function readCard(raw: unknown): Card | null {
   const from = raw as Record<string, unknown>;
   const day = from.last_workout;
   const character = fixCharacter(from.character);
-  const home = character && fixHome((from.character as { home?: unknown }).home);
+  const inside = (character ? from.character : {}) as Record<string, unknown>;
+  const home = fixHome(inside.home);
+  const pet = fixPet(inside.pet);
+  const status = fixStatus(inside.status);
   return {
-    character: character ? { ...character, ...(home && { home }) } : null,
+    character: character ? { ...character, ...(home && { home }), ...(pet && { pet }), ...(status && { status }) } : null,
     name: fixName(from.name) ?? null,
     level: whole(from.level, 1),
     streak: whole(from.streak, 0),

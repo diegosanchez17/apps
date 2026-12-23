@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER } from './character';
 import { migrate, type Session } from './data';
 import { lifetimeStats, medalsFor } from './achievements';
+import { GAME_IDS } from './games/state';
 
 // Local dates, so «before 8» and the weeks read as the person lives them.
 const at = (y: number, m: number, d: number, h = 18, min = 0): string => new Date(y, m - 1, d, h, min).toISOString();
@@ -56,6 +57,15 @@ describe('Achievements', () => {
     expect(byId(medals, 'madrugador').unlocked).toBe(true);
     expect(byId(medals, 'buho').unlocked).toBe(true);
     expect(lifetimeStats(data).hours).toBe(1);
+  });
+
+  it('keeps the games medal won before new games came, and asks for them from then on', () => {
+    const older = GAME_IDS.filter((id) => id !== 'crowns' && id !== 'munch');
+    const medal = (sessions: Session[]) => byId(medalsFor(migrate({ sessions } as never)), 'juegos');
+    expect(medal([session(at(2026, 12, 1), { games: older })]).unlocked).toBe(true);
+    expect(medal([session(at(2026, 12, 1), { games: older.slice(1) })]).unlocked).toBe(false);
+    expect(medal([session(at(2027, 1, 10), { games: older })])).toMatchObject({ unlocked: false, have: older.length, need: GAME_IDS.length });
+    expect(medal([session(at(2027, 1, 10), { games: [...older] }), session(at(2027, 1, 12), { games: ['crowns', 'munch'] })]).unlocked).toBe(true);
   });
 
   it('counts the Minimi and the shop', () => {

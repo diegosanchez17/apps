@@ -11,6 +11,7 @@ import { isConfigured, pullAll, startSync, supabase } from './cloud';
 import { prepareUser, startDecision } from './prepare';
 import { renderAuthScreen } from './auth-screen';
 import { entryState } from './entry';
+import { blockEdgeSwipe } from './swipe-nav';
 
 // As long as the service worker waits for the page: a slow gym connection never holds the app back longer.
 const PULL_TIMEOUT_MS = 2500;
@@ -20,6 +21,7 @@ const root = document.getElementById('app')!;
 
 // iPhones ignore user-scalable=no in the page: this is their own event for a pinch.
 document.addEventListener('gesturestart', (event) => event.preventDefault());
+blockEdgeSwipe();
 
 async function enter(userId: string, afterLogin = false): Promise<void> {
   if (await prepareUser(userId, () => pullAll(PULL_TIMEOUT_MS)) === 'needs-cloud') {

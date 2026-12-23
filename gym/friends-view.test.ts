@@ -25,8 +25,8 @@ describe('friend lists', () => {
     const on = (day: string | null) => renderFriendLists(state([person('ana', 'friend', { card: { ...card, streak: 5, last_workout: day } })]), now);
     expect(on('2026-12-10')).toMatch(/is-today[\s\S]*Kiko[\s\S]*Hoy[\s\S]*Nivel 8 · 5 semanas/);
     expect(on('2026-12-06')).toContain('is-resting');
-    expect(on('2026-12-01')).toMatch(/is-asleep[\s\S]*class="zz"[\s\S]*Hace 9 días/);
-    expect(on(null)).toMatch(/is-asleep[\s\S]*Aún sin entrenar/);
+    expect(on('2026-12-01')).toMatch(/is-sad[\s\S]*hm-pace[\s\S]*Hace 9 días/);
+    expect(on(null)).toMatch(/is-sad[\s\S]*Aún sin entrenar/);
   });
 
   it('shows a request by its username and a silhouette, with its answers', () => {
@@ -83,8 +83,8 @@ describe('friend lists', () => {
   it('says what friends see, next to the form', () => {
     const html = renderFriends(state([]));
     expect(html).toContain('fr-empty');
-    expect(addSheet()).toContain('Tus amigos ven tu Minimi, nivel, racha y qué día entrenaste. El resto de usuarios solo puede encontrar tu nombre de usuario.');
-    expect(html).toContain('Tus amigos ven tu Minimi, nivel, racha y qué día entrenaste. El resto de usuarios solo puede encontrar tu nombre de usuario.');
+    expect(addSheet()).toContain('Tus amigos ven tu Minimi, su casa y su mascota, tu frase, nivel, racha y qué día entrenaste. El resto de usuarios solo puede encontrar tu nombre de usuario.');
+    expect(html).toContain('Tus amigos ven tu Minimi, su casa y su mascota, tu frase, nivel, racha y qué día entrenaste. El resto de usuarios solo puede encontrar tu nombre de usuario.');
     expect(html).toContain('class="fr-lists"');
     expect(html).toMatch(/<input[^>]*autocapitalize="off"[^>]*>/);
   });

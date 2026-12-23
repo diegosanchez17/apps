@@ -95,6 +95,7 @@ export function createStack(): ArcadeSim {
   const plateH = () => Math.max(18, size.h / 17);
   const levelY = (level: number) => size.h - 36 - (level + 1) * plateH() + cam;
   return {
+    night: true,
     score: () => stackScore(world),
     over: () => world.over,
     step(dt, _fx, s) {

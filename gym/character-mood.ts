@@ -61,6 +61,11 @@ const MOODS: Record<string, Mood> = {
     brows: 'M89.6 113.8Q93 113.2 96.4 110.8M103.6 110.8Q107 113.2 110.4 113.8', isOpen: true,
     extra: '<path d="M110 120.6q-2 3.2 0 4.6q2-1.4 0-4.6Z" fill="#7dd3fc" />',
   },
+  // Fast asleep (bedSvg): nobody can choose it.
+  dormida: {
+    mouth: (line) => `<ellipse cx="100" cy="126.6" rx="1.9" ry="1.5" fill="${INSIDE}" stroke="${line}" stroke-width=".7" />`,
+    eyes: curve('M90.2 118q3.3 3 6.6 0M103.2 118q3.3 3 6.6 0', '#1b1d22', 1.7), extra: blush,
+  },
   enfadada: {
     mouth: (line) => `<rect x="95.4" y="124.4" width="9.2" height="4.4" rx="1.8" fill="#fff" stroke="${line}" stroke-width="1.1" />${curve('M95.6 126.6H104.4M98 124.6V128.6M100 124.6V128.6M102 124.6V128.6', line, 0.5)}`,
     brows: 'M89.4 112.2L97 115.2M103 115.2L110.6 112.2', isOpen: true,

@@ -85,7 +85,8 @@ html:root[data-theme="dark"] { --ink-shade: 0%; --ink-to: #fff; --ink-amt: 27%; 
 /* No rubber band: on iPhone a screen whose content fits would still drag up and down like loose paper.
    Screens taller than the phone scroll as before. The same in sheets (.sheet-panel, .bb-scroll) and the Minimi's editor:
    at either end they stop dead. */
-html, body { overscroll-behavior-y: none; }
+/* Sideways too: a trackpad or an Android swipe past the edge would leave for another page (iPhone: swipe-nav.ts). */
+html, body { overscroll-behavior: none; }
 /* An app, not a page: fingers scroll and never zoom, neither with a pinch nor with a double tap (asked for by the
    user). It holds for everything inside, whatever its own touch-action. */
 html { touch-action: pan-x pan-y; }
@@ -205,52 +206,52 @@ html:has(#app[inert]) { overflow: hidden; }
   margin: 4px 0 12px; border-radius: var(--radius); overflow: hidden; color: var(--brand-on);
 }
 .profile-card p { margin: 0; }
-/* The words on the left, the Minimi standing whole on the right with its shadow. */
-.pf-stage { position: relative; min-height: 250px; overflow: hidden; }
-/* The name and the level, alone, centred in the space above the floor. */
-.pf-text { position: absolute; top: 56px; bottom: 66px; left: 0; right: 140px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 16px 0 0 20px; min-width: 0; }
-/* The name, big, at the very top of the card. */
-.pf-name {
-  position: absolute; left: 20px; right: 168px; top: 30px; z-index: 1; overflow-wrap: anywhere;
-  font-family: var(--display); font-size: clamp(16px, calc(190px / var(--len)), 30px); font-weight: 900; font-stretch: 125%;
-  line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; text-shadow: 0 2px 0 rgb(0 0 0 / .18);
+/* The house, whole, with the Minimi in the middle of it. */
+.pf-stage { position: relative; height: 236px; overflow: hidden; }
+.pf-me { position: absolute; left: 0; right: 0; bottom: 16px; width: max-content; margin: 0 auto; padding: 0; border: 0; border-radius: 18px; background: transparent; }
+.pf-shadow { position: absolute; left: 50%; bottom: -5px; translate: -50% 0; width: 112px; height: 17px; border-radius: 50%; background: rgb(0 0 0 / .28); }
+/* Tall hair and crowns rise over its box. */
+.pf-guy { position: relative; display: block; width: 124px; height: 200px; overflow: visible; transform-origin: 50% 100%; transition: transform 460ms var(--spring); }
+.pf-me:active .pf-guy { transform: scale(.97); }
+.pf-guy.in-bed { width: 236px; height: auto; }
+.pf-me:has(.in-bed, .hm-pace) .pf-shadow { display: none; }
+/* Up and down the room. */
+.pf-me .hm-pace { --roam: 54px; justify-items: center; width: 130px; height: 176px; animation-duration: 9s; }
+/* Under it, in the colour of the room: the level in its ring, the name, the rank and this week. */
+.pf-id {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+  background: linear-gradient(var(--shade), var(--shade)), #0c1018; box-shadow: inset 0 1px 0 rgb(255 255 255 / .14);
 }
-/* The level: its number giant inside a ring that fills as the next level nears; the ring opens at the bottom right,
-   where «Nivel» and the rank sit over it. */
-.profile-card .pf-level { position: relative; width: 176px; height: 112px; margin-top: 10px; }
-.profile-card .pf-text > .pf-level:first-child { margin-top: 0; }
-.pf-num { position: absolute; left: 0; top: 0; width: 112px; height: 112px; display: grid; place-items: center; }
+.pf-num { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 88px; height: 88px; }
 .pf-num b {
-  font-family: var(--display); font-size: 86px; font-weight: 900; line-height: 1; letter-spacing: -.06em; margin-left: -6px;
-  font-variant-numeric: tabular-nums; text-shadow: 0 4px 0 rgb(0 0 0 / .18);
+  font-family: var(--display); font-size: min(42px, calc(84px / var(--digits))); font-weight: 900; line-height: .95; letter-spacing: -.05em;
+  font-variant-numeric: tabular-nums;
 }
-.pf-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pf-num small { font-size: 10px; font-weight: 800; line-height: 1.2; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+.pf-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pf-ring path { fill: none; stroke-width: 8; stroke-linecap: round; }
 .pf-ring-track { stroke: rgb(255 255 255 / .2); }
 .pf-ring-fill { stroke: var(--brand-on); stroke-dasharray: var(--done) 2; animation: pf-ring 900ms var(--ease-out) 300ms backwards; }
 @property --done { syntax: "<number>"; inherits: true; initial-value: 0; }
 @keyframes pf-ring { from { --done: 0; } }
-.pf-rank { position: absolute; left: 86px; bottom: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-.pf-rank small { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
-.pf-rank > span {
+@media (prefers-reduced-motion: reduce) { .pf-ring-fill { animation: none; } }
+.pf-who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.pf-name {
+  --room: 250px; max-width: 100%; overflow-wrap: anywhere; font-family: var(--display); font-size: clamp(16px, calc(var(--room) / var(--len)), 28px);
+  font-weight: 900; font-stretch: 125%; line-height: 1.05; letter-spacing: -.02em;
+}
+.pf-rank { display: flex; }
+.pf-rank span {
   padding: 3px 9px; border-radius: 999px; background: var(--brand-on); color: var(--brand);
   font-family: var(--display); font-size: 12px; font-weight: 900; line-height: 1.2; white-space: nowrap;
 }
 /* The words «Nivel 2» stay only for screen readers (the ring is hidden from them). */
 .pf-rank b { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.profile-card .pf-next { margin-top: 7px; font-size: 12px; font-weight: 600; line-height: 1.3; opacity: .9; text-wrap: balance; }
-@media (prefers-reduced-motion: reduce) { .pf-ring-fill { animation: none; } }
 .pf-call {
-  position: relative; margin-top: 12px; padding: 6px 12px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .2); color: inherit;
+  position: relative; padding: 6px 12px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .16); color: inherit;
   font-size: 13px; font-weight: 700;
 }
 .pf-call::before { content: ""; position: absolute; inset: -8px -4px; }
-.pf-me { position: absolute; right: 4px; bottom: 18px; padding: 0; border: 0; border-radius: 18px; background: transparent; }
-.pf-shadow { position: absolute; left: 50%; bottom: -6px; translate: -50% 0; width: 130px; height: 20px; border-radius: 50%; background: rgb(0 0 0 / .28); }
-/* Tall hair and crowns rise over its box. */
-.pf-guy { position: relative; display: block; width: 150px; height: 228px; overflow: visible; }
-.pf-me:active .pf-guy { transform: scale(.97); }
-.pf-guy { transform-origin: 50% 100%; transition: transform 460ms var(--spring); }
 .profile-card button:focus-visible { outline: 2px solid var(--brand-on); outline-offset: -3px; }
 .pf-create {
   display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 46px; padding: 0 12px; border: 0;
@@ -267,14 +268,29 @@ html:has(#app[inert]) { overflow: hidden; }
 .pf-guy .sip-level { animation: sp-level 1438ms 700ms both; }
 .pf-guy .sip-straw { animation: sp-straw 1438ms 700ms both; }
 @media (max-width: 350px) {
-  .pf-guy { width: 110px; height: 167px; }
-  .pf-text { right: 120px; }
-  .pf-name { right: 120px; }
+  .pf-id { gap: 12px; padding-inline: 12px; }
+  .pf-num { width: 76px; height: 76px; }
+  .pf-num b { font-size: min(35px, calc(70px / var(--digits))); }
+  .pf-name { --room: 190px; }
 }
 @keyframes pf-rise { from { transform: translateY(30px); opacity: 0; } }
-/* This week, small, on the floor at the left: the days of «Progreso», trained ones in their colour. */
+/* «Tu frase» (status-sheet.ts). */
+.says { display: grid; gap: 14px; padding: 6px 0 8px; }
+.says-field { position: relative; }
+.says-text { width: 100%; min-height: 54px; padding: 0 62px 0 16px; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-size: 17px; font-weight: 700; }
+.says-text::placeholder { color: var(--muted); font-weight: 600; }
+.says-text:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
+.says-count { position: absolute; right: 16px; top: 50%; translate: 0 -50%; color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.says-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.says-idea { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 650; transition: transform 160ms var(--ease-out); }
+.says-idea:active { transform: scale(.96); }
+.says-note { margin: 0 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.says-foot { display: flex; align-items: center; gap: 12px; }
+.says .says-save { flex: 1; min-height: 50px; background: var(--brand); color: var(--brand-on); }
+
+/* This week, small: the days of «Progreso», trained ones in their colour. */
 .pf-week {
-  position: absolute; left: 20px; bottom: 12px; z-index: 1; display: flex; gap: 4px; margin: 0; padding: 0; list-style: none;
+  display: flex; gap: 4px; margin: 0; padding: 0; list-style: none;
 }
 .pf-week li {
   display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
@@ -283,7 +299,7 @@ html:has(#app[inert]) { overflow: hidden; }
 .pf-week li.is-done { background: var(--c-from); color: var(--c-on); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--brand-on) 55%, transparent); }
 .pf-week li.is-today { box-shadow: 0 0 0 2px var(--brand-on); }
 .pf-week li.is-future { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand-on) 30%, transparent); }
-@media (max-width: 350px) { .pf-week { left: 14px; gap: 3px; } .pf-week li { width: 17px; height: 17px; font-size: 9px; } }
+@media (max-width: 350px) { .pf-week { gap: 3px; } .pf-week li { width: 17px; height: 17px; font-size: 9px; } }
 
 
 
@@ -537,10 +553,45 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .tag-today { color: var(--day-ink); font-weight: 800; }
 /* Under the sets: one set more or less today, a note, and the plates. Quiet chips, 36px tall with a 44px hit area. */
 .ex-tools { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
-/* The note, swapping and skipping. */
-.ex-tools .icon-act { width: 34px; height: 34px; }
-.ex-tools .icon-act::after { inset: -5px -3px; }
-.ex-tools .icon-act .icon { width: 16px; height: 16px; }
+/* Every ⋯ and its floating menu (more-menu.ts). */
+/* Over what comes next on the page until it has finished leaving. */
+.more { position: relative; flex: none; z-index: 0; transition: z-index 0s linear 130ms; }
+.more.is-open { z-index: 4; transition: none; }
+/* The dots are points of the stroke: thicker, or they barely show. */
+.more .more-btn .icon { width: 20px; height: 20px; stroke-width: 3; }
+.more .more-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 12%, var(--surface-2)); }
+.ex-tools .more-btn { width: 38px; height: 34px; }
+.ex-tools .more-btn::after { inset: -6px -5px; }
+.more-menu {
+  --from: 17px;
+  position: absolute; left: 0; top: calc(100% + 8px); display: grid; gap: 9px; width: max-content; min-width: 224px; padding: 6px;
+  border-radius: 18px; background: var(--surface-2); color: var(--text);
+  box-shadow: 0 0 0 1px var(--hairline), 0 18px 40px -14px rgb(0 0 0 / .38), 0 4px 10px -4px rgb(0 0 0 / .16);
+  transform-origin: var(--from) -8px; transform: scale(.94); opacity: 0; visibility: hidden;
+  transition: transform 130ms var(--ease-out), opacity 130ms var(--ease-out), visibility 0s linear 130ms;
+}
+.more.is-end .more-menu { --from: calc(100% - 22px); left: auto; right: 0; min-width: 184px; }
+.more.is-up .more-menu { top: auto; bottom: calc(100% + 8px); transform-origin: var(--from) calc(100% + 8px); }
+.more.is-open .more-menu {
+  transform: none; opacity: 1; visibility: visible;
+  transition: transform 200ms var(--ease-ios), opacity 140ms var(--ease-out), visibility 0s;
+}
+.more-item {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px;
+  background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 650; text-align: left; white-space: nowrap;
+  transition: background-color 120ms var(--ease-out);
+}
+/* A line halfway between each two, outside both, so neither the press nor the focus ring touches it. */
+.more-item + .more-item::before { content: ""; position: absolute; left: 12px; right: 12px; top: -5px; height: 1px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.more-item .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.more-item small { margin-left: auto; padding-left: 14px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.more-item.is-danger, .more-item.is-danger .icon { color: var(--danger); }
+.more-item:active:not(:disabled) { background: color-mix(in srgb, var(--text) 9%, transparent); }
+@media (hover: hover) { .more-item:not(:disabled):hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+.more-item:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -2px; }
+/* Its content, not the item: the line above it is as clear as the others. */
+.more-item:disabled > * { opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .more-menu { transform: none; } }
 .icon-act:disabled { opacity: .35; }
 .ex-resume { margin-left: auto; }
 /* Skipped today: in its place, but out of the way. */
@@ -562,7 +613,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .set-step .icon { width: 14px; height: 14px; }
 .set-step:disabled { opacity: .35; }
 .set-step:active:not(:disabled) { transform: scale(.9); }
-.ex-tools .icon-act[hidden], .note-view[hidden], .finish-early-btn[hidden] { display: none; }
+.note-view[hidden], .finish-early-btn[hidden] { display: none; }
 /* A written note reads as text with a speech bubble; tapping it edits it. */
 .note-view {
   display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 10px; padding: 9px 12px;
@@ -1001,7 +1052,8 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .enter .exercise,
 .enter .history > *,
 .enter .settings > * {
-  animation: enter 200ms var(--ease-out) both;
+  /* Nothing kept once it ends: each card would stay a layer of its own, and its ⋯ menu would open under the next one. */
+  animation: enter 200ms var(--ease-out);
 }
 /* ---------- Rutinas ---------- */
 
@@ -1018,20 +1070,13 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .rt-meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .rt-dots { display: flex; gap: 6px; margin-top: 10px; }
 .rt-dots .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.rt-menu { display: flex; gap: 8px; margin-top: 12px; }
 .rt-btn {
   flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border-radius: 12px; font-weight: 700; font-size: 14px;
 }
 .rt-more { flex: none; width: 44px; padding: 0; }
-/* The dots are points of the stroke: thicker, or they barely show. */
-.rt-more .icon { width: 22px; height: 22px; stroke-width: 3; }
-.rt-more[aria-expanded="true"] { background: var(--surface-2); }
 /* «Activar» stays neutral like «Editar»: the card already has enough colour. */
 .rt-activate { color: var(--text); }
-.rt-danger { color: var(--danger); }
-.rt-menu { animation: rt-menu-in 380ms var(--ease-ios); transform-origin: top right; }
-@keyframes rt-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
 .rt-new { min-height: 52px; border: 1.5px dashed var(--sand-3); background: transparent; border-radius: var(--radius); font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 /* The way into the bank: straight on the page, with air around it, so it is not one more box stuck to the routines. Its name beside two of its figures, one hanging from the panel's top edge and one standing below.
    The pictures have a white ground: multiplied, they take the colour of the panel. */
@@ -1236,7 +1281,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   border-radius: 12px; background: var(--day-from); color: var(--day-on); font-weight: 700;
 }
 .empty-action .icon { display: inline-block; width: 1em; height: 1em; margin: 0 2px 0 0; color: inherit; }
-@media (prefers-reduced-motion: reduce) { .rt-menu { animation: none; } .rt-archived summary .icon { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rt-archived summary .icon { transition: none; } }
 
 /* ---------- Ajustes ---------- */
 
@@ -1870,6 +1915,8 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .sh-kind-home.sh-card { width: 176px; }
 .sh-kind-home.sh-card .sh-preview { height: 112px; }
 .sh-kind-palette.sh-card .sh-preview, .sh-kind-celebration.sh-card .sh-preview { height: 96px; }
+.sh-kind-pet.sh-card .sh-preview { height: 116px; background: linear-gradient(#a9d3e0 76%, #8cbf8a 76%); }
+.sh-kind-pet.sh-card .pet { width: 90px; height: 90px; }
 .sh-name { font-size: 14px; font-weight: 700; line-height: 1.2; }
 /* Not affordable yet: only the price says so; the preview keeps its true colours. */
 .sh-card.is-short .sh-price { color: var(--muted); }
@@ -1905,8 +1952,8 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .sh-sheet { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 4px; text-align: center; }
 .sh-preview-lg { width: 168px; height: 208px; margin: 4px 0 14px; border-radius: 24px; box-shadow: var(--shadow); }
 .sh-kind-palette .sh-preview-lg, .sh-kind-celebration .sh-preview-lg { width: 220px; height: 150px; }
-/* A home, with one's own Minimi already in it. */
-.sh-kind-home .sh-preview-lg { width: 100%; max-width: 320px; height: 200px; }
+/* A home, with one's own Minimi already in it; a pet, at home with it. */
+:is(.sh-kind-home, .sh-kind-pet) .sh-preview-lg { width: 100%; max-width: 320px; height: 200px; }
 .sh-tenant { position: absolute; left: 50%; bottom: 9px; height: 162px; translate: -50% 0; }
 .sh-kind-palette .sh-preview-lg .sh-days { gap: 10px; padding: 20px; }
 .sh-kind-celebration .sh-preview-lg .sh-sample { width: 176px; height: 112px; }

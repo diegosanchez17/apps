@@ -1,7 +1,7 @@
 // Fusiona pesos: drop weight plates into a bucket; they fall, roll and pile up. Two plates of the same weight
 // that touch fuse into the next one (1,25 → 2,5 → 5 → 10 → 15 → 20 → 25 kg), scoring more the heavier it is;
 // two 25 kg plates fuse and vanish for a bonus. If the pile stays over the line at the top, the run is over.
-// Every run ends: the plates dropped get heavier as it goes, the danger line creeps down in long runs, and the
+// Every run ends: the plates dropped get heavier as it goes, the danger line comes down from early on, and the
 // danger drains slowly instead of resetting, so a pile that churns around the line (fusing, settling, fusing
 // again) still fills it.
 // The world is 1 wide and MG_HEIGHT tall, y downwards.
@@ -30,8 +30,9 @@ const DANGER_FOR = 1.8;
 // Below the line the danger drains at this fraction of the rate it fills.
 const DANGER_DRAIN = 0.5;
 // After this many drops the line starts to come down, this much per drop, to at most MG_LINE_LOWEST.
-const LINE_FROM = 30;
-const LINE_STEP = 0.004;
+// Set by simulation so a run lasts about half of what it did (≈75 drops), still well past the 150-point mark.
+const LINE_FROM = 10;
+const LINE_STEP = 0.008;
 export const MG_LINE_LOWEST = 0.9;
 
 // Where the danger line is after `drops` plates.

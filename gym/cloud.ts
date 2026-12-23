@@ -36,7 +36,9 @@ export async function pullAll(timeoutMs: number): Promise<Map<SyncedNs, unknown>
   const late = new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), timeoutMs); });
   const request = (async () => {
     try {
-      const { data, error } = await supabase().from(TABLE).select('namespace, data');
+      // In this order on purpose: the offline worker of earlier versions may still be in charge the first time this one
+      // opens, and it answers «namespace, data» with the copy it kept from the time before.
+      const { data, error } = await supabase().from(TABLE).select('data, namespace');
       if (error || !data) return 'offline' as const;
       const rows = new Map<SyncedNs, unknown>();
       for (const row of data as { namespace: string; data: unknown }[]) {

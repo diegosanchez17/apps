@@ -16,13 +16,13 @@ export const NN_PICTURES: readonly { name: string; rows: readonly string[] }[] =
   { name: 'una copa', rows: ['#####', '#####', '.###.', '..#..', '.###.'] },
   { name: 'una flecha', rows: ['..#..', '.###.', '#.#.#', '..#..', '..#..'] },
   { name: 'una pesa rusa', rows: ['.###.', '.#.#.', '#####', '#####', '.###.'] },
-  { name: 'una cara sonriente', rows: ['.....', '.#.#.', '.....', '#...#', '.###.'] },
+  { name: 'una cara sonriente', rows: ['.###.', '#.#.#', '#####', '#...#', '.###.'] },
   { name: 'un árbol', rows: ['..#..', '.###.', '#####', '..#..', '..#..'] },
   { name: 'una botella', rows: ['..#..', '.###.', '.###.', '.###.', '.###.'] },
   { name: 'una zapatilla', rows: ['.....', '#....', '##...', '#####', '#####'] },
   { name: 'una cruz', rows: ['..#..', '..#..', '#####', '..#..', '..#..'] },
   { name: 'un reloj', rows: ['.###.', '#.#.#', '#.###', '#...#', '.###.'] },
-  { name: 'una medalla', rows: ['#...#', '.#.#.', '..#..', '.###.', '.###.'] },
+  { name: 'una medalla', rows: ['#...#', '##.##', '.###.', '.###.', '.###.'] },
   { name: 'un barco', rows: ['..#..', '..##.', '..#..', '#####', '.###.'] },
   { name: 'una montaña', rows: ['.....', '..#..', '.###.', '#####', '#####'] },
   { name: 'una gota', rows: ['..#..', '.###.', '#####', '#####', '.###.'] },
@@ -92,21 +92,37 @@ export const isNonoDone = (game: NonoGame): boolean => game.solution.every((v, i
 export const nonoFilled = (game: NonoGame): number => game.marks.filter((m) => m === 1).length;
 export const nonoTarget = (game: NonoGame): number => game.solution.filter(Boolean).length;
 
-// Tapping cycles a square the way the chosen tool says: fill ↔ empty, or cross ↔ empty.
-export function markNono(game: NonoGame, cell: number, tool: 'fill' | 'cross'): NonoGame {
-  if (isNonoDone(game) || !isIndex(cell, 0, game.size * game.size)) return game;
+export type NonoTool = 'fill' | 'cross';
+
+// One pass of the finger: the square it starts on says what it does (fill, cross out or empty again), and the rest
+// of the pass only changes squares that were like that one, so it never spoils what is already marked.
+export interface NonoStroke { from: number; to: number }
+
+export function strokeNono(game: NonoGame, cell: number, tool: NonoTool): NonoStroke {
   const want = tool === 'fill' ? 1 : 2;
-  const marks = game.marks.map((m, i) => (i === cell ? (m === want ? 0 : want) : m));
-  return { ...game, marks };
+  return { from: game.marks[cell], to: game.marks[cell] === want ? 0 : want };
 }
+
+export function paintNono(game: NonoGame, cell: number, stroke: NonoStroke): NonoGame {
+  if (isNonoDone(game) || !isIndex(cell, 0, game.size * game.size) || game.marks[cell] !== stroke.from) return game;
+  return { ...game, marks: game.marks.map((m, i) => (i === cell ? stroke.to : m)) };
+}
+
+// A single tap: fill ↔ empty, or cross ↔ empty.
+export const markNono = (game: NonoGame, cell: number, tool: NonoTool): NonoGame => paintNono(game, cell, strokeNono(game, cell, tool));
 
 export const clearNono = (game: NonoGame): NonoGame => (isNonoDone(game) ? game : { ...game, marks: game.marks.map(() => 0) });
 
-// Whether a row or column already matches its clue (to dim the clue).
+// Whether a row or column already matches its clue (to tick the clue).
 export const rowDone = (game: NonoGame, r: number): boolean =>
   runs(rowOf(game.marks, game.size, r).map((m) => (m === 1 ? 1 : 0))).join() === runs(rowOf(game.solution, game.size, r)).join();
 export const colDone = (game: NonoGame, c: number): boolean =>
   runs(colOf(game.marks, game.size, c).map((m) => (m === 1 ? 1 : 0))).join() === runs(colOf(game.solution, game.size, c)).join();
+
+// Whether it has more squares filled than its clue adds up to: something in it is wrong for sure.
+const count = (cells: readonly number[]): number => cells.filter((v) => v === 1).length;
+export const rowOver = (game: NonoGame, r: number): boolean => count(rowOf(game.marks, game.size, r)) > count(rowOf(game.solution, game.size, r));
+export const colOver = (game: NonoGame, c: number): boolean => count(colOf(game.marks, game.size, c)) > count(colOf(game.solution, game.size, c));
 
 export function isNonoGame(value: unknown): value is NonoGame {
   const g = value as NonoGame;

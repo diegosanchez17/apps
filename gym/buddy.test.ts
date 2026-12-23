@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { daysSinceLast, greeting } from './buddy';
 import { migrate, type GymData } from './data';
-import { dressForSeason, DEFAULT_CHARACTER, isChristmas } from './character';
+import { dressForSeason, DEFAULT_CHARACTER, isChristmas, OPTIONS } from './character';
 
 // Thursday 17 December 2026, in the evening. The seed routine has 4 days: 4 workouts a week.
 const now = new Date(2026, 11, 17, 20).getTime();
@@ -33,14 +33,17 @@ describe('greeting', () => {
 });
 
 describe('dressForSeason', () => {
-  it('puts the Christmas hat on from December to Twelfth Night, only on a bare head', () => {
+  it('puts the Christmas hat on everyone from December to Twelfth Night, whatever they wear, except over a scarf', () => {
     expect(isChristmas(new Date(2026, 11, 1))).toBe(true);
     expect(isChristmas(new Date(2027, 0, 6))).toBe(true);
     expect(isChristmas(new Date(2027, 0, 7))).toBe(false);
     expect(isChristmas(new Date(2026, 10, 30))).toBe(false);
     const bare = { ...DEFAULT_CHARACTER, head: 'nada' };
     expect(dressForSeason(bare, new Date(2026, 11, 17)).head).toBe('navidad');
-    expect(dressForSeason({ ...bare, head: 'gorra' }, new Date(2026, 11, 17)).head).toBe('gorra');
+    for (const { id } of OPTIONS.head) {
+      expect(dressForSeason({ ...bare, head: id }, new Date(2026, 11, 17)).head, id).toBe(id === 'panuelo' ? 'panuelo' : 'navidad');
+    }
+    expect(dressForSeason({ ...bare, head: 'gorra' }, new Date(2027, 0, 7)).head).toBe('gorra');
     expect(dressForSeason(bare, new Date(2026, 6, 1)).head).toBe('nada');
   });
 });
