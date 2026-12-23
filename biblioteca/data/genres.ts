@@ -26,6 +26,33 @@ const NONFICTION: [string, RegExp][] = [
 
 export const GENRES = ['Narrativa', 'Clásicos', ...[...FICTION, ...NONFICTION].map(([name]) => name), 'Viajes', 'Cocina', 'Arte'].sort((a, b) => a.localeCompare(b, 'es'));
 
+// How the catalogue is asked for each genre: its readers write the subjects, mostly in English.
+export const SUBJECTS: Record<string, string> = {
+  'Fantasía': 'subject:fantasy',
+  'Ciencia ficción': 'subject:"science fiction"',
+  'Misterio y thriller': 'subject:(mystery OR thriller OR detective OR suspense)',
+  'Terror': 'subject:horror',
+  'Romántica': 'subject:(romance OR "love stories")',
+  'Histórica': 'subject:"historical fiction"',
+  'Aventuras': 'subject:adventure',
+  'Cómic y novela gráfica': 'subject:("graphic novels" OR "comic books" OR manga)',
+  'Infantil': 'subject:("children\'s stories" OR "picture books" OR infantil)',
+  'Juvenil': 'subject:("young adult fiction" OR "juvenile fiction")',
+  'Relatos': 'subject:"short stories"',
+  'Poesía': 'subject:(poetry OR poesía)',
+  'Teatro': 'subject:(drama OR teatro)',
+  'Biografía y memorias': 'subject:(biography OR autobiography OR memoirs)',
+  'Ensayo': 'subject:(essays OR philosophy OR ensayo)',
+  'Bienestar y desarrollo': 'subject:("self-help" OR "self-actualization" OR success)',
+  'Historia': 'subject:history -subject:fiction',
+  'Ciencia y naturaleza': 'subject:(science OR nature) -subject:fiction',
+  'Narrativa': 'subject:(fiction OR novela)',
+  'Clásicos': 'subject:(classics OR fiction) first_publish_year:[* TO 1930]',
+  'Viajes': 'subject:(travel OR viajes) -subject:fiction',
+  'Cocina': 'subject:(cooking OR cocina)',
+  'Arte': 'subject:(art OR arte) -subject:fiction',
+};
+
 const simple = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // The genre most subjects point to; the order above breaks ties. One stray subject does not make a novel a

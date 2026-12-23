@@ -6,6 +6,7 @@ import { registerServiceWorker } from '../shared/pwa';
 import { prefersReducedMotion } from '../shared/motion';
 import { keepStorage } from '../shared/storage';
 import { showToast } from '../shared/toast';
+import { thisYear } from './data/library';
 import * as store from './data/store';
 import { completeSynopses } from './data/synopses';
 import { watchCovers } from './ui/cover';
@@ -70,12 +71,22 @@ function drawShell(): void {
     const target = (event.target as Element).closest<HTMLElement>('[data-action]');
     if (!target) return;
     if (target.dataset.action === 'backup') openBackup();
+    else if (target.dataset.action === 'clear-search') clearSearch(target);
     else view.actions?.[target.dataset.action!]?.(target);
   });
 }
 
+function clearSearch(button: HTMLElement): void {
+  const field = button.closest('label')!.querySelector('input')!;
+  field.value = '';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  field.focus();
+}
+
 // Draws the screen again keeping what the person has in hand: focus, text being written and loaded covers.
+let drawnYear = thisYear();
 function render(): void {
+  drawnYear = thisYear();
   flushReview();
   stale = false;
   const active = document.activeElement as HTMLInputElement | null;
@@ -182,7 +193,11 @@ window.addEventListener('hashchange', () => {
   go();
 });
 window.addEventListener('pagehide', flushReview);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushReview(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushReview();
+  // An app left open since last year: Inicio changes to the new one.
+  else if (main && drawnYear !== thisYear()) renderSoon();
+});
 
 async function start(): Promise<void> {
   watchCovers();

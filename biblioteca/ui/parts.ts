@@ -1,20 +1,15 @@
 // Pieces the screens share: shelves of covers, stars, empty states and the filters.
-import abierto from '../art/abierto.svg';
-import cerrado from '../art/cerrado.svg';
 import { escapeHtml } from '../../shared/html';
 import { distinct, type Filters, type SortKey } from '../data/filter';
 import { isFavorite } from '../data/library';
-import type { Item, Status } from '../data/types';
+import type { Item, Quote, Status } from '../data/types';
 import { cover } from './cover';
-import { icon } from './icons';
-
-export const ART = { abierto, cerrado };
-export const engraving = (name: keyof typeof ART, className = ''): string => {
-  const size = { abierto: [355, 225], cerrado: [354, 188] }[name];
-  return `<img class="engraving ${className}" src="${ART[name]}" width="${size[0]}" height="${size[1]}" alt="" />`;
-};
+import { icon, iconButton } from './icons';
 
 export const STATUS_LABEL: Record<Status, string> = { none: 'Sin leer', want: 'Quiero leer', reading: 'Leyendo', read: 'Leído' };
+
+export const statusText = ({ entry }: Item): string =>
+  (entry.status === 'read' && entry.yearRead !== null ? `Leído en ${entry.yearRead}` : entry.status === 'want' ? 'En «Quiero leer»' : STATUS_LABEL[entry.status]);
 
 export const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 export const numberText = (value: number): string => value.toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
@@ -30,13 +25,13 @@ export function stars(rating: number): string {
 
 export const bookHref = (id: string): string => `#/libro/${encodeURIComponent(id)}`;
 
-export interface CellOptions { detail?: (item: Item) => string; actions?: (item: Item, index: number) => string; eager?: number }
+export interface CellOptions { className?: string; style?: (item: Item) => string; detail?: (item: Item) => string; actions?: (item: Item, index: number) => string; eager?: number }
 
 // Covers stand on a thin shelf, with the title and author under it.
 export function shelf(items: Item[], options: CellOptions = {}): string {
-  return `<ul class="shelf">${items.map((item, index) => {
+  return `<ul class="${options.className ?? 'shelf'}">${items.map((item, index) => {
     const { book } = item;
-    return `<li class="cell" data-id="${escapeHtml(book.id)}">
+    return `<li class="cell" data-id="${escapeHtml(book.id)}" ${options.style ? `style="${options.style(item)}"` : ''}>
       <a class="cell-link" href="${bookHref(book.id)}">
         <span class="slot">${cover(item, index < (options.eager ?? 0))}</span>
         <span class="cell-title">${escapeHtml(book.title)}</span>
@@ -53,34 +48,40 @@ export const ratingLine = ({ entry }: Item): string => {
   return rated || heart ? `<p class="cell-detail">${rated}${heart}</p>` : '';
 };
 
-export function empty(art: keyof typeof ART, title: string, text: string, action = ''): string {
-  return `<div class="empty">${engraving(art)}<h2>${title}</h2><p>${text}</p>${action}</div>`;
+export function empty(title: string, text: string, action = ''): string {
+  return `<div class="empty"><h2>${title}</h2><p>${text}</p>${action}</div>`;
 }
 
 export const pageHead = (title: string, note = '', actions = ''): string =>
   `<header class="page-head"><h1 tabindex="-1">${title}</h1>${note ? `<p class="page-note">${note}</p>` : ''}${actions ? `<div class="page-actions">${actions}</div>` : ''}</header>`;
 
+// Quotes typed with their own quotation marks do not get two pairs.
+const unquoted = (text: string): string => text.trim().replace(/^[«"“](.*)[»"”]$/s, '$1').trim();
+export const quoteFigure = (quote: Quote): string =>
+  `<figure><blockquote>“${escapeHtml(unquoted(quote.text))}”</blockquote>${quote.place ? `<figcaption>${escapeHtml(quote.place)}</figcaption>` : ''}${quote.note ? `<p class="quote-note">${escapeHtml(quote.note)}</p>` : ''}</figure>`;
+
+// The × of a search field: it only shows when there is something written, and main.ts empties the field.
+export const clearButton = iconButton('close', 'Borrar la búsqueda', 'data-action="clear-search"', 'is-quiet clear');
+
 // ---- Filters ----
 
 const SORTS: Record<SortKey, string> = { recent: 'Recientes', year: 'Año leído', title: 'Título', author: 'Autor', genre: 'Género', rating: 'Valoración' };
 
-const select = (name: string, label: string, value: string, options: [string, string][]): string => `
+export const select = (name: string, label: string, value: string, options: [string, string][]): string => `
   <label class="pick ${value && name !== 'sort' ? 'is-on' : ''}"><span class="sr">${label}</span>
     <select name="${name}" data-focus="filter-${name}">${options.map(([key, text]) => `<option value="${escapeHtml(key)}" ${key === value ? 'selected' : ''}>${escapeHtml(text)}</option>`).join('')}</select>
   </label>`;
 
-export interface FilterSetup { sorts: SortKey[]; status?: boolean; year?: boolean }
+export const findField = (filters: Filters, placeholder = 'Título o autor'): string => `
+  <label class="find"><span class="sr">Buscar entre estos libros</span>${icon('search')}
+    <input type="search" name="text" value="${escapeHtml(filters.text)}" placeholder="${placeholder}" autocomplete="off" data-focus="filter-text" />${clearButton}</label>`;
 
-export function filterBar(items: Item[], filters: Filters, { sorts, status, year }: FilterSetup): string {
-  const years = [...new Set(items.filter(({ entry }) => entry.status === 'read').map(({ entry }) => entry.yearRead))].sort((a, b) => (b ?? 0) - (a ?? 0));
+export function filterBar(items: Item[], filters: Filters, { sorts }: { sorts: SortKey[] }): string {
   return `<form class="filters" role="search" aria-label="Filtrar y ordenar">
-    <label class="find"><span class="sr">Buscar entre estos libros</span>${icon('search')}
-      <input type="search" name="text" value="${escapeHtml(filters.text)}" placeholder="Título o autor" autocomplete="off" data-focus="filter-text" /></label>
-    ${status ? select('status', 'Estado', filters.status, [['', 'Estado'], ['read', 'Leídos'], ['reading', 'Leyendo'], ['want', 'Quiero leer'], ['none', 'Sin leer']]) : ''}
+    ${findField(filters)}
     ${select('author', 'Autor', filters.author, [['', 'Autor'], ...distinct(items.map((item) => item.book.author)).map((name): [string, string] => [name, name])])}
     ${select('genre', 'Género', filters.genre, [['', 'Género'], ...distinct(items.map((item) => item.book.genre)).map((name): [string, string] => [name, name])])}
     ${select('rating', 'Valoración', filters.rating, [['', 'Valoración'], ['5', '5 estrellas'], ['4', '4 o más'], ['3', '3 o más'], ['2', '2 o más']])}
-    ${year ? select('year', 'Año de lectura', filters.year, [['', 'Año'], ...years.map((value): [string, string] => (value === null ? ['none', 'Sin año'] : [String(value), String(value)]))]) : ''}
     ${select('sort', 'Ordenar', filters.sort, sorts.map((key) => [key, `Orden: ${SORTS[key].toLowerCase()}`]))}
   </form>`;
 }
@@ -99,5 +100,5 @@ export function wireFilters(root: HTMLElement, filters: Filters, redraw: () => v
   form.addEventListener('submit', (event) => event.preventDefault());
 }
 
-export const noMatches = `<div class="empty is-small"><h2>Ningún libro coincide</h2><p>Prueba con otros filtros.</p>
+export const noMatches = `<div class="empty"><h2>Ningún libro coincide</h2><p>Prueba con otros filtros.</p>
   <button type="button" class="btn" data-action="clear-filters">Quitar filtros</button></div>`;

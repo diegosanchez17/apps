@@ -14,7 +14,7 @@ export function touch<T extends Row>(row: T, patch: Partial<T>): T {
 // ---- Reading ----
 
 export function emptyEntry(id: string): Entry {
-  return { id, updatedAt: 0, status: 'none', yearRead: null, rating: null, review: '', favorite: null, cover: null, order: 0 };
+  return { id, updatedAt: 0, status: 'none', yearRead: null, rating: null, review: '', favorite: null, cover: null, order: 0, tone: null };
 }
 
 export function getItem(lib: Library, id: string): Item | undefined {
@@ -31,6 +31,10 @@ export function allItems(lib: Library): Item[] {
 export const isFavorite = (entry: Entry): boolean => entry.favorite ?? entry.rating === 5;
 
 export const readItems = (lib: Library): Item[] => allItems(lib).filter(({ entry }) => entry.status === 'read');
+// The books of one year for Inicio, the last one added first.
+export const readInYear = (lib: Library, year: number): Item[] => readItems(lib)
+  .filter(({ entry }) => entry.yearRead === year)
+  .sort((a, b) => b.book.createdAt - a.book.createdAt);
 export const readingItems = (lib: Library): Item[] => allItems(lib).filter(({ entry }) => entry.status === 'reading');
 export const favoriteItems = (lib: Library): Item[] => allItems(lib).filter(({ entry }) => isFavorite(entry));
 export const wantItems = (lib: Library): Item[] => allItems(lib)
@@ -41,6 +45,16 @@ export function liveQuotes(lib: Library, bookId?: string): Quote[] {
   return Object.values(lib.quotes)
     .filter((quote) => !quote.deleted && (bookId ? quote.bookId === bookId : !!getItem(lib, quote.bookId)))
     .sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export interface BookQuotes { item: Item; quotes: Quote[] }
+
+// Every quote, together by book. The book with the newest quote goes first.
+export function quotesByBook(lib: Library): BookQuotes[] {
+  const groups = new Map<string, Quote[]>();
+  for (const quote of liveQuotes(lib)) groups.set(quote.bookId, [...(groups.get(quote.bookId) ?? []), quote]);
+  return [...groups].map(([id, quotes]) => ({ item: getItem(lib, id)!, quotes }))
+    .sort((a, b) => b.quotes.at(-1)!.createdAt - a.quotes.at(-1)!.createdAt);
 }
 
 // ---- The same book twice ----

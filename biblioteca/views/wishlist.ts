@@ -1,4 +1,5 @@
-// «Quiero leer»: the order is the priority, and it changes by dragging. A book leaves the list from its page.
+// «Quiero leer»: the order is the priority, and it changes by dragging. Each book has a button to start it and another for
+// when it is already read.
 import Sortable from 'sortablejs';
 import { showToast } from '../../shared/toast';
 import { getItem, moveWant, wantItems, withStatus } from '../data/library';
@@ -7,6 +8,13 @@ import { openBookForm } from '../ui/forms';
 import { iconButton } from '../ui/icons';
 import { bookHref, empty, pageHead, plural, shelf } from '../ui/parts';
 import type { View } from './view';
+
+function start(id: string): void {
+  const item = getItem(getLibrary(), id);
+  if (!item) return;
+  commit({ entries: [withStatus(getLibrary(), item.entry, 'reading')] });
+  showToast('Leyendo ahora', item.book.title, { action: { label: 'Ver ficha', onClick: () => { location.hash = bookHref(id); } } });
+}
 
 function finish(id: string): void {
   const lib = getLibrary();
@@ -21,12 +29,11 @@ export const wishlist = (): View => ({
   html() {
     const items = wantItems(getLibrary());
     const add = '<button type="button" class="btn" data-action="by-hand">Añadir a mano</button><a class="btn btn-dark" href="#/biblioteca">Buscar un libro</a>';
-    if (!items.length) return pageHead('Quiero leer') + empty('cerrado', 'Nada pendiente', 'Guarda aquí los libros que te recomienden para no olvidarlos.', `<p class="row">${add}</p>`);
+    if (!items.length) return pageHead('Quiero leer') + empty('Nada pendiente', 'Guarda aquí los libros que te recomienden para no olvidarlos.', `<p class="row">${add}</p>`);
     return `${pageHead('Quiero leer', plural(items.length, 'libro', 'libros'), add)}
       <div class="wish">${shelf(items, {
         eager: 8,
-        detail: ({ book }) => (book.id === items[0].book.id && items.length > 1 ? '<p class="cell-detail"><mark>El siguiente</mark></p>' : ''),
-        actions: ({ book }) => `<div class="cell-actions">${iconButton('check', 'Marcar como leído', `data-action="done" data-id="${book.id}"`)}</div>`,
+        actions: ({ book }) => `<div class="cell-actions">${iconButton('glasses', 'Lo estoy leyendo', `data-action="start" data-id="${book.id}"`)}${iconButton('check', 'Ya lo he leído', `data-action="done" data-id="${book.id}"`)}</div>`,
       })}</div>`;
   },
   mount(root) {
@@ -46,6 +53,7 @@ export const wishlist = (): View => ({
     });
   },
   actions: {
+    start: (target) => start(target.dataset.id!),
     done: (target) => finish(target.dataset.id!),
     'by-hand': () => openBookForm({ status: 'want' }),
   },

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDescription, tidy } from './catalog';
+import { cleanDescription, queriesFor, rank, tidy } from './catalog';
 import { applyFilters, groupByYear, noFilters } from './filter';
 import { guessGenre } from './genres';
-import { allItems, emptyEntry, withRating } from './library';
+import { allItems, emptyEntry, quotesByBook, readInYear, withRating } from './library';
 import { computeStats } from './stats';
 import type { Entry, Library } from './types';
 
@@ -59,7 +59,41 @@ describe('statistics', () => {
   });
 });
 
+describe('the shelf of the year', () => {
+  it('has only the books read that year, the last one added first', () => {
+    expect(readInYear(lib, 2026).map((item) => item.book.title)).toEqual(['Los vencejos', 'Patria']);
+    expect(readInYear(lib, 2027)).toEqual([]);
+  });
+});
+
+describe('all the quotes', () => {
+  const quote = (id: string, bookId: string, createdAt: number, deleted = false) => ({ id, bookId, text: id, note: '', place: '', createdAt, updatedAt: createdAt, deleted });
+  it('come together by book, the book with the newest quote first', () => {
+    const quotes = { a: quote('a', '1', 1), b: quote('b', '0', 2), c: quote('c', '1', 3), d: quote('d', '2', 9, true), e: quote('e', 'gone', 8) };
+    expect(quotesByBook({ ...lib, quotes }).map(({ item, quotes: list }) => [item.book.title, list.map(({ id }) => id)]))
+      .toEqual([['Patria', ['a', 'c']], ['El infinito en un junco', ['b']]]);
+  });
+});
+
 describe('Open Library', () => {
+  it('also looks for the last word half written', () => {
+    expect(queriesFor('  La sombra del vie ')).toEqual(['la sombra del vie', 'title:(la sombra del vie*) OR author:(la sombra del vie*)']);
+    expect(queriesFor('Orgullo y prej.')[0]).toBe('orgullo y prej');
+  });
+  it('leaves out a last word too short to be looked for', () => {
+    expect(queriesFor('la casa de l')).toEqual(['la casa de l', 'la casa de']);
+    expect(queriesFor('it')).toEqual(['it']);
+  });
+  it('does not take what is typed as search commands', () => {
+    expect(queriesFor('Dune: (Mesías) OR "x*')).toEqual(['dune mesías or x', 'dune mesías or']);
+    expect(queriesFor('*:*')).toEqual([]);
+  });
+  it('puts first the title typed, then the best known of the ones that start like it', () => {
+    const book = (key: number, title: string, author: string, count = 0) => ({ key: `/works/OL${key}W`, title, author_name: [author], readinglog_count: count });
+    const docs = [book(1, 'Jane Eyre', 'Charlotte Brontë', 900), book(2, 'Harry Pot Head', 'J. Howard'), book(3, 'Harry Potter y la piedra filosofal', 'J. K. Rowling', 500), book(4, 'Harry Pot', 'Nadie', 1)];
+    expect(rank(docs, 'harry pot').map(({ key }) => key)).toEqual(['/works/OL4W', '/works/OL3W', '/works/OL2W', '/works/OL1W']);
+  });
+
   const doc = {
     key: '/works/OL278437W', title: 'The Shadow of the Wind', author_name: ['Carlos Ruiz Zafón'], first_publish_year: 2001, cover_i: 1,
     subject: ['Fiction', 'Mystery fiction', 'Murder'], editions: { docs: [{ key: '/books/OL5M', title: 'La sombra del viento', language: ['spa'], cover_i: 2 }] },

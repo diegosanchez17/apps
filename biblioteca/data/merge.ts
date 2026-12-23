@@ -1,6 +1,7 @@
 // Joining two copies of the library: two tabs, a change noted while closing, or a backup.
 
 import { emptyEntry, restore } from './library';
+import { isTone } from './tones';
 import { emptyLibrary, TABLES, type Changes, type CustomCover, type Library, type Row, type Status } from './types';
 
 export interface Merged { library: Library; changed: boolean }
@@ -90,6 +91,7 @@ export function cleanLibrary(raw: unknown): Library {
       favorite: typeof row.favorite === 'boolean' ? row.favorite : null,
       cover: cleanCover(row.cover),
       order: number(row.order) ?? 0,
+      tone: isTone(row.tone) ? row.tone : null,
     };
   }
   for (const row of rows('quotes')) {

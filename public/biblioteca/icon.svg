@@ -1,10 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#f2ebdf"/>
-  <path d="M112 412V236a144 144 0 0 1 288 0v176z" fill="#d8b561"/>
-  <path d="M92 432V236a164 164 0 0 1 328 0v196z" fill="none" stroke="#2b2521" stroke-width="6"/>
-  <g fill="#f8f3ea" stroke="#2f5f92" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M256 238c-26-24-70-32-112-24v140c42-8 86 0 112 24 26-24 70-32 112-24V214c-42-8-86 0-112 24z"/>
-    <path d="M256 238v140" fill="none"/>
-    <path d="M174 250c18-1 36 3 52 11M174 282c18-1 36 3 52 11M174 314c18-1 36 3 52 11M338 250c-18-1-36 3-52 11M338 282c-18-1-36 3-52 11M338 314c-18-1-36 3-52 11" fill="none" stroke-width="7"/>
+  <defs>
+    <linearGradient id="white"><stop offset="0" stop-color="#fffdfa"/><stop offset=".55" stop-color="#faf5ef"/><stop offset="1" stop-color="#e4d8cc"/></linearGradient>
+    <linearGradient id="pink"><stop offset="0" stop-color="#e9bdb8"/><stop offset=".55" stop-color="#dba8a3"/><stop offset="1" stop-color="#c18b86"/></linearGradient>
+    <linearGradient id="tan"><stop offset="0" stop-color="#e5cebc"/><stop offset=".55" stop-color="#d6baa5"/><stop offset="1" stop-color="#b99a83"/></linearGradient>
+    <linearGradient id="shelf" x2="0" y2="1"><stop offset="0" stop-color="#f6e6e1"/><stop offset=".5" stop-color="#ead5cf"/><stop offset="1" stop-color="#cfb1a9"/></linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="200%" height="200%"><feDropShadow dx="6" dy="8" stdDeviation="7" flood-color="#24150f" flood-opacity=".42"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="#5b4337"/>
+  <g transform="translate(256 256) scale(1.12) translate(-256 -252)">
+    <g filter="url(#shadow)"><rect y="-196" width="74" height="196" rx="14" fill="url(#tan)" transform="translate(315.4 357) rotate(-14)"/></g>
+    <rect x="193" y="108" width="78" height="250" rx="14" fill="url(#pink)" filter="url(#shadow)"/>
+    <rect x="115" y="158" width="78" height="200" rx="14" fill="url(#white)" filter="url(#shadow)"/>
+    <rect x="98" y="354" width="316" height="40" rx="10" fill="url(#shelf)" filter="url(#shadow)"/>
   </g>
 </svg>

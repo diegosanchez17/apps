@@ -22,7 +22,7 @@ Tres tablas de filas pequeñas, cada una con `id`, `updatedAt` y `deleted`:
 
 - **Book**, lo general: título, autor, género, año de publicación, sinopsis, portada del catálogo, origen.
 - **Entry**, lo personal (mismo `id` que el libro): estado (`none`, `want`, `reading`, `read`), año de lectura,
-  valoración, reseña, favorito manual, portada propia, posición en «Quiero leer».
+  valoración, reseña, favorito manual, portada propia, posición en «Quiero leer», color de fondo.
 - **Quote**: frase, nota y página, con `bookId`.
 
 Reglas:
@@ -40,19 +40,40 @@ Reglas:
 
 Inicio · Biblioteca · Leídos · Quiero leer · Mis favoritos · Estadísticas, siempre visibles: menú lateral en
 ordenador, barra inferior en móvil. Además: ficha del libro (`#/libro/<id>`), donde
-están sus frases. «Leyendo» es un estado del libro que se ve en Inicio, no una sección.
+están sus frases; todas juntas, en Leídos → Frases (`#/leidos/frases`). «Leyendo» es un estado del libro que se ve en Inicio, no una sección.
+
+## Búsqueda
+
+El catálogo solo entiende palabras enteras, así que se le pregunta dos veces a la vez: lo escrito tal cual y con la
+última palabra como principio (`queriesFor`), desde tres letras. Se ordena por parecido y por lo leído que es cada libro. Mientras responde, salen al instante los libros propios que coinciden.
+
+Los filtros de Biblioteca (género, autor, año de publicación, valoración de los lectores y orden) recorren el catálogo
+entero, con o sin nada escrito: libros con edición en español, los más leídos primero y de 48 en 48 (`browseCatalog`).
+El mínimo de estrellas se aplica aquí porque el catálogo tarda más de diez segundos en hacerlo. No hay filtro de
+estado: es algo de mis libros, no del catálogo.
+
+## No sé qué leer
+
+Desde un botón de Biblioteca se abre una ventana: tres preguntas (qué apetece, cuánto tiempo, qué época) y un solo libro del
+catálogo, conocido, con portada y buenas opiniones, que no esté ya en mis listas. Si hay menos de cinco, se suelta
+primero la época y luego la extensión, y se dice. Los temas de cada respuesta (`data/recommend.ts`) se eligieron
+mirando lo que contesta el catálogo; «que me haga llorar» y «parecido a otro» se descartaron porque salían mal.
 
 ## Diseño visual
 
-De la referencia (MARGIN): papel crema, líneas finas marrones, arcos, grabados en tinta azul y rotulador ocre.
+De la referencia (MARGIN): papel crema, líneas finas marrones, arcos y rotulador ocre. Sin dibujos: las pantallas
+vacías llevan solo texto (los grabados azules se quitaron el 23-12-2026).
 
 - **Tipos:** Cormorant Garamond (títulos, libros, frases) y Raleway (textos, botones, menús).
 - **Color:** papel `#F2EBDF`, tinta `#2B2521`, marrones para texto secundario y líneas. El ocre `#D8B561` es un
-  rotulador: marca lo activo y las palabras destacadas. El azul solo aparece en los grabados.
+  rotulador: marca lo activo y las palabras destacadas.
+- **Fondos:** cada libro tiene un pastel detrás de la portada, el mismo en su ficha y en Mis favoritos. Sale de su
+  título y se cambia con la paleta (ocho colores en `data/tones.ts`, todos pastel).
 - **Baldas:** las portadas se apoyan en una línea fina continua, con título y autor debajo.
 - **Libros sin portada:** tapa de tela en tono apagado con título y autor, nunca un hueco gris.
 - **Inicio** es una estantería de madera clara. Encima, el libro que se está leyendo; en las baldas, Quiero leer (de
-  frente), Leídos (de lomo, con una tarjeta por año) y Mis favoritos (de frente). Las cifras están en Estadísticas.
+  frente), Leídos (de lomo, solo los del año en curso, todos) y Mis favoritos (de frente). Quiero leer y favoritos
+  enseñan 8 libros pequeños: dos baldas de cuatro como mucho. Las cifras están en Estadísticas.
 - **Lomos:** no hay catálogo de lomos reales, así que cada uno se dibuja con los colores del borde izquierdo de su
   portada, y el título en un color de la propia cubierta que se lea bien. Sin portada, tela con su título.
 - **Estadísticas:** cada año es una pila de libros. Un solo color y sin valoración media.

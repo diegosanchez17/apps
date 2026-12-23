@@ -9,7 +9,8 @@ import type { Item, Quote, Status } from '../data/types';
 import { cover } from '../ui/cover';
 import { openBookForm, openCoverDialog } from '../ui/forms';
 import { icon, iconButton } from '../ui/icons';
-import { numberText, starsText, STATUS_LABEL } from '../ui/parts';
+import { numberText, quoteFigure, starsText, STATUS_LABEL } from '../ui/parts';
+import { openTones, toneButton, toneStyle } from '../ui/tones';
 import type { View } from './view';
 
 const SAVE_MS = 500;
@@ -30,9 +31,6 @@ function rating({ entry }: Item): string {
   </div>`;
 }
 
-// Quotes typed with their own quotation marks do not get two pairs.
-const unquoted = (text: string): string => text.trim().replace(/^[«"“](.*)[»"”]$/s, '$1').trim();
-
 const quoteFields = (quote?: Quote): string => `
   <label class="field"><span>Frase</span><textarea name="text" rows="3" required data-keep="quote-text" data-focus="quote-text">${escapeHtml(quote?.text ?? '')}</textarea></label>
   <div class="pair is-wide-first"><label class="field"><span>Nota personal (opcional)</span><input name="note" value="${escapeHtml(quote?.note ?? '')}" autocomplete="off" data-keep="quote-note" data-focus="quote-note" /></label>
@@ -46,7 +44,7 @@ export function bookPage(id: string): View {
 
   const quoteHtml = (quote: Quote): string => (editing === quote.id
     ? `<li><form class="quote-form" data-quote="${quote.id}" novalidate>${quoteFields(quote)}<div class="sheet-actions"><button type="button" class="btn" data-action="cancel-quote">Cancelar</button><button type="submit" class="btn btn-dark">Guardar frase</button></div></form></li>`
-    : `<li><figure><blockquote>“${escapeHtml(unquoted(quote.text))}”</blockquote>${quote.place ? `<figcaption>${escapeHtml(quote.place)}</figcaption>` : ''}${quote.note ? `<p class="quote-note">${escapeHtml(quote.note)}</p>` : ''}</figure>
+    : `<li>${quoteFigure(quote)}
       <div class="quote-tools">${iconButton('edit', 'Editar frase', `data-action="edit-quote" data-id="${quote.id}" data-focus="edit-${quote.id}"`)}${iconButton('trash', 'Eliminar frase', `data-action="delete-quote" data-id="${quote.id}"`)}</div></li>`);
 
   return {
@@ -64,8 +62,8 @@ export function bookPage(id: string): View {
           <div class="tools">${iconButton('heart', favorite ? 'Quitar de favoritos' : 'Marcar como favorito', `data-action="favorite" data-focus="favorite" aria-pressed="${favorite}"`, favorite ? 'is-on' : '')}
             ${iconButton('edit', 'Editar datos del libro', 'data-action="edit" data-focus="edit"')}${iconButton('trash', 'Eliminar libro', 'data-action="delete"')}</div></div>
         <div class="book-side">
-          <div class="niche"><div class="niche-cover">${cover(it, true).replace('decoding="async"', 'decoding="sync"')}</div>
-            ${iconButton('edit', 'Cambiar portada', 'data-action="cover" data-focus="cover"')}</div>
+          <div class="niche" style="${toneStyle(it)}"><div class="niche-cover">${cover(it, true).replace('decoding="async"', 'decoding="sync"')}</div>
+            ${iconButton('edit', 'Cambiar portada', 'data-action="cover" data-focus="cover"')}${toneButton(it)}</div>
           <fieldset class="status"><legend class="sr">Estado</legend>${(['want', 'reading', 'read'] as Status[]).map((status) => `
             <label><input type="radio" name="status" value="${status}" ${entry.status === status ? 'checked' : ''} data-focus="status-${status}" /><span>${STATUS_LABEL[status]}</span></label>`).join('')}</fieldset>
           ${entry.status === 'none' ? '' : '<button type="button" class="link" data-action="unlist">Dejarlo sin leer, solo en la biblioteca</button>'}
@@ -78,7 +76,7 @@ export function bookPage(id: string): View {
             ${personal ? fact('Mi valoración', rating(it)) : ''}</dl>
           ${book.synopsis ? `<details class="synopsis" ${personal ? '' : 'open'}><summary>Sinopsis</summary><p>${escapeHtml(book.synopsis)}</p></details>` : ''}
           ${personal ? `<section class="review"><div class="block-head"><h2><label for="review">Mi reseña</label></h2><span class="saved" role="status"></span></div>
-            <textarea id="review" rows="4" placeholder="¿Qué te ha parecido? Se guarda mientras escribes." data-focus="review">${escapeHtml(entry.review)}</textarea></section>`
+            <textarea id="review" rows="1" placeholder="¿Qué te ha parecido? Se guarda mientras escribes." data-focus="review">${escapeHtml(entry.review)}</textarea></section>`
           : '<p class="later">Cuando lo empieces o lo termines, aquí podrás valorarlo y escribir tu reseña.</p>'}
           <section class="quotes"><div class="block-head"><h2>Frases favoritas</h2>${editing ? '' : `<button type="button" class="btn" data-action="new-quote" data-focus="new-quote">${icon('plus')}Añadir frase</button>`}</div>
             ${editing === 'new' ? `<form class="quote-form" data-quote="new" novalidate>${quoteFields()}<div class="sheet-actions"><button type="button" class="btn" data-action="cancel-quote">Cancelar</button><button type="submit" class="btn btn-dark">Guardar frase</button></div></form>` : ''}
@@ -123,6 +121,7 @@ export function bookPage(id: string): View {
       back: () => { if (history.state?.inside) history.back(); else location.hash = '#/biblioteca'; },
       edit: () => openBookForm({ id }),
       cover: () => openCoverDialog(id),
+      tone: openTones,
       favorite: () => {
         const now = item();
         if (!now) return;

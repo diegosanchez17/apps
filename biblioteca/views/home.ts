@@ -1,5 +1,5 @@
 import { escapeHtml } from '../../shared/html';
-import { allItems, favoriteItems, getItem, readingItems, readItems, wantItems, withStatus } from '../data/library';
+import { allItems, favoriteItems, getItem, readingItems, readInYear, thisYear, wantItems, withStatus } from '../data/library';
 import { commit, getLibrary } from '../data/store';
 import type { Item } from '../data/types';
 import { bay, divider, facing, spine } from '../ui/bookcase';
@@ -8,19 +8,14 @@ import { bookHref } from '../ui/parts';
 import { paintSpines } from '../ui/spines';
 import type { View } from './view';
 
-const MAX_FACING = 14;
-const MAX_SPINES = 60;
+const MAX_FACING = 8;   // Two shelves of four on a phone.
 const MAX_PICKS = 4;
 
-// The books read, newest year first, with a card where each year starts.
-function readSpines(items: Item[]): string {
-  let year: number | null | undefined;
-  return items.map((item) => {
-    const { yearRead } = item.entry;
-    const card = yearRead === year ? '' : divider(yearRead === null ? 'Sin año' : String(yearRead), yearRead === null ? '#/leidos' : `#/leidos/${yearRead}`);
-    year = yearRead;
-    return spine(item, card);
-  }).join('');
+// This year's books, all of them, after the card with the year. On 1 January it starts again.
+function yearSpines(items: Item[], year: number): string {
+  const card = divider(String(year), `#/leidos${items.length ? `/${year}` : ''}`);
+  if (!items.length) return `<li class="spine-slot">${card}</li><li class="bare">Aquí irán los libros que leas en ${year}.</li>`;
+  return items.map((item, index) => spine(item, index ? '' : card)).join('');
 }
 
 // Nothing being read: the place is kept, and one of the waiting books can take it with a click.
@@ -48,19 +43,18 @@ function homeHtml(): string {
   if (!items.length) {
     return `<section class="hello"><h1 tabindex="-1">Tu estantería está <mark>vacía</mark></h1>
       <p class="lead">Busca el último libro que has leído y ponlo en la balda. Luego podrás valorarlo, escribir qué te pareció y copiar tus frases favoritas.</p>
-      <a class="btn btn-dark" href="#/biblioteca">Buscar mi primer libro</a></section>
-      <div class="bookcase is-empty" aria-hidden="true"><div class="bay"><div class="rack"><div class="spine-slot"><span class="divider">${new Date().getFullYear()}</span></div></div></div></div>`;
+      <a class="btn btn-dark" href="#/biblioteca">Buscar mi primer libro</a></section>`;
   }
-  const read = readItems(lib).sort((a, b) => (b.entry.yearRead ?? 0) - (a.entry.yearRead ?? 0) || b.book.createdAt - a.book.createdAt);
+  const year = thisYear();
   const want = wantItems(lib);
   const best = favoriteItems(lib).sort((a, b) => (b.entry.rating ?? 0) - (a.entry.rating ?? 0) || b.entry.updatedAt - a.entry.updatedAt);
   const more = (count: number, max: number, text: string): string => (count > max ? `Ver los ${count}` : text);
   const nothing = (text: string): string => `<li class="bare">${text}</li>`;
   return `<h1 class="sr" tabindex="-1">Inicio</h1>${onTop(readingItems(lib), want)}
     <div class="bookcase">
-      ${bay({ title: 'Quiero leer', link: ['#/quiero-leer', more(want.length, MAX_FACING, 'Ver la lista')], books: want.slice(0, MAX_FACING).map((item) => facing(item, true)).join('') || nothing('Aquí esperan los libros que quieras leer.') })}
-      ${bay({ title: 'Leídos', className: 'is-spines', link: ['#/leidos', more(read.length, MAX_SPINES, 'Ver por años')], books: readSpines(read.slice(0, MAX_SPINES)) || nothing('Cuando termines un libro, se quedará aquí.') })}
-      ${bay({ title: 'Mis favoritos', link: ['#/favoritos', more(best.length, MAX_FACING, 'Ver favoritos')], books: best.slice(0, MAX_FACING).map((item) => facing(item)).join('') || nothing('Los libros con cinco estrellas vienen solos a esta balda.') })}
+      ${bay({ title: 'Quiero leer', className: 'is-small', link: ['#/quiero-leer', more(want.length, MAX_FACING, 'Ver la lista')], books: want.slice(0, MAX_FACING).map((item) => facing(item, true)).join('') || nothing('Aquí esperan los libros que quieras leer.') })}
+      ${bay({ title: 'Leídos', className: 'is-spines', link: ['#/leidos', 'Ver todos'], books: yearSpines(readInYear(lib, year), year) })}
+      ${bay({ title: 'Mis favoritos', className: 'is-small', link: ['#/favoritos', more(best.length, MAX_FACING, 'Ver favoritos')], books: best.slice(0, MAX_FACING).map((item) => facing(item)).join('') || nothing('Los libros con cinco estrellas vienen solos a esta balda.') })}
     </div>`;
 }
 

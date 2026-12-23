@@ -54,7 +54,7 @@ export const stats = (): View => ({
   title: 'Estadísticas',
   html() {
     const data = computeStats(getLibrary());
-    if (!data.read) return pageHead('Estadísticas') + empty('cerrado', 'Aún no hay nada que contar', 'Marca un libro como leído y aquí verás tus años, tus géneros y tus autores.', '<a class="btn" href="#/biblioteca">Buscar un libro</a>');
+    if (!data.read) return pageHead('Estadísticas') + empty('Aún no hay nada que contar', 'Marca un libro como leído y aquí verás tus años, tus géneros y tus autores.', '<a class="btn" href="#/biblioteca">Buscar un libro</a>');
     const figure = (href: string, value: number, label: string): string => `<li><a href="${href}"><strong>${value.toLocaleString('es-ES')}</strong> <span>${label}</span></a></li>`;
     const loose = data.withoutYear ? ` ${plural(data.withoutYear, 'libro no tiene', 'libros no tienen')} año de lectura.` : '';
     return `${pageHead('Estadísticas')}

@@ -173,10 +173,12 @@ export const addedText = (status: Status): string => ({
   read: `Leído en ${thisYear()}`, reading: 'En «Leyendo ahora»', want: 'Añadido a «Quiero leer»', none: 'Guardado en tu biblioteca',
 })[status];
 
-export function addFound(found: Found, status: Status, synopsis = ''): void {
-  const { id, changes } = addBook(getLibrary(), { ...found, synopsis }, status);
+// `quiet`: whoever calls already says it on the screen.
+export function addFound(found: Found, status: Status, synopsis = '', quiet = false): void {
+  const { stars: _, ...book } = found;
+  const { id, changes } = addBook(getLibrary(), { ...book, synopsis }, status);
   commit(changes);
-  showToast(found.title, addedText(status), {
+  if (!quiet) showToast(found.title, addedText(status), {
     action: { label: status === 'read' ? 'Valorar' : 'Ver ficha', onClick: () => { location.hash = bookHref(id); } },
   });
   // The synopsis comes in its own requests; the book does not wait for it.

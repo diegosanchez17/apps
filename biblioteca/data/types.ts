@@ -1,3 +1,5 @@
+import type { ToneId } from './tones';
+
 // What a book is for everyone (Book) is kept apart from what it is for me (Entry): a book can be in the library
 // without having been read, and changing its general data never touches the personal side.
 
@@ -31,6 +33,7 @@ export interface Entry extends Row {
   favorite: boolean | null;   // Set by hand; null follows the rating (5 stars).
   cover: CustomCover | null;
   order: number;              // Place in «Quiero leer».
+  tone: ToneId | null;        // Background behind the cover; null gives it one from its title.
 }
 
 export interface Quote extends Row {

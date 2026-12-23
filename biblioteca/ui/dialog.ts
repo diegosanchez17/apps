@@ -3,9 +3,9 @@ import { iconButton } from './icons';
 
 export interface OpenDialog { element: HTMLDialogElement; body: HTMLElement; close(): void }
 
-export function openDialog(title: string, html: string, options: { wide?: boolean; onClose?: () => void } = {}): OpenDialog {
+export function openDialog(title: string, html: string, options: { wide?: boolean; className?: string; onClose?: () => void } = {}): OpenDialog {
   const element = document.createElement('dialog');
-  element.className = `sheet ${options.wide ? 'is-wide' : ''}`;
+  element.className = `sheet ${options.wide ? 'is-wide' : ''} ${options.className ?? ''}`;
   element.setAttribute('aria-labelledby', 'sheet-title');
   element.innerHTML = `<div class="sheet-in"><div class="sheet-head"><h2 id="sheet-title">${title}</h2>${iconButton('close', 'Cerrar', 'data-close')}</div><div class="sheet-body">${html}</div></div>`;
   document.body.append(element);
