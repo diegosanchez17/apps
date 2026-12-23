@@ -9,17 +9,24 @@ export interface Answers { mood: string; length: string; era: string }
 const KIDS = '-subject:"juvenile fiction" -subject:"children\'s fiction" -subject:"juvenile literature"';
 // Children's books the catalogue does not file as such.
 const FOR_KIDS = /middle-grade|goosebumps|picture book|children's (stories|books|literature)|juvenile/i;
+// Novels to learn history from: about wars, reigns and peoples that existed, not just set in another time.
+const HISTORICAL = '"historical fiction" OR "fiction, historical" OR "historical novels" OR "novela histórica"';
+const REAL_PAST = '"world war" OR "civil war" OR "kings and rulers" OR "middle ages" OR crusades OR emperors OR queens OR revolution OR rome OR holocaust OR slavery OR "history, military" OR monarchy OR courtiers OR "history, fiction" OR conquerors OR inquisition';
+const NOT_PAST = 'fantasy OR "science fiction" OR drama OR poetry OR philosophy OR mythology OR erotic OR dystopias OR "short stories" OR "love stories" OR adultery OR satire OR "christian fiction" OR "russian literature" OR "classic literature"';
+// Magic and invented worlds: «fantasy» alone also brings «1984» or «Moby Dick».
+const MAGIC = 'magic OR magicians OR wizards OR witches OR dragons OR "epic fantasy" OR "fantasy, epic" OR "fiction, fantasy, epic" OR "imaginary places" OR "imaginary wars and battles" OR elves OR fairies OR fae';
+const NOT_MAGIC = 'comics OR "graphic novels" OR manga OR "picture books" OR philosophy OR satire OR dystopias OR drama OR "horror tales" OR allegories OR "science fiction" OR "magic realism" OR "toy and movable books" OR activity OR christmas OR "classic literature" OR clergy';
 const RECENT = 15;
 const anything = (why = ''): Answer => ({ id: 'any', label: 'Me da igual', query: '', why });
 
 // The subjects were chosen by looking at what the catalogue really answers to each one.
 export const questions = (now = thisYear()): Question[] => [
   { id: 'mood', title: '¿Qué te apetece?', answers: [
-    { id: 'hook', label: 'Engancharme', query: `subject:(thriller OR suspense OR detective) ${KIDS}`, why: 'que enganche' },
-    { id: 'laugh', label: 'Reírme', query: `subject:("humorous fiction" OR "humorous stories" OR "comic novels" OR "fiction, humorous") -subject:(murder OR dystopias) ${KIDS}`, why: 'para reírte' },
-    { id: 'away', label: 'Irme a otro mundo', query: 'subject:(fantasy OR "science fiction")', why: 'para irte a otro mundo' },
+    { id: 'thriller', label: 'Un thriller', query: `subject:(thriller OR thrillers OR suspense OR detective) -subject:(romance OR erotic OR vampires OR fantasy OR "science fiction" OR "horror tales" OR "horror fiction" OR supernatural OR philosophy) ${KIDS}`, why: 'con mucho suspense' },
+    { id: 'fantasy', label: 'Fantasía', query: `subject:fantasy subject:(${MAGIC}) -subject:(${NOT_MAGIC})`, why: 'de fantasía' },
     { id: 'love', label: 'Una historia de amor', query: `subject:(romance OR "love stories") -subject:("child sexual abuse" OR pedophilia) ${KIDS}`, why: 'con una historia de amor' },
     { id: 'think', label: 'Reflexionar', query: `subject:(philosophy OR existentialism OR "philosophical fiction" OR ethics) -subject:(success OR "self-help" OR fantasy OR bible OR business) ${KIDS}`, why: 'que haga reflexionar' },
+    { id: 'past', label: 'Novela histórica', query: `subject:(${HISTORICAL}) subject:(${REAL_PAST}) -subject:(${NOT_PAST}) ${KIDS}`, why: 'que cuente la historia como una novela' },
     { id: 'learn', label: 'Aprender algo real', query: `subject:(science OR history OR biography OR psychology) -subject:(fiction OR bible OR success OR "self-help" OR comics OR manga OR business) ${KIDS}`, why: 'para aprender algo real' },
   ] },
   { id: 'length', title: '¿Cuánto tiempo tienes?', answers: [
@@ -46,6 +53,8 @@ const answerOf = (answers: Answers, id: keyof Answers): Answer =>
   questions().find((question) => question.id === id)!.answers.find((answer) => answer.id === answers[id])!;
 
 const forKids = (doc: Doc): boolean => (doc.subject ?? []).some((subject) => FOR_KIDS.test(subject));
+// «Harry Potter» is for everyone; the thin ones are for small children.
+const suits = (doc: Doc, mood: string): boolean => !forKids(doc) || (mood === 'fantasy' && (doc.number_of_pages_median ?? 0) > 250);
 const isGood = (doc: Doc): boolean => (doc.ratings_count ?? 0) < FEW_RATINGS || (doc.ratings_average ?? 0) >= GOOD;
 
 function shuffle<T>(list: T[], random: () => number): T[] {
@@ -71,14 +80,14 @@ export async function findIdeas(answers: Answers, skip: (book: Found) => boolean
       throw error;
     }
     const pages = new Map(docs.map((doc) => [doc.key, doc.number_of_pages_median ?? null]));
-    const fresh = tidy(docs.filter((doc) => isGood(doc) && (answers.mood === 'away' || !forKids(doc)))).filter((book) => book.coverUrl && !skip(book) && !ideas.some((idea) => idea.book.id === book.id));
+    const fresh = tidy(docs.filter((doc) => isGood(doc) && suits(doc, answers.mood))).filter((book) => book.coverUrl && !skip(book) && !ideas.some((idea) => idea.book.id === book.id));
     ideas.push(...shuffle(fresh, random).map((book): Idea => ({ book, pages: pages.get(`/works/${book.work}`) ?? null, missed })));
     if (ideas.length >= ENOUGH) break;
   }
   return ideas;
 }
 
-// «Porque querías un libro corto y reciente que enganche.» Only with what the book really has.
+// «Porque querías un libro corto y reciente con mucho suspense.» Only with what the book really has.
 export function reason(answers: Answers, missed: Missed): string {
   const kinds = [missed === 'length' ? '' : answerOf(answers, 'length').why, missed ? '' : answerOf(answers, 'era').why].filter(Boolean).join(' y ');
   const lost = answers.era !== 'any' && answers.length !== 'any' && missed === 'length' ? 'De esa época y ese tamaño no hay más'

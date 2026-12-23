@@ -10,6 +10,7 @@ import { thisYear } from './data/library';
 import * as store from './data/store';
 import { completeSynopses } from './data/synopses';
 import { watchCovers } from './ui/cover';
+import { closeEntrance } from './ui/entrance';
 import { icon, type Glyph } from './ui/icons';
 import { openBackup } from './views/backup';
 import { bookPage, flushReview } from './views/book';
@@ -201,8 +202,12 @@ document.addEventListener('visibilitychange', () => {
 
 async function start(): Promise<void> {
   watchCovers();
-  await store.open();
-  openApp();
+  // Only when the app opens on Inicio, not on a link to a book or a list.
+  const openEntrance = parse(location.hash).name ? () => {} : closeEntrance();
+  try {
+    await store.open();
+    openApp();
+  } finally { openEntrance(); }
   void keepStorage();
   setTimeout(() => void completeSynopses(), 1500);
 }

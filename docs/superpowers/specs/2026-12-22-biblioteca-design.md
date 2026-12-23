@@ -74,10 +74,13 @@ vacías llevan solo texto (los grabados azules se quitaron el 23-12-2026).
 - **Baldas:** las portadas se apoyan en una línea fina continua, con título y autor debajo.
 - **Libros sin portada:** tapa de tela en tono apagado con título y autor, nunca un hueco gris.
 - **Inicio** es una estantería de madera clara, con la placa del año en la misma madera. Encima, el libro que se está leyendo; en las baldas, Quiero leer (de
-  frente), Leídos (de lomo, solo los del año en curso, todos) y Mis favoritos (de frente). Quiero leer y favoritos
+  frente), Leídos (de lomo, solo los del año en curso, todos; la balda empieza en 2027) y Mis favoritos (de frente). Quiero leer y favoritos
   enseñan 8 libros pequeños: dos baldas de cuatro como mucho. Las cifras están en Estadísticas.
 - **Lomos:** no hay catálogo de lomos reales, así que cada uno se dibuja con los colores del borde izquierdo de su
   portada, y el título en un color de la propia cubierta que se lea bien. Sin portada, tela con su título.
 - **Estadísticas:** cada año es una pila de libros. Un solo color y sin valoración media.
+- **Entrada:** al abrir la app en Inicio, los tres libros del logo caen sobre su balda, el último se inclina y la lámina rosa
+  sube (1,9 s; `ui/entrance.ts`). Un toque la acelera y una tecla la quita. Se probaron antes una estantería que se aparta y un
+  libro que pasa páginas.
 - **Movimiento:** la portada viaja de la balda a la ficha; el resto, respuestas cortas. Nada con teclado ni con
   «reducir movimiento».

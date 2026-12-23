@@ -14,8 +14,9 @@ const catalogue = (answer: (query: string) => object[] | null) => {
   });
   return asked;
 };
+const KIDS = ['nyt:middle-grade-paperback-monthly=2023-11-12'];
 const signal = new AbortController().signal;
-const short = { mood: 'hook', length: 'short', era: 'recent' };
+const short = { mood: 'thriller', length: 'short', era: 'recent' };
 const keys = (ideas: { book: { id: string }; missed: string }[]) => ideas.map(({ book, missed }) => `${book.id.slice(3)}${missed}`).sort();
 
 afterEach(() => vi.unstubAllGlobals());
@@ -35,12 +36,12 @@ describe('No sé qué leer', () => {
   });
   it('leaves out mine, the badly rated and the ones without a cover', async () => {
     catalogue(() => [...books(1, 6), ...books(20, 1, { ratings_average: 3 }), ...books(30, 1, { cover_i: undefined })]);
-    expect(keys(await findIdeas({ mood: 'laugh', length: 'any', era: 'any' }, (book) => book.title === 'Libro 3', signal))).toEqual(['OL1W', 'OL2W', 'OL4W', 'OL5W', 'OL6W'].sort());
+    expect(keys(await findIdeas({ mood: 'love', length: 'any', era: 'any' }, (book) => book.title === 'Libro 3', signal))).toEqual(['OL1W', 'OL2W', 'OL4W', 'OL5W', 'OL6W'].sort());
   });
-  it('keeps children\'s books only for another world', async () => {
-    catalogue(() => [...books(1, 5), ...books(9, 1, { subject: ['nyt:middle-grade-paperback-monthly=2023-11-12'] })]);
+  it('leaves out children\'s books, except the thick ones in fantasy', async () => {
+    catalogue(() => [...books(1, 5), ...books(9, 1, { subject: KIDS }), ...books(10, 1, { subject: KIDS, number_of_pages_median: 400 })]);
     expect(await findIdeas(short, () => false, signal)).toHaveLength(5);
-    expect(await findIdeas({ ...short, mood: 'away' }, () => false, signal)).toHaveLength(6);
+    expect(keys(await findIdeas({ ...short, mood: 'fantasy' }, () => false, signal))).toEqual(['OL1W', 'OL2W', 'OL3W', 'OL4W', 'OL5W', 'OL10W'].sort());
   });
   it('gives the few it has if the catalogue fails later, and fails if it has none', async () => {
     catalogue((query) => (query.includes('first_publish') ? books(1, 2) : null));
@@ -49,9 +50,9 @@ describe('No sé qué leer', () => {
     await expect(findIdeas(short, () => false, signal)).rejects.toThrow('503');
   });
   it('says why, without promising what the book does not have', () => {
-    expect(reason(short, '')).toBe('Porque querías un libro corto y reciente que enganche.');
-    expect(reason(short, 'era')).toBe('Porque querías un libro corto que enganche. De esa época no hay más, así que he abierto un poco la búsqueda.');
-    expect(reason({ mood: 'laugh', length: 'any', era: 'any' }, '')).toBe('Porque querías un libro para reírte.');
+    expect(reason(short, '')).toBe('Porque querías un libro corto y reciente con mucho suspense.');
+    expect(reason(short, 'era')).toBe('Porque querías un libro corto con mucho suspense. De esa época no hay más, así que he abierto un poco la búsqueda.');
+    expect(reason({ mood: 'love', length: 'any', era: 'any' }, '')).toBe('Porque querías un libro con una historia de amor.');
   });
   it('has something to ask for every answer except «me da igual»', () => {
     for (const { answers } of questions(2026)) for (const answer of answers) expect(!!answer.query).toBe(answer.id !== 'any');
