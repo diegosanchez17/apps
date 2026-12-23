@@ -19,7 +19,7 @@ import {
 } from './bank';
 import { bankInfoBody, watchBankPhotos } from './bank-sheet';
 import { groupStyle, mainMuscle, photoSlot, watchPhotos, watchThumbs } from './bank-rows';
-import { carouselHtml, equipmentChipsHtml, groupGridHtml, marked, tileHtml } from './bank-views';
+import { equipmentChipsHtml, groupGridHtml, marked, tileHtml, yoursHtml } from './bank-views';
 import { readRecent, rememberViewed, yourExercises } from './bank-recent';
 import {
   activeRoutine, addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, NEW_EXERCISE, normalizeName,
@@ -64,7 +64,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
   const startRow = start === undefined ? '' : JSON.stringify(opened.exercises[start]);
   let view: View = exerciseId === undefined || onPick ? { kind: 'picker' } : { kind: 'fields' };
   let query = '';
-  // Picker view: undefined is its home (search, «Tus ejercicios», groups); else a muscle group or CUSTOM.
+  // Picker view: undefined is its home (search, routine and recently viewed, groups); else a muscle group or CUSTOM.
   let group: string | undefined;
   // Equipment filter inside a muscle group.
   let equipment: string | undefined;
@@ -309,7 +309,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const closest = key && bank && group !== CUSTOM && !matches.length ? closestBank(query, bank) : undefined;
     const suggestion = closest && (!group || closest.group === group) && (!equipment || closest.equipment === equipment)
       ? bankOption(closest, 'Parecido') : '';
-    // Home, nothing typed: «Tus ejercicios» and the muscle groups instead of a list.
+    // Home, nothing typed: the person's own rows and the muscle groups instead of a list.
     if (!key && !group && bank) return homeHtml(state, links);
     const rows = suggestion + matches.map((row) => row.html()).join('');
 
@@ -326,16 +326,17 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     return `<ul class="ex-results" aria-label="${escapeHtml(resultsLabel())}">${rows + create + empty}</ul>`;
   }
 
-  // The picker's home: the person's exercises as a carousel (ticked like rows while adding, picked at once when
+  // The picker's home: the active routine and the recently viewed as carousels (ticked like rows while adding, picked at once when
   // changing; the ones already in the day greyed out), then one card per muscle group and one for their own.
   function homeHtml(state: (id: string | undefined) => { isCurrent: boolean; taken: boolean }, links: Map<string, ExerciseDef>): string {
     if (!bank) return '';
-    const tiles = yourExercises(data, bank, readRecent()).map((e) => {
+    const tile = (e: BankExercise): string => {
       const key = `b:${e.id}`;
       const { taken } = state(links.get(e.id)?.id);
       const attrs = adding() ? pickAttrs(key, taken) : `data-bank-choose="${escapeHtml(e.id)}"`;
       return tileHtml(e, { attrs: `data-name="${escapeHtml(e.name)}" ${attrs}`, tick: tick(key, taken), disabled: taken });
-    });
+    };
+    const { routine, recent } = yourExercises(data, bank, readRecent());
     const own = `
       <li>
         <button type="button" class="bb-group bb-group-custom" data-bb-group="${CUSTOM}">
@@ -343,7 +344,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           <span class="bb-group-art" aria-hidden="true">${icon('dumbbell')}</span>
         </button>
       </li>`;
-    return carouselHtml(activeRoutine(data).name, tiles) + groupGridHtml(bank, own);
+    return yoursHtml(activeRoutine(data).name, { routine: routine.map(tile), recent: recent.map(tile) }) + groupGridHtml(bank, own);
   }
 
   function pickerHtml(): string {

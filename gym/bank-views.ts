@@ -1,9 +1,11 @@
 // Pieces of markup shared by the bank on its own (bank-browser.ts) and the routine picker (exercise-sheet.ts):
-// the «Tus ejercicios» carousel, the muscle-group cards, the equipment chips and the typed text marked in a name.
+// the «Tu rutina» and «Vistos hace poco» carousels, the muscle-group cards, the equipment chips and the typed text marked in a name.
 
 import { escapeHtml } from '../shared/html';
+import { icon } from '../shared/icons';
 import { BANK_GROUPS, bankInGroup, equipmentInGroup, type BankExercise, type BankIndex } from './bank';
 import { groupStyle, groupThumbSvg, photoSlot } from './bank-rows';
+import type { YourExercises } from './bank-recent';
 import { searchWords } from './exercise-search';
 import { normalizeName } from './data';
 
@@ -47,14 +49,27 @@ export function tileHtml(e: BankExercise, { attrs, tick = '', disabled = false }
     </li>`;
 }
 
-// «Tus ejercicios», with the active routine's name beside it; nothing when there are no tiles.
-export function carouselHtml(routineName: string, tiles: string[]): string {
-  if (!tiles.length) return '';
+// The way into the bank from «Rutinas»: what it is, how many it has (once loaded) and two of its figures.
+export function bankEntryHtml(count: number | undefined, pictures: (string | undefined)[]): string {
+  const figures = pictures.map((src) => (src ? `<img src="${escapeHtml(src)}" alt="" width="720" height="720" decoding="async">` : '')).join('');
   return `
-    <section class="bb-mine" aria-labelledby="bb-mine-title">
-      <div class="bb-label"><h3 id="bb-mine-title">Tus ejercicios</h3><span>${escapeHtml(routineName)}</span></div>
-      <ul class="bb-carousel">${tiles.join('')}</ul>
-    </section>`;
+    <button type="button" class="rt-bank" data-action="rt-bank">
+      <span class="rt-bank-text">
+        <b>Banco de ejercicios${icon('chevron')}</b>
+        <small>${count ? `${count} ejercicios` : 'Ejercicios'} con vídeo y técnica</small>
+      </span>
+      <span class="rt-bank-art" aria-hidden="true">${figures}</span>
+    </button>`;
+}
+
+// «Tu rutina», with the active routine's name beside it, then «Vistos hace poco»; a row with no tiles is left out.
+export function yoursHtml(routineName: string, tiles: YourExercises<string>): string {
+  const row = (id: string, title: string, items: string[], note = ''): string => (items.length ? `
+    <section class="bb-mine" aria-labelledby="${id}">
+      <div class="bb-label"><h3 id="${id}">${title}</h3>${note ? `<span>${escapeHtml(note)}</span>` : ''}</div>
+      <ul class="bb-carousel">${items.join('')}</ul>
+    </section>` : '');
+  return row('bb-routine-title', 'Tu rutina', tiles.routine, routineName) + row('bb-recent-title', 'Vistos hace poco', tiles.recent);
 }
 
 // «Por grupo»: one card per muscle group with its number of exercises, then `extra` cards (already <li>).

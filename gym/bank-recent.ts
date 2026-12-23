@@ -1,4 +1,4 @@
-// «Tus ejercicios» of the exercise bank: the ones last opened there, then the ones of the active routine.
+// The person's own rows of the exercise bank: «Tu rutina» (the active one) and «Vistos hace poco» (last opened there).
 // The recently viewed live on this device only, under the account's prefix, so signing out clears them.
 
 import { currentStoreUser } from '../shared/storage';
@@ -33,17 +33,18 @@ export function rememberViewed(id: string): void {
   }
 }
 
-export function yourExercises(data: GymData, index: BankIndex, recent: string[], max = RECENT_MAX): BankExercise[] {
+export interface YourExercises<T = BankExercise> { routine: T[]; recent: T[] }
+
+// No exercise is in both rows: a viewed one that belongs to the routine stays there, where it is ticked once.
+export function yourExercises(data: GymData, index: BankIndex, recent: string[]): YourExercises {
   const routine = activeRoutine(data).days.flatMap((day) => day.exercises)
     .map((item) => data.exercises[item.exerciseId])
     .map((def) => (def ? bankForDef(def, index) : undefined));
   const seen = new Set<string>();
-  const out: BankExercise[] = [];
-  for (const exercise of [...recent.map((id) => index.byId.get(id)), ...routine]) {
-    if (!exercise || seen.has(exercise.id)) continue;
+  const fresh = (list: (BankExercise | undefined)[]): BankExercise[] => list.filter((exercise): exercise is BankExercise => {
+    if (!exercise || seen.has(exercise.id)) return false;
     seen.add(exercise.id);
-    out.push(exercise);
-    if (out.length === max) break;
-  }
-  return out;
+    return true;
+  });
+  return { routine: fresh(routine), recent: fresh(recent.map((id) => index.byId.get(id))) };
 }

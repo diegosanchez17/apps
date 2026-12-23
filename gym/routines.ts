@@ -15,6 +15,9 @@ import { changedDefs, workingCopy, type WorkingCopy } from './working-copy';
 import { isUnilateral, sideOrderHtml } from './sides';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
+import { bankEntryHtml } from './bank-views';
+import { bankIfLoaded } from './bank';
+import { moveFor } from './moves';
 import { askConfirm } from '../shared/confirm';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
@@ -174,6 +177,10 @@ function renderOther(data: GymData, routine: Routine, archived: boolean): string
     </section>`;
 }
 
+// One hangs from the top edge of the panel, the other stands at the bottom (see .rt-bank-art).
+const bankEntry = (): string =>
+  bankEntryHtml(bankIfLoaded()?.list.length, [moveFor('Pullups')?.views.back?.poster, moveFor('Barbell_Squat')?.views.front?.poster]);
+
 function renderList(data: GymData): string {
   const active = activeRoutine(data);
   if (isBlankStart(data)) {
@@ -181,6 +188,7 @@ function renderList(data: GymData): string {
     <div class="routines">
       <div class="card empty">${icon('list')}Aún no tienes ninguna rutina.
         <button class="btn btn-primary empty-action" data-action="rt-edit" data-id="${escapeHtml(active.id)}">${icon('plus')} Crear mi rutina</button></div>
+      ${bankEntry()}
     </div>`;
   }
   // Most recently activated (or created) first.
@@ -191,6 +199,7 @@ function renderList(data: GymData): string {
   return `
     <div class="routines">
       ${renderActive(data, active)}
+      ${bankEntry()}
       ${others.length ? `<h3 class="rt-label">Otras rutinas</h3>${others.map((r) => renderOther(data, r, false)).join('')}` : ''}
       ${archived.length ? `
         <details class="rt-archived" ${archivedOpen ? 'open' : ''}>

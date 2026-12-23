@@ -88,21 +88,30 @@ describe('yourExercises', () => {
     c: { id: 'c', name: 'Peso muerto rumano', bankId: 'Romanian_Deadlift' },
   }, ['a', 'b', 'c']);
 
-  it('lists the recently viewed first, then the active routine, without repeats or unknown ones', () => {
-    expect(recent.yourExercises(data, index, ['Romanian_Deadlift', 'Gone_Id']).map((e) => e.id))
-      .toEqual(['Romanian_Deadlift', 'Face_Pull']);
+  const ids = (rows: { routine: BankExercise[]; recent: BankExercise[] }) =>
+    ({ routine: rows.routine.map((e) => e.id), recent: rows.recent.map((e) => e.id) });
+
+  it('keeps the active routine apart from the recently viewed, each in its order', () => {
+    expect(ids(recent.yourExercises(data, index, ['Dumbbell_Shoulder_Press'])))
+      .toEqual({ routine: ['Face_Pull', 'Romanian_Deadlift'], recent: ['Dumbbell_Shoulder_Press'] });
   });
 
-  it('keeps at most max', () => {
-    expect(recent.yourExercises(data, index, ['Romanian_Deadlift'], 1).map((e) => e.id)).toEqual(['Romanian_Deadlift']);
+  it('shows a viewed exercise of the routine only in the routine, and skips unknown ones', () => {
+    expect(ids(recent.yourExercises(data, index, ['Romanian_Deadlift', 'Gone_Id'])))
+      .toEqual({ routine: ['Face_Pull', 'Romanian_Deadlift'], recent: [] });
+  });
+
+  it('lists once an exercise the routine has on several days', () => {
+    const twice = dataWith(data.exercises, ['a', 'c', 'a']);
+    expect(ids(recent.yourExercises(twice, index, [])).routine).toEqual(['Face_Pull', 'Romanian_Deadlift']);
   });
 
   it('shows a routine exercise linked to a removed duplicate as the exercise it became', () => {
     const aliased = dataWith({ s: { id: 's', name: 'Press viejo', bankId: 'Seated_Dumbbell_Press' } }, ['s']);
-    expect(recent.yourExercises(aliased, index, []).map((e) => e.id)).toEqual(['Dumbbell_Shoulder_Press']);
+    expect(ids(recent.yourExercises(aliased, index, [])).routine).toEqual(['Dumbbell_Shoulder_Press']);
   });
 
   it('is empty with nothing viewed and an empty routine', () => {
-    expect(recent.yourExercises(dataWith({}, []), index, [])).toEqual([]);
+    expect(ids(recent.yourExercises(dataWith({}, []), index, []))).toEqual({ routine: [], recent: [] });
   });
 });

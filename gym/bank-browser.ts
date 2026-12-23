@@ -1,7 +1,7 @@
 // The exercise bank on its own, to look things up: open any exercise's sheet (photos, muscle map, technique).
 // Opened from «Rutinas», or from any technique sheet; it changes nothing, so it has no «Añadir».
-// It opens on the search, the person's own exercises (last opened here, then the active routine) as a photo
-// carousel, and one card per muscle group. Typing swaps that for the results; a group opens its own list, with
+// It opens on the search, the active routine and the exercises last opened here as photo carousels,
+// and one card per muscle group. Typing swaps that for the results; a group opens its own list, with
 // its own search and an equipment filter. Photos load as they come into view (there are hundreds).
 
 import { icon } from '../shared/icons';
@@ -11,7 +11,7 @@ import { openSheet } from './sheet';
 import { bankIfLoaded, loadBank, type BankExercise, type BankIndex } from './bank';
 import { bankInfoBody, watchBankPhotos } from './bank-sheet';
 import { groupColor, mainMuscle, paintBank, photoSlot, watchPhotos } from './bank-rows';
-import { carouselHtml, equipmentChipsHtml, groupGridHtml, marked, tileHtml } from './bank-views';
+import { equipmentChipsHtml, groupGridHtml, marked, tileHtml, yoursHtml } from './bank-views';
 import { readRecent, rememberViewed, yourExercises } from './bank-recent';
 import { searchExercises } from './exercise-search';
 import { activeRoutine, normalizeName, type GymData } from './data';
@@ -80,8 +80,9 @@ export function openBankBrowser(data: GymData): void {
 
   function homeContent(): string {
     if (!bank) return '<p class="ex-none">Cargando ejercicios…</p>';
-    const tiles = yourExercises(data, bank, readRecent()).map((e) => tileHtml(e, { attrs: `data-bb-open="${escapeHtml(e.id)}"` }));
-    return carouselHtml(activeRoutine(data).name, tiles) + groupGridHtml(bank);
+    const tile = (e: BankExercise): string => tileHtml(e, { attrs: `data-bb-open="${escapeHtml(e.id)}"` });
+    const { routine, recent } = yourExercises(data, bank, readRecent());
+    return yoursHtml(activeRoutine(data).name, { routine: routine.map(tile), recent: recent.map(tile) }) + groupGridHtml(bank);
   }
 
   // What goes under the search: results while typing, else the view's own content.

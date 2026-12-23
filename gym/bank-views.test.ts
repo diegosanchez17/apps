@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { escapeHtml } from '../shared/html';
 import { BANK_GROUPS, makeBankIndex, type BankExercise } from './bank';
-import { carouselHtml, equipmentChipsHtml, groupGridHtml, marked, tileHtml } from './bank-views';
+import { bankEntryHtml, equipmentChipsHtml, groupGridHtml, marked, tileHtml, yoursHtml } from './bank-views';
 
 const ex = (id: string, name: string, group = 'Pecho', equipment = 'Barra'): BankExercise =>
   ({ id, name, group, primary: [], secondary: [], focus: ['Pectoral mayor'], equipment, steps: [] });
@@ -36,9 +36,33 @@ describe('carousel tiles', () => {
     expect(html).toContain('<i class="ex-tick"></i>');
     expect(html).toContain('disabled');
   });
-  it('shows nothing for an empty carousel', () => {
-    expect(carouselHtml('Rutina 03', [])).toBe('');
-    expect(carouselHtml('Rutina 03', ['<li>x</li>'])).toContain('Tus ejercicios');
+  it('has a titled row for the routine, with its name, and another for the recently viewed', () => {
+    const html = yoursHtml('Rutina <03>', { routine: ['<li>a</li>'], recent: ['<li>b</li>'] });
+    expect(html).toContain(`Tu rutina</h3><span>${escapeHtml('Rutina <03>')}</span>`);
+    expect(html.replace(/\s+/g, '')).toMatch(/Turutina.*<li>a<\/li>.*Vistoshacepoco<\/h3><\/div>.*<li>b<\/li>/);
+    const titles = [...html.matchAll(/<h3 id="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(titles).size).toBe(2);
+    expect([...html.matchAll(/aria-labelledby="([^"]+)"/g)].map((m) => m[1])).toEqual(titles);
+  });
+  it('leaves out a row with no tiles', () => {
+    expect(yoursHtml('Rutina 03', { routine: [], recent: [] })).toBe('');
+    expect(yoursHtml('Rutina 03', { routine: [], recent: ['<li>b</li>'] })).not.toContain('Tu rutina');
+    expect(yoursHtml('Rutina 03', { routine: ['<li>a</li>'], recent: [] })).not.toContain('Vistos');
+  });
+});
+
+describe('way into the bank from «Rutinas»', () => {
+  it('names the bank, says how many exercises it has and shows its figures', () => {
+    const html = bankEntryHtml(641, ['pull.webp', 'squat.webp']);
+    expect(html).toContain('data-action="rt-bank"');
+    expect(html).toContain('Banco de ejercicios');
+    expect(html).toContain('641 ejercicios');
+    expect([...html.matchAll(/<img src="([^"]+)" alt=""/g)].map((m) => m[1])).toEqual(['pull.webp', 'squat.webp']);
+  });
+  it('works before the bank has loaded and without pictures', () => {
+    const html = bankEntryHtml(undefined, [undefined, undefined]);
+    expect(html).toContain('Banco de ejercicios');
+    expect(html).not.toMatch(/undefined|<img/);
   });
 });
 

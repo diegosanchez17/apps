@@ -939,7 +939,6 @@ function render(animateEntry = false): void {
             : view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
             : view === 'friends' ? `<span class="fr-actions">${requestsButton(friendsState())}<button class="menu-btn" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button></span>`
             : view === 'plaza' ? `<span class="pz-count">${plazaCountText()}</span>`
-            : view === 'routines' && !isEditingRoutine() ? `<button class="rt-bank-btn" data-action="rt-bank" aria-label="Banco de ejercicios">${icon('dumbbell')}<span aria-hidden="true">Ejercicios</span></button>`
             : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>' : '<span></span>'}
         </div>
         ${workoutBar()}
@@ -1779,6 +1778,8 @@ void loadBank().then((bank) => {
   if (adoptBankNames(data, bank)) { persist(); render(); return; }
   // «General» was drawn without the muscles of each exercise: now it can count sets per muscle.
   if (view === 'stats' && !isSheetOpen()) { render(); return; }
+  // «Rutinas» was drawn without the number of exercises.
+  document.querySelector('.rt-bank small')?.replaceChildren(`${bank.list.length} ejercicios con vídeo y técnica`);
   for (const thumb of document.querySelectorAll<HTMLElement>('.exercise .ex-thumb')) {
     thumb.outerHTML = thumbHtml(thumb.dataset.thumb!, thumb.classList.contains('is-done'), !!thumb.closest('.exercise.is-open'));
   }
