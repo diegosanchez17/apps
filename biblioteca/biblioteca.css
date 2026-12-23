@@ -712,7 +712,7 @@ input:placeholder-shown + .clear { visibility: hidden; }
   .pick:nth-last-child(-n + 2), .pick:last-child:nth-child(5) { grid-column: 1 / -1; }
 }
 /* ---- The way in: the books of the logo drop onto the shelf, the last one leans, and the sheet goes up ---- */
-.entrance { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #e9d6d0; touch-action: none; cursor: pointer; will-change: transform; }
+.entrance { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #f3cec8; touch-action: none; cursor: pointer; will-change: transform; }
 .entrance svg { width: min(56vw, 280px); overflow: visible; }
 .entrance g { opacity: 0; }
 .entrance .leaning { transform-box: fill-box; transform-origin: 0 100%; }
