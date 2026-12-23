@@ -145,7 +145,8 @@ export function pullUpBar(fig, { at, half = .62 }) {
 }
 
 // Lat machine: wide bar on a cable that goes up out of the picture, seat and thigh roller. No tower: it would hide the back.
-export function pulldown(fig, { seat, thighs }) {
+// Without `bar`, only the seat: what the hands hold comes apart.
+export function pulldown(fig, { seat, thighs, bar: withBar = true }) {
   const all = new THREE.Group(), frame = painted(), cushion = padding();
   box(all, new RoundedBoxGeometry(.34, .07, .36, 5, .022), cushion, 0, seat - .035, .03);
   box(all, new RoundedBoxGeometry(.07, seat - .07, .07, 2, .008), frame, 0, (seat - .07) / 2, .03);
@@ -158,6 +159,7 @@ export function pulldown(fig, { seat, thighs }) {
   lay(roller, tube(.012, .50), chrome());
   roller.position.set(0, y, z);
   all.add(roller);
+  if (!withBar) { fig.room.add(all); return { show: shownWith(all) }; }
 
   const bar = new THREE.Group(), steel = chrome();
   lay(bar, tube(.0136, .92), gripped(16, 126));
@@ -238,11 +240,11 @@ export function link(group, radius, material) {
   const part = new THREE.Mesh(tube(1, 1), material);
   part.castShadow = true;
   group.add(part);
-  return (from, to) => {
+  return (from, to, thick = radius) => {
     const way = to.clone().sub(from), length = way.length();
     part.position.copy(from).add(to).multiplyScalar(.5);
     part.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), way.divideScalar(length || 1));
-    part.scale.set(radius, length, radius);
+    part.scale.set(thick, length, thick);
   };
 }
 // A point of the handle a hand holds, in the room: `along` metres from its middle, towards the thumb.
@@ -322,7 +324,8 @@ export function cableHandle(fig, { pulley, side = 0 }) {
 }
 
 // Both hands on one attachment: the two ends of a rope, or with `rigid` the steel V of the seated row.
-export function cableRope(fig, { pulley, rigid = false, length = .21 }) {
+// `behind`: [height, depth] on the resting trunk where the ends meet, when the rope goes over the shoulders.
+export function cableRope(fig, { pulley, rigid = false, length = .21, behind = null }) {
   const all = new THREE.Group(), from = new Vector3(...pulley), web = rubber(), steel = chrome();
   const rope = rigid ? steel : new THREE.MeshStandardMaterial({ color: '#3a3f46', roughness: .9, envMapIntensity: .5 });
   const sides = [0, 1].map(() => ({ hold: link(all, rigid ? .0145 : .0135, rigid ? web : rope), lead: link(all, rigid ? .0070 : .0135, rope), tail: link(all, rigid ? .0070 : .0135, rope) }));
@@ -335,6 +338,8 @@ export function cableRope(fig, { pulley, rigid = false, length = .21 }) {
       const tops = [0, 1].map((side) => handPoint(fig, side, .055)), ends = [0, 1].map((side) => handPoint(fig, side, rigid ? -.055 : -.070));
       const middle = tops[0].clone().add(tops[1]).multiplyScalar(.5), half = tops[0].distanceTo(tops[1]) / 2;
       const way = from.clone().sub(middle).normalize(), ring = middle.clone().addScaledVector(way, Math.sqrt(Math.max(.0016, length ** 2 - half ** 2)));
+      if (behind) ring.set(0, ...behind).applyMatrix4(fig.chest.matrix).applyMatrix4(fig.root.matrix);
+      if (behind) way.copy(from).sub(ring).normalize();
       sides.forEach(({ hold, lead, tail }, side) => {
         hold(tops[side], ends[side]);
         lead(tops[side], ring);
@@ -348,14 +353,14 @@ export function cableRope(fig, { pulley, rigid = false, length = .21 }) {
   };
 }
 
-// Padded cuff round the left ankle, pulled from `pulley`.
-export function ankleCuff(fig, { pulley }) {
+// Padded cuff round one ankle (the left one), pulled from `pulley`.
+export function ankleCuff(fig, { pulley, side = 0 }) {
   const all = new THREE.Group(), from = new Vector3(...pulley), cuff = link(all, .047, padding()), hook = link(all, .009, chrome()), cable = link(all, .004, rubber());
   fig.room.add(all);
   return {
     show: shownWith(all),
     pose() {
-      const [ankle] = fig.ankles, up = fig.knees[0].clone().sub(ankle).normalize(), middle = ankle.clone().addScaledVector(up, .070);
+      const ankle = fig.ankles[side], up = fig.knees[side].clone().sub(ankle).normalize(), middle = ankle.clone().addScaledVector(up, .070);
       cuff(middle.clone().addScaledVector(up, -.026), middle.clone().addScaledVector(up, .026));
       const way = from.clone().sub(middle).normalize(), edge = middle.clone().addScaledVector(way, .044), near = edge.clone().addScaledVector(way, .05);
       hook(edge, near);
@@ -385,8 +390,8 @@ export function rowSeat(fig, { top, feet: [y, z], lean, pulley }) {
   return { show: shownWith(all) };
 }
 
-// Kettlebell with the middle of its handle's sides at a point of the body.
-export function kettlebell(fig, { parent, at }) {
+// Kettlebell standing up, with the middle of its handle's sides at the origin.
+function bell(size = 1) {
   const all = new THREE.Group(), black = rubber(), steel = gripped(40, 6);
   lay(all, new THREE.SphereGeometry(.094, 48, 32), black);
   all.children.at(-1).position.y = -.128;
@@ -395,7 +400,14 @@ export function kettlebell(fig, { parent, at }) {
   const line = [[-.044, -.066], [-.057, -.030], [-.058, .010], [-.046, .040], [0, .050], [.046, .040], [.058, .010], [.057, -.030], [.044, -.066]].map(([x, y]) => new Vector3(x, y, 0));
   const handle = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 80, .0145, 20), steel);
   for (const part of [base, handle]) { part.castShadow = part.receiveShadow = true; all.add(part); }
+  all.scale.setScalar(size);
+  return all;
+}
+// At a point of the body or of the room.
+export function kettlebell(fig, { parent = fig.room, at, size = 1, turn = 0 }) {
+  const all = bell(size);
   all.position.set(...at);
+  all.rotation.y = turn * Math.PI / 180;
   parent.add(all);
   return { show: shownWith(all) };
 }
@@ -425,10 +437,14 @@ export function heavyDumbbell(fig, { drop = .075 } = {}) {
 }
 
 // A plate held by its rim, one hand at each side.
-export function heldPlate(fig, { radius }) {
-  const R = radius, w = .019, plate = new THREE.Group();
+function weightPlate(R) {
+  const w = .019, plate = new THREE.Group();
   lay(plate, lathe([[.026, -w], [.052, -w], [.056, -w * .62], [R * .80, -w * .62], [R * .84, -w], [R * .985, -w], [R, -w * .8], [R, w * .8], [R * .985, w], [R * .84, w], [R * .80, w * .62], [.056, w * .62], [.052, w], [.026, w]], 72), rubber());
   lay(plate, lathe([[.0255, -w], [.044, -w], [.046, -w * .9], [.046, w * .9], [.044, w], [.0255, w]], 40), chrome());
+  return plate;
+}
+export function heldPlate(fig, { radius }) {
+  const plate = weightPlate(radius);
   fig.room.add(plate);
   return {
     show: shownWith(plate),
@@ -438,4 +454,315 @@ export function heldPlate(fig, { radius }) {
       plate.quaternion.setFromUnitVectors(X, across.cross(up).normalize());
     },
   };
+}
+
+// Straight bar resting on two uprights, to hang under it.
+export function rackBar(fig, { at: [, y, z], half = .60 }) {
+  const all = new THREE.Group(), frame = painted();
+  lay(all, tube(.0145, half * 2), gripped(16, 165));
+  all.children.at(-1).position.set(0, y, z);
+  for (const end of [-1, 1]) {
+    box(all, new RoundedBoxGeometry(.055, y + .10, .055, 2, .008), frame, end * (half + .02), (y + .10) / 2, z);
+    box(all, new RoundedBoxGeometry(.06, .045, .60, 2, .010), frame, end * (half + .02), .0225, z);
+  }
+  fig.room.add(all);
+  return { show: shownWith(all) };
+}
+
+// Two short handles side by side, hooked over a pull-up bar.
+export function vGrip(fig, { at: [, y, z], half, bar }) {
+  const all = new THREE.Group(), steel = chrome(), web = rubber(), top = new Vector3(0, bar, z);
+  for (const side of [-1, 1]) {
+    const ends = [-.062, .062].map((along) => new Vector3(side * half, y, z + along));
+    link(all, .0150, web)(...ends);
+    for (const end of ends) link(all, .0065, steel)(end, top);
+  }
+  lay(all, lathe([[.016, -.020], [.024, -.020], [.024, .020], [.016, .020]], 32), steel);
+  all.children.at(-1).position.copy(top);
+  fig.room.add(all);
+  return { show: shownWith(all) };
+}
+
+// Belt round the waist with a plate that hangs in front of the thighs.
+export function dipBelt(fig) {
+  const all = new THREE.Group(), plate = new THREE.Group(), leather = rubber(), steel = chrome(), belt = new THREE.Mesh(new THREE.TorusGeometry(1, .13, 14, 72), leather);
+  belt.rotation.x = Math.PI / 2;
+  belt.scale.set(.150, .118, .16);
+  belt.position.set(0, .985, .004);
+  fig.root.add(belt);
+  const R = .125, w = .018;
+  lay(plate, lathe([[.026, -w], [.052, -w], [.056, -w * .62], [R * .80, -w * .62], [R * .84, -w], [R * .985, -w], [R, -w * .8], [R, w * .8], [R * .985, w], [R * .84, w], [R * .80, w * .62], [.056, w * .62], [.052, w], [.026, w]], 72), leather);
+  plate.rotation.y = Math.PI / 2;
+  const chains = [-1, 1].map((side) => [side, link(all, .005, steel)]);
+  all.add(plate);
+  fig.room.add(all);
+  return {
+    show: (on) => { all.visible = belt.visible = on; },
+    pose() {
+      const front = new Vector3(0, .975, .125).applyMatrix4(fig.root.matrix), middle = front.clone().add(new Vector3(0, -.31, .075));
+      plate.position.copy(middle);
+      for (const [side, chain] of chains) chain(new Vector3(side * .07, .985, .110).applyMatrix4(fig.root.matrix), middle.clone().add(new Vector3(0, .030, 0)));
+    },
+  };
+}
+
+// Hexagonal bar: the figure stands inside and holds the two raised handles, `x` from the middle.
+export function trapBar(fig, { x }) {
+  const all = new THREE.Group(), steel = chrome(), black = rubber(), low = -.060;
+  const corners = [[.30, .34], [.56, 0], [.30, -.34], [-.30, -.34], [-.56, 0], [-.30, .34]].map(([a, b]) => new Vector3(a, low, b));
+  corners.forEach((corner, i) => link(all, .0165, steel)(corner, corners[(i + 1) % 6]));
+  for (const side of [-1, 1]) {
+    link(all, .0145, gripped(16, 30))(new Vector3(side * x, 0, -.085), new Vector3(side * x, 0, .085));
+    for (const end of [-1, 1]) {
+      link(all, .0125, steel)(new Vector3(side * x, 0, end * .085), new Vector3(side * x, low, end * .115));
+      link(all, .0145, steel)(new Vector3(side * x, low, end * .115), new Vector3(side * x, low, end * (.34 - (x - .30) * 1.31)));
+    }
+    link(all, .0145, steel)(new Vector3(side * x, low, -.115), new Vector3(side * x, low, .115));
+    for (const [at, R, w] of [[.660, .205, .021], [.700, .150, .015]]) {
+      lay(all, lathe([[.026, -w], [.052, -w], [.056, -w * .62], [R * .80, -w * .62], [R * .84, -w], [R * .985, -w], [R, -w * .8], [R, w * .8], [R * .985, w], [R * .84, w], [R * .80, w * .62], [.056, w * .62], [.052, w], [.026, w]], 72), black, side * at, side);
+      all.children.at(-1).position.y = low;
+    }
+    lay(all, tube(.0245, .22), steel, side * .665, side);
+    all.children.at(-1).position.y = low;
+  }
+  fig.room.add(all);
+  return { show: shownWith(all), pose: (pose) => all.position.set(...pose.arm.world.at) };
+}
+
+// Small wheel with a handle at each side.
+export function abWheel(fig) {
+  const all = new THREE.Group(), black = rubber();
+  lay(all, lathe([[0, -.020], [.070, -.020], [.086, -.016], [.090, -.008], [.090, .008], [.086, .016], [.070, .020], [0, .020]], 64), black);
+  lay(all, tube(.0145, .36), gripped(16, 50));
+  fig.room.add(all);
+  return { show: shownWith(all), pose: (pose) => all.position.set(...pose.arm.world.at) };
+}
+
+// Something firm to step on, from depth `from` to `to`.
+export function platform(fig, { top, from, to, width = .70, bottom = 0 }) {
+  const all = new THREE.Group();
+  box(all, new RoundedBoxGeometry(width, top - bottom, to - from, 3, .012), rubber(), 0, (top + bottom) / 2, (from + to) / 2);
+  fig.room.add(all);
+  return { show: shownWith(all) };
+}
+
+// Two light plates flat between the palms.
+export function pressedPlates(fig, { radius = .088 } = {}) {
+  const all = new THREE.Group(), w = .0095, R = radius;
+  for (const side of [-1, 1]) lay(all, lathe([[.018, -w], [R * .97, -w], [R, -w * .6], [R, w * .6], [R * .97, w], [.018, w]], 64), rubber(), side * .0105, side);
+  fig.room.add(all);
+  return { show: shownWith(all), pose() { all.position.copy(handPoint(fig, 0)).add(handPoint(fig, 1)).multiplyScalar(.5); } };
+}
+
+// A dumbbell that rests across the thighs, or on one of them: `along` from the hip to the knee, `up` over the bone.
+export function lapDumbbell(fig, { along, up, side = null, size = 1.25 }) {
+  const all = new THREE.Group(), black = rubber(), steel = chrome();
+  const head = lathe([[0, -.030], [.030, -.030], [.0375, -.026], [.0445, -.019], [.0445, .019], [.0375, .026], [.026, .028], [.024, .026], [0, .026]], 6).toNonIndexed();
+  head.computeVertexNormals();
+  lay(all, tube(.0135, .13), gripped(14, 18));
+  for (const end of [-1, 1]) { lay(all, head, black, end * .083, end); lay(all, lathe([[0, .0275], [.021, .0275], [.0225, .0262], [.0225, .024]], 40), steel, end * .083, end); }
+  all.scale.setScalar(size);
+  fig.room.add(all);
+  return {
+    show: shownWith(all),
+    pose() {
+      const sides = side === null ? [0, 1] : [side], middle = new Vector3();
+      for (const s of sides) {
+        const hip = new Vector3(s ? -.08 : .08, .893, -.001).applyMatrix4(fig.root.matrix), way = fig.knees[s].clone().sub(hip), over = new Vector3(0, way.z, -way.y).normalize();
+        middle.add(hip.addScaledVector(way, along).addScaledVector(over, up));
+      }
+      all.position.copy(middle.divideScalar(sides.length));
+    },
+  };
+}
+
+// A plate that rests flat on the front of the trunk; `at`: [height, depth] on the resting figure.
+export function chestPlate(fig, { at: [y, z], radius = .150, lean = 0 }) {
+  const plate = weightPlate(radius);
+  plate.rotation.set(-lean * Math.PI / 180, Math.PI / 2, 0, 'XYZ');
+  plate.position.set(0, y, z);
+  fig.chest.add(plate);
+  return { show: shownWith(plate) };
+}
+
+// A bar that goes where the pose says (`pose.sled`), not where the hands are.
+export function looseBar(fig) {
+  const holder = new THREE.Group(), bar = barbell(fig, { parent: holder, at: [0, 0, 0] });
+  fig.room.add(holder);
+  return { ...bar, pose(...all) { bar.pose?.(...all); holder.position.set(0, ...all[0].sled); } };
+}
+
+// Part of the room moved aside or turned about its upright axis, for gear that only knows how to stand along the body.
+export function placed(fig, { at = [0, 0, 0], turn = 0 }) {
+  const room = new THREE.Group();
+  room.position.set(...at);
+  room.rotation.y = turn * Math.PI / 180;
+  fig.room.add(room);
+  return Object.create(fig, { room: { value: room } });
+}
+
+// From the floor to the top of the handle of a kettlebell that stands on it.
+export const BELL_HEIGHT = .274;
+// The top of its handle at `at`, with the ball towards `down` and the handle along `along`.
+const hangBell = (all, at, down, along) => {
+  const y = down.clone().negate().normalize(), x = along.clone().addScaledVector(y, -along.dot(y)).normalize();
+  all.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+  all.position.copy(at).addScaledVector(y, -.050 * all.scale.x);
+};
+// Where something of the resting hand points to, in the room.
+const handWay = (fig, side, way) => {
+  const turned = way.clone();
+  if (side) turned.x *= -1;
+  return turned.transformDirection(fig.held[side].matrix).transformDirection(fig.root.matrix);
+};
+
+const fingersOf = (fig, side) => handWay(fig, side, fig.palm).cross(handWay(fig, side, fig.across)).multiplyScalar(side ? 1 : -1).normalize();
+
+// One kettlebell per hand. `pose.bell` (one for both, or [left, right]): degrees from in line with the forearm, past the
+// fingers, to the back of the hand, where the ball rests on the forearm; without it, the ball hangs straight down.
+export const RESTS = 128;
+export function kettlebells(fig, { sides = [0, 1], size = .85 } = {}) {
+  const all = sides.map((side) => ({ side, group: bell(size) }));
+  all.forEach(({ group }) => fig.room.add(group));
+  return {
+    show: (on) => all.forEach(({ group }) => { group.visible = on; }),
+    pose(pose) {
+      for (const { side, group } of all) {
+        const told = Array.isArray(pose.bell) ? pose.bell[side] : pose.bell, along = handWay(fig, side, fig.across), down = new Vector3(0, -1, 0), at = handPoint(fig, side);
+        if (typeof told === 'number') {
+          const palm = handWay(fig, side, fig.palm), fingers = fingersOf(fig, side), a = told * Math.PI / 180;
+          down.copy(fingers).multiplyScalar(Math.cos(a)).addScaledVector(palm, -Math.sin(a));
+          // Resting on the forearm, the handle lies across the heel of the hand.
+          at.addScaledVector(fingers, -.024 * Math.min(1, Math.max(0, told / RESTS)));
+          // `pose.plumb`: how much it hangs straight down instead (1 when it stands on the floor).
+          const plumb = (Array.isArray(pose.plumb) ? pose.plumb[side] : pose.plumb) ?? 0;
+          down.lerp(new Vector3(0, -1, 0), plumb).normalize();
+        }
+        hangBell(group, at, down, along);
+      }
+    },
+  };
+}
+// One held with both hands, the ball `pose.ball` away from them (a direction of the room; down without it) or, with
+// `inline`, past the fingers.
+export function sharedBell(fig, { size = 1, up = 0, inline = false } = {}) {
+  const all = bell(size);
+  fig.room.add(all);
+  return {
+    show: shownWith(all),
+    pose(pose) {
+      const [left, right] = [0, 1].map((side) => handPoint(fig, side)), down = new Vector3(...(pose.ball ?? [0, -1, 0]));
+      if (inline) down.copy(fingersOf(fig, 0)).add(fingersOf(fig, 1));
+      down.normalize();
+      hangBell(all, left.clone().add(right).multiplyScalar(.5).addScaledVector(down, -up * size), down, left.sub(right));
+    },
+  };
+}
+// One that goes where the pose says: `pose.free` = { at, down, along }.
+export function freeBell(fig, { size = .85 } = {}) {
+  const all = bell(size);
+  fig.room.add(all);
+  return { show: shownWith(all), pose: ({ free }) => hangBell(all, new Vector3(...free.at), new Vector3(...free.down), new Vector3(...free.along)) };
+}
+
+// A point of the resting body (`part`: `root` for the legs side of the waist, `chest` for the rest), in the room.
+export const bodyPoint = (fig, part, at) => {
+  const point = new Vector3(...at);
+  if (part === 'chest') point.applyMatrix4(fig.chest.matrix);
+  return point.applyMatrix4(fig.root.matrix);
+};
+const elastic = () => new THREE.MeshStandardMaterial({ color: '#4a5058', roughness: .78, envMapIntensity: .55 });
+
+// Rubber bands. `lines(pose)`: for each one, the points it goes through; it gets thinner as it stretches past `rest`.
+export function bands(fig, { lines, count, points = 2, radius = .0085, rest = .8 }) {
+  const all = new THREE.Group(), web = elastic();
+  const parts = Array.from({ length: count }, () => ({ runs: Array.from({ length: points - 1 }, () => link(all, 1, web)), knots: Array.from({ length: points }, () => { const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), web); ball.castShadow = true; all.add(ball); return ball; }) }));
+  fig.room.add(all);
+  return {
+    show: shownWith(all),
+    pose(pose) {
+      lines(pose).forEach((line, i) => {
+        const { runs, knots } = parts[i], length = line.slice(1).reduce((sum, point, j) => sum + point.distanceTo(line[j]), 0), thick = radius * Math.min(1.15, Math.sqrt(rest / Math.max(length, .01)));
+        runs.forEach((run, j) => run(line[j], line[j + 1], thick));
+        knots.forEach((ball, j) => { ball.position.copy(line[j]); ball.scale.setScalar(thick); });
+      });
+    },
+  };
+}
+
+// Handle of a band in one hand: `from(pose)`, where the band comes from. `strands`: 2 when it is a loop.
+// `round(ring, far, pose)`: the point it bends at on its way, over the arm or behind the shoulder.
+export function bandHandle(fig, { from, side = 0, rest = .8, round = null }) {
+  const all = new THREE.Group(), grip = link(all, .0150, rubber()), web = elastic(), straps = [link(all, .0055, web), link(all, .0055, web)], runs = [link(all, 1, web), link(all, 1, web)];
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), web);
+  knot.castShadow = true;
+  all.add(knot);
+  fig.room.add(all);
+  return {
+    show: shownWith(all),
+    pose(pose) {
+      const ends = [-.060, .060].map((along) => handPoint(fig, side, along)), middle = handPoint(fig, side), far = from(pose), ring = middle.clone().add(far.clone().sub(middle).setLength(.115));
+      grip(...ends);
+      straps.forEach((strap, i) => strap(ends[i], ring));
+      const corner = round ? round(ring, far, pose) : ring.clone().lerp(far, .5), thick = .0085 * Math.min(1.15, Math.sqrt(rest / Math.max(.01, ring.distanceTo(corner) + corner.distanceTo(far))));
+      runs[0](ring, corner, thick);
+      runs[1](corner, far, thick);
+      knot.position.copy(corner);
+      knot.scale.setScalar(thick);
+    },
+  };
+}
+
+// Where a bar is, `x` metres from its middle: in the hands, or on the body at `at`.
+export const onBar = (fig, x, at = null) => (pose) => (at ? bodyPoint(fig, 'chest', [x, at[1], at[2]]) : new Vector3(pose.arm.world.at[0] + x, pose.arm.world.at[1], pose.arm.world.at[2]));
+
+// A chain that hangs from a point (`from(pose)`); what does not fit piles up on the floor.
+export function chain(fig, { from, length = 1.1, thick = .0062 }) {
+  const all = new THREE.Group(), steel = chrome(), step = thick * 5.6, shape = new THREE.TorusGeometry(thick * 2.6, thick, 10, 20);
+  const links = Array.from({ length: Math.round(length / step) }, () => { const part = new THREE.Mesh(shape, steel); part.scale.y = 1.45; part.castShadow = true; all.add(part); return part; });
+  fig.room.add(all);
+  return {
+    show: shownWith(all),
+    pose(pose) {
+      const top = from(pose), floor = thick * 2;
+      links.forEach((part, i) => {
+        const y = top.y - .030 - i * step, sunk = floor - y, turn = i * 2.4;
+        if (sunk <= 0) { part.position.set(top.x, y, top.z); part.rotation.set(0, i % 2 ? Math.PI / 2 : 0, 0); return; }
+        // On the floor: each one lies down where it lands, round the foot of the chain.
+        const lies = Math.min(1, sunk / step), out = Math.min(.075, sunk * .30) * (.55 + .45 * Math.sin(i * 1.7) ** 2);
+        part.position.set(top.x + Math.cos(turn) * out, floor + Math.min(.05, sunk * .10) * (.5 + .5 * Math.cos(i * 1.3)), top.z + Math.sin(turn) * out);
+        part.rotation.set(Math.PI / 2 * lies, i % 2 ? Math.PI / 2 * (1 - lies) : 0, turn * lies);
+      });
+    },
+  };
+}
+
+// Something heavy on the floor that holds the end of a band.
+export function floorWeight(fig, { at: [x, z], size = [.15, .10, .22] }) {
+  const all = new THREE.Group();
+  box(all, new RoundedBoxGeometry(...size, 4, .018), rubber(), 0, size[1] / 2, 0);
+  lay(all, tube(.009, size[0] * .7), chrome());
+  all.children.at(-1).position.y = size[1] + .012;
+  all.position.set(x, 0, z);
+  fig.room.add(all);
+  return { show: shownWith(all) };
+}
+
+// The way of a band that comes from a point, goes round a limb (`along`: which way it runs) and comes back.
+export function looped(from, middle, along, radius) {
+  const back = middle.clone().sub(from).projectOnPlane(along).normalize(), aside = along.clone().cross(back).normalize();
+  const on = (degrees) => middle.clone().addScaledVector(back, radius * Math.sin(degrees * Math.PI / 180)).addScaledVector(aside, radius * Math.cos(degrees * Math.PI / 180));
+  return [from, ...[-20, 25, 65, 115, 155, 200].map(on), from];
+}
+// And of one that holds two limbs together, round the outside of both.
+export function roundBoth(left, right, radius) {
+  const half = (middle, degrees) => degrees.map((turn) => middle.clone().add(new Vector3(radius * Math.cos(turn * Math.PI / 180), 0, radius * Math.sin(turn * Math.PI / 180))));
+  const line = [...half(left, [90, 45, 0, -45, -90]), ...half(right, [-90, -135, 180, 135, 90])];
+  return [...line, line[0]];
+}
+
+// A handle in one hand with a chain that hangs beside the forearm.
+export function chainHandle(fig, { side = 0, length = 1.1 }) {
+  const out = side ? -1 : 1, ring = () => handPoint(fig, side).add(new Vector3(out * .076, -.100, 0));
+  return together(bandHandle(fig, { side, from: () => handPoint(fig, side).add(new Vector3(out * .080, -.106, 0)) }), chain(fig, { from: () => ring().add(new Vector3(0, .020, 0)), length }));
 }

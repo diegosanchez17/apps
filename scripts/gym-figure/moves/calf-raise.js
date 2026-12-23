@@ -1,5 +1,5 @@
-import { barbell, dumbbells, together } from '../gear.js';
-import { calfBlock, calfStand, seatedCalf } from '../machines.js';
+import { barbell, bench, dumbbells, together } from '../gear.js';
+import { calfBlock, calfStand, seatedCalf, smithRails } from '../machines.js';
 import { kneeOf, legTo, onBall } from './legs.js';
 import { mix, track } from './timing.js';
 import { fromHips } from './trunk.js';
@@ -54,10 +54,10 @@ export const seatedCalfRaise = {
 };
 
 // Free standing on a block: with a bar on the back or with dumbbells.
-const freeCalf = ({ block, low, gear, arm, girdle = [0, 0, 0] }) => ({
+export const freeCalf = ({ block, low, gear, arm, girdle = [0, 0, 0] }) => ({
   total: rise.total,
   views: { back: { yaw: Math.PI - .60, y: .92, d: 5.3 }, front: { yaw: .95, y: .92, d: 5.3 } },
-  gear: (fig) => together(calfBlock(fig, { top: block, edge: EDGE }), gear(fig)),
+  gear: (fig) => (block ? together(calfBlock(fig, { top: block, edge: EDGE }), gear(fig)) : gear(fig)),
   pose(t) {
     const k = rise.at(t), heel = mix(low, 36, k), ankle = onBall(Z, heel, block), hips = [ankle[0] + Math.sqrt(.8145 ** 2 - (HIPS - ankle[1]) ** 2), HIPS];
     return {
@@ -73,3 +73,15 @@ const freeCalf = ({ block, low, gear, arm, girdle = [0, 0, 0] }) => ({
 const BAR = [0, 1.427, -.106];
 export const barbellCalf = freeCalf({ block: .07, low: -20, gear: (fig) => barbell(fig, { parent: fig.chest, at: BAR }), arm: { bar: { at: BAR, width: .34, tip: -8, pole: [.35, -1, -.42] } }, girdle: [-.006, .010, -.010] });
 export const dumbbellCalf = freeCalf({ block: .06, low: -18, gear: dumbbells, arm: { elbow: 6, out: 6, raise: 1, twist: 86 } });
+export const smithCalf = freeCalf({ block: .07, low: -20, gear: (fig) => together(barbell(fig, { parent: fig.chest, at: BAR }), smithRails(fig, { z: HIPS - .092 })), arm: { bar: { at: BAR, width: .34, tip: -8, pole: [.35, -1, -.42] } }, girdle: [-.006, .010, -.010] });
+
+// Sitting on a bench with the bar on the thighs, just behind the knees.
+export const barbellSeatedCalf = {
+  ...seatedCalfRaise,
+  views: { back: { yaw: Math.PI - 1.05, y: .66, d: 5.4, up: .35, z: -.02 }, front: { yaw: 1.10, y: .66, d: 5.4, up: .35, z: -.02 } },
+  gear: (fig) => together(bench(fig, { top: SEAT, from: -.90, to: .15 }), calfBlock(fig, { top: LOW, edge: FOOT + .080 }), barbell(fig)),
+  pose(t) {
+    const pose = seatedCalfRaise.pose(t), [y, z] = pose.pad;
+    return { ...pose, arm: { world: { at: [0, y + .022, z - .010], width: .205, tip: 128, pole: [.7, -1, -.6] } } };
+  },
+};

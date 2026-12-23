@@ -1,4 +1,5 @@
-import { hyperBench } from '../machines.js';
+import { bench, together } from '../gear.js';
+import { ankleStrap, hyperBench } from '../machines.js';
 import { legTo } from './legs.js';
 import { DEG, mix, track } from './timing.js';
 
@@ -26,6 +27,28 @@ export const backExtension = {
       leg: { ...legTo(HIPS, pitch, ANKLE, LEAN), out: 1 },
       breath: air.at(t),
       heat: effort.at(t),
+    };
+  },
+};
+
+// On a flat bench with the hips at its edge and the legs held: from the straight line, down until the head is near the floor.
+const TOP = .62, EDGE = [TOP + .100, .10];
+export const benchExtension = {
+  ...backExtension,
+  views: { back: { yaw: Math.PI - .95, y: .62, d: 5.0, up: .95, z: .02 }, front: { yaw: 1.05, y: .62, d: 5.0, up: .5, z: .02 } },
+  ground: [.9, 1.9, 0],
+  gear: (fig) => together(bench(fig, { top: TOP, from: -.98, to: .02 }), ankleStrap(fig, { top: TOP, at: -.60 })),
+  pose(t) {
+    const k = down.at(t), pitch = mix(89, 124, k);
+    return {
+      ...backExtension.pose(t),
+      body: { at: [0, ...EDGE], pitch },
+      neck: mix(-6, -10, k),
+      // Arms crossed on the chest.
+      open: false,
+      arm: [.010, -.022].map((high) => ({ bar: { at: [0, 1.318 + high, .165], width: -.085, tip: 30, lean: -62, spin: 20, pole: [.8, -1, .3] } })),
+      girdle: [0, 0, .012],
+      leg: { hip: pitch - 89, knee: 2, ankle: 62, out: 0 },
     };
   },
 };

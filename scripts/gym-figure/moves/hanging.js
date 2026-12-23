@@ -1,6 +1,6 @@
 // The body hangs from the hands or rests on them.
 import { pullUpBar } from '../gear.js';
-import { dipBars } from '../machines.js';
+import { captainChair, dipBars } from '../machines.js';
 import { mix, track } from './timing.js';
 import { fromHips } from './trunk.js';
 
@@ -57,6 +57,46 @@ export const legRaise = {
       leg: { hip: mix(1, 89, k), knee: 5, ankle: 26 + (k - late) * 10, out: 0 },
       breath: raiseAir.at(t),
       heat: strain.at(t),
+    };
+  },
+};
+
+// Upright trunk and elbows along the body, down to a right angle.
+export const tricepsDip = dipWith({ lean: [2, 7], ahead: [.010, .070], low: .384, pole: [.18, -.2, -1] });
+
+// Forearms on the pads and the back against its own: straight legs, up to level.
+const HELD = 1.16, STANDS = -2, off = fromHips([1.398, 0], STANDS), CREASE = [HELD + off[0] - .268, off[1] + .012];
+export const chairLegRaise = {
+  total: raise.total,
+  views: { front: { yaw: .80, y: 1.06, d: 5.2, up: .15, z: .16 } },
+  ground: [.9, 1.0, .05],
+  gear: (fig) => { const [y, z] = fromHips([1.20, -.112], STANDS); return captainChair(fig, { back: { middle: [HELD + y, z], facing: 90 + STANDS, length: .62 }, elbow: [CREASE[0] - .078, CREASE[1]], hand: [CREASE[0] + .030, CREASE[1] + .322], x: .222 }); },
+  pose(t) {
+    const k = raise.at(t), late = raise.at(t - .1);
+    return {
+      body: { at: [0, HELD, 0], pitch: STANDS },
+      neck: mix(2, 6, k),
+      arm: { world: { at: [0, CREASE[0] + .030, CREASE[1] + .322], width: .222, tip: 90, spin: 90, pole: [.10, -1, -.3] } },
+      girdle: [0, .010, 0],
+      leg: { hip: mix(0, 88, k), knee: 5, ankle: 26 + (k - late) * 10, out: 0 },
+      breath: raiseAir.at(t),
+      heat: strain.at(t),
+    };
+  },
+};
+
+// Knees at a right angle in front; the legs stretch upwards until the shins almost touch the bar.
+export const hangingPike = {
+  ...legRaise,
+  views: { front: { yaw: 1.0, y: 1.42, d: 5.9, z: .14 } },
+  pose(t) {
+    const k = raise.at(t), pitch = mix(-12, -52, k), spine = mix(12, 22, k), away = fromHips([1.398, 0], pitch, spine);
+    return {
+      ...legRaise.pose(t),
+      body: { at: [0, 1.598 - away[0], mix(-.045, -.085, k) - away[1]], pitch },
+      spine,
+      neck: mix(4, 12, k),
+      leg: { hip: mix(82, 116, k), knee: mix(90, 7, k), ankle: mix(16, 24, k), out: 0 },
     };
   },
 };

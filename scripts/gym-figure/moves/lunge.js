@@ -1,10 +1,12 @@
 import { barbell, bench, dumbbells, together } from '../gear.js';
+import { smithRails } from '../machines.js';
+import { ON_HIP } from './aim.js';
 import { mix, track } from './timing.js';
 import { fromHips } from './trunk.js';
 
 // Arms hanging at the sides, wherever the shoulders are.
 const WIDTH = .245, HANG = Math.sqrt(.586 ** 2 - (WIDTH - .166) ** 2);
-function hanging(hips, pitch) {
+export function hanging(hips, pitch) {
   const [y, z] = fromHips([1.392, .004], pitch), low = .012;
   return { world: { at: [0, hips[0] + y - Math.sqrt(HANG ** 2 - low ** 2), hips[1] + z + low], width: WIDTH, tip: 180, spin: 88, pole: [.6, 0, -1] } };
 }
@@ -86,5 +88,44 @@ export const rearLunge = {
       foot: [{ ...flat, x: .085, z: -.004 }, { ...flat, x: .085, z: -BEHIND * s - .004, y: .07 * air, heel: mix(40 * s, 56, k) }],
       thigh: [Math.max(k, .2), k * .4],
     };
+  },
+};
+
+// Walking: the back foot goes past the other one to the next step. The camera goes along, so it is the floor that moves back.
+const HALF = 2.5, FORWARD = .411, LEG = .813, smooth = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
+const height = track([[.80, .872, 1], [.28, .872], [.42, .775], [.85, .540, 1], [.15, .540]]), walkEffort = track([[.35, 1], [.45, .6], [.70, .25], [.80, .8], [.20, 1]]), walkAir = track([[.80, 0], [.60, .2], [.95, 1], [.15, 1]]);
+const walking = (hold) => ({
+  total: HALF * 2,
+  views: { front: { yaw: .95, y: .86, d: 5.2, z: .04 }, back: { yaw: Math.PI - .80, y: .86, d: 5.2, z: .04 } },
+  ground: [.8, 1.4, .04],
+  pose(time) {
+    const second = time % (HALF * 2) >= HALF, t = time % HALF, far = smooth((t - .08) / 1.40), step = smooth((t - .40) / 1.08), low = smooth((t - 1.48) / .85);
+    const planted = FORWARD - STEP * far, moving = FORWARD - STEP - STEP * far + 2 * STEP * step, swing = Math.sin(Math.PI * step), pitch = mix(4, 1, Math.sin(Math.PI * t / HALF));
+    // Never higher than the leg on the floor can reach.
+    const top = .076 + Math.sqrt(LEG ** 2 - (Math.abs(planted) - (planted < 0 ? .05 * smooth((t - .9) / .5) : 0)) ** 2), flat = { x: .085, toes: 6, knees: 4 };
+    const stays = { ...flat, z: planted, heel: mix(34 * smooth((t - .90) / .55), 56, low) }, goes = { ...flat, z: moving, y: .085 * swing ** 1.5, heel: mix(56, 0, Math.min(1, step * 1.6)) - 10 * swing * step };
+    return {
+      body: { at: [0, Math.min(height.at(t), top), 0], pitch },
+      neck: -pitch * .6,
+      ...hold,
+      foot: second ? [goes, stays] : [stays, goes],
+      thigh: second ? [.2, .7] : [.7, .2],
+      breath: walkAir.at(t),
+      heat: walkEffort.at(t),
+    };
+  },
+});
+export const walkingLunge = { ...walking({ arm: { bar: { at: BAR, width: .34, tip: -8, pole: [.35, -1, -.38] } }, girdle: [-.006, .010, -.010] }), gear: (fig) => barbell(fig, { parent: fig.chest, at: BAR }) };
+export const bodyLunge = { ...walking({ arm: ON_HIP }), gear: () => ({ show() {} }) };
+
+// One foot on a bench behind, with the bar on rails: it only goes up and down.
+const RAIL = -.024;
+export const smithSplitSquat = {
+  ...splitSquat,
+  views: { front: { ...splitSquat.views.front, y: .92, d: 5.5 }, back: { ...splitSquat.views.back, y: .92, d: 5.5 } },
+  gear: (fig) => together(bench(fig, { top: TOP, from: -.42, to: .42, across: -.62 }), barbell(fig, { parent: fig.chest, at: BAR }), smithRails(fig, { z: RAIL })),
+  pose(t) {
+    const pose = splitSquat.pose(t), { at, pitch } = pose.body, [, z] = fromHips([BAR[1], BAR[2]], pitch);
+    return { ...pose, body: { at: [0, at[1], RAIL - z], pitch }, arm: { bar: { at: BAR, width: .34, tip: -8, pole: [.35, -1, -.38] } }, girdle: [-.006, .010, -.010] };
   },
 };

@@ -1,4 +1,6 @@
 import { barbell, cableBar, dumbbells, lowPulley, together } from '../gear.js';
+import { smithRails } from '../machines.js';
+import { oneSide } from './aim.js';
 import { mix, track } from './timing.js';
 
 const lift = track([[1.2, 1, .95], [1, 1], [1.7, 0, 1.05], [.45, 0]]);
@@ -36,3 +38,12 @@ export const cableUprightRow = {
   ground: [.8, .8, .05],
   gear: (fig) => together(lowPulley(fig, { at: PULLEY }), cableBar(fig, { pulley: PULLEY, half: .25 })),
 };
+
+// On rails, just ahead of the chest.
+const RAIL = .168;
+export const smithUprightRow = {
+  ...uprightRow,
+  gear: (fig) => together(barbell(fig), smithRails(fig, { z: RAIL })),
+  pose(t) { const k = lift.at(t), pose = uprightRow.pose(t); return { ...pose, arm: { world: { ...pose.arm.world, at: [0, mix(.838, 1.352, k), RAIL], tip: mix(166, 126, k) } } }; },
+};
+export const oneArmUprightRow = oneSide(dumbbellUprightRow, { gear: (fig) => dumbbells(fig, { sides: [0] }) });

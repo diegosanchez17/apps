@@ -55,7 +55,8 @@ describe('preview picture', () => {
   });
 
   it('is still the first photo when it is not', () => {
-    const plain = bank.find((e) => !allMoves.has(e.id))!;
+    // The whole bank is recorded, so this one is made up.
+    const plain = { ...bank[0], id: 'Not_Recorded' };
     expect(previewOf(plain)).toBe(bankImages(plain)[0]);
   });
 });

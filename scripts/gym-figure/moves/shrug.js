@@ -1,4 +1,5 @@
 import { barbell, cableBar, dumbbells, lowPulley, together } from '../gear.js';
+import { smithRails } from '../machines.js';
 import { mix, track } from './timing.js';
 
 // Straight arms: only the shoulders go up and down.
@@ -44,3 +45,5 @@ export const shrugBehind = shrug({
   gear: (fig) => barbell(fig),
   arm: (k) => ({ world: { at: [0, LOW + .022 + HEIGHT * k, -.150], width: .245, tip: 190, pole: [.9, 0, -1] } }),
 });
+
+export const smithShrugBehind = { ...shrugBehind, gear: (fig) => together(barbell(fig), smithRails(fig, { z: -.150 })) };

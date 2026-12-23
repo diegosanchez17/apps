@@ -1,4 +1,5 @@
-import { cableBar, cableRope, lowPulley, together } from '../gear.js';
+import { cableBar, cableHandle, cableRope, lowPulley, together } from '../gear.js';
+import { oneSide } from './aim.js';
 import { DEG, mix, track } from './timing.js';
 import { fromHips } from './trunk.js';
 
@@ -64,3 +65,25 @@ const curlBar = (fig) => cableBar(fig, { pulley: LOW, half: .27 });
 export const cableCurl = cableCurlWith({ gear: curlBar });
 export const reverseCableCurl = cableCurlWith({ spin: 0, width: .190, bend: [18, 126], gear: curlBar });
 export const ropeCurl = cableCurlWith({ spin: 90, width: .105, bend: [18, 134], gear: (fig) => cableRope(fig, { pulley: LOW, length: .23 }) });
+
+export const oneArmCableCurl = oneSide(cableCurl, { gear: (fig) => together(lowPulley(fig, { at: [.215, .10, .72] }), cableHandle(fig, { pulley: [.215, .12, .72] })) });
+export const oneArmPushdown = oneSide(pushdown({ spin: 180, width: [.205, .215], bend: [114, 17], gear: null }), { gear: (fig) => cableHandle(fig, { pulley: [.21, 2.35, .36] }) });
+
+// Between two high pulleys: arms level with the shoulders, palms up, and the hands come to the head.
+export const overheadCableCurl = {
+  total: lift.total,
+  views: { front: { yaw: .30, y: 1.18, d: 5.4 }, back: { yaw: Math.PI - .30, y: 1.18, d: 5.4 } },
+  gear: (fig) => together(...[0, 1].map((side) => cableHandle(fig, { pulley: [side ? -1.75 : 1.75, 1.92, .02], side }))),
+  pose(t) {
+    const k = lift.at(t);
+    return {
+      body: { at: [0, ...HIPS], pitch: 0 },
+      arm: { elbow: mix(12, 128, k), raise: 82, out: mix(88, 90, k), wrist: mix(-6, 8, k), twist: 0 },
+      girdle: [-.002, .010, 0],
+      bulge: Math.max(k, liftEffort.at(t) * .35),
+      foot: { ...FEET, x: .13 },
+      breath: liftAir.at(t),
+      heat: liftEffort.at(t),
+    };
+  },
+};

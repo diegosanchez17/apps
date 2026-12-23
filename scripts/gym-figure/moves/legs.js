@@ -18,3 +18,6 @@ export function onBall(z, heel, y = 0) {
   const c = Math.cos(heel * DEG), s = Math.sin(heel * DEG);
   return [y + BALL[0] + (ANKLE - BALL[0]) * c + BALL[1] * s, z + BALL[1] + (ANKLE - BALL[0]) * s - BALL[1] * c];
 }
+
+// For postures that tell where each ankle is, `legs`: [{ y, z, sole, out, toe }], left and right.
+export const onAnkles = (pose) => (pose.legs ? { ...pose, foot: null, leg: pose.legs.map((leg) => (leg.y === undefined ? leg : { ...legTo(pose.body.at.slice(1), pose.body.pitch, [leg.y, leg.z], leg.sole), out: leg.out ?? 1, toe: leg.toe ?? 0 })) } : pose);

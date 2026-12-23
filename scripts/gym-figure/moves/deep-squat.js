@@ -1,4 +1,4 @@
-import { dumbbells, heavyDumbbell, kettlebell } from '../gear.js';
+import { bench, dumbbells, heavyDumbbell, kettlebell, together } from '../gear.js';
 import { DEG, mix, track } from './timing.js';
 
 // Squats without a bar on the back: straight down between the legs.
@@ -64,4 +64,13 @@ export const plieSquat = {
     extra: (k) => ({ arm: { bar: { at: [0, .824, mix(.150, .110, k)], width: .040, tip: 180, spin: 90, pole: [.8, 0, -1] } }, girdle: [-.012, -.010, .010], hang: 0 }),
   }),
   gear: (fig) => heavyDumbbell(fig),
+};
+
+// Down until the glutes touch the bench behind.
+export const dumbbellSquatToBench = {
+  ...squatTo({
+    times: [1.75, .3, 1.35, .7], depth: .395, lean: [1, 31], balance: [.42, .0], stance: { x: .125, toes: 10, knees: [12, 15] }, views: VIEWS,
+    extra: (k) => ({ arm: { elbow: 6, raise: mix(3, 29, k), out: mix(9, 14, k), twist: 86 } }),
+  }),
+  gear: (fig) => together(dumbbells(fig), bench(fig, { top: .40, from: -.45, to: .45, across: -.325 })),
 };

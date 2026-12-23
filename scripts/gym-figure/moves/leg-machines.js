@@ -1,5 +1,5 @@
 // Seated or lying in a machine, only the legs work.
-import { legCurl, legExtension, legPress } from '../machines.js';
+import { hackSled, legCurl, legExtension, legPress } from '../machines.js';
 import { kneeOf, legTo } from './legs.js';
 import { DEG, mix, track } from './timing.js';
 import { fromHips } from './trunk.js';
@@ -119,3 +119,54 @@ export const pressCalves = {
     };
   },
 };
+
+// Nearer than on the machine for both legs, so that the hands reach.
+const NEARER = { ...GRIP, y: GRIP.y + .017 }, held = { world: { at: [0, NEARER.y, NEARER.z], width: NEARER.x, tip: 172, spin: 90, pole: [.4, 0, -1] } };
+// The left leg on its own.
+export const extendOneLeg = {
+  ...extendLegs,
+  only: 'left',
+  gear: (fig) => legExtension(fig, { seat: SEAT, back: { middle: onSeat([1.21, -.112]), facing: 90 + SIT.pitch, length: .62 }, grips: NEARER, knee: kneeOf(SIT.hips, SIT.pitch, { hip: THIGH + SIT.pitch }) }),
+  pose(t) { const pose = extendLegs.pose(t); return { ...pose, arm: held, leg: [pose.leg, { ...pose.leg, knee: 88, ankle: 4 }], thigh: [pose.thigh, 0] }; },
+};
+
+// Seated, from straight legs to the heels under the seat.
+const SEATED_KNEE = kneeOf(SIT.hips, SIT.pitch, { hip: THIGH + SIT.pitch + 4 });
+export const curlSeated = {
+  ...extendLegs,
+  total: curl.total,
+  views: { front: { yaw: 1.10, y: .70, d: 5.2, up: .35, z: .28 }, back: { yaw: Math.PI - 1.0, y: .70, d: 5.2, up: .45, z: .26 } },
+  ground: [.8, 1.7, .25],
+  gear: (fig) => legExtension(fig, { seat: SEAT, back: { middle: onSeat([1.21, -.112]), facing: 90 + SIT.pitch, length: .62 }, grips: NEARER, knee: SEATED_KNEE, curl: true }),
+  pose(t) {
+    const k = curl.at(t);
+    return { ...extendLegs.pose(0), arm: held, leg: { hip: THIGH + SIT.pitch + 4, knee: mix(6, 108, k), ankle: mix(-2, 2, k), out: 3 }, thigh: 0, breath: curlAir.at(t), heat: curlEffort.at(t) };
+  },
+};
+
+// Hack squat: the back slides on its pad and the feet stay ahead, on the plate.
+const HACK = { pitch: -34, sole: -24, ankle: [.36, .34] }, axis = [Math.cos(HACK.pitch * DEG), Math.sin(HACK.pitch * DEG)], facing = [-axis[1], axis[0]];
+const hipsAt = (along) => [0, 1].map((i) => HACK.ankle[i] + axis[i] * along - facing[i] * .185);
+export const hackSquat = {
+  total: press.total,
+  views: { front: { yaw: 1.0, y: .92, d: 5.8, up: .45, z: -.10 } },
+  ground: [1.0, 1.7, -.10],
+  gear: (fig) => hackSled(fig, { ...HACK, hips: hipsAt(.785) }),
+  pose(t) {
+    const k = press.at(t), hips = hipsAt(mix(.785, .425, k));
+    return {
+      body: { at: [0, ...hips], pitch: HACK.pitch },
+      neck: 8,
+      arm: { bar: { at: [0, 1.440, .150], width: .262, tip: 20, lean: 16, spin: 35, pole: [.55, -1, .15] } },
+      girdle: [0, .004, .004],
+      leg: { ...legTo(hips, HACK.pitch, HACK.ankle, HACK.sole), out: 6 },
+      sled: hips,
+      thigh: mix(.2, 1, k),
+      breath: pressAir.at(t),
+      heat: pressEffort.at(t),
+    };
+  },
+};
+
+// Feet and knees together.
+export const narrowHackSquat = { ...hackSquat, pose(t) { const pose = hackSquat.pose(t); return { ...pose, leg: { ...pose.leg, out: 0 } }; } };

@@ -167,7 +167,8 @@ function shinLever(fig, all, { frame, cushion, black, steel }, { ahead, up = .05
   };
 }
 
-export function legExtension(fig, { seat, back, grips, knee }) {
+// `curl`: the roller goes behind the ankles, and another one holds the thighs down.
+export function legExtension(fig, { seat, back, grips, knee, curl = false }) {
   return machine(fig, (kit) => {
     const { all, frame } = kit;
     chair(all, kit, { top: seat, from: -.16, to: knee[1] - .05, back });
@@ -175,7 +176,14 @@ export function legExtension(fig, { seat, back, grips, knee }) {
     foot(all, frame, .20);
     for (const side of [-1, 1]) beam(all, frame, [seat - .10, .12], [knee[0], knee[1]], { x: side * .205, width: .035 });
     box(all, new RoundedBoxGeometry(.44, .045, .045, 2, .008), frame, 0, seat - .10, .12);
-    return shinLever(fig, all, kit, { ahead: .078 });
+    if (curl) {
+      const lap = roller(all, kit.cushion, .17, .046), at = [knee[0] + .118, knee[1] - .105];
+      lap.position.set(0, ...at);
+      for (const side of [-1, 1]) beam(all, frame, at, [knee[0], knee[1] - .02], { x: side * .205, width: .028 });
+      lay(all, tube(.0125, .41), kit.steel);
+      all.children.at(-1).position.set(0, ...at);
+    }
+    return shinLever(fig, all, kit, curl ? { ahead: -.082, up: .075 } : { ahead: .078 });
   });
 }
 
@@ -262,13 +270,14 @@ export function seatedCalf(fig, { seat, block, column }) {
 }
 
 // Seat with a high back and two arms that turn from above the shoulders, each with its upright handle.
-export function pecDeck(fig, { seat, back, pivot }) {
+// `column`: depth of the upright; behind the back, or in front when the figure faces the pad.
+export function pecDeck(fig, { seat, back, pivot, column = back.middle[1] - .20 }) {
   return machine(fig, (kit) => {
     const { all, frame, black } = kit, [x, y, z] = pivot;
     chair(all, kit, { top: seat, from: -.16, to: .24, back });
-    beam(all, frame, [.03, back.middle[1] - .20], [y + .05, back.middle[1] - .20], { width: .07 });
-    beam(all, frame, [y + .03, back.middle[1] - .20], [y + .03, z], { width: .06 });
-    foot(all, frame, back.middle[1] - .20, .62);
+    beam(all, frame, [.03, column], [y + .05, column], { width: .07 });
+    beam(all, frame, [y + .03, column], [y + .03, z], { width: .06 });
+    foot(all, frame, column, .62);
     box(all, new RoundedBoxGeometry(x * 2 + .09, .05, .07, 2, .010), frame, 0, y + .03, z);
     const arms = [0, 1].map(() => ({ out: link(all, .019, frame), down: link(all, .017, frame), foot: link(all, .013, frame), hold: link(all, .0145, black) }));
     return () => arms.forEach((arm, side) => {
@@ -332,4 +341,377 @@ export function preacherBench(fig, { seat, at: depth, pad }) {
 // A block to stand on with the balls of the feet.
 export function calfBlock(fig, { top, edge }) {
   return machine(fig, ({ all, black }) => { box(all, new RoundedBoxGeometry(.62, top, .20, 3, .010), black, 0, top / 2, edge + .10); });
+}
+
+// Smith machine: two upright rails at depth `z` and the carriages that slide on them. The bar itself is a `barbell`.
+export function smithRails(fig, { z, height = 2.12, follow = null }) {
+  return machine(fig, ({ all, frame, steel, black }) => {
+    const x = .555, slides = [];
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(tube(.0150, height), steel);
+      rail.position.set(side * x, height / 2, z);
+      rail.castShadow = true;
+      all.add(rail);
+      box(all, new RoundedBoxGeometry(.07, .05, .80, 2, .010), frame, side * x, .025, z);
+      box(all, new RoundedBoxGeometry(.07, .05, .10, 2, .010), frame, side * x, height, z);
+      slides.push(box(all, new RoundedBoxGeometry(.060, .13, .060, 3, .010), black, side * x, 1, z));
+    }
+    box(all, new RoundedBoxGeometry(x * 2, .045, .045, 2, .010), frame, 0, height, z);
+    return (pose) => { const y = follow ? follow(pose) : (handPoint(fig, 0).y + handPoint(fig, 1).y) / 2; for (const slide of slides) slide.position.y = y; };
+  });
+}
+
+// Bench that goes down towards the head. The knees hang over a roller at its high end and another one holds the shins.
+export function declineBench(fig, { hips, pitch, knee, ankle }) {
+  return machine(fig, ({ all, frame, cushion }) => {
+    const up = [Math.cos(pitch * DEG), Math.sin(pitch * DEG)], front = [-up[1], up[0]];
+    const on = (along, behind) => [hips[0] + up[0] * along - front[0] * behind, hips[1] + up[1] * along - front[1] * behind];
+    cushioned(all, cushion, { middle: on(.33, .106), facing: 90 + pitch, length: .86, width: .28 });
+    beam(all, frame, on(.68, .205), on(-.12, .205), { width: .055 });
+    for (const along of [.56, -.02]) { const top = on(along, .205); beam(all, frame, [.03, top[1]], top, { width: .055 }); foot(all, frame, top[1], .42); }
+    beam(all, frame, [.025, on(.56, .205)[1]], [.025, on(-.02, .205)[1]], { width: .045 });
+    const shin = [knee[0] - ankle[0], knee[1] - ankle[1]].map((v) => v / .395), ahead = [-shin[1], shin[0]];
+    const low = [ankle[0] + shin[0] * .085 + ahead[0] * .085, ankle[1] + shin[1] * .085 + ahead[1] * .085], high = [knee[0] - .100, knee[1] - .035];
+    for (const [middle, radius] of [[high, .050], [low, .042]]) roller(all, cushion, .20, radius).position.set(0, ...middle);
+    beam(all, frame, on(-.12, .205), high, { width: .040 });
+    for (const side of [-1, 1]) beam(all, frame, high, low, { x: side * .215, width: .028 });
+    for (const middle of [high, low]) { lay(all, tube(.0125, .44), frame); all.children.at(-1).position.set(0, ...middle); }
+  });
+}
+
+// Seat with its back and two arms that turn at `pivot`, each with the handle its hand holds. `column`: depth of the uprights.
+export function pressArms(fig, { seat, back, pivot: [x, y, z], out = .10, column = back.middle[1] - .16 }) {
+  return machine(fig, (kit) => {
+    const { all, frame, black } = kit, behind = column, arms = [0, 1].map(() => ({ arm: link(all, .021, frame), turn: link(all, .016, frame), hold: link(all, .0150, black) }));
+    chair(all, kit, { top: seat, from: -.16, to: .26, back });
+    for (const side of [-1, 1]) {
+      lay(all, disc(.048, .030), black, side * x);
+      all.children.at(-1).position.set(side * x, y, z);
+      beam(all, frame, [y, z], [y < .8 ? .03 : y, behind], { x: side * x, width: .045 });
+      if (y >= .8) beam(all, frame, [.03, behind], [y, behind], { x: side * x, width: .050 });
+      box(all, new RoundedBoxGeometry(x, .045, .05, 2, .008), frame, side * x / 2, .025, behind);
+    }
+    if (y >= .8) box(all, new RoundedBoxGeometry(x * 2, .045, .045, 2, .008), frame, 0, y, behind);
+    return () => arms.forEach(({ arm, turn, hold }, side) => {
+      const sign = side ? -1 : 1, hand = handPoint(fig, side), ends = [-.062, .062].map((along) => handPoint(fig, side, along)), outer = ends[0].x * sign > ends[1].x * sign ? ends[0] : ends[1];
+      const end = hand.clone().add(new Vector3(sign * out, 0, 0));
+      arm(new Vector3(sign * x, y, z), end);
+      turn(end, outer);
+      hold(...ends);
+    });
+  });
+}
+
+// Squat machine: the back rests on a sled that slides along two leaning rails. `pose.sled`: where the hips are.
+export function hackSled(fig, { pitch, hips, ankle, sole }) {
+  return machine(fig, ({ all, frame, cushion, black, steel }) => {
+    const up = [Math.cos(pitch * DEG), Math.sin(pitch * DEG)], front = [-up[1], up[0]], on = (along, behind) => [up[0] * along - front[0] * behind, up[1] * along - front[1] * behind];
+    const sled = new THREE.Group();
+    cushioned(sled, cushion, { middle: on(.30, .112), facing: 90 + pitch, length: .86, width: .34 });
+    beam(sled, frame, on(-.12, .21), on(.74, .21), { width: .07 });
+    for (const side of [-1, 1]) {
+      const pad = box(sled, new RoundedBoxGeometry(.105, .070, .20, 5, .024), cushion, side * .150, ...on(.612, -.005));
+      pad.rotation.x = pitch * DEG;
+      beam(sled, frame, on(.662, -.03), on(.662, .21), { x: side * .150, width: .030 });
+      for (const along of [-.04, .64]) { const [y, z] = on(along, .235); box(sled, new RoundedBoxGeometry(.24, .040, .040, 2, .008), frame, side * .13, y, z); lay(sled, disc(.034, .020), black, side * .265); sled.children.at(-1).position.set(side * .265, y, z); }
+    }
+    all.add(sled);
+    const line = (along) => { const [y, z] = on(along, .270); return [hips[0] + y, hips[1] + z]; };
+    const start = -(line(0)[0] - .04) / up[0], end = .80;
+    for (const side of [-1, 1]) { beam(all, frame, line(start), line(end), { x: side * .265, width: .045 }); beam(all, frame, [.03, line(end - .06)[1]], line(end - .06), { x: side * .265, width: .045 }); }
+    foot(all, frame, line(end - .06)[1], .66);
+    const down = [Math.cos(sole * DEG), Math.sin(sole * DEG)], ahead = [-down[1], down[0]], middle = [0, 1].map((i) => ankle[i] - down[i] * .087 + ahead[i] * .06);
+    const plate = box(all, new RoundedBoxGeometry(.56, .024, .40, 3, .008), black, 0, ...middle);
+    plate.rotation.x = sole * DEG;
+    beam(all, frame, [.03, middle[1]], [middle[0] - .02, middle[1]], { width: .07 });
+    beam(all, frame, [.025, middle[1]], [.025, line(end - .06)[1]], { width: .055 });
+    foot(all, frame, middle[1], .52);
+    const holds = [0, 1].map(() => [link(all, .0150, black), link(all, .012, steel)]);
+    return (pose) => {
+      sled.position.set(0, ...pose.sled);
+      holds.forEach(([hold, stem], side) => {
+        const ends = [-.062, .062].map((along) => handPoint(fig, side, along)), [y, z] = on(.655, -.06), low = ends[0].y < ends[1].y ? 1 : 0;
+        hold(...ends);
+        stem(ends[low], new Vector3((side ? -1 : 1) * .165, pose.sled[0] + y, pose.sled[1] + z));
+      });
+    };
+  });
+}
+
+// Bar that turns at one end on the floor, `pivot`, with a double handle in the hands and the weight `ahead` of them.
+// `hands`: the ones that hold the bar itself, without the handle.
+export function landmine(fig, { pivot, ahead, hands = null }) {
+  return machine(fig, ({ all, frame, black, steel }) => {
+    const bar = link(all, .0140, steel), sleeve = link(all, .0245, steel), plates = new THREE.Group(), root = at(0, pivot), holds = hands ? [] : [0, 1].map(() => [link(all, .0150, black), link(all, .0085, steel), link(all, .0085, steel)]);
+    lay(plates, disc(.125, .018), black, 0);
+    lay(plates, disc(.125, .018), black, .042);
+    all.add(plates);
+    box(all, new RoundedBoxGeometry(.26, .05, .20, 3, .010), frame, 0, .025, pivot[1]);
+    return () => {
+      const grips = hands ?? [0, 1], middle = grips.reduce((sum, side) => sum.add(handPoint(fig, side)), new Vector3()).divideScalar(grips.length), over = middle.clone().add(new Vector3(0, hands ? 0 : .035, 0)), way = over.clone().sub(root).normalize(), weight = over.clone().addScaledVector(way, ahead);
+      bar(root, weight);
+      sleeve(weight.clone().addScaledVector(way, -.05), weight.clone().addScaledVector(way, .13));
+      plates.position.copy(weight);
+      plates.quaternion.setFromUnitVectors(new Vector3(1, 0, 0), way);
+      holds.forEach(([hold, a, b], side) => {
+        const ends = [-.058, .058].map((along) => handPoint(fig, side, along));
+        hold(...ends);
+        a(ends[0], over);
+        b(ends[1], over);
+      });
+    };
+  });
+}
+
+// Tall frame to raise the legs: a back pad, two pads for the forearms and upright handles. Heights and depths in the room.
+export function captainChair(fig, { back, elbow, hand, x }) {
+  return machine(fig, ({ all, frame, cushion, black }) => {
+    const behind = back.middle[1] - .16;
+    cushioned(all, cushion, { ...back, width: .30 });
+    for (const side of [-1, 1]) {
+      cushioned(all, cushion, { middle: [elbow[0], (elbow[1] + hand[1]) / 2 - .05], facing: 0, length: .33, width: .12, x: side * x, thick: .055 });
+      beam(all, frame, [elbow[0] - .075, behind], [elbow[0] - .075, hand[1] - .02], { x: side * x, width: .040 });
+      beam(all, frame, [elbow[0] - .075, hand[1]], [hand[0] + .062, hand[1]], { x: side * x, width: .024 });
+      const grip = new THREE.Mesh(tube(.0155, .125), black);
+      grip.position.set(side * x, ...hand);
+      all.add(grip);
+      beam(all, frame, [.03, behind], [back.middle[0] + .20, behind], { x: side * x, width: .055 });
+      box(all, new RoundedBoxGeometry(.06, .045, .80, 2, .010), frame, side * x, .0225, behind + .22);
+    }
+    for (const y of [back.middle[0] + .12, back.middle[0] - .12, .06]) box(all, new RoundedBoxGeometry(x * 2, .045, .045, 2, .008), frame, 0, y, behind);
+    beam(all, frame, [back.middle[0], behind], [back.middle[0], back.middle[1] - .07], { width: .05 });
+  });
+}
+
+// Uprights with the pins a bar rests on, at height `y`.
+export function rackPins(fig, { y, z }) {
+  return machine(fig, ({ all, frame, steel }) => {
+    for (const side of [-1, 1]) {
+      beam(all, frame, [0, z - .34], [1.95, z - .34], { x: side * .535, width: .055 });
+      const pin = new THREE.Mesh(tube(.0150, .62), steel);
+      pin.rotation.x = Math.PI / 2;
+      pin.position.set(side * .535, y - .029, z - .04);
+      pin.castShadow = true;
+      all.add(pin);
+      box(all, new RoundedBoxGeometry(.06, .045, .70, 2, .010), frame, side * .535, .0225, z - .10);
+    }
+    box(all, new RoundedBoxGeometry(1.07, .045, .045, 2, .010), frame, 0, .0225, z - .43);
+  });
+}
+
+// Two arms that turn at the elbows and carry the bar the hands curl.
+export function curlLever(fig, { pivot }) {
+  return machine(fig, ({ all, frame, black }) => {
+    const x = .305, bar = link(all, .0145, gripped(16, 60)), arms = [-1, 1].map((side) => {
+      lay(all, disc(.046, .020), black, side * x);
+      all.children.at(-1).position.set(side * x, ...pivot);
+      beam(all, frame, [.03, pivot[1]], pivot, { x: side * x, width: .045 });
+      return [side, link(all, .018, frame)];
+    });
+    foot(all, frame, pivot[1], .67);
+    return () => {
+      const { y, z } = handPoint(fig, 0);
+      bar(new Vector3(-x, y, z), new Vector3(x, y, z));
+      for (const [side, arm] of arms) arm(at(side * x, pivot), new Vector3(side * x, y, z));
+    };
+  });
+}
+
+// A padded strap over the lower legs of someone lying on a bench of height `top`.
+export function ankleStrap(fig, { top, at: depth }) {
+  return machine(fig, ({ all, frame, cushion }) => {
+    const over = roller(all, cushion, .150, .040);
+    over.position.set(0, top + .150, depth);
+    for (const side of [-1, 1]) beam(all, frame, [top - .06, depth], [top + .165, depth], { x: side * .168, width: .030 });
+    box(all, new RoundedBoxGeometry(.36, .030, .030, 2, .006), frame, 0, top - .075, depth);
+  });
+}
+
+// The piece of wall behind someone, with its face at depth `z`.
+export function wall(fig, { z, width, height }) {
+  return machine(fig, ({ all, frame }) => { box(all, new RoundedBoxGeometry(width, height, .05, 2, .008), frame, 0, height / 2, z - .025); });
+}
+
+// Standing leg curl: a pad ahead of the left thigh, two handles and the lever that turns level with the knee.
+export function standingCurl(fig, { pad, knee: [y, z], grips }) {
+  return machine(fig, (kit) => {
+    const { all, frame, cushion, black } = kit, depth = pad.middle[1] + .10, x = .215, axis = [y, z];
+    cushioned(all, cushion, { ...pad, length: .22, width: .40 });
+    beam(all, frame, [.03, depth], [grips.y + .02, depth], { width: .07 });
+    beam(all, frame, [pad.middle[0], pad.middle[1] + .03], [pad.middle[0], depth]);
+    foot(all, frame, depth, .56);
+    for (const side of [-1, 1]) {
+      const bar = new THREE.Mesh(tube(.0140, .16), gripped(16, 22));
+      bar.rotation.x = Math.PI / 2 - .5;
+      bar.rotation.y = Math.PI / 2;
+      bar.position.set(side * grips.x, grips.y, grips.z);
+      all.add(bar);
+      beam(all, frame, [grips.y - .03, grips.z + .075], [grips.y - .03, depth], { x: side * grips.x, width: .030 });
+    }
+    box(all, new RoundedBoxGeometry(grips.x * 2 + .03, .035, .035, 2, .008), frame, 0, grips.y - .03, depth);
+    lay(all, disc(.050, .024), black, x);
+    all.children.at(-1).position.set(x, ...axis);
+    beam(all, frame, [y, depth], axis, { x: x + .020, width: .035 });
+    const arm = link(all, .016, frame), back = roller(all, cushion, .070, .042), stub = link(all, .010, frame);
+    return () => {
+      const ankle = fig.ankles[0], shin = ankle.clone().sub(fig.knees[0]).normalize(), behind = new Vector3(0, shin.z, -shin.y).multiplyScalar(-1);
+      const middle = ankle.clone().addScaledVector(shin, -.050).addScaledVector(behind, -.092);
+      back.position.set(ankle.x, middle.y, middle.z);
+      arm(new Vector3(x, ...axis), new Vector3(x, middle.y, middle.z));
+      stub(new Vector3(x, middle.y, middle.z), new Vector3(ankle.x, middle.y, middle.z));
+    };
+  });
+}
+
+// A pad for the knees and a roller that holds the ankles down, at [height, depth].
+export function kneelingPad(fig, { top, from, to, roller: [y, z] }) {
+  return machine(fig, ({ all, frame, cushion }) => {
+    box(all, new RoundedBoxGeometry(.56, top - .02, to - from, 4, .018), cushion, 0, (top + .02) / 2, (from + to) / 2);
+    beam(all, frame, [.022, z - .05], [.022, to - .02], { width: .044 });
+    foot(all, frame, z - .05, .62);
+    roller(all, cushion, .230, .046).position.set(0, y, z);
+    for (const side of [-1, 1]) beam(all, frame, [.03, z - .05], [y, z], { x: side * .262, width: .034 });
+  });
+}
+
+// Seat with rollers over the ankles and a frame that folds with the chest: pads under the upper arms and two handles.
+// `pads` and `hands`: [height, depth] on the resting trunk; `hips`: where the lever of the legs turns.
+// `waist`: where the frame turns, in the room.
+export function crunchMachine(fig, { seat, back, hips, waist: pivot, pads, hands, x }) {
+  // The frame folds with the trunk, so it hangs from it and is hidden apart from the rest.
+  const chest = new THREE.Group(), rest = machine(fig, (kit) => {
+    const { all, frame, cushion, black } = kit, waist = [1.06, -.035], out = x + .115;
+    chair(all, kit, { top: seat, from: -.16, to: .24, back });
+    foot(all, frame, .04);
+    for (const side of [-1, 1]) {
+      cushioned(chest, cushion, { middle: pads, facing: -8, length: .17, width: .10, x: side * x, thick: .05 });
+      const grip = new THREE.Mesh(tube(.0150, .13), black);
+      grip.rotation.z = Math.PI / 2;
+      grip.position.set(side * x, ...hands);
+      grip.castShadow = true;
+      chest.add(grip);
+      beam(chest, frame, waist, [pads[0] - .06, pads[1]], { x: side * out, width: .032 });
+      beam(chest, frame, [pads[0] - .06, pads[1]], hands, { x: side * out, width: .028 });
+      box(chest, new RoundedBoxGeometry(.13, .028, .028, 2, .006), frame, side * (x + .055), pads[0] - .055, pads[1]);
+      box(chest, new RoundedBoxGeometry(.06, .024, .024, 2, .006), frame, side * (out - .022), ...hands);
+    }
+    for (const side of [-1, 1]) {
+      lay(all, disc(.044, .020), black, side * out);
+      all.children.at(-1).position.set(side * out, ...pivot);
+      beam(all, frame, [seat - .10, pivot[1]], pivot, { x: side * out, width: .036 });
+    }
+    box(all, new RoundedBoxGeometry(out * 2, .036, .036, 2, .008), frame, 0, seat - .10, pivot[1]);
+    fig.chest.add(chest);
+    const roll = roller(all, cushion, .17, .046), arms = [-1, 1].map((side) => { lay(all, disc(.042, .014), black, side * .235); all.children.at(-1).position.set(side * .235, ...hips); return [side, link(all, .015, frame)]; }), axle = link(all, .0125, frame);
+    for (const side of [-1, 1]) beam(all, frame, [seat - .08, hips[1]], hips, { x: side * .235, width: .030 });
+    box(all, new RoundedBoxGeometry(.49, .035, .035, 2, .008), frame, 0, seat - .09, hips[1]);
+    return () => {
+      const [ankle] = fig.ankles, shin = fig.knees[0].clone().sub(ankle).setX(0).normalize(), front = new Vector3(0, -shin.z, shin.y);
+      const middle = ankle.clone().addScaledVector(shin, .055).addScaledVector(front, .080).setX(0);
+      roll.position.copy(middle);
+      for (const [side, arm] of arms) arm(at(side * .235, hips), middle.clone().setX(side * .235));
+      axle(middle.clone().setX(-.235), middle.clone().setX(.235));
+    };
+  });
+  return { ...rest, show: (on) => { rest.show(on); chest.visible = on; } };
+}
+
+// Two levers that turn low behind, one at each side, with the handles beside the body and the weights further ahead.
+export function leverArms(fig, { pivot, out, ahead = .20 }) {
+  return machine(fig, ({ all, frame, black, steel }) => {
+    const sides = [0, 1].map((side) => {
+      const x = (side ? -1 : 1) * out, plate = new THREE.Group();
+      lay(plate, disc(.170, .020), black);
+      lay(plate, disc(.050, .024), steel);
+      all.add(plate);
+      lay(all, disc(.044, .028), black);
+      all.children.at(-1).position.set(x, ...pivot);
+      beam(all, frame, [.03, pivot[1]], pivot, { x, width: .055 });
+      box(all, new RoundedBoxGeometry(.06, .045, .60, 2, .010), frame, x, .0225, pivot[1] + .10);
+      return { side, x, plate, arm: link(all, .021, frame), hold: link(all, .0150, black), joins: [link(all, .010, frame), link(all, .010, frame)], peg: link(all, .020, steel) };
+    });
+    box(all, new RoundedBoxGeometry(out * 2, .05, .05, 2, .010), frame, 0, .025, pivot[1]);
+    return () => {
+      for (const { side, x, plate, arm, hold, joins, peg } of sides) {
+        const ends = [-.062, .062].map((along) => handPoint(fig, side, along)), root = at(x, pivot), middle = handPoint(fig, side).setX(x), way = middle.clone().sub(root).normalize(), end = middle.clone().addScaledVector(way, ahead);
+        hold(...ends);
+        arm(root, end.clone().addScaledVector(way, .04));
+        joins.forEach((join, i) => join(ends[i], ends[i].clone().setX(x)));
+        plate.position.copy(end).setX(x + Math.sign(x) * .050);
+        peg(end, plate.position.clone().setX(x + Math.sign(x) * .085));
+      }
+    };
+  });
+}
+
+// A chest pad on two posts, so that the bar of a T-bar row can pass below it, and a step for the feet.
+export function chestPad(fig, { pad, step }) {
+  return machine(fig, ({ all, frame, cushion, black }) => {
+    cushioned(all, cushion, { ...pad, width: .27 });
+    const [y, z] = pad.middle, under = [y - .05, z + .04];
+    for (const side of [-1, 1]) {
+      beam(all, frame, [.03, under[1]], [under[0] - .02, under[1]], { x: side * .30, width: .045 });
+      box(all, new RoundedBoxGeometry(.20, .035, .035, 2, .008), frame, side * .21, under[0] - .02, under[1]);
+      beam(all, frame, [.025, step.from], [.025, under[1] + .12], { x: side * .30, width: .05 });
+      box(all, new RoundedBoxGeometry(.20, .025, step.to - step.from, 3, .008), black, side * .20, step.top - .0125, (step.from + step.to) / 2);
+      box(all, new RoundedBoxGeometry(.05, step.top - .02, .05, 2, .008), frame, side * .28, (step.top - .02) / 2, (step.from + step.to) / 2);
+    }
+  });
+}
+
+// Glute-ham bench: a round pad under the thighs, and the feet between rollers against a plate.
+export function gluteHam(fig, { knee, ankle }) {
+  return machine(fig, ({ all, frame, cushion, black }) => {
+    const [y, z] = [knee[0] - .158, knee[1] + .050];
+    for (const side of [-1, 1]) { const pad = roller(all, cushion, .100, .118); pad.position.set(side * .112, y, z); }
+    box(all, new RoundedBoxGeometry(.36, .05, .07, 2, .008), frame, 0, y, z);
+    beam(all, frame, [.03, z], [y, z], { width: .07 });
+    for (const off of [.092, -.088]) roller(all, cushion, .19, .040).position.set(0, ankle[0] + off, ankle[1] + (off > 0 ? .010 : .030));
+    box(all, new RoundedBoxGeometry(.40, .34, .022, 3, .008), black, 0, ankle[0] - .02, ankle[1] - .100);
+    beam(all, frame, [.03, ankle[1] - .135], [ankle[0] + .14, ankle[1] - .135], { width: .06 });
+    for (const off of [.092, -.088]) beam(all, frame, [ankle[0] + off, ankle[1] - .13], [ankle[0] + off, ankle[1] + .02], { x: .205, width: .024 });
+    for (const off of [.092, -.088]) beam(all, frame, [ankle[0] + off, ankle[1] - .13], [ankle[0] + off, ankle[1] + .02], { x: -.205, width: .024 });
+    beam(all, frame, [.025, ankle[1] - .135], [.025, z], { width: .055 });
+    foot(all, frame, ankle[1] - .135, .60);
+    foot(all, frame, z, .60);
+  });
+}
+
+// A lever that comes from behind and lies across the hips of someone bent over, and a block for the balls of the feet.
+export function donkeyLever(fig, { block, pivot }) {
+  return machine(fig, ({ all, frame, cushion, black, steel }) => {
+    box(all, new RoundedBoxGeometry(.52, block.top, .18, 3, .012), black, 0, block.top / 2, block.edge + .09);
+    beam(all, frame, [.03, pivot[1]], [pivot[0] + .05, pivot[1]], { width: .075 });
+    beam(all, frame, [.025, pivot[1]], [.025, block.edge + .10], { width: .06 });
+    foot(all, frame, pivot[1], .62);
+    const pad = roller(all, cushion, .17, .055), arm = link(all, .024, frame), horn = link(all, .020, steel), weight = new THREE.Group();
+    lay(weight, disc(.150, .020), black, .055);
+    lay(weight, disc(.150, .020), black, -.055);
+    all.add(weight);
+    return (pose) => {
+      const root = at(0, pivot), end = at(0, pose.pad), way = end.clone().sub(root), hung = root.clone().addScaledVector(way, .45);
+      pad.position.copy(end);
+      arm(root, end);
+      weight.position.copy(hung);
+      horn(hung.clone().setX(-.09), hung.clone().setX(.09));
+    };
+  });
+}
+
+// Seat with its back, side grips, and an upright plate that the balls of the feet push away.
+export function calfPress(fig, { seat, back, grips, pivot }) {
+  return machine(fig, (kit) => {
+    const { all, frame, black } = kit, plate = box(all, new RoundedBoxGeometry(.46, .24, .022, 3, .008), black, 0, 0, 0), arm = link(all, .024, frame), rib = link(all, .018, frame);
+    chair(all, kit, { top: seat, from: -.16, to: .26, back });
+    sideGrips(all, kit, grips);
+    beam(all, frame, [.03, .05], [.03, pivot[1]], { width: .06 });
+    beam(all, frame, [.03, pivot[1]], [pivot[0], pivot[1]], { width: .07 });
+    foot(all, frame, pivot[1], .56);
+    return (pose) => {
+      const [y, z] = pose.sled;
+      plate.position.set(0, y - .05, z);
+      arm(at(0, pivot), at(0, [y - .05, z + .03]));
+      rib(new THREE.Vector3(-.16, y - .05, z + .022), new THREE.Vector3(.16, y - .05, z + .022));
+    };
+  });
 }

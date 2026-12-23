@@ -7,7 +7,7 @@ const DEG = Math.PI / 180;
 const TOES = .17;
 // Where the toes bend, from under the ankle: up and ahead.
 const BALL = [.020, .112];
-const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), DOWN = new Vector3(0, -1, 0);
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), DOWN = new Vector3(0, -1, 0);
 const vec = (a) => new Vector3(...a);
 // The model is the left side; the right one is its reflection.
 const mirrorV = (v) => new Vector3(-v.x, v.y, v.z);
@@ -98,7 +98,7 @@ export function createRig(meta) {
     let joints;
     if (arm.world) {
       // The bar stands in the room: brought to the resting body, whatever the body is doing.
-      const { at, width, pole } = arm.world, back = roomOf(side).multiply(chest).invert();
+      const { at, width, pole } = arm.world, trunkOf = side ? reflect.clone().multiply(chest).multiply(reflect) : chest, back = roomOf(side).multiply(trunkOf).invert();
       const hand = new Quaternion().setFromRotationMatrix(back).multiply(barHand(arm.world));
       joints = armTo(hand, new Vector3(width + (side ? -at[0] : at[0]), at[1], at[2]).applyMatrix4(back), pole, girdle, told);
     } else if (arm.bar) {
@@ -138,8 +138,8 @@ export function createRig(meta) {
       joints = [qFirst.clone().multiply(qMid).invert().multiply(sole), qMid, qFirst, new Quaternion()];
       Object.assign(told, { knee: bend, hip: angle(qFirst) });
     } else if (leg) {
-      const { hip = 0, knee = 0, ankle = 0, out = 0 } = leg;
-      joints = [turn(X, ankle), turn(X, knee), new Quaternion().setFromEuler(new Euler(-hip * DEG, 0, out * DEG)), new Quaternion()];
+      const { hip = 0, knee = 0, ankle = 0, out = 0, roll = 0 } = leg;
+      joints = [turn(X, ankle), turn(X, knee), new Quaternion().setFromEuler(new Euler(-hip * DEG, 0, out * DEG)).multiply(turn(Y, roll)), new Quaternion()];
       Object.assign(told, { knee, hip });
     }
     const thigh = J.knee.clone().sub(J.hip).applyQuaternion(joints[2]).add(J.hip);
@@ -153,23 +153,27 @@ export function createRig(meta) {
   }
 
   return {
-    J, grip, across, root, chest, held, turns, rolls, trunk, shape, info, ankles, knees, ball, toes,
+    J, grip, across, palm: vec(meta.palm), root, chest, held, turns, rolls, trunk, shape, info, ankles, knees, ball, toes,
     pivots: [...armJoints, ...armJoints.map(mirrorV), ...legJoints, ...legJoints.map(mirrorV)],
     trunkPivots: [J.spine, J.neck],
     // Both sides mirror each other, unless `arm`, `foot`, `leg`, `girdle`, `bulge` or `thigh` come as a pair [left, right],
     // each one written as if it were the left. Angles in degrees, distances in metres.
     // `body` puts the hips at a point of the room, lying or hanging (pitch −90: face up), instead of `move` and `tilt`.
     // Arms: free angles, a `bar` fixed to the body or a bar in the room (`world`); its `pole` is where the elbow points.
-    // Legs: `foot` on the floor or free angles (`leg`; its `toe` bends the toes up).
-    pose({ body = null, move: shift = [0, 0, 0], tilt = 0, spine = 0, neck = 0, arm = {}, foot = null, leg = null, bulge = 0, thigh = 0, girdle = [0, 0, 0], breath = 0, heat = 0 }) {
+    // Legs: `foot` on the floor or free angles (`leg`; its `toe` bends the toes up and its `roll` turns the thigh about
+    // itself, bringing the foot across).
+    // To the left, when positive: `body.roll` lays the body on that side and `body.turn` faces it that way; `bend` and
+    // `twist` do the same from the waist up, and `look` only with the head.
+    pose({ body = null, move: shift = [0, 0, 0], tilt = 0, spine = 0, bend = 0, twist = 0, neck = 0, look = 0, arm = {}, foot = null, leg = null, bulge = 0, thigh = 0, girdle = [0, 0, 0], breath = 0, heat = 0 }) {
       if (body) { shift = vec(body.at).sub(pelvis).toArray(); tilt = body.pitch; }
-      const qTilt = turn(X, tilt), qSpine = turn(X, spine);
+      const qTilt = turn(Y, body?.turn ?? 0).multiply(turn(X, tilt)).multiply(turn(Z, -(body?.roll ?? 0)));
+      const qSpine = turn(X, spine).multiply(turn(Z, -bend)).multiply(turn(Y, twist));
       root.makeTranslation(...shift).multiply(turnAbout(pelvis, qTilt));
       chest.copy(turnAbout(J.spine, qSpine));
       axisAngle(qSpine, trunk[0]);
-      axisAngle(turn(X, neck), trunk[1]);
+      axisAngle(turn(X, neck).multiply(turn(Y, look)), trunk[1]);
       Object.assign(shape, { breath, heat });
-      info.trunk = tilt + spine;
+      Object.assign(info, { trunk: tilt + spine, bend, twist });
       info.right = {};
       for (const side of [0, 1]) {
         const own = (value) => (Array.isArray(value) ? value[side] : value), told = side ? info.right : info;
@@ -177,7 +181,7 @@ export function createRig(meta) {
         shape.bulge[side].set(own(bulge) * .009, own(thigh) * .007);
         shape.girdle[side].copy(shoulder);
         poseArm(side, own(arm), shoulder, told);
-        poseLeg(side, own(foot), own(leg), qTilt, told);
+        poseLeg(side, own(foot), own(leg), side ? mirrorQ(qTilt) : qTilt, told);
       }
     },
   };

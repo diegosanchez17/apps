@@ -112,7 +112,7 @@ export async function loadFigure(base) {
   root.add(mesh, chest, ...held);
 
   return {
-    root, chest, held, grip: rig.grip, across: rig.across, info: rig.info, ankles: rig.ankles, knees: rig.knees, uniforms: U,
+    root, chest, held, grip: rig.grip, across: rig.across, palm: rig.palm, info: rig.info, ankles: rig.ankles, knees: rig.knees, uniforms: U,
     // `tones`: Map of muscle → 'main' | 'soft'. A hidden muscle paints the sheet that covers it. `only`: 'left' or 'right'
     // when just that side works.
     paint(tones, only = null) {

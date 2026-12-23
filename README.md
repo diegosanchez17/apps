@@ -22,7 +22,7 @@ npm test
 - The phone keeps a copy per account and works offline; changes go up about 2 s later, or when the connection comes back («Ajustes» shows «Pendiente de subir» until then).
 - One-time setup (project, auth settings, SQL, GitHub variables): [`supabase/README.md`](supabase/README.md). Locally, `.env.local` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - No emails yet: a forgotten password is changed by hand in Supabase → Authentication → Users.
-- Some exercise sheets show an animated figure instead of photos: the videos in `gym/moves/`, recorded by `npm run figure` (`scripts/gym-figure/README.md`). The figure derives from [Écorché](https://github.com/Charleeh/ecorche), BodyParts3D and Z-Anatomy, so those videos are CC BY-SA 4.0 (`gym/moves/LICENSE.md`).
+- The exercise sheets show an animated figure instead of photos: the videos in `gym/moves/`, recorded by `npm run figure` (`scripts/gym-figure/README.md`). The figure derives from [Écorché](https://github.com/Charleeh/ecorche), BodyParts3D and Z-Anatomy, so those videos are CC BY-SA 4.0 (`gym/moves/LICENSE.md`).
 
 ## Mis Viajes
 

@@ -1,4 +1,5 @@
 import { barbell, dumbbells, raisedBench, together } from '../gear.js';
+import { smithRails } from '../machines.js';
 import { mix, track } from './timing.js';
 import { fromHips } from './trunk.js';
 
@@ -10,6 +11,8 @@ const air = track([[2, 1], [.65, 1], [.95, 0], [1, 0]]);
 const PITCH = -50, SEAT = .43, HIPS = [SEAT + .100, 0];
 const point = (at) => { const [y, z] = fromHips(at, PITCH); return [HIPS[0] + y, HIPS[1] + z]; };
 const SHOULDER = point([1.392, -.006]), CHEST = point([1.352, .152]);
+const padded = (fig) => raisedBench(fig, { lean: -PITCH, middle: point([1.30, -.146]), length: .72, seat: { top: SEAT, from: -.10, to: .27 } });
+export const INCLINED = { HIPS, PITCH, SHOULDER, bench: padded };
 
 const press = ({ top, chest, pole, tip, gear, spin }) => ({
   total: down.total,
@@ -34,3 +37,5 @@ const press = ({ top, chest, pole, tip, gear, spin }) => ({
 export const inclinePress = press({ top: [SHOULDER[0] + .562, SHOULDER[1] + .02, .345], chest: [CHEST[0] + .012, CHEST[1], .345], tip: -10, pole: [.75, -.75, -.7], gear: barbell });
 export const inclineDumbbellPress = press({ top: [SHOULDER[0] + .588, SHOULDER[1] + .01, .150], chest: [CHEST[0] + .075, CHEST[1] - .03, .395], tip: -4, pole: [.85, -.65, -.7], gear: dumbbells });
 export const inclineNeutralPress = press({ top: [SHOULDER[0] + .586, SHOULDER[1] + .01, .185], chest: [CHEST[0] + .065, CHEST[1] - .03, .345], tip: -4, spin: 90, pole: [.70, -.80, -.7], gear: dumbbells });
+// On rails, straight above the upper chest.
+export const smithInclinePress = press({ top: [SHOULDER[0] + .538, CHEST[1], .345], chest: [CHEST[0] + .012, CHEST[1], .345], tip: -10, pole: [.75, -.75, -.7], gear: (fig) => together(barbell(fig), smithRails(fig, { z: CHEST[1], height: 1.95 })) });
