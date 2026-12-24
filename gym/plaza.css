@@ -218,8 +218,8 @@
 
 /* ---------- The way in, first in «Amigos» ---------- */
 
-#app > .container:has(> .plaza-card) { padding-inline: 0; scrollbar-gutter: auto; }
-#app > .container:has(> .plaza-card) > :not(.plaza-card) { margin-inline: max(16px, calc((100% - 528px) / 2)); }
+#app > .container:has(> .fr-plaza) { padding-inline: 0; scrollbar-gutter: auto; }
+#app > .container:has(> .fr-plaza) > :not(.fr-plaza) { margin-inline: max(16px, calc((100% - 528px) / 2)); }
 /* From side to side and as tall as it can be with the first friend still in sight. */
 .plaza-card {
   position: relative; display: block; width: 100%; aspect-ratio: 390 / 514; min-height: 300px; max-height: min(500px, 62dvh); padding: 0; border: 0; border-radius: 0 0 28px 28px; overflow: hidden; text-align: left;
@@ -234,10 +234,13 @@
 .pz-card-one { position: absolute; width: calc(var(--size) * 15cqw); aspect-ratio: 84 / 178; transform: translate(-50%, -96%); }
 .pz-card-one::before { content: ''; position: absolute; left: 4%; right: 4%; bottom: 0; height: 9%; border-radius: 50%; background: var(--pz-shade); }
 .pz-card-one > .chr { position: relative; display: block; width: 100%; height: 100%; }
-/* In the clear sky between the lamps. */
-.pz-card-text { position: absolute; left: 8.5%; right: 8.5%; top: 2.4%; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--pz-ink); line-height: 1.1; }
-.pz-card-text b { font-family: var(--display); font-size: min(7.4cqw, 34px); font-weight: 900; font-stretch: 118%; }
-.pz-card-text .icon { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--pz-ink); color: var(--pz-sky-1); }
+/* The name on its own pill, over the sky: a sign to walk in by. */
+.pz-card-text {
+  position: absolute; left: 16px; top: 12px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 9px 0 18px; border-radius: 99px;
+  background: var(--bg); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / .16);
+}
+.pz-card-text b { font-size: 17px; }
+.pz-card-text .icon { flex: none; width: 28px; height: 28px; padding: 7px; border-radius: 50%; background: var(--text); color: var(--bg); }
 
 @media (prefers-reduced-motion: reduce) {
   .pz-card-park { transition: none; }

@@ -1,5 +1,6 @@
-// The «Tienda» view, as a shop window: the balance on top, then one carousel per family with previews that look
-// like the real thing. Tapping an item opens its sheet: a big preview, and buying or using it from there.
+// The «Tienda» view, as a shop window: a pill per family and, under them, the things of the chosen one, with previews
+// that look like the real thing. Tapping an item opens its sheet: a big preview, and buying or using it from there.
+// The balance is in the top bar (main.ts), which says how coins are earned.
 
 import { coinArt, coinMini } from './coin-art';
 import { escapeHtml } from '../shared/html';
@@ -72,44 +73,32 @@ function preview(item: ShopItem): string {
   }
 }
 
-// Under the name: «Tuya» (or «Tuyo») once owned, else its price, dimmed while it cannot be paid yet.
-const tag = (data: GymData, item: ShopItem): string =>
-  owns(data, item.id) ? `<span class="sh-own">${icon('check')}${yours(item.kind) === 'tuyo' ? 'Tuyo' : 'Tuya'}</span>` : price(item.price);
+// Under the name: «Tuya» (or «Tuyo») once owned, else its price and how far away it is while it cannot be paid yet.
+function tag(data: GymData, item: ShopItem): string {
+  if (owns(data, item.id)) return `<span class="sh-own">${icon('check')}${yours(item.kind) === 'tuyo' ? 'Tuyo' : 'Tuya'}</span>`;
+  const missing = item.price - balance(data);
+  return `<span class="sh-cost">${price(item.price)}${missing > 0 ? ` <span class="sh-missing">te ${missing === 1 ? 'falta' : 'faltan'} ${missing}</span>` : ''}</span>`;
+}
 
 function card(data: GymData, item: ShopItem): string {
   const state = owns(data, item.id) ? 'is-owned' : balance(data) >= item.price ? 'is-ready' : 'is-short';
   return `
     <li><button type="button" class="sh-card ${state} sh-kind-${item.kind}" data-action="shop-item" data-id="${item.id}"
-        aria-label="${escapeHtml(item.name)}, ${owns(data, item.id) ? yours(item.kind) : coins(item.price)}">
+        aria-label="${escapeHtml(item.name)}, ${owns(data, item.id) ? yours(item.kind) : coins(item.price) + (balance(data) < item.price ? `, te faltan ${item.price - balance(data)}` : '')}">
       <span class="sh-preview">${preview(item)}</span>
       <span class="sh-name">${escapeHtml(item.name)}</span>
       ${tag(data, item)}
     </button></li>`;
 }
 
-export function renderShop(data: GymData): string {
-  const families = FAMILIES.map((family) => `
-    <section class="sh-family" aria-labelledby="sh-${family.kind}">
-      <div class="sh-family-head">
-        <h2 class="st-title" id="sh-${family.kind}">${family.title}</h2>
-        <p class="sh-note">${family.note}</p>
-      </div>
-      <ul class="sh-row">${shopFamily(family.kind).map((item) => card(data, item)).join('')}</ul>
-    </section>`).join('');
-
-  const total = balance(data);
+export function renderShop(data: GymData, family: ShopKind): string {
+  const pills = FAMILIES.map(({ kind, title }) =>
+    `<button type="button" class="day-tab ${kind === family ? 'active' : ''}" data-shop-family="${kind}" aria-pressed="${kind === family}">${title}</button>`).join('');
   return `
     <div class="shop">
-      <section class="sh-wallet" aria-label="Tu saldo">
-        <span class="sh-wallet-coin">${coinArt()}</span>
-        <div class="sh-wallet-text">
-          <strong class="sh-balance">${total}</strong>
-          <span class="sh-balance-label">${total === 1 ? 'moneda' : 'monedas'}</span>
-        </div>
-        ${MASCOTS}
-      </section>
-      <button type="button" class="sh-earn-link" data-action="shop-earn">¿Cómo se ganan?</button>
-      ${families}
+      <div class="days rt-days sh-families" role="group" aria-label="Qué quieres ver">${pills}</div>
+      <div class="sh-lead"><p class="sh-note">${FAMILIES.find(({ kind }) => kind === family)!.note}</p>${MASCOTS}</div>
+      <ul class="sh-grid">${shopFamily(family).map((item) => card(data, item)).join('')}</ul>
     </div>`;
 }
 

@@ -137,11 +137,14 @@ const requestForm = (id: string): string => `
       <p class="fr-privacy">Tus amigos ven tu Minimi, su casa y su mascota, tu frase, nivel, racha y qué día entrenaste. El resto de usuarios solo puede encontrar tu nombre de usuario.</p>
     </form>`;
 
-// `plaza` is its card (plaza-view.ts), already drawn. The form stays out of the lists, which are redrawn with any news;
-// friends.css shows it only while there is nobody, and «+» opens the same one in a sheet.
+// `plaza` is its card (plaza-view.ts), already drawn, with the requests and «+» over its corner. The form stays out of the
+// lists, which are redrawn with any news; friends.css shows it only while there is nobody, and «+» opens the same one in a sheet.
 export function renderFriends(state: FriendsState, plaza = ''): string {
   return `
-    ${plaza}
+    <section class="fr-plaza" aria-label="La plaza">
+      ${plaza}
+      <div class="fr-corner">${requestsButton(state)}<button type="button" class="ic" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button></div>
+    </section>
     <div class="fr-lists" tabindex="-1">${renderFriendLists(state)}</div>
     ${requestForm('fr-username')}`;
 }

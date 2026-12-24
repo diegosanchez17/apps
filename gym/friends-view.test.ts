@@ -90,10 +90,21 @@ describe('friend lists', () => {
   });
 });
 
-it('the way into the plaza goes first', () => {
-  const html = renderFriends(state([]), '<i id="plaza"></i>');
-  expect(html.indexOf('id="plaza"')).toBeGreaterThan(-1);
-  expect(html.indexOf('id="plaza"')).toBeLessThan(html.indexOf('fr-form'));
+describe('the plaza goes first', () => {
+  const plaza = '<i id="plaza"></i>';
+  it('with the requests and «+» in its corner, over the friends', () => {
+    const html = renderFriends(state([person('ana', 'friend', { card }), person('marta', 'received')]), plaza);
+    const [corner] = html.match(/<section class="fr-plaza"[\s\S]*?<\/section>/) ?? [''];
+    for (const piece of ['id="plaza"', 'data-friend-act="requests"', 'data-friend-act="add"', '1 por responder']) expect(corner).toContain(piece);
+    expect(html.indexOf('fr-plaza')).toBeLessThan(html.indexOf('fr-lists'));
+  });
+  it('also with nobody, while it loads and without a connection', () => {
+    for (const [now, words] of [[state([]), 'Aún no tienes amigos aquí'], [state([], { status: 'loading' }), 'Cargando…'], [state([], { status: 'failed' }), 'Reintentar']] as const) {
+      const html = renderFriends(now, plaza);
+      expect(html.indexOf('id="plaza"')).toBeGreaterThan(-1);
+      expect(html.indexOf(words)).toBeGreaterThan(html.indexOf('id="plaza"'));
+    }
+  });
 });
 
 describe('suggestions', () => {

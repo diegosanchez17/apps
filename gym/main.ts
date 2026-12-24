@@ -4,7 +4,6 @@ import '@fontsource-variable/montserrat';
 import '../shared/base.css';
 import './gym.css';
 import './home.css';
-import './ui.css';
 import { animate, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
 import { askChoice, askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
@@ -16,7 +15,7 @@ import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock 
 import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
-import { blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './shop';
+import { balance, blockPassed, coinsFor, recordGame, shopItem, type ShopItem, type ShopKind } from './shop';
 import { minimiOf, ownedItems } from './held';
 import { homeOf, ownedHomes, type HomeId } from './homes';
 import { ownedPets, petOf, type PetId } from './pets';
@@ -74,6 +73,8 @@ import {
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
 import { applyTheme, keepScreenOn, looks, refreshSettings, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
+// Last, so that the shapes every screen shares win over each screen's own stylesheet.
+import './ui.css';
 
 const store = createSyncedStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
@@ -457,7 +458,11 @@ function showInStrip(figure: HTMLElement | null | undefined, behavior: ScrollBeh
   if (figure && strip) strip.scrollTo({ left: figure.offsetLeft - (strip.clientWidth - figure.offsetWidth) / 2, behavior: prefersReducedMotion() ? 'auto' : behavior });
 }
 const openFigure = (): HTMLElement | null => app.querySelector<HTMLElement>('.wk-strip [aria-current]');
-const openDayTab = (): HTMLElement | null => app.querySelector<HTMLElement>('.stats-day .day-tab.active');
+// The pill that is on in «Por entreno» and in «Tienda».
+const openDayTab = (): HTMLElement | null => app.querySelector<HTMLElement>(':is(.stats-day, .shop) .day-tab.active');
+
+// What «Tienda» shows, for as long as the app is open.
+let family: ShopKind = 'home';
 
 // Its pictures stay where they are while the exercises are the same; only their marks change.
 function drawStrip(day: RoutineDay, open: string): void {
@@ -718,7 +723,10 @@ function topActions(day: RoutineDay | undefined): string {
     return `<button type="button" class="pill top-routine" data-action="open" data-view="routines" aria-label="Rutina activa: ${name}. Ver rutinas">${icon('calendar')}<span>${name}</span></button>`;
   }
   if (view === 'routines' && !isBlankStart(data)) return activeTools(data);
-  if (view === 'friends') return `${requestsButton(friendsState())}<button type="button" class="ic" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button>`;
+  if (view === 'shop') {
+    const coins = balance(data);
+    return `<button type="button" class="pill" data-action="shop-earn" aria-label="Tienes ${coins} ${coins === 1 ? 'moneda' : 'monedas'}. Cómo se ganan">${coinMini()}${coins}</button>`;
+  }
   return '';
 }
 
@@ -790,7 +798,7 @@ function render(animateEntry = false): void {
   const content = {
     workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
     routines: () => renderRoutines(routinesState, routinesContext().data),
-    shop: () => renderShop(data),
+    shop: () => renderShop(data, family),
     profile: () => renderProfile(data, new Set(medalsSeen.load())),
     settings: () => renderSettings(data, accountInfo()),
     medals: () => renderMedals(data, new Set(medalsSeen.load())),
@@ -802,7 +810,7 @@ function render(animateEntry = false): void {
   // Redrawing replaces the scrolling content: it keeps its place, as the page did when it scrolled itself.
   const scrolled = app.querySelector('main.container')?.scrollTop ?? 0;
   app.innerHTML = `
-    <header class="top${parent || day ? ' is-inner' : ''}${view === 'profile' ? ' is-bare' : ''}">
+    <header class="top${parent || day ? ' is-inner' : ''}${view === 'profile' || view === 'friends' ? ' is-bare' : ''}">
       <div class="top-inner">
         <div class="top-row">
           ${view === 'plaza' ? `<button class="top-back" data-action="plaza" aria-label="Volver a Amigos">${icon('back')}</button>`
@@ -837,7 +845,11 @@ function render(animateEntry = false): void {
 function showStatsDay(dayId: string): void {
   selectedDayId = dayId;
   window.clearTimeout(refocusTimer);
-  // The row of days slides on from where it was.
+  redrawUnderPills();
+}
+
+// The row of pills slides on from where it was, with the focus back on the one that was touched.
+function redrawUnderPills(): void {
   const from = openDayTab()?.parentElement?.scrollLeft ?? 0;
   render();
   const tab = openDayTab();
@@ -1615,6 +1627,11 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'pet') {
     navigator.vibrate?.(15);
     pleasePet(target);
+  } else if (target.dataset.shopFamily) {
+    if (target.dataset.shopFamily === family) return;
+    family = target.dataset.shopFamily as ShopKind;
+    redrawUnderPills();
+    scrollPageTop();
   } else if (target.dataset.action === 'shop-earn') {
     openEarnSheet();
   } else if (target.dataset.open) {

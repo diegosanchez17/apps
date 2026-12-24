@@ -157,6 +157,7 @@ export function plazaCard(people: Character[], sky: Sky): string {
     <button type="button" class="plaza-card" data-action="plaza" data-sky="${sky}"${isChristmas(new Date()) ? ' data-snow' : ''}>
       <span class="pz-card-park">${sceneSvg(`0 ${CARD.top} 390 ${CARD.height}`)}
         ${figures.map(({ one, x, y }) => `<span class="pz-card-one" aria-hidden="true" style="left:${(x / 3.9).toFixed(1)}%;top:${((y - CARD.top) / CARD.height * 100).toFixed(1)}%;--size:${(scaleAt(y) * 1.24).toFixed(2)}">${characterSvg(one, { view: '58 78 84 178', shake: false, print: false })}</span>`).join('')}
-        <span class="pz-card-text"><b>${PLAZA_NAME}</b>${icon('chevron')}</span></span>
+      </span>
+      <span class="pz-card-text"><b class="x">${PLAZA_NAME}</b>${icon('chevron')}</span>
     </button>`;
 }
