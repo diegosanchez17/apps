@@ -52,17 +52,17 @@ describe('carousel tiles', () => {
 });
 
 describe('way into the bank from «Rutinas»', () => {
-  it('names the bank, says how many exercises it has and shows its figures', () => {
-    const html = bankEntryHtml(641, ['pull.webp', 'squat.webp']);
+  it('names the bank, says how many exercises it has and shows a figure', () => {
+    const html = bankEntryHtml(641, 'squat.webp');
     expect(html).toContain('data-action="rt-bank"');
     expect(html).toContain('Banco de ejercicios');
-    expect(html).toContain('641 ejercicios');
-    expect([...html.matchAll(/<img src="([^"]+)" alt=""/g)].map((m) => m[1])).toEqual(['pull.webp', 'squat.webp']);
+    expect(html).toContain('641, con vídeo y técnica');
+    expect(html).toContain('<img src="squat.webp" alt=""');
   });
-  it('works before the bank has loaded and without pictures', () => {
-    const html = bankEntryHtml(undefined, [undefined, undefined]);
-    expect(html).toContain('Banco de ejercicios');
-    expect(html).not.toMatch(/undefined|<img/);
+  it('works before the bank has loaded, and says where its number goes', () => {
+    const html = bankEntryHtml(undefined);
+    expect(html).toMatch(/data-bank-count>Con vídeo y técnica/);
+    expect(html).not.toContain('undefined');
   });
 });
 

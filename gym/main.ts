@@ -55,7 +55,7 @@ import { createStore, createSyncedStore, keepStorage, onStoreChange } from '../s
 import { registerServiceWorker } from '../shared/pwa';
 import { accountInfo, loadAccount, openPasswordSheet, signOut } from './account';
 import {
-  editRoutine, handleRoutinesClick, isRoutineChanged, makerButton, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
+  activeTools, editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, routineNameHtml, routinesTitle, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
 import { commitFocusedField, dismissSheet, isSheetOpen, openSheet } from './sheet';
@@ -65,6 +65,7 @@ import { entryState } from './entry';
 import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank } from './bank';
 import { openBankSheet } from './bank-sheet';
 import { exercisePicture } from './bank-rows';
+import { bankCount } from './bank-views';
 import { openTodayPicker } from './exercise-sheet';
 import { addToday, canSkip, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday } from './today';
 import {
@@ -714,7 +715,7 @@ function topActions(day: RoutineDay | undefined): string {
     const name = escapeHtml(activeRoutine(data).name);
     return `<button type="button" class="pill top-routine" data-action="open" data-view="routines" aria-label="Rutina activa: ${name}. Ver rutinas">${icon('calendar')}<span>${name}</span></button>`;
   }
-  if (view === 'routines' && !isBlankStart(data)) return makerButton();
+  if (view === 'routines' && !isBlankStart(data)) return activeTools(data);
   if (view === 'profile') {
     const coins = balance(data);
     return `<button type="button" class="pill" data-action="open" data-view="shop" aria-label="Tienda. Tienes ${coins} ${coins === 1 ? 'moneda' : 'monedas'}">${coinMini()}${coins}</button>
@@ -787,7 +788,7 @@ function render(animateEntry = false): void {
   applyDayColor();
   const day = workoutDay();
   const parent = parentOf(view);
-  const title = day ? day.name : titleOf(view);
+  const title = day ? day.name : view === 'routines' ? routinesTitle(routinesState, routinesContext().data) : titleOf(view);
 
   const content = {
     workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
@@ -811,7 +812,7 @@ function render(animateEntry = false): void {
             : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Volver sin guardar">${icon('back')}</button>`
             : parent ? `<button class="top-back" data-action="back" aria-label="Volver a ${titleOf(parent)}">${icon('back')}</button>`
             : day ? `<button class="top-back" data-action="change-day" aria-label="Volver a Entreno">${icon('back')}</button>` : ''}
-          <h1 class="top-title${title.length > LONG_TITLE ? ' is-long' : ''}">${escapeHtml(title)}</h1>
+          <h1 class="top-title${title.length > LONG_TITLE ? ' is-long' : ''}">${isEditingRoutine() ? routineNameHtml(routinesState, routinesContext().data) : escapeHtml(title)}</h1>
           <div class="top-side">${topActions(day)}</div>
         </div>
       </div>
@@ -1730,9 +1731,8 @@ void loadBank().then((bank) => {
   if (view === 'stats' && !isSheetOpen()) { render(); return; }
   // «Entreno» was drawn without its figures.
   for (const figure of document.querySelectorAll<HTMLElement>('[data-figure]')) figure.innerHTML = exercisePicture(data.exercises[figure.dataset.figure!], bank);
-  document.querySelector('[data-bank-count]')?.replaceChildren(`${bank.list.length}, con vídeo y técnica`);
-  // «Rutinas» was drawn without the number of exercises.
-  document.querySelector('.rt-bank small')?.replaceChildren(`${bank.list.length} ejercicios con vídeo y técnica`);
+  // The way into the bank, without how many it has.
+  document.querySelector('[data-bank-count]')?.replaceChildren(bankCount(bank.list.length));
   // The open exercise was drawn without its «ficha técnica», nor the step of its weight.
   if (!app.querySelector('.wk-ex :focus')) drawExercise();
   for (const thumb of document.querySelectorAll<HTMLElement>('.rt-ex .ex-thumb')) {

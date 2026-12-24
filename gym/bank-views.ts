@@ -6,6 +6,7 @@ import { icon } from '../shared/icons';
 import { BANK_GROUPS, bankInGroup, equipmentInGroup, type BankExercise, type BankIndex } from './bank';
 import { groupStyle, groupThumbSvg, photoSlot } from './bank-rows';
 import type { YourExercises } from './bank-recent';
+import { moveFor } from './moves';
 import { searchWords } from './exercise-search';
 import { normalizeName } from './data';
 
@@ -49,16 +50,14 @@ export function tileHtml(e: BankExercise, { attrs, tick = '', disabled = false }
     </li>`;
 }
 
-// The way into the bank from «Rutinas»: what it is, how many it has (once loaded) and two of its figures.
-export function bankEntryHtml(count: number | undefined, pictures: (string | undefined)[]): string {
-  const figures = pictures.map((src) => (src ? `<img src="${escapeHtml(src)}" alt="" width="720" height="720" decoding="async">` : '')).join('');
+// The way into the bank: what it is, how many it has (once loaded) and one of its figures.
+export const bankCount = (count: number | undefined): string => `${count ? `${count}, con` : 'Con'} vídeo y técnica`;
+
+export function bankEntryHtml(count: number | undefined, picture = moveFor('Barbell_Squat')?.views.front?.poster): string {
   return `
-    <button type="button" class="rt-bank" data-action="rt-bank">
-      <span class="rt-bank-text">
-        <b>Banco de ejercicios${icon('chevron')}</b>
-        <small>${count ? `${count} ejercicios` : 'Ejercicios'} con vídeo y técnica</small>
-      </span>
-      <span class="rt-bank-art" aria-hidden="true">${figures}</span>
+    <button type="button" class="hm-bank" data-action="rt-bank" aria-haspopup="dialog">
+      <span><b>Banco de ejercicios</b><small data-bank-count>${bankCount(count)}</small></span>
+      ${picture ? `<span class="hm-bank-art" aria-hidden="true"><img src="${escapeHtml(picture)}" alt="" width="720" height="720" decoding="async"></span>` : icon('chevron')}
     </button>`;
 }
 

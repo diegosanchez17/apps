@@ -17,13 +17,13 @@ import { isUnilateral, sideOrderHtml } from './sides';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
 import { bankEntryHtml } from './bank-views';
+import { openNewRoutine } from './new-routine-sheet';
 import { openRoutineMaker } from './routine-maker-sheet';
 import { bankIfLoaded } from './bank';
 import { exercisePicture } from './bank-rows';
-import { moveFor } from './moves';
 import { askConfirm } from '../shared/confirm';
 import {
-  activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName, FALLBACK_COLOR,
+  activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName,
   findDay, findRoutine, hasDraftProgress, isBlankStart, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, setUnilateral, suggestDay, updateDay, updateExercise, removeExercise, insertExercise,
   type GymData, type Routine, type RoutineDay,
 } from './data';
@@ -95,94 +95,78 @@ function sessionRange(data: GymData, routine: Routine): string | undefined {
   return `${sameYear ? month(first) : monthYear(first)}–${monthYear(last)}`;
 }
 
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
 function summary(data: GymData, routine: Routine, active: boolean): string {
-  const days = `${routine.days.length} ${routine.days.length === 1 ? 'día' : 'días'}`;
-  const count = data.sessions.filter((s) => s.routineId === routine.id).length;
-  const workouts = `${count} ${count === 1 ? 'entreno' : 'entrenos'}`;
-  if (active) return [days, `desde ${monthYear(routine.activatedAt ?? routine.createdAt)}`, count ? workouts : ''].filter(Boolean).join(' · ');
+  const days = count(routine.days.length, 'día', 'días');
+  const sessions = data.sessions.filter((s) => s.routineId === routine.id).length;
+  const workouts = count(sessions, 'entreno', 'entrenos');
+  if (active) return [`Activa desde ${monthYear(routine.activatedAt ?? routine.createdAt)}`, sessions ? workouts : ''].filter(Boolean).join(', ');
   const range = sessionRange(data, routine);
-  return range ? `${range} · ${workouts}` : days;
+  return range ? `${range}, ${workouts}` : days;
 }
 
 // The ⋯ of a routine that is not the active one.
 const moreMenu = (routine: Routine): string => moreMenuHtml({
-  key: 'id', id: routine.id, name: routine.name, isEnd: true, buttonClass: 'btn rt-btn rt-more',
+  key: 'id', id: routine.id, name: routine.name, isEnd: true, buttonClass: 'ic',
   items: [
     { action: 'rt-dup', icon: 'copy', label: 'Duplicar' },
     { action: 'rt-delete', icon: 'trash', label: 'Borrar', isDanger: true },
   ],
 });
 
-// The routine in use, open: each day with its colour, its first exercises and how many; a day opens the editor on it.
-function renderActive(data: GymData, routine: Routine): string {
-  const name = escapeHtml(routine.name);
-  const id = escapeHtml(routine.id);
-  const color = routine.days[0]?.color ?? FALLBACK_COLOR;
-  const day = (d: RoutineDay): string => {
-    const names = d.exercises.map((e) => exerciseName(data, e.exerciseId));
-    const preview = names.length ? names.slice(0, 3).join(' · ') + (names.length > 3 ? '…' : '') : 'Sin ejercicios';
-    return `
-      <li>
-        <button class="rt-day-row" data-action="rt-open-day" data-id="${id}" data-day="${escapeHtml(d.id)}" style="--c:${escapeHtml(d.color)}"
-                aria-label="Editar ${escapeHtml(d.name)}: ${names.length} ${names.length === 1 ? 'ejercicio' : 'ejercicios'}">
-          <span class="rt-day-bar" aria-hidden="true"></span>
-          <span class="rt-day-text"><b>${escapeHtml(d.name)}</b><small>${escapeHtml(preview)}</small></span>
-          <span class="rt-day-count" aria-hidden="true">${names.length} ej.</span>
-          ${icon('chevron')}
-        </button>
-      </li>`;
-  };
-  return `
-    <section class="card routine is-active" style="--c:${escapeHtml(color)}">
-      <div class="rt-head">
-        <div class="rt-title"><h2>${name}</h2><span class="rt-badge">Activa</span></div>
-        <div class="rt-tools">
-          <button class="icon-act" data-action="rt-edit" data-id="${id}" aria-label="Editar ${name}">${icon('edit')}</button>
-          <button class="icon-act" data-action="rt-dup" data-id="${id}" aria-label="Duplicar ${name}">${icon('copy')}</button>
-        </div>
-      </div>
-      <p class="rt-meta">${summary(data, routine, true)}</p>
-      <ul class="rt-daylist">${routine.days.map(day).join('')}</ul>
-    </section>`;
+// The title of the page: the routine in use, or the section when there is none yet. The editor has a field there.
+export const routinesTitle = (state: RoutinesState, data: GymData): string => (state.screen === 'edit'
+  ? findRoutine(data, state.routineId)?.name ?? 'Rutinas'
+  : isBlankStart(data) ? 'Rutinas' : activeRoutine(data).name);
+
+// What can be done with the one in use, at the right of its name.
+export function activeTools(data: GymData): string {
+  const { id, name } = activeRoutine(data);
+  const tool = (action: string, picture: 'edit' | 'copy', label: string): string =>
+    `<button type="button" class="ic" data-action="${action}" data-id="${escapeHtml(id)}" aria-label="${label} ${escapeHtml(name)}" title="${label}">${icon(picture)}</button>`;
+  return tool('rt-edit', 'edit', 'Editar') + tool('rt-dup', 'copy', 'Duplicar');
 }
 
-// Any other routine: a compact row with its dates, its days' colours, «Activar» and (unless archived) the ⋯ menu.
+// The routine in use: each day with its first figure, its colour, what it trains and how much; it opens the editor on it.
+function renderActive(data: GymData, routine: Routine): string {
+  const day = (d: RoutineDay): string => {
+    const first = d.exercises[0]?.exerciseId;
+    const what = d.exercises.length ? [d.focus, count(d.exercises.length, 'ejercicio', 'ejercicios')].filter(Boolean).join(', ') : 'Sin ejercicios todavía';
+    return `
+      <li><button type="button" class="li rt-line" data-action="rt-open-day" data-id="${escapeHtml(routine.id)}" data-day="${escapeHtml(d.id)}">
+        <span class="rt-pic" aria-hidden="true"><span class="hm-pic"${first ? ` data-figure="${escapeHtml(first)}"` : ''}>${exercisePicture(first ? data.exercises[first] : undefined, bankIfLoaded())}</span></span>
+        <span class="li-main"><i class="hm-dot" style="background:${escapeHtml(d.color)}"></i><b>${escapeHtml(d.name)}</b><small>${escapeHtml(what)}</small></span>${icon('chevron')}
+      </button></li>`;
+  };
+  return `
+      <p class="rt-meta">${summary(data, routine, true)}</p>
+      <ul class="hm-list" aria-label="Días de la rutina">${routine.days.map(day).join('')}</ul>`;
+}
+
+// Any other routine: a row with its dates, «Activar» and (unless archived) the ⋯ menu; its name opens the editor.
 function renderOther(data: GymData, routine: Routine, archived: boolean): string {
   const name = escapeHtml(routine.name);
   const id = escapeHtml(routine.id);
-  const dots = routine.days.map((day) => `<i class="dot" style="--c:${escapeHtml(day.color)}"></i>`).join('');
   return `
-    <section class="card routine rt-other">
-      <div class="rt-other-row">
-        <button class="rt-other-main" data-action="rt-edit" data-id="${id}" aria-label="Editar ${name}">
-          <b>${name}</b>
-          <small>${summary(data, routine, false)}</small>
-          <span class="rt-dots" aria-hidden="true">${dots}</span>
-        </button>
-        <button class="btn rt-btn rt-activate" data-action="rt-activate" data-id="${id}" aria-label="Activar ${name}">Activar</button>
+      <li class="rt-other">
+        <button type="button" class="rt-other-main" data-action="rt-edit" data-id="${id}" aria-label="Editar ${name}"><b>${name}</b><small>${summary(data, routine, false)}</small></button>
+        <button type="button" class="pill" data-action="rt-activate" data-id="${id}" aria-label="Activar ${name}">Activar</button>
         ${archived ? '' : moreMenu(routine)}
-      </div>
-    </section>`;
+      </li>`;
 }
-
-// One hangs from the top edge of the panel, the other stands at the bottom (see .rt-bank-art).
-const bankEntry = (): string =>
-  bankEntryHtml(bankIfLoaded()?.list.length, [moveFor('Pullups')?.views.back?.poster, moveFor('Barbell_Squat')?.views.front?.poster]);
-
-// A workout made by the app from what the person wants to train (routine-maker-sheet.ts): a button of the page's title
-// bar. Someone with no routine yet has it by name, under «Crear mi rutina».
-export const makerButton = (): string =>
-  `<button type="button" class="menu-btn rt-make" data-action="rt-make" aria-label="Crear automáticamente" title="Crear automáticamente" aria-haspopup="dialog">${icon('wand')}</button>`;
 
 function renderList(data: GymData): string {
   const active = activeRoutine(data);
   if (isBlankStart(data)) {
     return `
     <div class="routines">
-      <div class="card empty">${icon('list')}Aún no tienes ninguna rutina.
-        <button class="btn btn-primary empty-action" data-action="rt-edit" data-id="${escapeHtml(active.id)}">${icon('plus')} Crear mi rutina</button>
-        <button type="button" class="btn rt-make-first" data-action="rt-make" aria-haspopup="dialog">${icon('wand')} Crear automáticamente</button></div>
-      ${bankEntry()}
+      <section class="hm-block">
+        <h2 class="x">Crea tu primera rutina</h2>
+        <button type="button" class="go" data-action="rt-make" aria-haspopup="dialog">${icon('wand')}Que me la haga la app</button>
+        <button type="button" class="go is-soft" data-action="rt-edit" data-id="${escapeHtml(active.id)}">${icon('edit')}La hago yo</button>
+      </section>
+      ${bankEntryHtml(bankIfLoaded()?.list.length)}
     </div>`;
   }
   // Most recently activated (or created) first.
@@ -191,16 +175,15 @@ function renderList(data: GymData): string {
   const others = data.routines.filter((r) => r.id !== active.id && !r.archived).sort(recent);
   const archived = data.routines.filter((r) => r.id !== active.id && r.archived).sort(recent);
   return `
-    <div class="routines">
-      ${renderActive(data, active)}
-      ${bankEntry()}
-      ${others.length ? `<h3 class="rt-label">Otras rutinas</h3>${others.map((r) => renderOther(data, r, false)).join('')}` : ''}
+    <div class="routines">${renderActive(data, active)}
+      ${others.length ? `<h2 class="hm-title">Otras rutinas</h2><ul class="hm-list">${others.map((r) => renderOther(data, r, false)).join('')}</ul>` : ''}
       ${archived.length ? `
         <details class="rt-archived" ${archivedOpen ? 'open' : ''}>
           <summary>Archivadas (${archived.length})${icon('chevron')}</summary>
-          ${archived.map((r) => renderOther(data, r, true)).join('')}
+          <ul class="hm-list">${archived.map((r) => renderOther(data, r, true)).join('')}</ul>
         </details>` : ''}
-      <button class="btn rt-new" data-action="rt-new">${icon('plus')} Nueva rutina</button>
+      ${bankEntryHtml(bankIfLoaded()?.list.length)}
+      <button type="button" class="go" data-action="rt-new" aria-haspopup="dialog">${icon('plus')}Nueva rutina</button>
     </div>`;
 }
 
@@ -216,6 +199,16 @@ function tabStyle(color: string, active: boolean): string {
   return escapeHtml(`--c:${color};--day-on:${paint.on};--day-from:${paint.from};--day-to:${paint.to}`);
 }
 
+// Its name is the title of the page (main.ts), beside leaving and saving: tap it to change it.
+export const routineNameHtml = (state: RoutinesState, data: GymData): string => {
+  const name = routinesTitle(state, data);
+  return `<input class="rt-name${name.length > 10 ? ' is-long' : ''}" data-field="routine-name" value="${escapeHtml(name)}" maxlength="60"
+               autocomplete="off" enterkeyhint="done" aria-label="Nombre de la rutina" />`;
+};
+
+const exerciseLine = (exercise: RoutineDay['exercises'][number], sided: boolean): string =>
+  `${exercise.sets} × ${exercise.reps}${sided ? ' por lado' : ''}, descanso ${formatRestLabel(exercise.restSeconds)}`;
+
 function renderEdit(data: GymData, state: EditState): string {
   const routine = findRoutine(data, state.routineId);
   if (!routine) {
@@ -226,22 +219,11 @@ function renderEdit(data: GymData, state: EditState): string {
       </div>`;
   }
   const day = selectedDay(routine, state);
-  // Leaving and saving live in the top bar (main.ts), so its hairline stays put; the name is the page title: tap it to rename.
-  const head = `
-    <header class="rt-edit-title">
-      <label class="rt-name-wrap">
-        <input class="rt-name" data-field="routine-name" value="${escapeHtml(routine.name)}" maxlength="60"
-               autocomplete="off" enterkeyhint="done" aria-label="Nombre de la rutina" />
-      </label>
-    </header>`;
-
   if (!day) {
     return `
       <div class="routines rt-editor">
-        ${head}
-        <div class="card empty">${icon('calendar')}Esta rutina aún no tiene días.
-          <button class="btn btn-primary empty-action" data-action="rt-add-day">${icon('plus')} Añadir día</button>
-        </div>
+        <section class="hm-block"><h2 class="x">Esta rutina aún no tiene días</h2>
+          <button type="button" class="go" data-action="rt-add-day">${icon('plus')}Añadir día</button></section>
       </div>`;
   }
 
@@ -251,7 +233,7 @@ function renderEdit(data: GymData, state: EditState): string {
     return `
       <button class="day-tab ${active ? 'active' : ''}" style="${tabStyle(d.color, active)}" data-action="rt-day" data-day-id="${escapeHtml(d.id)}"
               ${active ? `aria-current="true" aria-label="Editar día ${escapeHtml(d.name)}"` : `aria-label="${escapeHtml(d.name)}"`}>
-        ${routine.days.length > 1 ? `<span class="tab-grip" aria-hidden="true">${icon('grip')}</span>` : ''}<strong>${label}</strong>
+        <strong>${label}</strong>
       </button>`;
   }).join('');
 
@@ -262,8 +244,7 @@ function renderEdit(data: GymData, state: EditState): string {
     const sided = isUnilateral(data.exercises[exercise.exerciseId], exercise.notes);
     const summary = `
         <span class="ex-thumb" data-thumb="${escapeHtml(exercise.exerciseId)}">${exercisePicture(data.exercises[exercise.exerciseId], bankIfLoaded())}</span>
-        <span class="rt-ex-text"><b>${name}</b></span>
-        <span class="rt-ex-tags"><i>${exercise.sets} × ${escapeHtml(exercise.reps)}</i>${sided ? '<i>Unilateral</i>' : ''}<i>${icon('timer')}${formatRestLabel(exercise.restSeconds)}</i></span>
+        <span class="rt-ex-text"><b>${name}</b><small>${escapeHtml(exerciseLine(exercise, sided))}</small></span>
         ${icon('chevron')}`;
     const rests = REST_CHOICES.includes(exercise.restSeconds) ? REST_CHOICES : [...REST_CHOICES, exercise.restSeconds].sort((x, y) => x - y);
     // Open: the usual changes right here; the button below opens the sheet to swap it or write a note.
@@ -309,35 +290,30 @@ function renderEdit(data: GymData, state: EditState): string {
     </li>`;
   }).join('');
 
-  const count = day.exercises.length;
+  const total = day.exercises.length;
   const sets = day.exercises.reduce((sum, ex) => sum + ex.sets * (isUnilateral(data.exercises[ex.exerciseId], ex.notes) ? 2 : 1), 0);
   const time = dayTimeLabel(data, routine.id, day);
-  const stats = count ? `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${sets} series${time ? ` · ${time}` : ''}` : 'Sin ejercicios todavía';
+  const stats = total ? `${count(total, 'ejercicio', 'ejercicios')}, ${count(sets, 'serie', 'series')}${time ? `, ${time}` : ''}` : 'Sin ejercicios todavía';
   // The whole editor wears the colour of the day on screen (rows, steppers, rest chips), like its title card;
   // the page's own colour is the one of the day being trained, which may be another.
   const dayStyle = `--day:${day.color};--day-on:${paint.on};--day-from:${paint.from};--day-to:${paint.to}`;
   return `
     <div class="routines rt-editor" style="${escapeHtml(dayStyle)}">
-      ${head}
-      <div class="rt-days" aria-label="Días de la rutina">
+      <div class="rt-days" role="group" aria-label="Días de la rutina">
         ${tabs}
         <button class="day-tab rt-add-day" data-action="rt-add-day" aria-label="Añadir día">${icon('plus')}</button>
       </div>
-      <section class="rt-day-card" style="--rt-c:${paint.from};--rt-on:${paint.on}">
-        <div class="rt-day-top">
-          <div class="rt-day-text">
-            <h2>${escapeHtml(day.name)}</h2>
-            ${day.focus ? `<p>${escapeHtml(day.focus)}</p>` : ''}
-          </div>
-          <div class="rt-day-actions">
-            <button type="button" class="rt-day-edit" data-action="rt-day-edit" aria-label="Editar día" title="Editar día">${icon('edit')}</button>
-            <button type="button" class="rt-day-edit rt-day-remove" data-action="rt-day-remove" aria-label="Quitar día" title="Quitar día">${icon('trash')}</button>
-          </div>
+      <section class="rt-day" aria-labelledby="rt-day-name">
+        <div class="li-main">
+          <h2 id="rt-day-name">${escapeHtml(day.name)}</h2>
+          ${day.focus ? `<p>${escapeHtml(day.focus)}</p>` : ''}
+          <p>${stats}</p>
         </div>
-        <p class="rt-day-meta">${stats}</p>
+        <button type="button" class="ic" data-action="rt-day-edit" aria-label="Editar día" title="Editar día">${icon('edit')}</button>
+        <button type="button" class="ic" data-action="rt-day-remove" aria-label="Quitar día" title="Quitar día">${icon('trash')}</button>
       </section>
-      ${count ? `<ol class="rt-exercises" aria-label="Ejercicios de ${escapeHtml(day.name)}">${rows}</ol>` : ''}
-      <button class="btn rt-new" data-action="rt-add-exercise">${icon('plus')} Añadir ejercicios</button>
+      ${total ? `<ol class="rt-exercises" aria-label="Ejercicios de ${escapeHtml(day.name)}">${rows}</ol>` : ''}
+      <button type="button" class="go is-soft" data-action="rt-add-exercise">${icon('plus')}Añadir ejercicios</button>
     </div>`;
 }
 
@@ -416,8 +392,8 @@ export function mountRoutines(root: HTMLElement | null, ctx: RoutinesContext): v
       updateExercise(ctx.data, routine.id, day.id, index, { reps: value });
       reps.value = value;
       // In place: redrawing the list here would swallow the tap (on «Listo», say) that took the focus away.
-      const summary = reps.closest('.rt-ex-row')?.querySelector('.rt-ex-tags i');
-      if (summary) summary.textContent = `${exercise.sets} × ${value}`;
+      const summary = reps.closest('.rt-ex-row')?.querySelector('.rt-ex-text small');
+      if (summary) summary.textContent = exerciseLine(exercise, isUnilateral(ctx.data.exercises[exercise.exerciseId], exercise.notes));
       ctx.persist();
     });
     reps.addEventListener('keydown', (event) => { if (event.key === 'Enter') reps.blur(); });
@@ -720,13 +696,14 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
     openBankBrowser(data);
     return true;
   }
+  const makeForMe = (): void => openRoutineMaker({ data, persist: ctx.persist, rerender: ctx.rerender, activate: ({ id: made }) => activate(ctx, made) });
   if (action === 'rt-make') {
-    openRoutineMaker({ data, persist: ctx.persist, rerender: ctx.rerender, activate: ({ id: made }) => activate(ctx, made) });
+    makeForMe();
     return true;
   }
   const routine = id ? findRoutine(data, id) : undefined;
   if (action === 'rt-new') {
-    openEditor(ctx, editRoutine(data));
+    openNewRoutine({ app: makeForMe, hand: () => openEditor(ctx, editRoutine(data)) });
   } else if (!routine) {
     return false;
   } else if (action === 'rt-edit') {

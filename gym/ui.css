@@ -19,6 +19,10 @@
 .go .icon { width: 20px; height: 20px; }
 .go.is-soft { background: var(--surface); color: var(--text); }
 
+/* The same main button where the older markup names it otherwise. */
+.btn.btn-primary, :is(.card, .st-group, .sheet-panel) .btn.btn-primary { min-height: 52px; border: 0; border-radius: var(--round-btn); background: var(--text); color: var(--bg); font-weight: 700; }
+.btn.btn-primary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
 .pill {
   display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 44px; padding: 0 15px; border: 0; border-radius: 99px;
   background: var(--surface); color: var(--text); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -308,3 +312,116 @@ li:last-child > .li { border-bottom: 0; }
   .bottom .rest-btn { padding: 0 9px; }
 }
 @media (prefers-reduced-motion: reduce) { .bottom .bar { transition: none; } .wk-fig i { transform: none; } }
+
+/* ---------- Routines ---------- */
+
+.routines { display: block; margin: 0; padding-top: 4px; }
+.rt-meta { margin: 0 0 6px; font-size: 15px; font-weight: 500; color: var(--muted); }
+/* The figures are drawn on white: on a dark page they need their own light tile. */
+.rt-pic { flex: none; width: 52px; height: 52px; border-radius: var(--round-icon); background: #fff; color: #6f6468; overflow: hidden; }
+.rt-line { gap: 12px; padding: 9px 0; }
+.rt-line b { margin-left: 8px; }
+.rt-line .hm-dot { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; }
+.rt-line small, .rt-other-main small { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--muted); }
+.rt-other { position: relative; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.rt-other:last-child { border-bottom: 0; }
+.rt-other-main { flex: 1; min-width: 0; display: block; min-height: 48px; padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; text-align: left; }
+.rt-other-main b { font-weight: 700; overflow-wrap: anywhere; }
+.rt-archived { display: block; margin-top: 8px; }
+.rt-archived summary { min-height: 48px; font-family: var(--font); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.hm-bank { min-height: 84px; }
+.hm-bank-art { flex: none; width: 68px; height: 68px; margin: -4px -8px -4px 0; border-radius: var(--round-btn); background: #fff; overflow: hidden; }
+.hm-bank-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.routines > .hm-bank { margin-top: 20px; }
+.routines > .hm-bank + .go { margin-top: 14px; }
+
+.nr-options { display: grid; gap: 10px; padding-bottom: 8px; }
+.nr-option {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 16px 12px 12px; border: 0; border-radius: var(--round-card);
+  background: var(--surface); color: var(--text); text-align: left; transition: transform 160ms var(--ease-out);
+}
+.sheet-panel .nr-option { background: var(--surface-2); }
+.nr-option:active { transform: scale(.98); }
+.nr-option:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.nr-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--round-icon); background: var(--bg); }
+.nr-icon .icon { width: 22px; height: 22px; }
+.nr-option b { display: block; font-size: 17px; font-weight: 700; }
+.nr-option small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--muted); }
+.nr-option > .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
+
+/* The editor: its name in the top bar, the days as pills, the exercises as lines. */
+.top-title:has(.rt-name) { font-size: 25px; }
+.rt-name {
+  min-height: 44px; padding: 0; border-bottom: 2px solid transparent; font: inherit; font-stretch: 125%; letter-spacing: inherit; line-height: 1.2;
+}
+.rt-name.is-long { font-size: 19px; }
+.rt-name:focus { border-color: var(--text); }
+.rt-days { gap: 8px; margin: 0 -16px; padding: 4px 16px 12px; }
+.rt-days .day-tab, .rt-days .day-tab[data-day-id] { min-width: 0; max-width: 190px; min-height: 44px; padding: 0 16px; border-radius: 99px; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.rt-days .day-tab strong { font-family: var(--font); font-size: 15px; font-weight: 700; letter-spacing: 0; color: var(--text); }
+.rt-days .day-tab.active strong { color: var(--day-on); }
+.rt-days .rt-add-day { min-width: 44px; padding: 0 12px; color: var(--text); }
+.rt-days .day-tab:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.rt-day { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 8px; }
+.rt-day h2 { margin: 0; font-family: var(--font); font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: 0; overflow-wrap: anywhere; }
+.rt-day p { margin: 3px 0 0; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rt-exercises { display: block; }
+.rt-ex-row { border-bottom: 1px solid var(--border); border-radius: 0; background: none; transition: background-color 160ms var(--ease-out); }
+.rt-ex-row:last-child:not(.is-open) { border-bottom: 0; }
+.rt-ex-row.is-open { margin: 6px 0; border: 0; border-radius: var(--round-card); background: var(--surface); box-shadow: none; }
+.rt-ex-row.is-open .rt-ex-line { padding-right: 14px; }
+.rt-ex { min-height: 72px; padding: 9px 0; }
+.rt-ex .ex-thumb { width: 52px; height: 52px; border-radius: var(--round-icon); }
+.rt-ex-text b { font-weight: 700; }
+.rt-ex-text small { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rt-ex > .icon { width: 16px; height: 16px; }
+.rt-ex-line .grip { width: 34px; margin-left: -8px; }
+.rt-ex-row.is-open .grip { margin-left: 0; }
+.rt-ex-line .grip .icon { width: 18px; height: 18px; }
+.rt-ex-row.drag-chosen { border-radius: var(--round-card); background: var(--surface); }
+.rt-quick-label { font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.rt-quick :is(.ex-step, .ex-chip, .rt-reps) { background: var(--surface-2); }
+.rt-quick .ex-chip[aria-checked="true"] { background: var(--text); color: var(--bg); }
+.rt-reps:focus { border-color: var(--text); }
+:is(.rt-more-options, .rt-ex-remove) { background: var(--surface-2); color: var(--text); box-shadow: none; border-radius: var(--round-icon); }
+.rt-exercises + .go, .rt-day + .go { margin-top: 12px; }
+
+/* ---------- Sheets and the exercise bank ---------- */
+
+.sheet-panel { border-radius: var(--round-block); }
+.sheet-head h2 { font-stretch: 125%; font-size: 20px; letter-spacing: -.01em; line-height: 1.15; }
+:is(.sheet-x, .ex-back) { color: var(--text); }
+:is(.sheet-x, .ex-back):focus-visible { outline-color: var(--text); }
+.sheet-done { border: 0; border-radius: 99px; background: var(--text); color: var(--bg); }
+.sheet-panel .btn.sheet-done { background: var(--text); }
+.ex-search input { min-height: 50px; border-color: transparent; border-radius: var(--round-btn); background: var(--surface-2); font-size: 16px; }
+.ex-search input:focus { border-color: var(--text); }
+.bb-label h3 { font-family: var(--font); font-size: 17px; font-weight: 700; font-stretch: 100%; letter-spacing: 0; text-transform: none; color: var(--text); }
+.bb-groups { gap: 10px; }
+.bb-group { min-height: 88px; border-radius: var(--round-card); background: var(--surface-2); }
+.bb-group:active { background: var(--surface-2); }
+.bb-group-text b { font-weight: 700; }
+.bb-tile-photo, .bb-photo { border-radius: var(--round-icon); }
+.ex-group { min-height: 44px; border-radius: 99px; }
+.ex-group:not([style*="--g"])[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.ex-chip[aria-checked="true"] { background: var(--text); color: var(--bg); }
+
+@media (max-width: 359px) {
+  .bb-group { gap: 4px; padding-left: 10px; }
+  .bb-group-text b { font-size: 13.5px; }
+  .bb-group-art, .bb-group-art .muscle-thumb { width: 30px; height: 38px; }
+}
+
+/* ---------- Dialogs ---------- */
+
+.ask-card { border-radius: var(--round-block); }
+.ask .ask-btn { white-space: normal; min-height: 52px; padding: 6px 8px; border-radius: var(--round-btn); font-size: 15px; line-height: 1.2; }
+
+/* ---------- «Que me la haga la app» ---------- */
+
+:is(.rm-body, .rm-amount) { border-radius: var(--round-card); }
+.rm-preset { font-size: 14px; }
+.rm-preset[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.rm-card { border-radius: var(--round-block); }
+.rm-card h3 { text-transform: none; font-stretch: 125%; font-weight: 800; }
+.rm-foot > * { border-radius: var(--round-btn); }

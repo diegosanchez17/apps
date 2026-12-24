@@ -1,6 +1,7 @@
 // The first screen of «Entreno»: the week, the workout that comes next (or the one under way, or the one done today)
 // in a big block with the Minimi sitting on it, and the other days under it. What it shows is decided in today-home.ts.
 
+import { bankEntryHtml } from './bank-views';
 import { paintStyle } from '../shared/color';
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
@@ -88,11 +89,6 @@ const emptyBlock = (): string => `
       <button type="button" class="go" data-action="edit-routine">${icon('edit')}Editar rutina</button>
     </section>`;
 
-const bankButton = (bank: BankIndex | undefined): string => `
-    <button type="button" class="hm-bank" data-action="rt-bank" aria-haspopup="dialog">
-      <span><b>Banco de ejercicios</b><small data-bank-count>${bank ? `${bank.list.length}, con` : 'Con'} vídeo y técnica</small></span>${icon('chevron')}
-    </button>`;
-
 function row(data: GymData, day: RoutineDay, now: Date): string {
   const routineId = activeRoutine(data).id;
   const last = data.sessions.filter((s) => s.routineId === routineId && s.dayId === day.id)
@@ -116,7 +112,7 @@ export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date
     <div class="hm">
       ${week}
       <div class="hm-seat${state.kind === 'done' ? ' is-over' : ''}">${state.kind === 'done' ? '' : perchHtml(data, now.getTime())}${block}</div>
-      ${state.kind === 'blank' ? bankButton(bank) : ''}
+      ${state.kind === 'blank' ? bankEntryHtml(bank?.list.length) : ''}
       ${others.length ? `<h2 class="hm-title">${state.kind === 'done' ? 'Lo siguiente' : 'O elige otro'}</h2><ul class="hm-list">${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
     </div>`;
 }

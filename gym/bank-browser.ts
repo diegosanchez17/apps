@@ -94,8 +94,8 @@ export function openBankBrowser(data: GymData): void {
   function listHtml(): string {
     const group = currentGroup();
     if (!group) {
-      return `${head('Banco de ejercicios')}
-        <div class="ex-top bb-search">${search(bank ? `Buscar entre ${bank.list.length} ejercicios` : 'Buscar ejercicio')}</div>
+      return `${head('Ejercicios')}
+        <div class="ex-top bb-search">${search(bank ? `Busca entre ${bank.list.length}` : 'Buscar ejercicio')}</div>
         <div class="bb-scroll"><div class="bb-body" id="bb-results">${resultsHtml()}</div></div>`;
     }
     const chips = bank ? equipmentChipsHtml(bank, group, equipment) : '';
@@ -164,7 +164,7 @@ export function openBankBrowser(data: GymData): void {
           // Someone already typing keeps the field (and the keyboard): only what is under it changes.
           const field = body.querySelector<HTMLInputElement>('[data-bb-search]');
           if (field && document.activeElement === field) {
-            if (view.kind === 'home') field.placeholder = `Buscar entre ${index.list.length} ejercicios`;
+            if (view.kind === 'home') field.placeholder = `Busca entre ${index.list.length}`;
             refresh();
           } else {
             show();
