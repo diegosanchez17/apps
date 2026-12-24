@@ -120,7 +120,7 @@ describe('earlier versions', () => {
 });
 
 describe('the recipe in README.md', () => {
-  const [list, giveBack] = [...readFileSync(new URL('./README.md', import.meta.url), 'utf8').matchAll(/```sql\n([\s\S]*?)```/g)].map((match) => match[1]);
+  const [list, giveBack] = [...readFileSync(new URL('./README.md', import.meta.url), 'utf8').matchAll(/```sql\r?\n([\s\S]*?)```/g)].map((match) => match[1]);
   const session = (id: string, date: string) => ({ id, date });
 
   it('gives back the workouts missing today, in date order, and nothing else', async () => {
