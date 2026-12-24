@@ -1,0 +1,178 @@
+# Gimchop: interfaz nueva (dirección A, «Ordenada»)
+
+Estado: aprobado el 2026-12-24. La dirección se eligió el 2026-12-24 entre tres, sobre una maqueta que se toca.
+
+Dibujos: `assets/2026-12-24-gym-interfaz/`. Si un dibujo y este texto no coinciden, manda el texto.
+
+## Por qué
+- La portada enseña cuatro entrenos iguales y no dice cuál toca.
+- La Tienda tiene pestaña propia y la plaza está a tres toques.
+- La semana y los totales se repiten en Perfil y en Progreso.
+- El rojo significa a la vez marca, Glúteo y «Cerrar sesión».
+- Hay unos veinte redondeos y más de veinte tamaños de letra distintos.
+
+## Objetivos
+- Abrir la app y empezar el entreno que toca con un toque.
+- Cada cosa en un solo sitio, a dos toques como mucho desde el menú.
+- Una sola familia de formas, letras y colores en toda la app.
+
+## No objetivos
+- No cambian los datos guardados, la sincronización, las monedas, los precios, los logros ni las reglas de entrenamiento.
+- No se añaden funciones. Todo lo que hoy se puede hacer se sigue pudiendo hacer, salvo lo que dice «Desaparece».
+- No se rehace el contenido del editor del Minimi, los juegos, las celebraciones, la ficha de un amigo ni la ficha técnica: solo reciben formas, letras y botones nuevos.
+- La pantalla de inicio y la de entrar con contraseña no cambian.
+
+## Lo que sería un fracaso
+- Más toques que hoy para apuntar una serie.
+- Perder un dato a medio escribir.
+- Publicar la app a medio cambiar, con pantallas de dos estilos.
+- Comparar o clasificar a los amigos.
+
+## Enfoques
+- **A. Ordenada (elegida).** Fondo limpio, un solo bloque de color y cuatro pestañas. Arregla lo que estorba y es la que menos obliga a reaprender.
+- B. La casa. De videojuego, con la casa como portada. El gimnasio queda detrás del juego y es la que más trabajo lleva.
+- C. Color a tope. El color del día llena la pantalla. No se ven todos los ejercicios a la vez y habría que rehacer los temas de la Tienda.
+
+## Aspecto
+
+**Colores.** Se usan las variables que ya existen, así que los diez temas de la Tienda valen sin tocarlos (`temas.webp`):
+
+| Uso | Variable |
+|---|---|
+| Fondo | `--bg` |
+| Bloques y botones suaves | `--surface` |
+| Lo que va encima de un bloque, y la barra | `--surface-2` |
+| Texto y texto secundario | `--text`, `--muted` |
+| Líneas finas | `--border` |
+| Botón principal | fondo `--text`, letra `--bg` |
+
+- El color del día sale solo donde identifica un entreno: el bloque del que toca, sus marcas y su progreso, el botón «Serie hecha», los puntos y círculos de cada día, su pastilla cuando está elegida, la fecha en el Historial y su gráfica de kilos. Su texto encima lo decide `paintFor()`.
+- El rojo de marca queda para el anillo de nivel. Lo que borra o cierra sesión usa `--danger`.
+- En el tema Pokémon los títulos siguen en amarillo.
+
+**Formas.** 28 px en bloques grandes y hojas; 20 px en tarjetas medianas; 14 a 16 px en botones y miniaturas; redondo del todo en pastillas, pestañas y barra. Listas con líneas finas, sin cajas alrededor.
+
+**Letra.** Archivo ancha para títulos y cifras grandes: 31, 25 y, en cifras, 28. Montserrat para lo demás: 17, 15 y 13 a 14. Nada por debajo de 12.
+
+**Botones.** El principal mide 56 px de alto y hay uno por pantalla. Editar, duplicar y borrar siguen siendo iconos pequeños en caja, de 44 px. Todo lo que se toca mide al menos 44 px.
+
+**Movimiento.** El que ya tiene la app: hundirse al tocar, entrar y volver entre pantallas, y las hojas. Se añade la pastilla negra del menú, que se desliza a la pestaña nueva en 220 ms. Con «reducir movimiento», solo fundidos.
+
+## Menú
+Barra flotante con **Entreno, Progreso, Minimi y Amigos**. La activa lleva una pastilla negra (clara de noche). Siempre visible, también entrenando; solo se aparta con el teclado abierto, como hoy. El icono de Minimi es su cara.
+
+| Pantalla | Hoy | Nueva |
+|---|---|---|
+| Rutinas, editor de rutina, banco | Pestaña Rutinas | Entreno, botón con el nombre de la rutina |
+| Crear rutina automáticamente | Varita sin nombre | «Nueva rutina» |
+| Tienda | Pestaña propia | Minimi |
+| Logros, Ajustes | Perfil | Minimi |
+| Amigos y plaza | Dentro de Perfil | Pestaña propia |
+| Semana en círculos | Perfil y Progreso | Entreno |
+| Totales de siempre | Perfil y Progreso | Progreso |
+
+- El aviso de solicitudes de amistad pasa a la pestaña Amigos.
+- Tocar la pestaña en la que ya estás vuelve a su primera pantalla.
+- Los títulos van a la izquierda y grandes. En las pantallas interiores, flecha de volver, título y a la derecha su acción. La cabecera se queda fija y le sale una línea fina al bajar.
+
+## Entreno
+Arriba, el título y el botón con el nombre de la rutina activa. Debajo, los siete círculos de la semana: el día entrenado lleva el color de su entreno (el último, si hubo dos) y hoy lleva un borde.
+
+**El bloque grande**, según el caso, por este orden:
+1. **Sin rutina** (`menu-lados-primera-vez.webp`): «Crea tu primera rutina», con «Que me la haga la app» y «La hago yo», y el banco debajo. Sin semana ni botón de rutina.
+2. **Rutina sin ejercicios:** «Esta rutina aún no tiene ejercicios» y «Editar rutina».
+3. **A medias** (`a-medias-saltado-logros.webp`): el entreno en curso, «A medias, 6 de 16 series» y «Seguir». Está en curso si su última serie marcada es de hace menos de 12 horas. Si hay varios, el más reciente.
+4. **Ya has entrenado hoy** (`amigos-tienda-hecho.webp`): nombre, series, duración, marcas nuevas y monedas del último entreno de hoy. La lista de abajo se titula «Lo siguiente»: empieza por el día que va detrás del que acabas de hacer y termina con este, que dice «hoy» y se puede repetir.
+5. **Lo normal** (`noche.webp`): el día que va detrás del último entrenado (`nextDayId`), con ejercicios, tiempo aproximado, figuras y «Empezar».
+
+Debajo, «O elige otro» con el resto de días y cuándo fue la última vez, o «A medias, 3 de 15 series» si tiene algo marcado, sea de cuando sea. Tocar uno lo abre. Un día sin ejercicios dice «Sin ejercicios todavía». Con un solo día y sin nada más que elegir, no sale la lista.
+
+- El Minimi se sienta en el borde del bloque con la frase de hoy al lado. Conserva la cara según la semana y reacciona al tocarlo. Deja de cambiar de sitio y de postura.
+- Se ven cinco figuras como mucho; si hay más, la quinta dice «+3».
+- Reabrir la app con un entreno elegido hoy o en curso entra directo en él. Uno abandonado hace días ya no: espera en la lista, con lo apuntado. La flecha vuelve a la portada.
+
+## Entrenando
+De arriba abajo (`menu-lados-primera-vez.webp`, `noche.webp`):
+
+- **Cabecera:** volver, nombre del día y «Terminar». Este aparece con la primera serie marcada y se rellena con el color del día al completarlo todo. Antes de eso pregunta, como hoy.
+- **Tira de ejercicios:** una figura por ejercicio y se toca para ir a él. El abierto lleva borde, el terminado un tic y el saltado va apagado. Con más de cinco, la tira se desliza y enseña siempre el abierto.
+- **Barra de progreso** de todo el entreno.
+- **Ejercicio:** nombre, «?» que abre su ficha técnica, objetivo y descanso. Debajo del nombre, siempre, la nota que tiene en la rutina («Por pierna», «palmas enfrentadas»). Y cuando toca: «Prueba con 44 kg», «Solo hoy» o de qué ejercicio son los pesos de guía.
+- **Series:** una línea por serie, y la que toca en grande con − y + para kilos y repeticiones y el botón «Serie 2 hecha».
+- **Al pie:** menú «···» (nota, cambiar, saltar y añadir otro; los tres últimos, solo hoy) y las series con − y +. La nota de hoy y la última que dejaste salen debajo.
+
+**Apuntar una serie**
+- Salen los kilos y repeticiones de la última vez. Si están bien, un toque en «Serie hecha».
+- − y + cambian los kilos según el material (2, 2,5 o 5) y las repeticiones de una en una. Manteniendo pulsado, siguen. Nunca marcan la serie.
+- Tocar la cifra abre el teclado para escribir cualquier valor, con decimales. Al salir de las repeticiones recién escritas la serie se marca sola y empieza el descanso, como hoy. Escribir solo los kilos no la marca.
+- **Sin peso:** la casilla de kilos enseña «–» y la serie vale solo con repeticiones, como hoy. Bajar del primer escalón vuelve a «–», nunca guarda «0». En los ejercicios asistidos el 0 sí vale: es sin ayuda.
+- Si faltan las repeticiones, «Serie hecha» lleva a la cifra que falta en vez de marcarla, con las reglas de hoy (`missingField`).
+- Tocar otra línea la abre en grande para hacerla o corregirla, aunque no sea su turno. En una ya hecha, el botón dice «Listo» y devuelve a la que toca.
+- Tocar el círculo de una línea la marca o la desmarca, como hoy.
+- Lo que se cambia se guarda al momento, también sin marcar la serie. Las cifras de la última vez que solo se ven no se guardan hasta marcarla.
+
+**Por lados:** alternando, cada línea dice «Izq» o «Der» y el botón «Derecha hecha». Primero un lado entero y luego el otro: dos grupos con título.
+
+**Al terminar un ejercicio** se pasa solo al siguiente pendiente, como hoy. Si vuelves a uno terminado, sale «Siguiente: Remo en T». Con todo hecho, «Terminar entreno» en grande.
+
+**Ejercicio saltado:** «Hoy no lo haces», «Recuperar» y «Siguiente». Uno dejado a medias enseña sus series hechas y «Recuperar».
+
+**Descanso:** barra oscura encima del menú con el Minimi, el tiempo, «+15 s», «Saltar» y «Jugar». Su fondo se va llenando. No tapa la serie que toca.
+
+**Al terminar el entreno:** la misma celebración y los mismos avisos, y se vuelve a Entreno con el resumen de hoy en vez de al Historial.
+
+## Rutinas
+Se abre desde Entreno (`rutina-dia-banco.webp`).
+
+- **Lista:** la activa arriba con sus días y el enfoque de cada uno, y editar y duplicar en iconos. Debajo, «Otras rutinas» con «Activar» y su «···», las archivadas plegadas, el banco y «Nueva rutina».
+- **Nueva rutina:** una hoja con «La hago yo» y «Que me la haga la app».
+- **Editor:** el nombre se toca para cambiarlo, los días van en pastillas que se ordenan arrastrando y los ejercicios en líneas. Bajo las pastillas, el nombre y el enfoque del día con editar y quitar en iconos; editar abre su hoja de siempre (nombre, nombre corto, enfoque y color). «Listo» guarda, y al salir con cambios pregunta, como hoy.
+- **Banco:** sigue siendo una hoja, aunque el dibujo la enseñe como pantalla. Buscador, grupos musculares con figura, «Tu rutina» y «Vistos hace poco», con sus filtros de hoy. Elegir un ejercicio para añadir o cambiar usa las mismas piezas.
+
+## Progreso
+Tres partes, como hoy (`progreso.webp`).
+
+- **General:** entrenos, horas y semanas seguidas; si la mejor racha es mayor, se dice debajo. Después, la gráfica por semanas con el cambio entre Entrenos y Tiempo, el objetivo, la media y «2 de 4 esta semana, 2 h 13 min»; las series por músculo con todo lo que enseñan hoy (por debajo, dentro y por encima, lo que prevé la rutina y lo que no has entrenado), aunque el dibujo las simplifique, y los récords recientes.
+- **Por entreno:** días en pastillas, kilos movidos con su gráfica, duración media y una línea por ejercicio que se despliega con lo mismo que hoy.
+- **Historial:** por semanas, con cada entreno desplegable, editar, borrar y «Añadir un entreno pasado».
+
+## Minimi
+La casa a lo ancho con el Minimi y la mascota; monedas arriba a la izquierda (abren la Tienda) y Ajustes a la derecha (`minimi-ajustes.webp`). Debajo, nivel, nombre, rango y la frase. Sin personaje, «Crea tu Minimi»; sin nombre, «Ponle nombre».
+
+- **Ropa, Casa y Mascota** abren el editor en su apartado. **Tienda** abre la tienda. Tocar al Minimi abre el editor, y a la mascota, la acaricia.
+- **Logros:** los últimos conseguidos y el más cercano; al tocar, todos por grupos. Los nuevos llevan un punto.
+- **Tienda:** una familia cada vez, con pastillas. Recuerda la última mientras la app está abierta. Lo que no puedes pagar dice cuánto falta. El saldo, arriba, abre «¿Cómo se ganan?». Las mascotas de los temas Hello Kitty y Pokémon se quedan.
+- **Ajustes:** Tema, Celebración, tu nombre de usuario y si está todo guardado en la nube, cambiar contraseña y cerrar sesión.
+
+## Amigos
+La plaza arriba, a lo ancho, con solicitudes y añadir en la esquina; se toca para entrar (`amigos-tienda-hecho.webp`). Debajo, tus amigos con su casa y su Minimi, ordenados como hoy.
+
+- Sin amigos: la plaza contigo dentro, y debajo el texto y el formulario de hoy.
+- Sin conexión o cargando: los mensajes y «Reintentar» de hoy, debajo de la plaza.
+
+## Desaparece
+- La opción «Marcar el día que toca»: ahora se marca siempre. Si estaba guardada, se ignora.
+- «Tu Minimi» en Ajustes, porque tiene pestaña.
+- El Minimi que cambia de sitio en la portada.
+- La tarjeta de Amigos en Perfil y la tarjeta «Esta semana» de Progreso.
+- La varita de la cabecera de Rutinas.
+
+## Accesibilidad
+Contraste de 4,5:1 en texto y 3:1 en iconos y gráficas, en claro, oscuro y los diez temas. Todo se usa con teclado y lector de pantalla, con el foco en su sitio al ir y volver. El color nunca es la única señal. Excepción: ordenar días y ejercicios sigue siendo solo arrastrando, como hoy. Desde 320 px de ancho, sin desplazamiento lateral.
+
+## Cómo se construye
+En una rama aparte, `interfaz-a`, para poder publicar arreglos de la app actual mientras tanto. Se publica todo junto, cuando la persona lo pida.
+
+1. **Base y menú:** formas, letra, botones, cabecera, las cuatro pestañas y cada pantalla en su sitio nuevo.
+2. **Entreno:** portada con sus cinco casos y la pantalla de entrenar.
+3. **Rutinas:** lista, nueva rutina, editor y banco.
+4. **Progreso:** las tres partes.
+5. **Minimi y Amigos:** Minimi, Tienda, Logros, Ajustes, Amigos.
+6. **Repaso:** hojas, editor del Minimi, juegos y fichas con las formas nuevas; los doce temas; quitar los estilos que ya no se usan.
+
+Cada fase termina con las pruebas en verde y vista en el navegador en 320, 375 y 430 px, clara y oscura.
+
+## A criterio del constructor
+- Cómo repartir `main.ts` (1.886 líneas) y `gym.css` (más de 2.100). Lo razonable es sacar la portada y la pantalla de entrenar a sus propios archivos y dar a cada pantalla su hoja de estilos.
+- Los iconos que faltan: Progreso, Amigos, ropa y mascota.
+- Los detalles que no cambian lo descrito: tiempos exactos, sombras y márgenes.
