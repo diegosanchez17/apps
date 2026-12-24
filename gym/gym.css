@@ -472,8 +472,8 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   border: 1.5px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 50%; background: transparent; color: var(--text);
   transition: transform 120ms var(--ease-out), opacity 160ms var(--ease-out);
 }
-.set-step + .set-step { margin-left: 8px; }
-.set-step::before { content: ""; position: absolute; inset: -7px; }
+.set-step + .set-step { margin-left: 14px; }
+.set-step::before { content: ""; position: absolute; inset: -9px; }
 .set-step .icon { width: 14px; height: 14px; }
 .set-step:disabled { opacity: .35; }
 .set-step:active:not(:disabled) { transform: scale(.9); }
@@ -492,7 +492,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   font: inherit; font-size: 13px; font-weight: 700;
   transition: color 160ms var(--ease-out), transform 120ms var(--ease-out), opacity 160ms var(--ease-out);
 }
-.ex-tool::before { content: ""; position: absolute; inset: -5px -2px; }
+.ex-tool::before { content: ""; position: absolute; inset: -7px -2px; }
 .ex-tool .icon { width: 15px; height: 15px; }
 .ex-tool span[aria-hidden] { font-size: 17px; line-height: 1; }
 .ex-tool:disabled { opacity: .4; }
