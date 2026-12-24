@@ -36,7 +36,7 @@ html.ce-open { overflow: hidden; }
 .ce-undo[aria-disabled="true"] { opacity: .45; cursor: default; }
 .ce-undo, .ce-zoom {
   position: absolute; bottom: 12px; display: grid; place-items: center; width: 44px; padding: 0;
-  background: rgb(0 0 0 / .24); color: inherit;
+  background: rgb(0 0 0 / .55); color: inherit;
 }
 .ce-zoom:active { transform: scale(.94); }
 :is(.ce-undo, .ce-zoom) .icon { width: 18px; height: 18px; }
@@ -49,10 +49,16 @@ html.ce-open { overflow: hidden; }
 .is-whole .ce-figure { transform: translateY(6%) scale(.92); }
 /* From the tallest hair (y 88 of the drawing) to the neck. */
 .is-face .ce-figure { transform: translateY(-5.4%) scale(3.15); }
-.ce-home { position: absolute; inset: 0; max-width: 560px; margin: 0 auto; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 180ms var(--ease-out), visibility 0s 180ms; }
-.is-home .ce-home { opacity: 1; visibility: visible; transition: opacity 240ms var(--ease-out), visibility 0s; }
-/* As tall as makes its furniture the size of the figure, with the floor under its feet. */
-.ce-home .home { left: 50%; bottom: -3.5%; width: auto; height: 132%; transform: translateX(-62.5%); }
+/* Its room is always behind it, so no clothes are lost against a background of their own colour. */
+.ce-home { position: absolute; inset: 0; max-width: 560px; margin: 0 auto; overflow: hidden; }
+/* As tall as makes its furniture the size of the figure, with the floor under its feet. It comes near with the figure, as one
+   camera: the frames of .ce-figure over the whole one (.92, 6%), from the same point, the middle of the top of the stage. */
+.ce-home .home {
+  left: 50%; bottom: -3.5%; width: auto; height: 132%; transform: translateX(-62.5%); transform-origin: 0 21.6%; scale: 1.826; translate: 0 -8.3%;
+  transition: scale 520ms var(--ease-ios), translate 520ms var(--ease-ios);
+}
+.is-whole .ce-home .home { scale: 1; translate: none; }
+.is-face .ce-home .home { scale: 3.424; translate: 0 -19.6%; }
 /* 64 of the 176 units of the drawing, and its .92. */
 .ce-pet { position: absolute; left: 50%; bottom: 1%; height: 33.5%; aspect-ratio: 1; transform: translateX(55%); opacity: 0; transition: opacity 180ms var(--ease-out); pointer-events: none; }
 .is-home .ce-pet { opacity: 1; }
@@ -61,7 +67,6 @@ html.ce-open { overflow: hidden; }
 .ce-pets .ce-art { display: grid; place-items: center; background: #a9c9d6; color: #34505c; }
 .ce-pets .ce-art .pet { width: 82%; height: 82%; }
 .ce-pets .ce-art > .icon { width: 26px; height: 26px; }
-.is-home :is(.ce-undo, .ce-zoom) { background: rgb(0 0 0 / .55); }
 .ce-figure .chr { overflow: visible; height: 100%; margin: 0 auto; transform-origin: 50% 100%; }
 
 .ce-tabs {
@@ -115,16 +120,11 @@ html.ce-open { overflow: hidden; }
 .ce-swatch:active { transform: scale(.92); }
 /* An iris with its pupil; --c2, the other eye of whoever has one of each colour. */
 .ce-swatch[data-trait="eyeColor"] { background: radial-gradient(circle at 38% 34%, #fff 0 8%, transparent 9.5%), radial-gradient(circle, #14161b 0 28%, transparent 30%), radial-gradient(circle, transparent 52%, rgb(0 0 0 / .3) 70%), linear-gradient(90deg, var(--c) 50%, var(--c2, var(--c)) 50%); }
-.ce-tab:focus-visible, .ce-option:focus-visible, .ce-reset:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.ce-tab:focus-visible, .ce-option:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .ce-option:focus-visible { border-radius: 18px; }
 .ce-swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 6px; }
-.ce-reset {
-  width: 100%; min-height: 48px; margin-top: 26px; border: 0; border-radius: 14px; background: var(--surface); color: var(--danger);
-  font-size: 15px; font-weight: 700;
-}
-.ce-reset[hidden] { display: none; }
 
-@media (prefers-reduced-motion: reduce) { .ce, .ce.open, .ce-figure { transition-duration: 0s; transition-delay: 0s; } }
+@media (prefers-reduced-motion: reduce) { .ce, .ce.open, .ce-figure, .ce-home .home { transition-duration: 0s; transition-delay: 0s; } }
 
 /* ---------- Settings row ---------- */
 

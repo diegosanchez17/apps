@@ -2,7 +2,6 @@
 // with every option drawn on the person's own character, so each one shows how it would look before choosing it.
 
 import './character.css';
-import { askConfirm } from '../shared/confirm';
 import { icon } from '../shared/icons';
 import { animate } from '../shared/motion';
 import { DEFAULT_CHARACTER, fixName, isChristmas, NAME_LENGTH, ODD_EYE, OPTIONS, TRAITS, type Character, type Option, type Trait } from './character';
@@ -30,7 +29,7 @@ export interface CharacterEditorOptions {
   pets: readonly PetId[];
   // Opens with the cursor in the name.
   naming?: boolean;
-  // Called by «Listo» when something changed; undefined goes back to the original character.
+  // Called by «Listo» when something changed; undefined, still without a character of their own.
   onSave(character: Character | undefined, name: string | undefined, home: HomeId, pet: PetId | undefined): void;
   onClose?(): void;
 }
@@ -181,8 +180,7 @@ function renderTab(): void {
   });
   const panel = $('.ce-panel');
   panel.setAttribute('aria-labelledby', `ce-tab-${tab.id}`);
-  panel.innerHTML = (tab.id === 'casa' ? homesHtml() + petsHtml() : tab.traits.map(groupHtml).join(''))
-    + (tab.id === 'ropa' ? '<button type="button" class="ce-reset" data-ce="reset">Volver al Minimi original</button>' : '');
+  panel.innerHTML = tab.id === 'casa' ? homesHtml() + petsHtml() : tab.traits.map(groupHtml).join('');
   panel.scrollTop = 0;
   zoom = undefined;
   frame(tab.traits[0]);
@@ -266,7 +264,7 @@ function refresh(): void {
   // Not `disabled`: undoing the last change would drop the focus.
   $('.ce-undo').setAttribute('aria-disabled', String(!past.length));
   drawFigure();
-  if (tab.id === 'casa') drawHome();
+  drawHome();
   for (const trait of tab.traits) {
     const group = $(`[data-group="${trait}"]`);
     group.hidden = isIdle(trait, current);
@@ -278,8 +276,6 @@ function refresh(): void {
     });
   }
   redrawOptions();
-  const reset = layer!.querySelector<HTMLElement>('.ce-reset');
-  if (reset) reset.hidden = !isOwn;
 }
 
 // ---------- Changes ----------
@@ -301,7 +297,7 @@ function choose(button: HTMLElement): void {
 const remember = (): void => void past.push({ look: isOwn ? current : undefined, home, pet });
 
 // Every change made by the person goes through here, so it can be undone.
-function change(next: Character | undefined): void {
+function change(next: Character): void {
   remember();
   apply(next);
 }
@@ -344,12 +340,6 @@ function undo(): void {
   if (changed.length === 1) frame(changed[0]);
 }
 
-async function reset(): Promise<void> {
-  if (await askConfirm({
-    title: '¿Volver al Minimi original?', detail: 'El tuyo se borra de este móvil cuando pulses Listo.', action: 'Usar original',
-  })) change(undefined);
-}
-
 function onClick(event: MouseEvent): void {
   const target = event.target as HTMLElement;
   const action = target.closest<HTMLElement>('[data-ce]')?.dataset.ce;
@@ -357,7 +347,6 @@ function onClick(event: MouseEvent): void {
   if (action === 'done') { save(); return; }
   if (action === 'zoom') { toggleZoom(); return; }
   if (action === 'undo') { undo(); return; }
-  if (action === 'reset') { void reset(); return; }
   const tabButton = target.closest<HTMLElement>('[data-tab]');
   if (tabButton) {
     tab = TABS.find(({ id }) => id === tabButton.dataset.tab) ?? tab;

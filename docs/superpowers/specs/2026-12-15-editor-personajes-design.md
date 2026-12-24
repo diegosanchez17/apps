@@ -75,7 +75,8 @@ Es una pantalla completa que sube desde abajo, como los juegos.
 - **Al elegir:** el cambio se ve al momento, con un rebote corto del personaje. Con movimiento reducido, sin rebote.
 - **Al azar (⚄):** cambia todo salvo el tono de piel y la complexión, y ofrece «Deshacer».
 - **Guardado:** cada cambio se guarda al momento. «Listo», la flecha y Escape cierran. Abrir y cerrar sin tocar nada no crea un personaje.
-- **Volver al original:** al final de «Ropa», «Volver al personaje original», con confirmación. Borra el personaje guardado.
+- **Volver al original:** quitado el 2026-12-24 a petición del usuario; queda «Deshacer».
+- **Fondo (2026-12-24):** detrás del Minimi está siempre su casa, en todas las pestañas, y se acerca con él. Sobre el rojo de antes no se distinguía la ropa roja.
 - **Accesibilidad:** pestañas y opciones manejables con teclado, cada opción con su nombre («Pelo: afro»), los colores con nombre y zonas de toque de 44 px como mínimo.
 
 ## Dónde sale
