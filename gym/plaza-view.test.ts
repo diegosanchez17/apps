@@ -3,8 +3,8 @@ import type { Card } from './card';
 import { DEFAULT_CHARACTER } from './character';
 import type { FriendsState } from './friends-view';
 import type { Person } from './plaza';
-import { bubbleHtml, figureArt, figureHtml, fitScene, GRASS, grassFor, plazaCard, plazaNote, spotsFor, walkTarget, WALK_AREA } from './plaza-view';
-import { frontAir, SCENE } from './plaza-scene';
+import { apart, bubbleHtml, figureArt, figureHtml, fitScene, GRASS, grassFor, plazaCard, plazaNote, spotsFor, walkTarget, WALK_AREA } from './plaza-view';
+import { frontAir, SCENE, SQUARE } from './plaza-scene';
 
 const now = new Date(2026, 11, 22, 12).getTime();
 const person = (id: string, ago: number | null, over: Partial<Person> = {}): Person => {
@@ -60,17 +60,28 @@ describe('places', () => {
     }
   });
 
+  // Everyone's feet, one after another, as they choose where to stop.
+  const stops = (many: number, seed: number, seats: Parameters<typeof walkTarget>[2] = []): { x: number; y: number }[] => {
+    const random = seeded(seed * 7919);
+    const taken: { x: number; y: number }[] = [];
+    for (let i = 0; i < many; i++) taken.push(walkTarget(taken, random, seats));
+    return taken;
+  };
+  const closest = (points: { x: number; y: number }[]): number => Math.min(...points.flatMap((a, i) => points.slice(i + 1).map((b) => apart(a, b))));
+
   it('spreads out whoever walks, inside the paving', () => {
     for (let seed = 1; seed <= 200; seed++) {
-      const random = seeded(seed * 7919);
-      const taken: { x: number; y: number }[] = [];
-      for (let i = 0; i < 10; i++) {
-        const next = walkTarget(taken, random);
-        expect(next.x >= WALK_AREA.left && next.x <= WALK_AREA.right && next.y >= WALK_AREA.top && next.y <= WALK_AREA.bottom).toBe(true);
-        for (const one of taken) expect(Math.hypot(one.x - next.x, (one.y - next.y) * 1.5)).toBeGreaterThan(40);
-        taken.push(next);
+      const points = stops(10, seed);
+      for (const { x, y } of points) {
+        expect(x >= WALK_AREA.left && x <= WALK_AREA.right && y >= WALK_AREA.top && y <= WALK_AREA.bottom).toBe(true);
+        expect(((x - SQUARE.x) / SQUARE.rx) ** 2 + ((y - SQUARE.y) / SQUARE.ry) ** 2).toBeLessThan(1);
       }
+      expect(closest(points)).toBeGreaterThan(0.4);
     }
+  });
+
+  it('with the usual few on their feet, nobody stops covering anyone', () => {
+    for (let seed = 1; seed <= 200; seed++) expect(closest(stops(5, seed))).toBeGreaterThanOrEqual(0.9);
   });
 
   it('nobody stops in front of who sits on a wall while there is room elsewhere', () => {
@@ -78,21 +89,24 @@ describe('places', () => {
     expect(seats).toHaveLength(4);
     for (const sitting of [seats.slice(0, 1), seats.slice(0, 2)]) {
       for (let seed = 1; seed <= 200; seed++) {
-        const random = seeded(seed * 7919);
-        const taken: { x: number; y: number }[] = [];
-        for (let i = 0; i < 4; i++) {
-          const next = walkTarget(taken, random, sitting);
-          for (const seat of sitting) expect(Math.abs(seat.x - next.x)).toBeGreaterThanOrEqual(45);
-          taken.push(next);
-        }
+        for (const next of stops(4, seed, sitting)) for (const seat of sitting) expect(apart(next, { x: seat.x, y: seat.y + 30 })).toBeGreaterThanOrEqual(0.9);
       }
     }
   });
 
   it('there is still somewhere to go with every wall taken', () => {
     const seats = [...spotsFor(crowd([3, 10]), now).values()];
-    const random = seeded(7919);
-    for (let i = 0; i < 50; i++) expect(Math.abs(walkTarget([], random, seats).x - 195)).toBeLessThan(60);
+    for (let seed = 1; seed <= 50; seed++) expect(Math.abs(stops(1, seed, seats)[0].x - 195)).toBeLessThan(60);
+  });
+
+  it('who sits on the walls does not cover the names of who is on the bench or the bar', () => {
+    const [behind, walls] = [[...spotsFor(crowd([0, 3]), now).values()], [...spotsFor(crowd([3, 10]), now).values()]];
+    const bench = walls.filter((spot) => spot.y < 400);
+    // Under the feet of the pose, the gap and the height of the name.
+    const names = [...behind.map((spot) => spot.y + 148 * spot.scale), ...bench.map((spot) => spot.y + 41 * spot.scale)].map((feet) => feet + 25);
+    const heads = walls.filter((spot) => spot.y > 400).map((spot) => spot.y - 106 * spot.scale);
+    expect(names).toHaveLength(4);
+    expect(Math.min(...heads)).toBeGreaterThanOrEqual(Math.max(...names));
   });
 });
 
@@ -113,7 +127,9 @@ it('shows the sky on a wide window instead of zooming in, and still fills a phon
   const wide = fitScene(616, 889, 61, 80);
   expect(wide.top + SCENE.sky * wide.k).toBeGreaterThanOrEqual(60.99);
   expect(fitScene(390, 844, 58, 90).k).toBe(1);
-  expect(fitScene(320, 568, 58, 80).k).toBeCloseTo(320 / 390);
+  expect(fitScene(360, 740, 58, 80).k).toBeCloseTo(360 / 390);
+  // On the smallest one, only a little less than its width, to show the bars too.
+  expect(fitScene(320, 568, 58, 80).k * 390).toBeGreaterThan(300);
 });
 
 describe('what is drawn', () => {

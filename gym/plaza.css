@@ -1,30 +1,37 @@
 /* The plaza (plaza-view.ts, plaza-stage.ts): the park under the sky of the hour, whoever is in it and its card in «Amigos». */
 
 :is(.pz, .plaza-card) {
-  --pz-sky-1: #4db3ee; --pz-sky-2: #d8f1fb; --pz-city: #a3cbe0; --pz-city-2: #bcdcea; --pz-window: #c9e4f0; --pz-far: #93cc8c; --pz-grass: #86cb6b; --pz-grass-2: #55a94f; --pz-blade: #4b9a48;
-  --pz-pave: #f3e3c6; --pz-pave-2: #e7cfa6; --pz-pave-3: #cbab7f; --pz-inlay: #cd3b3b; --pz-rubber: #3f6f9f; --pz-stone: #efe9de; --pz-stone-2: #cfc5b6; --pz-stone-3: #b5a999;
-  --pz-trunk: #8a5a3c; --pz-leaf: #2f8a4e; --pz-leaf-2: #49a857; --pz-leaf-3: #74c465; --pz-fir: #226e4a; --pz-wood: #d9944f; --pz-wood-2: #b3703a; --pz-steel: #3f4a60; --pz-lamp: #fff3cf;
-  --pz-gold: #ffd75e; --pz-gold-2: #e0a126; --pz-water: #6fd0ee; --pz-water-2: #3aa5d4; --pz-foam: #fff; --pz-orb: #ffd84d; --pz-cloud: #fff; --pz-cloud-2: #dcedf6; --pz-bird: #37607c;
-  --pz-bloom-1: #ff6b6b; --pz-bloom-2: #ffc93c; --pz-bloom-3: #fff; --pz-bloom-4: #c77dff; --pz-rose: #1f9d9a; --pz-rose-2: #e8734a;
-  --pz-shade: rgb(20 50 40 / .2); --pz-ink: #1c1a1b;
-  background: linear-gradient(var(--pz-sky-1), var(--pz-sky-2) 46%); color: var(--pz-ink);
+  --pz-sky-1: #5bb9ee; --pz-sky-2: #eaf6f1; --pz-city: #aed0df; --pz-city-2: #c6e0e8; --pz-window: #cfe6ef; --pz-far: #b3d9bb; --pz-grove: #83c190; --pz-grove-2: #63ac74; --pz-grass: #a4d678; --pz-grass-2: #63b257; --pz-blade: #56a251;
+  --pz-pave: #f7ecd9; --pz-pave-2: #e9d6b4; --pz-pave-3: #cfb488; --pz-inlay: #cd3b3b; --pz-rubber: #4c7fae; --pz-rubber-2: #355f88; --pz-stone: #f4efe5; --pz-stone-2: #dad1c2; --pz-stone-3: #b9ac99;
+  --pz-trunk: #8d6043; --pz-leaf: #35895a; --pz-leaf-2: #54ad61; --pz-leaf-3: #8fd070; --pz-wood: #dd9d5e; --pz-wood-2: #b87843; --pz-steel: #46536b; --pz-lamp: #fff3cf;
+  --pz-gold: #ffd75e; --pz-gold-2: #e0a126; --pz-water: #7bd5ee; --pz-water-2: #3fa9d5; --pz-foam: #fff; --pz-orb: #ffdf6b; --pz-cloud: #fff; --pz-cloud-2: #dcedf6; --pz-bird: #37607c;
+  --pz-bloom-1: #ff7f7f; --pz-bloom-2: #ffd25c; --pz-bloom-3: #fff; --pz-bloom-4: #c994f5; --pz-snow: #fff; --pz-sunny: .5;
+  --pz-shade: rgb(24 62 52 / .18); --pz-ink: #1c1a1b;
+  background: linear-gradient(var(--pz-sky-1), var(--pz-sky-2) 38%); color: var(--pz-ink);
 }
 :is(.pz, .plaza-card)[data-sky="tarde"] {
-  --pz-sky-1: #f0786a; --pz-sky-2: #ffd99a; --pz-city: #b9727e; --pz-city-2: #d99184; --pz-window: #ffe3a1; --pz-far: #ab9455; --pz-grass: #b0ad55; --pz-grass-2: #768d42; --pz-blade: #6a7f38;
-  --pz-pave: #f9d6a6; --pz-pave-2: #edbb82; --pz-pave-3: #c78e61; --pz-inlay: #bf3436; --pz-rubber: #6a5480; --pz-stone: #f3d3b0; --pz-stone-2: #cc9f84; --pz-stone-3: #ad8069;
-  --pz-trunk: #75462f; --pz-leaf: #5c7a36; --pz-leaf-2: #829540; --pz-leaf-3: #c0b04c; --pz-fir: #46653a; --pz-steel: #533f55; --pz-lamp: #ffe9a3; --pz-water: #f2a98c; --pz-water-2: #b56a78;
-  --pz-orb: #fff0b0; --pz-cloud: #ffd3b8; --pz-cloud-2: #f3a48f; --pz-bird: #7c3f4c; --pz-shade: rgb(80 30 40 / .22);
+  --pz-sky-1: #ec7f74; --pz-sky-2: #ffe1a6; --pz-city: #c48289; --pz-city-2: #e0a593; --pz-window: #ffe3a1; --pz-far: #c6ab70; --pz-grove: #9c9558; --pz-grove-2: #7f834a; --pz-grass: #c6bd66; --pz-grass-2: #83954a; --pz-blade: #75873f;
+  --pz-pave: #fde0b8; --pz-pave-2: #efc393; --pz-pave-3: #cb966b; --pz-inlay: #bf3436; --pz-rubber: #775f8c; --pz-rubber-2: #56436a; --pz-stone: #f8dcbd; --pz-stone-2: #d6ab8f; --pz-stone-3: #ad8069;
+  --pz-trunk: #75462f; --pz-leaf: #5c7a40; --pz-leaf-2: #8b9a45; --pz-leaf-3: #cdb950; --pz-wood: #d98f55; --pz-wood-2: #a9663d; --pz-steel: #57435a; --pz-lamp: #ffe9a3; --pz-water: #f6b598; --pz-water-2: #bb7180;
+  --pz-orb: #fff0b0; --pz-cloud: #ffd9c0; --pz-cloud-2: #f5ae98; --pz-bird: #7c3f4c; --pz-snow: #ffeadb; --pz-shade: rgb(86 36 44 / .2);
 }
 :is(.pz, .plaza-card)[data-sky="noche"] {
-  --pz-sky-1: #0d1433; --pz-sky-2: #3c4685; --pz-city: #1c2550; --pz-city-2: #29336a; --pz-window: #ffd97a; --pz-far: #1f3f55; --pz-grass: #2c6259; --pz-grass-2: #1b4447; --pz-blade: #3a7a69;
-  --pz-pave: #8a86a8; --pz-pave-2: #757297; --pz-pave-3: #4c4c70; --pz-inlay: #a83244; --pz-rubber: #2b3a68; --pz-stone: #a3a3c2; --pz-stone-2: #63668c; --pz-stone-3: #4d5075;
-  --pz-trunk: #46333c; --pz-leaf: #1a4a4a; --pz-leaf-2: #246058; --pz-leaf-3: #357a66; --pz-fir: #143c42; --pz-wood: #94614f; --pz-wood-2: #704639; --pz-steel: #8791b4; --pz-lamp: #ffe9a8;
+  --pz-sky-1: #0e1536; --pz-sky-2: #46509a; --pz-city: #1f2957; --pz-city-2: #2c3772; --pz-window: #ffd97a; --pz-far: #24445f; --pz-grove: #1d4350; --pz-grove-2: #173842; --pz-grass: #33695e; --pz-grass-2: #1c474a; --pz-blade: #3f7f6d;
+  --pz-pave: #928eb2; --pz-pave-2: #7d7aa1; --pz-pave-3: #4f4f76; --pz-inlay: #b5384a; --pz-rubber: #33457a; --pz-rubber-2: #232f58; --pz-stone: #a9a9c9; --pz-stone-2: #6d7098; --pz-stone-3: #4d5075;
+  --pz-trunk: #46333c; --pz-leaf: #1b4a4c; --pz-leaf-2: #27635a; --pz-leaf-3: #3b8069; --pz-wood: #a06b57; --pz-wood-2: #74493d; --pz-steel: #8791b4; --pz-lamp: #ffe9a8;
   --pz-gold: #ffd05a; --pz-gold-2: #b98230; --pz-water: #4d86c4; --pz-water-2: #2c5794; --pz-foam: #cfe6ff; --pz-cloud: #4a5590; --pz-cloud-2: #38427a;
-  --pz-bloom-1: #d0566a; --pz-bloom-2: #d8a94a; --pz-bloom-3: #c5c8e6; --pz-bloom-4: #9a69d0; --pz-rose: #23716f; --pz-rose-2: #a8553f; --pz-shade: rgb(5 10 30 / .34); --pz-ink: #fff;
+  --pz-bloom-1: #d0566a; --pz-bloom-2: #d8a94a; --pz-bloom-3: #c5c8e6; --pz-bloom-4: #9a69d0; --pz-snow: #b9c6ec; --pz-sunny: 0; --pz-shade: rgb(5 10 30 / .32); --pz-ink: #fff;
 }
+/* Under the snow the lawn itself is white, whatever the hour, and the lights are of colours. */
+:is(.pz, .plaza-card)[data-snow] { --pz-far: #d3e4ea; --pz-grove: #a3c9bd; --pz-grove-2: #7fb1a2; --pz-grass: #f3f8fc; --pz-grass-2: #cfe1ee; --pz-blade: #a9c6d8; --pz-pave: #f1e4cf; --pz-pave-2: #e0cba8; --pz-sunny: .35; }
+:is(.pz, .plaza-card)[data-snow][data-sky="tarde"] { --pz-far: #dfb3a4; --pz-grove: #b08f80; --pz-grove-2: #967a70; --pz-grass: #fbe3d2; --pz-grass-2: #dcb0ab; --pz-blade: #c4938f; --pz-pave: #f4d2a8; --pz-pave-2: #e2b385; }
+:is(.pz, .plaza-card)[data-snow][data-sky="noche"] { --pz-far: #3f5188; --pz-grove: #2a4467; --pz-grove-2: #223a58; --pz-grass: #7f92c6; --pz-grass-2: #4a5b93; --pz-blade: #6375ab; --pz-pave: #8b88ad; --pz-pave-2: #76749c; --pz-sunny: 0; }
+[data-snow] .pz-bulb-0 { fill: #f0554f; }
+[data-snow] .pz-bulb-1 { fill: #ffd25c; }
+[data-snow] .pz-bulb-2 { fill: #3fbf7a; }
 .pz-snowy, .pz-lit { opacity: 0; }
 [data-snow] .pz-snowy, [data-sky="noche"] .pz-lit { opacity: 1; }
-[data-snow][data-sky="noche"] .pz-snowy { opacity: .62; }
+[data-snow] .pz-bloomy { opacity: 0; }
 [data-sky="tarde"] .pz-lit { opacity: .4; }
 
 /* ---------- The screen ---------- */
@@ -35,11 +42,11 @@
 #app:has(.plaza-slot) { position: relative; }
 #app:has(.plaza-slot) > .top { --text: #1c1a1b; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: transparent; color: var(--text); }
 #app:has(.pz[data-sky="noche"]) > .top { --text: #fff; }
-.pz-count { font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pz { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .pz:focus { outline: none; }
-/* On short screens the pennants reach the title: a veil of sky keeps it readable, and on the rest it is sky over sky. */
-.pz::after { content: ''; position: absolute; inset: 0 0 auto; height: 78px; background: linear-gradient(var(--pz-sky-1) 50%, transparent); pointer-events: none; }
+/* On short screens the lights reach the title: a veil of sky keeps it readable, and on the rest it is sky over sky. It goes
+   under the Minimis (their z-index, plaza-stage.ts), so whoever pulls up to it does not fade. */
+.pz::after { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 78px; background: linear-gradient(var(--pz-sky-1) 50%, transparent); pointer-events: none; }
 .pz-scene { position: absolute; overflow: visible; }
 /* The park and its people, all that comes near on entering. */
 .pz-world { position: absolute; inset: 0; }
@@ -66,7 +73,7 @@
 .pz-stars, .pz-moon, .pz-spark { display: none; }
 [data-sky="noche"] :is(.pz-stars, .pz-moon, .pz-spark) { display: block; }
 [data-sky="noche"] :is(.pz-sun, .pz-birds, .pz-fly, .pz-balloon) { display: none; }
-[data-sky="tarde"] .pz-sun { top: calc(150 * var(--k) * 1px); }
+[data-sky="tarde"] .pz-sun { top: calc(118 * var(--k) * 1px); }
 .pz-stars { animation: pz-twinkle 3.6s ease-in-out infinite alternate; }
 .pz-stars.is-late { animation-delay: -3.6s; }
 @keyframes pz-twinkle { from { opacity: 1; } to { opacity: .35; } }
@@ -126,7 +133,7 @@
 }
 .is-sit .pz-tag { --room: 52; }
 .is-bench .pz-tag { --room: 68; }
-.is-hang .pz-tag { --room: 62; }
+.is-hang .pz-tag { --room: 66; }
 .is-me .pz-tag { background: #b93232; color: #fff; }
 
 /* Steps: the legs swing from the hip in turns and the body bobs twice with each stride. In the plaza the page itself takes
@@ -152,11 +159,28 @@
   80% { transform: scale(1.04, .95); }
 }
 
-/* At rest: swaying from the bar, one of them pulling up, swinging the shins. */
-.is-hang .pz-jump { transform-origin: 50% 11%; animation: pz-sway 2.2s ease-in-out infinite alternate; }
-@keyframes pz-sway { from { transform: rotate(5deg); } to { transform: rotate(-5deg); } }
-.is-pulling .pz-jump { animation: pz-pull 2.6s ease-in-out infinite; }
-@keyframes pz-pull { 0%, 15%, 85%, 100% { transform: none; } 45%, 55% { transform: translateY(-9%); } }
+/* At rest: swaying from the bar, one of them pulling up, swinging the shins. The hands never leave the bar: swaying, all
+   that is under it leans and nothing at its height moves. */
+.is-hang .pz-jump { transform-origin: 50% 10.84%; animation: pz-sway 2.2s ease-in-out infinite alternate; }
+@keyframes pz-sway { from { transform: skewX(-4deg); } to { transform: skewX(4deg); } }
+
+/* Pulling up (pullerSvg): --pull goes from hanging, 0, to the chin over the bar, 1. The body rises 36 units and each arm bends
+   just enough for its shoulder to go with it: with the hand 17 out from the shoulder and --v over it, --d is how far apart
+   they are, and the angles at the hand and at the elbow follow from the two halves of the arm, √634 and √596 long. What is
+   subtracted is the angle each one is drawn at. Up in one go, a moment there, and down slower. */
+@property --pull { syntax: "<number>"; inherits: true; initial-value: 0; }
+.pull-body { will-change: transform; }
+@supports (scale: calc(sqrt(1) * cos(0deg))) {
+  .is-pulling .pz-jump { --v: calc(45 - 36 * var(--pull)); --d: sqrt(289 + var(--v) * var(--v)); animation: pz-pull 3.4s infinite; }
+  .pull-body { transform: translateY(calc(-36px * var(--pull))); }
+  .pull-fore { transform: rotate(calc(atan2(var(--v), 17) + acos((var(--d) * var(--d) + 38) / (50.36 * var(--d))) - 83.16deg)); }
+  .pull-upper { transform: rotate(calc(acos((1230 - var(--d) * var(--d)) / 1229.42) - 151.85deg)); }
+}
+@keyframes pz-pull {
+  0%, 10% { --pull: 0; animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
+  38%, 46% { --pull: 1; animation-timing-function: cubic-bezier(.45, 0, .4, 1); }
+  88%, 100% { --pull: 0; }
+}
 .pz .shin { transform-box: view-box; animation: pz-shin 1.6s ease-in-out infinite alternate; }
 .pz .shin-l { transform-origin: 89px 197px; }
 .pz .shin-r { transform-origin: 111px 197px; animation-delay: -.8s; }
@@ -212,8 +236,8 @@
 .pz-card-one > .chr { position: relative; display: block; width: 100%; height: 100%; }
 /* In the clear sky between the lamps. */
 .pz-card-text { position: absolute; left: 8.5%; right: 8.5%; top: 2.4%; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--pz-ink); line-height: 1.1; }
-.pz-card-text b { font-family: var(--display); font-size: min(9.2cqw, 40px); font-weight: 900; font-stretch: 118%; }
-.pz-card-text .icon { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: #fff; color: #1c1a1b; }
+.pz-card-text b { font-family: var(--display); font-size: min(7.4cqw, 34px); font-weight: 900; font-stretch: 118%; }
+.pz-card-text .icon { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--pz-ink); color: var(--pz-sky-1); }
 
 @media (prefers-reduced-motion: reduce) {
   .pz-card-park { transition: none; }

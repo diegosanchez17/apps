@@ -24,9 +24,9 @@ import { medalSheet, navAvatar, renderMedals, renderProfile, sayLabel, saysButto
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
 import { friendsCard, renderFriendLists, renderFriends, requestsButton } from './friends-view';
-import { meFrom, moodOf, peopleOf, pickIds, skyAt, todayCount } from './plaza';
+import { meFrom, moodOf, peopleOf, pickIds, skyAt } from './plaza';
 import { comeNear, enterPlaza, flowerInPlaza, leavePlaza, mountPlaza, plazaSlot, updatePlaza } from './plaza-stage';
-import { countText, flowerInCard, plazaCard, type Point } from './plaza-view';
+import { flowerInCard, plazaCard, PLAZA_NAME, type Point } from './plaza-view';
 import { friendsState, handleFriendsClick, onFriendsChange, openFriend, receivedCount, redrawList, refreshFriends, submitRequest, suggest } from './friends-screen';
 import { startCardSync } from './card-sync';
 import { navFor, navHtml, scrollPageTop, watchKeyboard } from './nav';
@@ -105,7 +105,7 @@ applyTheme(data);
 const PROGRESS_TABS = { stats: 'General', days: 'Por entreno', history: 'Historial' } as const;
 type ProgressTab = keyof typeof PROGRESS_TABS;
 const isProgress = (id: string): id is ProgressTab => id in PROGRESS_TABS;
-const viewTitle = (): string => (view === 'settings' ? 'Ajustes' : view === 'medals' ? 'Logros' : view === 'friends' ? 'Amigos' : view === 'plaza' ? 'Plaza' : TITLES[navFor(view)]);
+const viewTitle = (): string => (view === 'settings' ? 'Ajustes' : view === 'medals' ? 'Logros' : view === 'friends' ? 'Amigos' : view === 'plaza' ? PLAZA_NAME : TITLES[navFor(view)]);
 
 // Bottom tab bar. It lives outside #app so re-renders never cut its transitions; render() only marks the current tab.
 const tabbar = document.createElement('nav');
@@ -996,7 +996,6 @@ function render(animateEntry = false): void {
           ${workoutDay() ? finishTopHtml()
             : view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
             : view === 'friends' ? `<span class="fr-actions">${requestsButton(friendsState())}<button class="menu-btn" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button></span>`
-            : view === 'plaza' ? `<span class="pz-count">${plazaCountText()}</span>`
             : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>'
             : view === 'routines' && !isBlankStart(data) ? makerButton() : '<span></span>'}
         </div>
@@ -1052,12 +1051,6 @@ function toggleFriends(): void {
   });
 }
 
-// How many trained today, once there is a list to count.
-const plazaCount = (): { today: number; total: number } | null => {
-  const { status, friends } = friendsState();
-  return status === 'ready' ? todayCount(meFrom(data, Date.now()), friends, Date.now()) : null;
-};
-const plazaCountText = (): string => { const count = plazaCount(); return count ? countText(count) : ''; };
 const plazaEntry = (): string => {
   const now = Date.now();
   const { friends } = friendsState();
@@ -1099,7 +1092,6 @@ function showFriends(): void {
   updateFriendsBadge();
   if (view === 'plaza') {
     updatePlaza();
-    app.querySelector('.pz-count')!.textContent = plazaCountText();
     return;
   }
   const entry = app.querySelector<HTMLElement>('.plaza-card');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { colorOf, DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
-import { characterSvg, LAYERS, liftOf, pieces, poseSvg, walkerSvg } from './character-art';
+import { characterSvg, LAYERS, liftOf, pieces, poseSvg, pullerSvg, walkerSvg } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
 import { bodyArt, coversShoes, lowerParts } from './character-clothes';
 import { hasHeadColor } from './character-extras';
@@ -292,6 +292,30 @@ describe('Poses on the cards', () => {
       const sitting = poseSvg({ ...DEFAULT_CHARACTER, top }, 'sit', '64 88 72 150');
       expect(sitting.slice(0, sitting.indexOf('class="shin')), top).toContain(torsoSkin);
       expect(poseSvg({ ...DEFAULT_CHARACTER, top }, 'peek', '64 88 72 150'), top).toContain(torsoSkin);
+    }
+  });
+});
+
+describe('Pulling up', () => {
+  const layers = (character = DEFAULT_CHARACTER): string[] => pullerSvg(character, '54 88 92 166').split(/(?=<svg class="chr )/);
+  const hand = (character: typeof DEFAULT_CHARACTER): string => pieces(character, 0).armsUp.match(/<circle [^>]*cy="106"[^>]*>/)![0];
+
+  it('goes up with everything but the arms, which stay between the body and the head', () => {
+    const [body, arms, head] = layers();
+    expect(layers()).toHaveLength(3);
+    for (const up of [body, head]) { expect(up).toContain('pull-body'); expect(up).not.toContain(hand(DEFAULT_CHARACTER)); }
+    expect(arms).not.toContain('pull-body');
+    expect(arms.match(/class="pull-fore"/g)).toHaveLength(2);
+    expect(arms.match(/class="pull-upper"/g)).toHaveLength(2);
+  });
+
+  it('turns each arm on the hand that holds the bar, whatever the build', () => {
+    for (const { id: build } of OPTIONS.build) {
+      const look = { ...DEFAULT_CHARACTER, build };
+      const x = Number(Number(hand(look).match(/cx="([\d.-]+)"/)![1]).toFixed(2));
+      const arms = layers(look)[1];
+      expect(arms, build).toContain(hand(look));
+      expect(arms, build).toContain(`<g transform="translate(${x} 106)"><g class="pull-fore">`);
     }
   });
 });

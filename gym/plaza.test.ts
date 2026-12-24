@@ -3,7 +3,7 @@ import type { Card } from './card';
 import { DEFAULT_CHARACTER } from './character';
 import { migrate } from './data';
 import type { Friend, FriendKind } from './friends';
-import { daysSince, keepIds, labelOf, lineOf, meFrom, moodOf, peopleOf, pickIds, isBedtime, skyAt, todayCount, type Person } from './plaza';
+import { daysSince, keepIds, labelOf, lineOf, meFrom, moodOf, peopleOf, pickIds, isBedtime, skyAt, type Person } from './plaza';
 
 const now = new Date(2026, 11, 22, 12).getTime(); // A Tuesday.
 const day = (ago: number): string => `2026-12-${String(22 - ago).padStart(2, '0')}`;
@@ -95,12 +95,6 @@ describe('who comes out', () => {
     expect(me).toMatchObject({ id: 'me', name: 'Tú', isMe: true });
     const named = { ...friend('ana', null), card: card({ name: 'Anita' }) };
     expect(peopleOf(me, [named, friend('luis', null)], ['luis', 'ana', 'gone']).map((one) => one.name)).toEqual(['Tú', 'luis', 'Anita']);
-  });
-
-  it('counts everyone who trained today, on stage or not', () => {
-    const friends = twenty.map((one, i) => friend(one.id, day(i < 3 ? 0 : i)));
-    const me = meFrom(migrate({}), now);
-    expect(todayCount(me, [...friends, friend('x', day(0), 'sent')], now)).toEqual({ today: 3, total: 21 });
   });
 });
 

@@ -7,7 +7,7 @@ import type { FriendsState } from './friends-view';
 import { keepIds, labelOf, lineOf, moodOf, statusOf, peopleOf, skyAt, type Person } from './plaza';
 import { createClock, type Clock } from './plaza-clock';
 import { poseOf, setOff, stepOn, type Pace, type Stride } from './plaza-steps';
-import { bubbleHtml, figureArt, figureHtml, fitScene, FLOWER, GRASS, grassFor, headroom, plazaNote, scaleAt, spotsFor, walkTarget, WALK_AREA, type Ground, type Point, type Spot } from './plaza-view';
+import { bubbleHtml, figureArt, figureHtml, fitScene, FLOWER, GRASS, grassFor, headroom, plazaNote, PLAZA_NAME, scaleAt, spotsFor, walkTarget, WALK_AREA, type Ground, type Point, type Spot } from './plaza-view';
 import { frontAir, parkAir, SCENE, sceneSvg, skyAir } from './plaza-scene';
 import { isChristmas } from './character';
 
@@ -214,8 +214,7 @@ function placeBubble(): void {
   const { width, height } = root!.getBoundingClientRect();
   const point = onScreen(guy.place);
   const s = depth(guy, guy.place);
-  const pose = guy.spot?.pose ?? 'stand';
-  const above = point.y - headroom(pose) * s - el.offsetHeight - 10;
+  const above = point.y - headroom(guy.spot) * s - el.offsetHeight - 10;
   const isBelow = above < insets.top;
   // Under the name when there is no room over the head.
   const under = point.y + Number(guy.el.style.getPropertyValue('--below')) * s + 34;
@@ -368,7 +367,7 @@ export function enterPlaza(given: PlazaContext): void {
   root.className = 'pz';
   root.tabIndex = -1;
   root.setAttribute('role', 'group');
-  root.setAttribute('aria-label', 'Plaza');
+  root.setAttribute('aria-label', PLAZA_NAME);
   const snows = isChristmas(new Date());
   root.toggleAttribute('data-snow', snows);
   root.innerHTML = `<div class="pz-world">${skyAir()}${sceneSvg()}${parkAir()}<div class="pz-people"></div>${frontAir(snows)}</div><div class="pz-note"></div><p class="pz-live sr-only" role="status"></p>`;
@@ -398,7 +397,7 @@ export function mountPlaza(app: HTMLElement): void {
   if (held?.isConnected && document.activeElement === document.body) (held as HTMLElement).focus({ preventScroll: true });
 }
 
-// Where the middle of the mosaic is on the screen.
+// Where the middle of the paving is on the screen.
 export function flowerInPlaza(): Point {
   const { left, top } = root!.getBoundingClientRect();
   const { x, y } = onScreen(FLOWER);

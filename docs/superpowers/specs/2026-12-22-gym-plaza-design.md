@@ -105,3 +105,13 @@ El usuario pidió una plaza mucho más vistosa. Cambia el dibujo (`gym/plaza-sce
 - Parque: ciudad al fondo, árboles, flores, farolas, guirnaldas, fuente con una kettlebell dorada, esterillas y, en el suelo, un corazón con una mancuerna.
 - Ambiente: nubes, globo, pájaros y mariposas de día; estrellas, luciérnagas y luces de noche; nieve mientras dure `isChristmas`.
 - Rendimiento: el parque es un dibujo quieto; lo que se mueve son capas aparte que solo cambian `transform` u `opacity`. Con «reducir movimiento» queda todo parado, sin nieve ni gotas.
+
+## Rediseño (2026-12-24)
+El usuario pidió mejorar el diseño y eligió «mismo parque, rehecho» frente a una playa con gimnasio o una plaza de pueblo. Los estados, las frases y los datos siguen igual.
+- **Por qué:** los Minimis andaban por una franja estrecha y se tapaban caras y nombres; el mosaico, los banderines y las flores competían con ellos, y sobraba cielo.
+- **Suelo:** un óvalo de losas claras, más ancho que la pantalla, con una flor casi del mismo tono en el centro. La zona de paseo pasa de 84 a 186 unidades de fondo.
+- **Fondo:** ciudad en la bruma, arboleda, dos árboles que enmarcan, barras, banco y, al final de un camino, la fuente. Una sola guirnalda de luces; sin banderines.
+- **Sitios:** los muretes de atrás quedan por debajo de los nombres del banco y de la barra. Quien pasea se para donde no tape a nadie (`apart`), si hay hueco.
+- **Barra:** las manos no se separan nunca de ella. En la dominada sube el cuerpo y los brazos se doblan por el codo (`pullerSvg`) hasta pasar la barbilla; quien solo cuelga se mece por debajo.
+- **Cabecera:** se llama «Plaza Minimi» y ya no lleva el contador «Hoy: N de M», ni aquí ni en la tarjeta (lo pidió el usuario).
+- **Navidad:** nieva sobre el césped entero, las flores se esconden y las luces son de colores.

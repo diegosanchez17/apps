@@ -85,11 +85,6 @@ export function peopleOf(me: Person, friends: Friend[], ids: string[]): Person[]
   return [me, ...found.map(personOf)];
 }
 
-export function todayCount(me: Person, friends: Friend[], now: number): { today: number; total: number } {
-  const cards = [me.card, ...onlyFriends(friends).map((friend) => friend.card)];
-  return { today: cards.filter((card) => card && daysSince(card.last_workout, now) === 0).length, total: cards.length };
-}
-
 // At home everyone goes to bed, whatever they did that day; in the plaza nobody does.
 export function isBedtime(now: number): boolean {
   const hour = new Date(now).getHours();

@@ -36,14 +36,16 @@ export const liftOf = (c: Character): number => ({ alta: -10, baja: 10 }[c.heigh
 // The layers over the hips are drawn at the average height: whoever stacks them moves them by `lift`.
 // Only the layers the opening screen stores.
 export function pieces(c: Character, lift = liftOf(c)): Pieces {
-  const { bodyBare: _body, limbs: _limbs, skirt: _skirt, arm: _arm, ...stored } = parts(c, lift);
+  const { bodyBare: _body, limbs: _limbs, skirt: _skirt, arm: _arm, raised: _raised, ...stored } = parts(c, lift);
   return stored;
 }
 
 // An arm hanging, in what bends on its own (rigSvg): `x` is the shoulder, and the elbow is 4 further out and 23 lower.
 interface ArmParts { x: number; tattooed: string; plain: string; cuff: string; hand: string; joint: string }
+// The left arm of `armsUp`, by its points and its drawings.
+interface RaisedArm { points: Limb; tattooed: string; plain: string; hand: string; joint: string }
 
-function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: string; skirt: string; arm: ArmParts } {
+function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: string; skirt: string; arm: ArmParts; raised: RaisedArm } {
   const skin = colorOf(c, 'skin');
   // On deep skin the original brown of the mouth would not be seen.
   const mouth = isDeep(skin) ? '#d08a7c' : c.skin === 'castano' ? '#3d1a12' : '#7a3e2a';
@@ -118,6 +120,8 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
 
   const lower = lowerParts({ top: c.top, bottom: c.bottom, bottomColor: colorOf(c, 'bottomColor'), shoes: c.shoes, shoesColor: colorOf(c, 'shoesColor') }, skin, scale, (markup) => widen(markup, scale), { body: bodySkin(c, skin), leg: legSkin(c, skin) }, lift);
   const legs = lower.under + lower.garment + lower.over;
+  const elbow = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="${((isLong ? arm : bare) / 2).toFixed(2)}" fill="${isLong ? longColor : skin}" />`;
+  const raised = (tattoo: string): string => limb(`M${left} 151l-14-20-3-18`, `M${left} 151l-11.6-16.6`, `M${left} 151l-7-10`, `M${left} 151l-8.3-11.9`, marked(up) + tattoo, [[left - 3.6, 145.4]]);
 
   return {
     back: isCapped && hair.capBack ? hair.capBack : shown(hair.back),
@@ -165,8 +169,11 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
     limbs: lower.isSkirt ? lower.under + lower.over : legs,
     skirt: lower.isSkirt ? lower.garment : '',
     arm: {
-      x: left, tattooed: sleeved(armTattoo(c, down, bare)), plain: sleeved(''), cuff: downCuff, hand: downHand,
-      joint: `<circle cx="${left - 4}" cy="174" r="${((isLong ? arm : bare) / 2).toFixed(2)}" fill="${isLong ? longColor : skin}" />`,
+      x: left, tattooed: sleeved(armTattoo(c, down, bare)), plain: sleeved(''), cuff: downCuff, hand: downHand, joint: elbow(left - 4, 174),
+    },
+    raised: {
+      points: up, tattooed: raised(armTattoo(c, up, bare)), plain: raised(''), joint: elbow(left - 14, 131),
+      hand: `${isLong ? `<path d="M${left - 19.5} 112.5l7.5-1.5" stroke="${cuff}" stroke-width="5" stroke-linecap="round" />` : ''}<circle cx="${left - 17}" cy="106" r="5" fill="${skin}" />`,
     },
   };
 }
@@ -201,6 +208,12 @@ export function characterSvg(character: Character, options: { view?: string; cla
 export type Pose = 'sit' | 'peek' | 'hang' | 'lie';
 
 let clips = 0;
+
+// Whatever is inside turns and stretches around the point.
+const joint = (x: number, y: number, name: string, markup: string): string => {
+  const [left, top] = [x, y].map((value) => Number(value.toFixed(2)));
+  return `<g transform="translate(${left} ${top})"><g class="${name}"><g transform="translate(${-left} ${-top})">${markup}</g></g></g>`;
+};
 
 // The figure in a pose, empty-handed. Seat, shoulders or hands at the anchor buddy.ts puts on a card's edge.
 // `print`: with the bitmap of the hoodie. Lying down it snores.
@@ -264,6 +277,27 @@ const DROPS = [[84, 0], [95, 0.55], [106, 0.25], [117, 0.8]];
 const GLOOM = `<g class="gloom"><g class="gloom-rain" stroke="#7cc4f2" stroke-width="2" stroke-linecap="round">${DROPS.map(([x, wait]) => `<path d="M${x} 74l-1.4 5" style="animation-delay:${-wait * 1.1}s" />`).join('')}</g>
   <path d="M82 72a9 9 0 0 1-1-17.9 13 13 0 0 1 24-5.5 11 11 0 0 1 15 7.4 8.2 8.2 0 0 1-1 16Z" fill="#7b869c" /><path d="M81 54.1a13 13 0 0 1 24-5.5 11 11 0 0 1 15 7.4q-7-2-11 1.5-9-6-17-.5-5-4-11-2.9Z" fill="#98a3b8" /></g>`;
 
+// ---------- Pulling up (plaza.ts) ----------
+
+// Hanging from the bar as in `poseSvg`, in three drawings one over another: the body, the arms and the head. The first and
+// the last go up as whole layers; each arm turns on the hand, which never leaves the bar, and bends at the elbow (plaza.css).
+export function pullerSvg(character: Character, view: string): string {
+  const p = parts({ ...dressForSeason(character), item: 'nada' }, 0);
+  const id = `pull${++clips}`;
+  const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
+  const layer = (className: string, markup: string): string => `<svg class="chr ${className}" viewBox="${view}" aria-hidden="true">${markup}</svg>`;
+  const { points: [shoulder, elbow, wrist], joint: cap, hand } = p.raised;
+  const [ex, ey] = elbow;
+  // Cut square at the elbow, whichever way each half goes, so that the round cap closes the gap at any bend.
+  const half = (name: string, [x, y]: readonly [number, number], markup: string): string =>
+    `<clipPath id="${id}${name}"><rect x="${ex - 60}" y="${ey}" width="120" height="70" transform="rotate(${(Math.atan2(y - ey, x - ex) * 180 / Math.PI - 90).toFixed(2)} ${ex} ${ey})" /></clipPath><g clip-path="url(#${id}${name})">${markup}</g>`;
+  const arm = (side: string, whole: string): string =>
+    joint(wrist[0], 106, 'pull-fore', `${cap}${joint(ex, ey, 'pull-upper', half(`${side}u`, shoulder, whole))}${half(`${side}f`, wrist, whole)}${hand}`);
+  return layer('pull-body', `${head(p.back)}${p.legs}${p.torso}`)
+    + layer('pull-arms', `${arm('l', p.raised.tattooed)}<g transform="matrix(-1 0 0 1 200 0)">${arm('r', p.raised.plain)}</g>`)
+    + layer('pull-body', head(p.head + p.faceCalm));
+}
+
 // ---------- At home, up and about (home-life.ts) ----------
 
 const BELL = '<path d="M-7 0H7" stroke="#c9ced8" stroke-width="3" /><path d="M-8.5-5V5M8.5-5V5" stroke="#cd3b3b" stroke-width="4.4" stroke-linecap="round" />';
@@ -285,9 +319,6 @@ export function rigSvg(character: Character, className = '', stature = 0): strin
     const name = `${id}c${++cuts}`;
     return `<clipPath id="${name}"><rect x="${x}" y="${from.toFixed(2)}" width="${w}" height="${(to - from).toFixed(2)}" /></clipPath><g clip-path="url(#${name})">${markup}</g>`;
   };
-  // Whatever is inside turns and stretches around the point.
-  const joint = (x: number, y: number, name: string, markup: string): string =>
-    `<g transform="translate(${x} ${y.toFixed(2)})"><g class="${name}"><g transform="translate(${-x} ${(-y).toFixed(2)})">${markup}</g></g></g>`;
   const limbs = `<use href="#${id}" />`;
   const leg = (side: 'l' | 'r', x: number, at: number): string => joint(at, 190 + lift, `rg-leg rg-leg-${side}`,
     cut(x, knee - 0.4, 290, limbs) + joint(at, knee, 'rg-thigh', cut(x, 194 + lift, knee, limbs)));
