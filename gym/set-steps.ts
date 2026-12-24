@@ -1,0 +1,26 @@
+// The sums behind − and + of the set under way: what the figures show and where each touch takes them.
+
+import type { SetLog } from './data';
+import { parseNumber } from './progress';
+
+// Kilos that add up without the dust of binary fractions (0.1 + 0.2).
+const clean = (kilos: number): string => String(Number(kilos.toFixed(2)));
+
+const numberIn = (text: string): number => (text.trim() ? parseNumber(text) || 0 : 0);
+
+// Under the first step there is no weight (''), never «0»; an assisted exercise does have a 0, which is no help at all.
+export function stepWeight(text: string, by: 1 | -1, step: number, assisted: boolean): string {
+  if (by < 0 && !text.trim()) return '';
+  const next = numberIn(text) + by * step;
+  if (next > 0) return clean(next);
+  return assisted ? '0' : '';
+}
+
+export function stepReps(text: string, by: 1 | -1): string {
+  const next = Math.round(numberIn(text)) + by;
+  return next > 0 ? String(next) : '';
+}
+
+// The figures of a set: its own and, only where it has none yet, last time's.
+export const shownSet = (set: SetLog, previous: SetLog | undefined): { weight: string; reps: string } =>
+  ({ weight: set.weight || previous?.weight || '', reps: set.reps || previous?.reps || '' });
