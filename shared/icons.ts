@@ -11,10 +11,11 @@ const PATHS = {
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   chart: '<path d="M3 20h18M6 20v-7M11 20V5M16 20v-10"/>',
   dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
-  // The tab bar: a dumbbell at an angle, a calendar with its days, a shopping bag.
-  dumbbellTilt: '<path d="M9 15l6-6M6.8 12.2l5 5M12.2 6.8l5 5M4.6 15.4l4 4M15.4 4.6l4 4"/>',
-  calendarDots: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
-  bag: '<path d="M5 8h14l-1 12.5a1.5 1.5 0 0 1-1.5 1.4h-9A1.5 1.5 0 0 1 6 20.5z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/>',
+  // The tab bar, solid, with the tick and the stars cut out: a dumbbell, a calendar, a medal and a shopping bag.
+  dumbbellSolid: '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M2.8 9h.4a1.3 1.3 0 0 1 1.3 1.3v3.4A1.3 1.3 0 0 1 3.2 15h-.4a1.3 1.3 0 0 1-1.3-1.3v-3.4A1.3 1.3 0 0 1 2.8 9zM20.8 9h.4a1.3 1.3 0 0 1 1.3 1.3v3.4a1.3 1.3 0 0 1-1.3 1.3h-.4a1.3 1.3 0 0 1-1.3-1.3v-3.4A1.3 1.3 0 0 1 20.8 9zM6.9 5.5h.8a1.6 1.6 0 0 1 1.6 1.6v3.4h5.4V7.1a1.6 1.6 0 0 1 1.6-1.6h.8a1.6 1.6 0 0 1 1.6 1.6v9.8a1.6 1.6 0 0 1-1.6 1.6h-.8a1.6 1.6 0 0 1-1.6-1.6v-3.4H9.3v3.4a1.6 1.6 0 0 1-1.6 1.6h-.8a1.6 1.6 0 0 1-1.6-1.6V7.1a1.6 1.6 0 0 1 1.6-1.6z"/>',
+  calendarSolid: '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M7.9 1.8a1.4 1.4 0 0 1 1.4 1.4V4h5.4v-.8a1.4 1.4 0 0 1 2.8 0V4H18a3 3 0 0 1 3 3v1.7H3V7a3 3 0 0 1 3-3h.5v-.8a1.4 1.4 0 0 1 1.4-1.4zM3 10.5h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM7.54 16.49L10.93 19.76L16.49 13.96A1.1 1.1 0 0 0 14.91 12.44L10.87 16.64L9.06 14.91A1.1 1.1 0 0 0 7.54 16.49z"/>',
+  medalSolid: '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M4.5 2h5.2l3.3 6.3-4.6 2.4z"/><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M19.5 2h-5.2l-1.2 2.3 2.5 6.4z"/><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M5.1 15.3a6.9 6.9 0 1 1 13.8 0a6.9 6.9 0 1 1-13.8 0zM12 11.6L13 14.1 15.7 14.3 13.7 16 14.3 18.7 12 17.3 9.7 18.7 10.3 16 8.3 14.3 11 14.1z"/>',
+  bagSolid: '<path stroke-width="2.3" d="M8 8V6.5a4 4 0 0 1 8 0V8"/><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M5.7 7.5h12.6a1.5 1.5 0 0 1 1.5 1.4l.9 10.4a2.5 2.5 0 0 1-2.5 2.7H5.8a2.5 2.5 0 0 1-2.5-2.7l.9-10.4a1.5 1.5 0 0 1 1.5-1.4zM12 10.9L13.1 13.4 15.8 13.7 13.7 15.5 14.4 18.1 12 16.7 9.6 18.1 10.3 15.5 8.2 13.7 10.9 13.4z"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
   suitcase: '<rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M8 7v12.5M16 7v12.5"/>',
   // «Banco de ejercicios»: a stack of exercise cards with a dumbbell on the front one.
@@ -63,6 +64,7 @@ const PATHS = {
   mountain: '<path d="M3 19.5L9.5 7l4 7.5 2-3.5 5.5 8.5z"/>',
   sunrise: '<path d="M4 18.5h16M7 15a5 5 0 0 1 10 0M12 4v3M5.5 8.5l1.75 1.75M18.5 8.5l-1.75 1.75"/>',
   leaf: '<path d="M5 19c0-8 5-13.5 14.5-14.5C19 14 13.5 19 5 19zM5 19l7-7"/>',
+  wand: '<path stroke-width="3" d="M4.5 19.5l8.25-8.25"/><path d="M15.75 2.75v2.5M18.75 8.25h2.5M18.1 5.9l1.9-1.9M13.4 5.9l-1.9-1.9M18.1 10.6l1.9 1.9"/>',
   sparkle: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1L5 10.5l5.1-1.9z"/>',
   building: '<path d="M4.5 20.5V6.5L12 3.5v17M12 9.5h7.5v11M3 20.5h18M8 8.5h.01M8 12h.01M8 15.5h.01M15.5 13h.01M15.5 16.5h.01"/>',
   palm: '<path d="M12 21v-9.5M12 11.5C10 8 6.5 7 3.5 8.5M12 11.5c2-3.5 5.5-4.5 8.5-3M12 11.5c-1-3.5-.5-6 1.5-8M5 21h14"/>',

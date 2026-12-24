@@ -5,10 +5,10 @@ import { icon, type IconName } from '../shared/icons';
 export type NavId = 'workout' | 'routines' | 'stats' | 'shop' | 'profile';
 
 export const NAV_ITEMS: readonly { id: NavId; label: string; icon: IconName | 'avatar' }[] = [
-  { id: 'workout', label: 'Entreno', icon: 'dumbbellTilt' },
-  { id: 'routines', label: 'Rutinas', icon: 'calendarDots' },
-  { id: 'stats', label: 'Progreso', icon: 'trophy' },
-  { id: 'shop', label: 'Tienda', icon: 'bag' },
+  { id: 'workout', label: 'Entreno', icon: 'dumbbellSolid' },
+  { id: 'routines', label: 'Rutinas', icon: 'calendarSolid' },
+  { id: 'stats', label: 'Progreso', icon: 'medalSolid' },
+  { id: 'shop', label: 'Tienda', icon: 'bagSolid' },
   { id: 'profile', label: 'Perfil', icon: 'avatar' },
 ];
 

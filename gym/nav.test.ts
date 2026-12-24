@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isTypingField, NAV_ITEMS, navFor, navHtml } from './nav';
+import { brokenPaths } from './svg-paths.testing';
 
 describe('Tab bar', () => {
   it('lists the five sections in order', () => {
@@ -33,4 +34,13 @@ describe('Tab bar', () => {
 
 it('the plaza belongs to «Perfil»', () => {
   expect(navFor('plaza')).toBe('profile');
+});
+
+it('draws the bar with solid icons, whole and in the colour of the tab', () => {
+  const icons = navHtml('workout', '').match(/<svg.*?<\/svg>/gs) ?? [];
+  expect(icons).toHaveLength(4);
+  for (const svg of icons) {
+    expect(svg).toContain('fill="currentColor"');
+    expect(brokenPaths(svg)).toEqual([]);
+  }
 });
