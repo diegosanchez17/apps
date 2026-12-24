@@ -17,7 +17,9 @@ import { isUnilateral, sideOrderHtml } from './sides';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
 import { bankEntryHtml } from './bank-views';
+import { openRoutineMaker } from './routine-maker-sheet';
 import { bankIfLoaded } from './bank';
+import { exercisePicture } from './bank-rows';
 import { moveFor } from './moves';
 import { askConfirm } from '../shared/confirm';
 import {
@@ -167,13 +169,19 @@ function renderOther(data: GymData, routine: Routine, archived: boolean): string
 const bankEntry = (): string =>
   bankEntryHtml(bankIfLoaded()?.list.length, [moveFor('Pullups')?.views.back?.poster, moveFor('Barbell_Squat')?.views.front?.poster]);
 
+// A workout made by the app from what the person wants to train (routine-maker-sheet.ts): a button of the page's title
+// bar. Someone with no routine yet has it by name, under «Crear mi rutina».
+export const makerButton = (): string =>
+  `<button type="button" class="menu-btn rt-make" data-action="rt-make" aria-label="Crear automáticamente" title="Crear automáticamente" aria-haspopup="dialog">${icon('wand')}</button>`;
+
 function renderList(data: GymData): string {
   const active = activeRoutine(data);
   if (isBlankStart(data)) {
     return `
     <div class="routines">
       <div class="card empty">${icon('list')}Aún no tienes ninguna rutina.
-        <button class="btn btn-primary empty-action" data-action="rt-edit" data-id="${escapeHtml(active.id)}">${icon('plus')} Crear mi rutina</button></div>
+        <button class="btn btn-primary empty-action" data-action="rt-edit" data-id="${escapeHtml(active.id)}">${icon('plus')} Crear mi rutina</button>
+        <button type="button" class="btn rt-make-first" data-action="rt-make" aria-haspopup="dialog">${icon('wand')} Crear automáticamente</button></div>
       ${bankEntry()}
     </div>`;
   }
@@ -251,10 +259,9 @@ function renderEdit(data: GymData, state: EditState): string {
   const rows = day.exercises.map((exercise, index) => {
     const open = openRow?.dayId === day.id && openRow.exerciseId === exercise.exerciseId;
     const name = escapeHtml(exerciseName(data, exercise.exerciseId));
-    const number = String(index + 1).padStart(2, '0');
     const sided = isUnilateral(data.exercises[exercise.exerciseId], exercise.notes);
     const summary = `
-        <span class="rt-ex-num">${number}</span>
+        <span class="ex-thumb" data-thumb="${escapeHtml(exercise.exerciseId)}">${exercisePicture(data.exercises[exercise.exerciseId], bankIfLoaded())}</span>
         <span class="rt-ex-text"><b>${name}</b></span>
         <span class="rt-ex-tags"><i>${exercise.sets} × ${escapeHtml(exercise.reps)}</i>${sided ? '<i>Unilateral</i>' : ''}<i>${icon('timer')}${formatRestLabel(exercise.restSeconds)}</i></span>
         ${icon('chevron')}`;
@@ -686,6 +693,15 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
   return true;
 }
 
+function activate(ctx: RoutinesContext, id: string): void {
+  const routine = findRoutine(ctx.data, id);
+  if (!routine) return;
+  activateRoutine(ctx.data, id);
+  ctx.persist();
+  ctx.goWorkout();
+  showToast('Rutina activada', routine.name, { color: routine.days[0]?.color });
+}
+
 export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): boolean {
   const button = target.closest<HTMLElement>('[data-action^="rt-"]');
   if (!button) return false;
@@ -704,6 +720,10 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
     openBankBrowser(data);
     return true;
   }
+  if (action === 'rt-make') {
+    openRoutineMaker({ data, persist: ctx.persist, rerender: ctx.rerender, activate: ({ id: made }) => activate(ctx, made) });
+    return true;
+  }
   const routine = id ? findRoutine(data, id) : undefined;
   if (action === 'rt-new') {
     openEditor(ctx, editRoutine(data));
@@ -718,10 +738,7 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
     ctx.persist();
     openEditor(ctx, editRoutine(data, copy.id));
   } else if (action === 'rt-activate') {
-    activateRoutine(data, routine.id);
-    ctx.persist();
-    ctx.goWorkout();
-    showToast('Rutina activada', routine.name, { color: routine.days[0]?.color });
+    activate(ctx, routine.id);
   } else if (action === 'rt-delete') {
     const unused = !data.sessions.some((s) => s.routineId === routine.id);
     const lost = unused && routineHasDraftProgress(data, routine.id) ? ' Tienes series apuntadas hoy en esta rutina; se perderán.' : '';

@@ -1104,6 +1104,91 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rt-bank { --stage: #e4dfdd; } }
 @media (max-width: 339px) { .rt-bank-art { width: 100px; } .rt-bank-art img:first-child { display: none; } .rt-bank-art img:last-child { left: -24px; } }
 .card.empty + .rt-bank { margin-top: 12px; }
+/* «Crear automáticamente»: a button of the title bar, in the colour of the app so it is found; by name in an empty page. */
+.menu-btn.rt-make { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-ink); }
+.menu-btn.rt-make:active { transform: scale(.92); }
+.menu-btn.rt-make:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+@media (hover: hover) { .menu-btn.rt-make:hover { background: color-mix(in srgb, var(--brand) 24%, transparent); } }
+.card.empty .rt-make-first { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 46px; margin: 8px auto 0; padding: 0 16px; background: transparent; color: var(--text); }
+.card.empty .rt-make-first .icon { display: inline-block; width: 20px; height: 20px; margin: 0; color: var(--brand-ink); }
+
+/* Its sheet. First a body to light up, with the usual pairings under it; then how many exercises, or how long; then
+   with what. The answer stays under the thumb. */
+.is-maker .ex-titles h2 { white-space: normal; text-wrap: balance; line-height: 1.15; }
+.is-maker .bb-label { margin-top: 18px; }
+.rm-body {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 14px 16px 12px 14px;
+  border-radius: 24px; background: var(--surface);
+}
+.muscle-body { --mm-muscle: color-mix(in srgb, var(--text) 26%, var(--surface)); display: block; width: auto; height: 212px; }
+.rm-body .muscle-body { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.muscle-body .mm-muscle { transition: fill 200ms var(--ease-out), opacity 200ms var(--ease-out); }
+.muscle-body .mm-muscle.is-off { opacity: .28; }
+.rm-body .mm-muscle.is-main { fill: var(--g); }
+.rm-chosen { min-width: 0; }
+.rm-chosen p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); text-wrap: balance; }
+.rm-chosen ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.rm-chosen li { font-family: var(--display); font-weight: 800; font-stretch: 108%; font-size: 15px; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; }
+.rm-chosen li { display: flex; align-items: baseline; gap: 8px; }
+.rm-chosen li::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--g); }
+.rm-chosen.is-many li { font-size: 13px; }
+.rm-clear { min-height: 44px; margin: 2px 0 -8px -6px; padding: 0 6px; border: 0; border-radius: 10px; background: transparent; font-size: 13px; font-weight: 700; color: var(--muted); }
+.rm-presets { display: flex; flex-wrap: wrap; gap: 8px 6px; margin-top: 12px; }
+.rm-preset {
+  flex: 1 1 auto; min-height: 44px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text);
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+  transition: transform 460ms var(--spring), background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.rm-preset:active { transform: scale(.96); }
+.rm-preset[aria-pressed="true"] { background: var(--day); color: var(--day-on); }
+.rm-preset:focus-visible, .rm-muscles summary:focus-visible, .rm-clear:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }
+.rm-preset:disabled, .rm-chips .ex-group:disabled { opacity: .4; cursor: default; transform: none; }
+.rm-muscles summary {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; border-radius: 10px;
+  font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; list-style: none;
+}
+.rm-muscles summary::-webkit-details-marker { display: none; }
+.rm-muscles summary .icon { width: 14px; height: 14px; transition: transform 200ms var(--ease-out); }
+.rm-muscles[open] summary .icon { transform: rotate(90deg); }
+.rm-chips { display: flex; flex-wrap: wrap; gap: 8px 6px; padding: 0 0 6px; }
+.rm-chips .ex-group { min-height: 44px; }
+.rm-chips .ex-group[aria-pressed="true"] { background: var(--g); color: var(--g-on); }
+/* How many: the number between its two buttons, and under it the times that set it. */
+.rm-amount { display: grid; gap: 10px; margin-top: 4px; padding: 12px; border-radius: 24px; background: var(--surface); }
+.rm-steps { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rm-steps .ex-step { flex: none; border-radius: 50%; }
+.rm-amount :is(.ex-step, .ex-chip[aria-checked="false"]) { background: var(--bg); }
+.rm-count { min-width: 0; display: grid; justify-items: center; gap: 1px; text-align: center; font-variant-numeric: tabular-nums; }
+.rm-count b { font-family: var(--display); font-weight: 850; font-stretch: 118%; font-size: 19px; line-height: 1.15; }
+.rm-count small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.rm-hint { margin: 10px 2px 0; font-size: 13px; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+/* The proposal: a card like the one its day will have, with the muscles it trains and the number still to change. */
+.rm-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 14px; margin-top: 4px; padding: 16px 18px;
+  border-radius: 28px; background: var(--day-from); color: var(--day-on);
+}
+.rm-card h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 850; font-stretch: 120%; font-size: clamp(18px, 5.4vw, 23px); line-height: 1.08; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
+.rm-card p { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.rm-card .muscle-body { --mm-muscle: color-mix(in srgb, var(--day-on) 24%, var(--day-from)); height: 104px; grid-row: span 2; }
+.rm-card .mm-body { fill: color-mix(in srgb, var(--day-on) 14%, var(--day-from)); }
+.rm-card .mm-muscle { stroke: var(--day-from); }
+.rm-card .mm-muscle.is-main { fill: var(--day-on); }
+.rm-card .rm-steps { justify-content: flex-start; gap: 10px; }
+.rm-card .ex-step { width: 44px; height: 44px; background: color-mix(in srgb, var(--day-on) 16%, transparent); color: inherit; }
+.rm-card .ex-step:focus-visible { outline-color: var(--day-on); }
+.rm-card .rm-count { min-width: 26px; }
+.rm-card .rm-count b { font-size: 22px; }
+.rm-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.rm-row { display: flex; align-items: center; gap: 8px; }
+.rm-row + .rm-row { border-top: 1px solid var(--border); }
+.rm-row .bb-text small { white-space: normal; font-variant-numeric: tabular-nums; }
+.rm-row .icon-act:disabled { opacity: .35; cursor: default; }
+.rm-again { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 12px; }
+.rm-again .icon { width: 18px; height: 18px; }
+.rm-foot { flex: none; display: flex; gap: 8px; margin: 0 -16px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--hairline); }
+.rm-foot > * { flex: 1 1 auto; min-width: 0; min-height: 52px; padding: 0 12px; border-radius: 999px; font-size: 15px; }
+@media (max-width: 380px) { .rm-body { gap: 12px; } .rm-body .muscle-body { height: 184px; } }
+@media (prefers-reduced-motion: reduce) { .rm-preset, .rm-muscles summary .icon, .muscle-body .mm-muscle { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .rt-bank { transition: none; } }
 /* The routine in use, open: its days as rows (colour bar, name, first exercises, count), each one a way into the editor. */
 /* Colour is left for the days; the badge says which routine is in use. */
@@ -1404,10 +1489,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .rt-ex-row { background: var(--surface); border-radius: 20px; transition: box-shadow .2s var(--ease-out), background-color .2s var(--ease-out); }
 .rt-ex-line { display: flex; align-items: center; }
 .rt-ex-row.is-open { background: var(--day-softer); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day) 65%, transparent); }
-.rt-ex-num {
-  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
-  font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: 13px; color: var(--day-ink); background: var(--day-soft);
-}
+.rt-ex .ex-thumb { width: 46px; height: 46px; }
 /* Series and rest sit to the right of the name, one above the other, so the name keeps the width. */
 .rt-ex-tags { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .rt-ex-tags i {
@@ -1448,7 +1530,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 }
 .grip .icon { width: 22px; height: 22px; stroke-width: 3; }
 .rt-ex {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 14px 10px 0;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 14px 8px 0;
   border: 0; background: transparent; text-align: left;
 }
 .rt-ex-text { flex: 1; min-width: 0; }

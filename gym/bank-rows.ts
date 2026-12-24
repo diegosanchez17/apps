@@ -3,9 +3,11 @@
 
 import { paintFor } from '../shared/color';
 import { muscleThumbSvg } from './muscle-map';
-import type { BankExercise, BankIndex } from './bank';
+import { bankSheetFor, type BankExercise, type BankIndex } from './bank';
+import type { ExerciseDef } from './data';
 import { previewOf } from './moves';
 import { escapeHtml } from '../shared/html';
+import { icon } from '../shared/icons';
 
 // The bank looks the same whatever day or routine is open.
 export const BANK_COLOR = '#5b6cf0';
@@ -63,6 +65,15 @@ export function photoSlot(e: BankExercise, className: string): string {
   if (state === 'failed') return `<span class="${className} is-loaded is-map" style="${style}">${muscleThumbSvg(e.focus)}</span>`;
   if (state === 'loaded') return `<span class="${className} is-loaded" style="${style}">${photoImg(e)}</span>`;
   return `<span class="${className}" data-bb-photo="${escapeHtml(e.id)}" style="${style}"></span>`;
+}
+
+// The picture of an exercise of the person's, for the squares of the workout and of the routine editor (.ex-thumb): a
+// custom one shows the picture of its «ficha técnica», the closest in the bank; the dumbbell is only for those with none.
+export function exercisePicture(def: ExerciseDef | undefined, bank: BankIndex | undefined): string {
+  const sheet = bank && def ? bankSheetFor(def, bank) : undefined;
+  return sheet
+    ? `<img src="${escapeHtml(previewOf(sheet))}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" />`
+    : `<span class="ex-thumb-ph">${icon('dumbbell')}</span>`;
 }
 
 // Fills every `[data-bb-photo]` inside `root` with the exercise's picture once it comes near the screen. CORS mode

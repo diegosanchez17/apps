@@ -2,10 +2,26 @@ import { describe, expect, it } from 'vitest';
 import bankData from './bank-data.json';
 import { BANK_GROUPS, type BankExercise } from './bank';
 import { groupThumbSvg } from './bank-rows';
-import { muscleMapSvg, muscleThumbSvg, regionsFor } from './muscle-map';
+import { bodySvg, muscleMapSvg, muscleThumbSvg, regionsFor } from './muscle-map';
 
 const bank = new Map((bankData as BankExercise[]).map((e) => [e.id, e]));
 const regions = (id: string) => regionsFor(bank.get(id)!.focus);
+
+describe('body to choose muscles on', () => {
+  const muscles = (html: string): string[] => [...html.matchAll(/data-muscle="([^"]+)"/g)].map((m) => m[1]);
+  const lit = (html: string): string[] => [...new Set([...html.matchAll(/class="mm-muscle is-main" data-muscle="([^"]+)"/g)].map((m) => m[1]))];
+
+  it('has every muscle of the bank somewhere on it, and every drawn muscle belongs to one', () => {
+    const html = bodySvg([]);
+    expect(new Set(muscles(html))).toEqual(new Set(BANK_GROUPS));
+    expect(html.match(/class="mm-muscle/g)).toHaveLength(muscles(html).length);
+    expect(lit(html)).toEqual([]);
+  });
+
+  it('lights the ones chosen, and only those', () => {
+    expect(lit(bodySvg(['Espalda', 'Bíceps'])).sort()).toEqual(['Bíceps', 'Espalda']);
+  });
+});
 
 describe('muscle map', () => {
   it('paints the main muscle strong and the rest soft', () => {

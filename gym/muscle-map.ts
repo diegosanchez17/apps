@@ -104,9 +104,9 @@ const BACK: Partial<Record<Region, string>> = {
 const both = (d: string, attrs: string): string =>
   `<path d="${d}" ${attrs}/><path d="${d}" ${attrs} transform="translate(100 0) scale(-1 1)"/>`;
 
-function figure(shapes: Partial<Record<Region, string>>, levels: Map<Region, Level>, x: number): string {
+function figure(shapes: Partial<Record<Region, string>>, levels: Map<Region, Level>, x: number, extra: (region: Region) => string = () => ''): string {
   const muscles = (Object.entries(shapes) as [Region, string][])
-    .map(([region, d]) => both(d, `class="mm-muscle${levels.has(region) ? ` is-${levels.get(region)}` : ''}"`))
+    .map(([region, d]) => both(d, `class="mm-muscle${levels.has(region) ? ` is-${levels.get(region)}` : ''}"${extra(region)}`))
     .join('');
   return `<g transform="translate(${x} 0)">
     <circle class="mm-body" cx="50" cy="15" r="10.5"/>
@@ -121,6 +121,28 @@ export function muscleMapSvg(focus: string[]): string {
   if (!levels.size) return '';
   return `<svg class="muscle-map" viewBox="0 0 220 197" role="img" aria-label="Mapa muscular de frente y de espalda: principal en color fuerte, secundarios en suave">
     ${figure(FRONT, levels, 4)}${figure(BACK, levels, 116)}
+  </svg>`;
+}
+
+// ---------- Body to choose on ----------
+
+// The muscle group of the bank each region belongs to.
+const GROUP_OF: Record<Region, string> = {
+  'pec-upper': 'Pecho', 'pec-lower': 'Pecho', lats: 'Espalda', rhomboids: 'Espalda', teres: 'Espalda',
+  'delt-front': 'Hombro', 'delt-side': 'Hombro', 'delt-rear': 'Hombro', rotator: 'Hombro',
+  'traps-upper': 'Trapecio', 'traps-mid': 'Trapecio', 'traps-lower': 'Trapecio', biceps: 'Bíceps', triceps: 'Tríceps',
+  'forearm-front': 'Antebrazo', 'forearm-back': 'Antebrazo', abs: 'Abdomen', obliques: 'Abdomen', serratus: 'Abdomen',
+  'lower-back': 'Lumbar', quads: 'Cuádriceps', 'hip-flexors': 'Cuádriceps', hamstrings: 'Femoral', glutes: 'Glúteo', 'glute-med': 'Glúteo',
+  adductors: 'Aductores y abductores', calves: 'Gemelo',
+};
+
+// Front and back with whole muscle groups lit, each shape saying which one it is of. A drawing only: whoever makes it
+// something to tap also offers the muscles as buttons.
+export function bodySvg(groups: readonly string[]): string {
+  const levels = new Map((Object.keys(GROUP_OF) as Region[]).filter((region) => groups.includes(GROUP_OF[region])).map((region) => [region, 'main' as Level]));
+  const muscle = (region: Region): string => ` data-muscle="${GROUP_OF[region]}"`;
+  return `<svg class="muscle-body" viewBox="0 0 162 198" aria-hidden="true">
+    ${figure(FRONT, levels, -14, muscle)}${figure(BACK, levels, 76, muscle)}
   </svg>`;
 }
 

@@ -49,7 +49,7 @@ import { createStore, createSyncedStore, keepStorage, onStoreChange } from '../s
 import { registerServiceWorker } from '../shared/pwa';
 import { accountInfo, loadAccount, openPasswordSheet, signOut } from './account';
 import {
-  editRoutine, handleRoutinesClick, isRoutineChanged, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
+  editRoutine, handleRoutinesClick, isRoutineChanged, makerButton, mountRoutines, renderRoutines, resetRoutines, setArchivedOpen,
   type RoutinesContext, type RoutinesState,
 } from './routines';
 import { commitFocusedField, dismissSheet, isSheetOpen, openSheet } from './sheet';
@@ -58,7 +58,7 @@ import { saveRoutine } from './working-copy';
 import { entryState } from './entry';
 import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank } from './bank';
 import { openBankSheet } from './bank-sheet';
-import { previewOf } from './moves';
+import { exercisePicture } from './bank-rows';
 import { openTodayPicker } from './exercise-sheet';
 import { addToday, canSkip, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday, type TodayRow } from './today';
 import {
@@ -410,16 +410,12 @@ function renderHero(day: RoutineDay): string {
 }
 
 // The exercise's picture where its number was, covered by the day's colour and a tick once it is done. On the open
-// card it opens the «ficha técnica», with a «?» in its corner to say so. A custom exercise shows the picture of that
-// same sheet, the closest one in the bank; the dumbbell is only for those with none.
+// card it opens the «ficha técnica», with a «?» in its corner to say so.
 function thumbHtml(exerciseId: string, complete: boolean, open: boolean): string {
   const bank = bankIfLoaded();
   const def = data.exercises[exerciseId];
   const sheet = bank && def ? bankSheetFor(def, bank) : undefined;
-  const picture = sheet
-    ? `<img src="${escapeHtml(previewOf(sheet))}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" />`
-    : `<span class="ex-thumb-ph">${icon('dumbbell')}</span>`;
-  const inner = `${picture}<span class="ex-thumb-done">${icon('check')}</span>`;
+  const inner = `${exercisePicture(def, bank)}<span class="ex-thumb-done">${icon('check')}</span>`;
   const attrs = `class="ex-thumb${complete ? ' is-done' : ''}" data-thumb="${escapeHtml(exerciseId)}"`;
   if (!open || !sheet) return `<span ${attrs}>${inner}</span>`;
   const name = escapeHtml(exerciseName(data, exerciseId));
@@ -1001,7 +997,8 @@ function render(animateEntry = false): void {
             : view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
             : view === 'friends' ? `<span class="fr-actions">${requestsButton(friendsState())}<button class="menu-btn" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button></span>`
             : view === 'plaza' ? `<span class="pz-count">${plazaCountText()}</span>`
-            : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>' : '<span></span>'}
+            : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>'
+            : view === 'routines' && !isBlankStart(data) ? makerButton() : '<span></span>'}
         </div>
         ${workoutBar()}
       </div>
@@ -1722,10 +1719,12 @@ app.addEventListener('toggle', (event) => {
 
 function goWorkout(): void {
   // The active routine changed: resume or suggest a day of the new routine, not the old selection.
-  go('fade', () => {
+  // From the notice of a routine just created, another one may be open in the editor by now.
+  leaveRoutine(() => go('fade', () => {
+    resetRoutines(routinesState);
     resetDay();
     view = 'workout';
-  });
+  }));
 }
 
 setupMoreMenus(app);
@@ -1869,6 +1868,9 @@ void loadBank().then((bank) => {
   document.querySelector('.rt-bank small')?.replaceChildren(`${bank.list.length} ejercicios con vídeo y técnica`);
   for (const thumb of document.querySelectorAll<HTMLElement>('.exercise .ex-thumb')) {
     thumb.outerHTML = thumbHtml(thumb.dataset.thumb!, thumb.classList.contains('is-done'), !!thumb.closest('.exercise.is-open'));
+  }
+  for (const thumb of document.querySelectorAll<HTMLElement>('.rt-ex .ex-thumb')) {
+    thumb.innerHTML = exercisePicture(data.exercises[thumb.dataset.thumb!], bank);
   }
 }, () => { /* Offline before the chunk was cached: plain names. */ });
 registerServiceWorker();
