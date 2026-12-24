@@ -8,6 +8,7 @@ import { homeOf, HOMES, ownedHomes } from './homes';
 import { friendSheet } from './friends-view';
 import { profileHead } from './profile';
 import { SHOP_ITEMS } from './shop';
+import { brokenPaths } from './svg-paths.testing';
 
 const withHome = (home: unknown, owned: string[] = []) => migrate({ sessions: [], home, shop: { owned } } as never);
 const trip = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -74,5 +75,15 @@ describe('homes', () => {
       const ids = [homeSvg(home), homeSvg(home)].map((svg) => /id="([^"]+)"/.exec(svg)![1]);
       expect(ids[0]).not.toBe(ids[1]);
     }
+  });
+});
+
+describe('The paths of the homes', () => {
+  it.each(HOMES.map(({ id }) => id))('are whole in %s, by day and at night', (id) => {
+    expect([...brokenPaths(homeSvg(id)), ...brokenPaths(homeSvg(id, true))]).toEqual([]);
+  });
+
+  it('are told apart from the broken ones', () => {
+    expect(brokenPaths('<path d="M1 2q3-4 5 .6Z"/><path d="M1 2q3-4--5 6Z"/><path d="M1 2q3 4 5Z"/>')).toEqual(['M1 2q3-4--5 6Z', 'M1 2q3 4 5Z']);
   });
 });
