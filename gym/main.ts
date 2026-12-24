@@ -454,6 +454,7 @@ function showInStrip(figure: HTMLElement | null | undefined, behavior: ScrollBeh
   if (figure && strip) strip.scrollTo({ left: figure.offsetLeft - (strip.clientWidth - figure.offsetWidth) / 2, behavior: prefersReducedMotion() ? 'auto' : behavior });
 }
 const openFigure = (): HTMLElement | null => app.querySelector<HTMLElement>('.wk-strip [aria-current]');
+const openDayTab = (): HTMLElement | null => app.querySelector<HTMLElement>('.stats-day .day-tab.active');
 
 // Its pictures stay where they are while the exercises are the same; only their marks change.
 function drawStrip(day: RoutineDay, open: string): void {
@@ -580,7 +581,7 @@ let chartMetric: WeekMetric = 'count';
 const openExercises = new Set<string>();
 
 const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric, bankIfLoaded())}</div>`;
-const renderDays = (): string => `<div class="history stats-day">${renderByDay(data, currentDay(), openExercises)}</div>`;
+const renderDays = (): string => `<div class="history stats-day">${renderByDay(data, currentDay(), openExercises, (id) => exercisePicture(data.exercises[id], bankIfLoaded()))}</div>`;
 
 // Sessions whose exercises are unfolded in «Historial». Kept across re-renders, forgotten on reload.
 const openSessions = new Set<string>();
@@ -602,10 +603,7 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
       <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets)).replace(' · Der ', '<br>Der ')}</span>
       ${note ? `<p class="session-ex-note">${escapeHtml(note)}</p>` : ''}</li>`;
   }).join('');
-  const meta = [
-    `<span>${plural(series, 'serie', 'series')}</span>`,
-    ...(records?.size ? [`<span class="session-pr">${icon('trophy')}${records.size}<span class="sr-only"> ${records.size === 1 ? 'récord' : 'récords'}</span></span>`] : []),
-  ];
+  const meta = [plural(series, 'serie', 'series'), ...(records?.size ? [plural(records.size, 'marca', 'marcas')] : [])].join(', ');
   // Tapping the row unfolds its exercises, with «Editar» and «Borrar» under them.
   return `
       <section class="session${open ? ' is-expanded' : ''}" style="${escapeHtml(paintStyle(day.color))}">
@@ -617,7 +615,7 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
           <span class="session-main">
             <strong>${escapeHtml(day.name)}</strong>
             <span class="sr-only">${formatDate(session.date)}, </span>
-            <span class="session-meta">${meta.join('<i aria-hidden="true">·</i>')}</span>
+            <span class="session-meta">${meta}</span>
           </span>
           ${session.durationSeconds !== undefined ? `<span class="session-time">${formatDuration(session.durationSeconds)}</span>` : ''}
           <span class="session-chevron" aria-hidden="true">${icon('chevron')}</span>
@@ -626,9 +624,9 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
           ${session.note ? `<p class="session-note">${icon('edit')}<span>${escapeHtml(session.note)}</span></p>` : ''}
           <ul>${rows}</ul>
           <div class="session-acts">
-            <button type="button" class="icon-act" data-action="edit-session" data-id="${escapeHtml(session.id)}" aria-haspopup="dialog"
+            <button type="button" class="ic" data-action="edit-session" data-id="${escapeHtml(session.id)}" aria-haspopup="dialog"
                     aria-label="Editar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('edit')}</button>
-            <button type="button" class="icon-act" data-action="delete-session" data-id="${escapeHtml(session.id)}"
+            <button type="button" class="ic" data-action="delete-session" data-id="${escapeHtml(session.id)}"
                     aria-label="Borrar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('trash')}</button>
           </div>
         </div></div>
@@ -637,14 +635,15 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
 
 // For a workout done without the app: it goes into the history on its date.
 const addSessionHtml = `
-      <button type="button" class="finish-early-btn history-add" data-action="add-session" aria-haspopup="dialog">${icon('plus')}Añadir un entreno pasado</button>`;
+      <button type="button" class="go is-soft" data-action="add-session" aria-haspopup="dialog">${icon('plus')}Añadir un entreno pasado</button>`;
 
 const sessionEditorContext = (): SessionEditorContext => ({ data, persist, rerender: () => { resetDay(); render(); } });
 
 function renderHistory(): string {
   if (data.sessions.length === 0) {
     return `
-      <div class="history"><div class="card empty">${icon('dumbbell')}Aún no hay entrenos guardados.<br>¡El primero cuenta doble!</div>${addSessionHtml}</div>`;
+      <div class="history"><section class="hm-block"><h2 class="x">Aún no hay entrenos guardados</h2>
+        <p class="hm-detail">Cuando termines uno, aquí verás qué hiciste.</p>${addSessionHtml}</section></div>`;
   }
   const records = new Map<string, Set<string>>();
   for (const record of findRecords(data)) {
@@ -655,7 +654,7 @@ function renderHistory(): string {
     const totals = [plural(week.sessions.length, 'entreno', 'entrenos'), ...(week.seconds !== undefined ? [formatDuration(week.seconds)] : [])];
     return `
       <section class="week" aria-labelledby="week-${week.start}">
-        <header class="week-head"><h3 id="week-${week.start}">${escapeHtml(week.label)}</h3><span>${totals.join(' · ')}</span></header>
+        <header class="week-head"><h2 id="week-${week.start}">${escapeHtml(week.label)}</h2><span>${totals.join(', ')}</span></header>
         <div class="week-list">${week.sessions.map((session) => renderSessionRow(session, records.get(session.id), index++)).join('')}</div>
       </section>`;
   }).join('');
@@ -831,7 +830,7 @@ function render(animateEntry = false): void {
   if (view === 'medals') medalsSeen.save(medalsFor(data).filter((medal) => medal.unlocked).map((medal) => medal.id));
   isResting = undefined;
   refreshBottom();
-  showInStrip(openFigure(), 'auto');
+  showInStrip(openFigure() ?? openDayTab(), 'auto');
   mountRoutines(view === 'routines' ? app : null, routinesContext());
   void keepScreenOn(view === 'workout');
 }
@@ -840,8 +839,13 @@ function render(animateEntry = false): void {
 function showStatsDay(dayId: string): void {
   selectedDayId = dayId;
   window.clearTimeout(refocusTimer);
+  // The row of days slides on from where it was.
+  const from = openDayTab()?.parentElement?.scrollLeft ?? 0;
   render();
-  app.querySelector<HTMLElement>('.stats-day .day-tab.active')?.focus({ preventScroll: true });
+  const tab = openDayTab();
+  if (tab?.parentElement) tab.parentElement.scrollLeft = from;
+  showInStrip(tab, 'smooth');
+  tab?.focus({ preventScroll: true });
 }
 
 // A screen that hangs from another one: its button opens it and its arrow goes back, with the focus on that button.

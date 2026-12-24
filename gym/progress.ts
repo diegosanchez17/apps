@@ -2,6 +2,7 @@
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
 import { paintStyle } from '../shared/color';
+import { lifetimeStats } from './achievements';
 import type { BankIndex } from './bank';
 import { renderMuscleVolume } from './muscles';
 import { activeRoutine, exerciseName, findDay, formatDuration, normalizeName, type ExerciseDef, type GymData, type RoutineDay, type Session, type SetLog } from './data';
@@ -381,52 +382,46 @@ export function weekDots(data: GymData, now: number): string {
   }).join('');
 }
 
-// «Esta semana»: one dot per day, the workouts against the weekly goal, the time trained and the streak.
-function renderThisWeek(data: GymData): string {
-  const now = Date.now();
-  const week = thisWeek(data, now);
-  const goal = weeklyGoal(data);
-  const streak = weekStreak(data.sessions);
-  const time = week.seconds !== undefined
-    ? `<p class="wn-time"><span><b>${formatDuration(week.seconds)}</b> entrenados</span> · <span>media ${formatDuration(week.averageSeconds!)}</span></p>`
-    : '';
+const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+
+// Workouts, hours and weeks in a row. The best run is named only when it beats the one going on.
+export function renderTotals(data: GymData, now: number): string {
+  const { workouts, hours, bestStreak } = lifetimeStats(data);
+  const streak = weekStreak(data.sessions, now);
+  const total = (value: string, label: string): string => `<li><b class="x">${value}</b> <span>${label}</span></li>`;
   return `
-    <section class="card week-now" aria-labelledby="wn-title">
-      <div class="wn-head">
-        <h3 id="wn-title">Esta semana</h3>
-        ${streak ? `<span class="wn-streak">${streak} ${streak === 1 ? 'semana seguida' : 'semanas seguidas'}</span>` : ''}
-      </div>
-      <ol class="wn-days">${weekDots(data, now)}</ol>
-      <p class="wn-count"><b>${week.count}</b> de ${goal} ${goal === 1 ? 'entreno' : 'entrenos'}</p>
-      ${time}
-      <p class="wn-total">${data.sessions.length} ${data.sessions.length === 1 ? 'entreno' : 'entrenos'} en total</p>
-    </section>`;
+    <ul class="pr-totals" aria-label="En total">
+      ${total(String(workouts), workouts === 1 ? 'entreno' : 'entrenos')}${total(`${hours} h`, 'entrenadas')}${total(`${streak} sem`, streak === 1 ? 'seguida' : 'seguidas')}
+    </ul>
+    ${bestStreak > streak ? `<p class="pr-note">Mejor racha: ${plural(bestStreak, 'semana', 'semanas')}</p>` : ''}`;
 }
 
 // Workouts or time trained per week, with a switch between the two.
-export function renderConsistency(data: GymData, metric: WeekMetric): string {
-  const series = weekSeries(data.sessions, Date.now(), metric);
+export function renderConsistency(data: GymData, metric: WeekMetric, now = Date.now()): string {
+  const series = weekSeries(data.sessions, now, metric);
+  const week = thisWeek(data, now);
   const values = series.map((week) => week.value);
   const isCount = metric === 'count';
   const WEEKLY_GOAL = weeklyGoal(data);
   const format = (value: number): string => (isCount ? `${value} ${value === 1 ? 'entreno' : 'entrenos'}` : value ? formatDuration(value) : 'sin tiempo');
   const max = Math.max(isCount ? WEEKLY_GOAL : 1, ...values);
-  const left = 24;
-  const right = 8;
+  const left = 0;
+  const right = 0;
   const bottom = HEIGHT - PAD.bottom;
   const band = (WIDTH - left - right) / WEEKS_SHOWN;
-  const barWidth = band * 0.62;
+  const barWidth = band * 0.8;
   const y = (value: number): number => bottom - (value / max) * (bottom - PAD.top);
 
   const bars = series.map(({ start, value }, index) => {
     const bandX = left + index * band;
     const label = index === WEEKS_SHOWN - 1 ? 'Esta semana' : `Semana del ${shortDate(new Date(start).toISOString())}`;
     const tip = `${label} · ${format(value)}`;
-    const reached = isCount ? value >= WEEKLY_GOAL : value === max;
+    const x = bandX + (band - barWidth) / 2;
+    const isNow = index === WEEKS_SHOWN - 1;
     const bar = value
-      ? `<rect class="week-bar ${reached ? 'goal' : ''}" x="${(bandX + (band - barWidth) / 2).toFixed(1)}" y="${y(value).toFixed(1)}"
-               width="${barWidth.toFixed(1)}" height="${(bottom - y(value)).toFixed(1)}" rx="4" />`
-      : `<rect class="week-bar empty" x="${(bandX + (band - barWidth) / 2).toFixed(1)}" y="${bottom - 3}" width="${barWidth.toFixed(1)}" height="3" rx="1.5" />`;
+      ? `<rect class="week-bar${isNow ? ' is-now' : ''}" x="${x.toFixed(1)}" y="${y(value).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${(bottom - y(value)).toFixed(1)}" rx="6" />
+        ${isCount ? `<text class="week-value${isNow ? ' is-now' : ''}" x="${(x + barWidth / 2).toFixed(1)}" y="${(y(value) + 17).toFixed(1)}" text-anchor="middle">${value}</text>` : ''}`
+      : `<rect class="week-bar empty" x="${x.toFixed(1)}" y="${bottom - 3}" width="${barWidth.toFixed(1)}" height="3" rx="1.5" />`;
     return `<g class="bar-hit" data-tip="${escapeHtml(tip)}">
       <rect class="hit" x="${bandX.toFixed(1)}" y="${PAD.top}" width="${band.toFixed(1)}" height="${bottom - PAD.top}" />${bar}</g>`;
   }).join('');
@@ -438,7 +433,7 @@ export function renderConsistency(data: GymData, metric: WeekMetric): string {
   const hasTime = !isCount && Math.max(...values) > 0;
   const title = isCount ? 'Entrenos por semana' : 'Tiempo por semana';
   const hint = isCount
-    ? `Media de las ${WEEKS_SHOWN - 1} semanas anteriores: ${KG.format(Math.round(average * 10) / 10)} por semana.`
+    ? `Objetivo: ${WEEKLY_GOAL}. Media de las ${WEEKS_SHOWN - 1} semanas anteriores: ${KG.format(Math.round(average * 10) / 10)} por semana.`
     : timeAverage
       ? `Media de ${timedWeeks.length === 1 ? 'la semana anterior con tiempo' : `las ${timedWeeks.length} semanas anteriores con tiempo`}: ${formatDuration(Math.round(timeAverage))} por semana.`
       : 'El tiempo se cuenta desde que guardas entrenos con la duración medida.';
@@ -448,17 +443,17 @@ export function renderConsistency(data: GymData, metric: WeekMetric): string {
     `<button type="button" class="metric-btn" data-action="chart-metric" data-metric="${value}" aria-pressed="${metric === value}">${text}</button>`;
 
   return `
-    <section class="card consistency">
-      <div class="pc-head">
-        <h3>Por semana</h3>
+    <section class="pr consistency" aria-labelledby="pr-weeks">
+      <div class="pr-head">
+        <h2 id="pr-weeks">Por semana</h2>
         <div class="metric-seg" role="group" aria-label="Qué mostrar">${segment('count', 'Entrenos')}${segment('seconds', 'Tiempo')}</div>
       </div>
-      <p class="pc-hint">${hint}</p>
+      <p class="pr-now"><b>${week.count} de ${WEEKLY_GOAL}</b> esta semana${week.seconds !== undefined ? `, ${formatDuration(week.seconds)}` : ''}</p>
       <div class="chart">
         <div class="chart-tip" hidden></div>
         <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${title} en las últimas ${WEEKS_SHOWN} semanas">
           ${isCount || hasTime ? `<line class="goal-line" x1="${left}" x2="${WIDTH - right}" y1="${y(reference)}" y2="${y(reference)}" />
-          <text class="axis" x="${isCount ? left - 6 : WIDTH - right}" y="${isCount ? y(reference) + 4 : y(reference) - 6}" text-anchor="end">${isCount ? reference : shortHours(reference)}</text>` : ''}
+          ${isCount ? '' : `<text class="axis" x="${WIDTH - right}" y="${y(reference) - 6}" text-anchor="end">${shortHours(reference)}</text>`}` : ''}
           <line class="grid" x1="${left}" x2="${WIDTH - right}" y1="${bottom}" y2="${bottom}" />
           ${bars}
           <text class="axis" x="${left}" y="${HEIGHT - 6}">${shortDate(new Date(series[0].start).toISOString())}</text>
@@ -466,6 +461,7 @@ export function renderConsistency(data: GymData, metric: WeekMetric): string {
         </svg>
         <div class="sr-only"><table><caption>${title}</caption>${rows}</table></div>
       </div>
+      <p class="pr-note">${hint}</p>
     </section>`;
 }
 
@@ -475,34 +471,35 @@ function renderRecords(data: GymData): string {
     ? `<ul class="records-list">${recent.map((record) => `
         <li style="--c:${record.day.color}">
           <span><i class="dot"></i>${escapeHtml(record.exercise.name)}</span>
-          <span><b>${formatSet(record.point, record.mode)}</b> · ${shortDate(record.date)}</span>
+          <span><b>${formatSet(record.point, record.mode)}</b><small>${shortDate(record.date)}</small></span>
         </li>`).join('')}</ul>`
-    : '<p class="pc-hint">Aún no has batido ningún récord. Cuentan a partir del segundo entreno de cada ejercicio.</p>';
+    : '<p class="pr-note">Aún no has batido ningún récord. Cuentan a partir del segundo entreno de cada ejercicio.</p>';
   return `
-    <section class="card records">
-      <div class="pc-head"><h3>Récords recientes</h3>${icon('trophy')}</div>
+    <section class="pr records" aria-labelledby="pr-records">
+      <div class="pr-head"><h2 id="pr-records">Récords recientes</h2></div>
       ${list}
     </section>`;
 }
 
+// The kilos moved in the last workout of the day, how they have changed since the first one, and its usual length.
 function renderVolume(data: GymData, day: RoutineDay): string {
-  const points = volumeSeries(data, activeRoutine(data).id, day)
+  const routineId = activeRoutine(data).id;
+  const points = volumeSeries(data, routineId, day)
     .map((point) => ({ ...point, tip: `${shortDate(point.date)} · ${VOLUME.format(point.value)} kg` }));
-  if (points.length < 2) return '';
-  const first = points[0].value;
+  const seconds = dayAverageSeconds(data, routineId, day.id);
+  const length = seconds !== undefined ? `${formatDuration(seconds)} de media` : '';
+  if (!points.length) return length ? `<p class="pr-note">${length}</p>` : '';
   const last = points.at(-1)!.value;
+  const change = points.length > 1 ? renderDelta(points[0].value, last, VOLUME) : '';
   return `
-    <section class="card progress-card">
-      <div class="pc-head">
-        <h3>Volumen total</h3>
-        ${renderDelta(first, last, VOLUME)}
-      </div>
-      <p class="pc-hint">Kilos movidos en cada entreno (peso × repeticiones de todas las series). Último: ${VOLUME.format(last)} kg.</p>
-      ${renderLineChart(`Volumen de ${day.name}`, points, VOLUME)}
+    <section class="pr pr-volume">
+      <h2><span class="pr-head"><b class="x">${VOLUME.format(last)} kg</b> ${change}</span> <span class="pr-what">movidos en el último ${escapeHtml(day.name)}</span></h2>
+      ${points.length > 1 ? renderLineChart(`Volumen de ${day.name}`, points, VOLUME) : ''}
+      <p class="pr-note">Peso × repeticiones de todas las series.${length ? ` <span class="pr-length">${length}.</span>` : ''}</p>
     </section>`;
 }
 
-function renderExerciseProgress(id: string, name: string, points: Point[], mode: ProgressMode, open: boolean, index: number): string {
+function renderExerciseProgress(id: string, name: string, points: Point[], mode: ProgressMode, open: boolean, index: number, picture: string): string {
   const first = points[0];
   const last = points.at(-1)!;
   const best = points.reduce((record, point) => (isBetter(point, record, mode) ? point : record));
@@ -517,7 +514,8 @@ function renderExerciseProgress(id: string, name: string, points: Point[], mode:
   return `
     <section class="exp${open ? ' is-expanded' : ''}">
       <button type="button" class="exp-row" data-action="toggle-exercise" data-id="${escapeHtml(id)}" aria-expanded="${open}" aria-controls="${bodyId}">
-        <span class="exp-main"><strong>${escapeHtml(name)}</strong><span class="exp-meta">Último: ${describe(last)}</span></span>
+        <span class="rt-pic" aria-hidden="true"><span class="hm-pic" data-figure="${escapeHtml(id)}">${picture}</span></span>
+        <span class="exp-main"><strong>${escapeHtml(name)}</strong><span class="exp-meta">${describe(last)}</span></span>
         ${points.length > 1 ? renderDelta(value(first), value(last), KG, mode === 'reps' ? 'reps' : 'kg', mode === 'assisted') : ''}
         <span class="session-chevron" aria-hidden="true">${icon('chevron')}</span>
       </button>
@@ -535,41 +533,38 @@ function renderExerciseProgress(id: string, name: string, points: Point[], mode:
     </section>`;
 }
 
-function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<string>): string {
+function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<string>, pictureOf: (id: string) => string): string {
   const withData: string[] = [];
   const withoutData: string[] = [];
   for (const { exerciseId } of day.exercises) {
     const name = exerciseName(data, exerciseId);
     const mode = progressMode(data, exerciseId);
     const points = topSets(exerciseId, data.sessions, mode);
-    if (points.length) withData.push(renderExerciseProgress(exerciseId, name, points, mode, openExercises.has(exerciseId), withData.length));
+    if (points.length) withData.push(renderExerciseProgress(exerciseId, name, points, mode, openExercises.has(exerciseId), withData.length, pictureOf(exerciseId)));
     else withoutData.push(escapeHtml(name));
   }
-
-  const averageSeconds = dayAverageSeconds(data, activeRoutine(data).id, day.id);
-  const title = `<div class="section-head"><h2>${escapeHtml(day.name)}</h2>
-    ${averageSeconds !== undefined ? `<span>duración media ${formatDuration(averageSeconds)}</span>` : ''}</div>`;
   if (withData.length === 0) {
-    return `${title}<div class="card empty">${icon('dumbbell')}Cuando guardes entrenos de ${escapeHtml(day.name)}
-      con el peso o las repeticiones apuntados, aquí verás cómo progresa cada ejercicio.</div>`;
+    return `${renderVolume(data, day)}<section class="hm-block"><h2 class="x">Aún no hay nada de ${escapeHtml(day.name)}</h2>
+      <p class="hm-detail">Cuando guardes entrenos con el peso o las repeticiones apuntados, aquí verás cómo progresa cada ejercicio.</p></section>`;
   }
-  const pending = withoutData.length
-    ? `<p class="card pc-pending">Sin datos todavía: ${withoutData.join(', ')}.</p>`
-    : '';
-  return title + renderVolume(data, day) + `<div class="exp-list">${withData.join('')}</div>` + pending;
+  const pending = withoutData.length ? `<p class="pr-note">Sin datos todavía: ${withoutData.join(', ')}.</p>` : '';
+  return `${renderVolume(data, day)}<section class="pr" aria-labelledby="pr-exercises"><div class="pr-head"><h2 id="pr-exercises">Ejercicios</h2></div>
+      <div class="exp-list">${withData.join('')}</div>${pending}</section>`;
 }
 
 // «General»: what covers every workout.
-export const renderGeneral = (data: GymData, metric: WeekMetric, bank?: BankIndex): string =>
-  renderThisWeek(data) + renderMuscleVolume(data, bank) + renderConsistency(data, metric) + renderRecords(data);
+export const renderGeneral = (data: GymData, metric: WeekMetric, bank?: BankIndex, now = Date.now()): string => (data.sessions.length
+  ? renderTotals(data, now) + renderConsistency(data, metric, now) + renderMuscleVolume(data, bank, now) + renderRecords(data)
+  : `<section class="hm-block"><h2 class="x">Aquí verás tu progreso</h2>
+      <p class="hm-detail">En cuanto guardes tu primer entreno: cuántos llevas, tus semanas y tus récords.</p></section>`);
 
 // «Por entreno»: the day buttons and, below, the progress of the chosen one.
-export function renderByDay(data: GymData, day: RoutineDay | undefined, openExercises: Set<string>): string {
-  if (!day) return `<div class="card empty">${icon('dumbbell')}Añade un día a tu rutina para ver aquí cómo progresa.</div>`;
+export function renderByDay(data: GymData, day: RoutineDay | undefined, openExercises: Set<string>, pictureOf: (id: string) => string): string {
+  if (!day) return `<section class="hm-block"><h2 class="x">Tu rutina aún no tiene días</h2><p class="hm-detail">Añade uno para ver aquí cómo progresa.</p></section>`;
   const tabs = activeRoutine(data).days.map((item) => `
     <button type="button" class="day-tab ${item.id === day.id ? 'active' : ''}" style="--c:${escapeHtml(item.color)}" data-day="${escapeHtml(item.id)}"
             aria-pressed="${item.id === day.id}"><strong>${escapeHtml(item.shortName ?? item.name)}</strong></button>`).join('');
-  return `<div class="days" role="group" aria-label="Elige el entreno">${tabs}</div>${renderDayProgress(data, day, openExercises)}`;
+  return `<div class="days rt-days" role="group" aria-label="Elige el entreno">${tabs}</div>${renderDayProgress(data, day, openExercises, pictureOf)}`;
 }
 
 // Moves the tooltip (and, on line charts, the crosshair) to the mark nearest to the finger or the mouse.

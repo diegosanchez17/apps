@@ -386,6 +386,93 @@ li:last-child > .li { border-bottom: 0; }
 :is(.rt-more-options, .rt-ex-remove) { background: var(--surface-2); color: var(--text); box-shadow: none; border-radius: var(--round-icon); }
 .rt-exercises + .go, .rt-day + .go { margin-top: 12px; }
 
+/* ---------- «Progreso» ---------- */
+
+.seg { margin: 6px 0 18px; }
+.seg-tab { min-height: 40px; padding: 0 4px; font-size: 15px; white-space: nowrap; }
+.history { gap: 28px; margin-top: 0; }
+.pr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.pr-head > span { font-size: 14px; font-weight: 500; color: var(--muted); }
+:is(.pr, .week) h2 { margin: 0; font-family: var(--font); font-size: 17px; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+.pr-note { margin: 8px 0 0; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--muted); }
+
+.pr-totals { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 0; padding: 0; list-style: none; }
+.pr-totals li { display: grid; gap: 2px; }
+.pr-totals li + li { padding-left: 14px; border-left: 1px solid var(--border); }
+.pr-totals b { font-size: 25px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.pr-totals span { font-size: 14px; font-weight: 500; color: var(--muted); }
+/* The best run belongs to the totals over it. */
+.pr-totals + .pr-note { margin-top: -18px; }
+.pr-now { margin: 2px 0 0; font-size: 14px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pr-now b { color: var(--text); }
+
+/* Every week in grey, this one in ink; its number stands inside the bar. */
+.metric-seg { background: var(--surface); }
+.metric-btn { padding: 6px 14px; font-size: 14px; }
+.chart .axis { font-size: 12px; }
+.chart .week-bar { fill: color-mix(in srgb, var(--text) 20%, var(--bg)); }
+.chart .week-bar.is-now { fill: var(--text); }
+.chart .bar-hit.active .week-bar:not(.empty, .is-now) { fill: color-mix(in srgb, var(--text) 34%, var(--bg)); }
+.chart .week-value { font-size: 13px; font-weight: 700; fill: var(--text); pointer-events: none; font-variant-numeric: tabular-nums; }
+.chart .week-value.is-now { fill: var(--bg); }
+.chart .dot { stroke: var(--bg); }
+
+.mv-groups { margin-top: 16px; }
+.mv-group-title { font-size: 14px; }
+.mv-row, .mv-pending summary { font-size: 14px; }
+.mv-count { font-size: 14px; }
+
+.records-list { font-size: 15px; }
+.records-list li { align-items: center; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--border); }
+.records-list li span:first-child { position: relative; padding-left: 18px; font-weight: 600; line-height: 1.25; }
+.records-list .dot { position: absolute; left: 0; top: .38em; margin: 0; }
+.records-list li span:last-child { display: grid; justify-items: end; }
+.records-list small { font-size: 13px; font-weight: 500; }
+
+/* The kilos of the last workout, large, and the line that led to them. */
+.pr-volume .pr-head { justify-content: flex-start; }
+.pr-volume h2 b { font-size: 31px; line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; }
+.pr-length { white-space: nowrap; }
+.pr-what { display: block; font-size: 14px; font-weight: 500; color: var(--muted); }
+.pr-volume .pc-delta, .exp-row .pc-delta { font-size: 14px; font-weight: 700; color: var(--muted); }
+.pr-volume .pc-delta.up, .exp-row .pc-delta.up { color: var(--ok); }
+.stats-day .rt-days { margin: -10px -16px -12px; }
+
+/* Lines on the page, as in every list; the one unfolded keeps its place. */
+:is(.exp-list, .week-list) { border-radius: 0; background: none; overflow: visible; }
+.exp + .exp, .week-list > .session + .session { box-shadow: 0 -1px 0 var(--border); }
+.exp-row { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; min-height: 72px; padding: 10px 0; }
+.session-row { gap: 12px; min-height: 68px; padding: 10px 0; }
+:is(.exp-row, .session-row):is(:hover, :active) { background: none; }
+:is(.exp-row, .session-row):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 10px; }
+.exp-main strong, .session-main strong { font-size: 15px; }
+.exp-meta, .session-meta { font-size: 14px; font-weight: 500; }
+.exp-body { padding: 0 0 16px; }
+.pc-facts dt { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.pc-facts dd { font-size: 15px; }
+.exp-body .pc-hint { font-size: 14px; }
+
+.history .go.is-soft { font-size: 16px; }
+.week-head { padding: 0 0 4px; }
+.week-head span { font-size: 14px; font-weight: 500; }
+.session-tile { width: 48px; height: 48px; border-radius: var(--round-icon); }
+.session-tile small { font-size: 12px; opacity: 1; }
+.session-tile b { font-size: 18px; margin-top: 1px; }
+.session-meta { display: block; white-space: normal; }
+.session-time { font-weight: 600; }
+.session ul, .session-note { padding: 0 0 12px 60px; font-size: 14px; }
+.session li { box-shadow: 0 -1px 0 var(--border); }
+.session-ex-note { font-size: 14px; }
+.session-acts { padding: 0 0 14px; }
+@media (max-width: 380px) { .session ul, .session-note { padding-left: 0; } }
+@media (max-width: 350px) {
+  .seg-tab { font-size: 13px; }
+  .history .go.is-soft { gap: 6px; padding: 0 12px; font-size: 15px; }
+  .pr-totals b { font-size: 21px; }
+  .pr-totals li + li { padding-left: 10px; }
+  .exp-row, .session-row { gap: 10px; }
+}
+
 /* ---------- Sheets and the exercise bank ---------- */
 
 .sheet-panel { border-radius: var(--round-block); }

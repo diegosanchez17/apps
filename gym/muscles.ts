@@ -109,7 +109,7 @@ function renderGroups(rows: Row[], idPrefix: string, titled = true): string {
     const id = `${idPrefix}-${zone}`;
     return `
       <div class="mv-group is-${zone}">
-        ${titled ? `<h4 class="mv-group-title" id="${id}"><i class="mv-dot" aria-hidden="true"></i>${titles[zone]}<span class="mv-count">${list.length}</span></h4>` : ''}
+        ${titled ? `<h3 class="mv-group-title" id="${id}"><i class="mv-dot" aria-hidden="true"></i>${titles[zone]}<span class="mv-count">${list.length}</span></h3>` : ''}
         <ul class="mv-list"${titled ? ` aria-labelledby="${id}"` : ''}>${items}</ul>
       </div>`;
   }).join('');
@@ -117,7 +117,7 @@ function renderGroups(rows: Row[], idPrefix: string, titled = true): string {
 }
 
 const unknownNote = (unknown: number, verb: string): string =>
-  (unknown ? `<p class="pc-hint">${setsLabel(unknown)} de ejercicios sin ficha en el banco no ${verb} aquí.</p>` : '');
+  (unknown ? `<p class="pr-note">${setsLabel(unknown)} de ejercicios sin ficha en el banco no ${verb} aquí.</p>` : '');
 
 // «Progreso → General»: the last 7 days, with a mark where the active routine aims. A muscle the routine
 // trains but the week has not reached yet waits folded under its own heading, with the count in sight: early in the
@@ -131,9 +131,9 @@ export function renderMuscleVolume(data: GymData, bank: BankIndex | undefined, n
   if (muscles.length === 0) return '';
   const pending = rows.filter((row) => row.sets === 0);
   return `
-    <section class="card muscle-volume" aria-labelledby="mv-title">
-      <div class="pc-head"><h3 id="mv-title">Series por músculo</h3><span class="mv-window">Últimos 7 días</span></div>
-      <p class="pc-hint">La franja marca ${TARGET.low}–${TARGET.high} series por semana, lo habitual para ganar músculo. Las de músculos secundarios cuentan media.${planned.size ? ' La raya es lo que prevé tu rutina.' : ''}</p>
+    <section class="pr muscle-volume" aria-labelledby="mv-title">
+      <div class="pr-head"><h2 id="mv-title">Series por músculo</h2><span>últimos 7 días</span></div>
+      <p class="pr-note">La franja marca ${TARGET.low}–${TARGET.high} series por semana, lo habitual para ganar músculo. Las de músculos secundarios cuentan media.${planned.size ? ' La raya es lo que prevé tu rutina.' : ''}</p>
       ${renderGroups(rows.filter((row) => row.sets > 0), 'mv')}
       ${pending.length ? `<details class="mv-pending">
         <summary><span>Sin entrenar esta semana</span><span class="mv-count">${pending.length}</span>${icon('chevron')}</summary>
