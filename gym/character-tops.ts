@@ -60,14 +60,15 @@ const hood = (color: string, skin: string, inside: string): string => {
 };
 const strings = (color: string): string => `${line('M95.6 152.2v7.2M104.4 152.2v5.6', color, 1.2)}${line('M95.6 159.6v1.8M104.4 158v1.8', color, 2)}`;
 
-function hoodie(color: string, skin: string, print: string): string {
+// `collar` goes in place of the hood.
+function hoodie(color: string, skin: string, print: string, collar?: string): string {
   const [hem, pocket, seam] = color === BLACK_HOODIE ? ['#141519', '#17181c', '#2e3138'] : [darker(color, 0.22), darker(color, 0.1), darker(color, 0.3)];
   return `<path d="M76.5 157Q76 142 92 140H108Q124 142 123.5 157Q126 171 122.5 184.5Q121.5 191 115 191.4H85Q78.5 191 77.5 184.5Q74 171 76.5 157Z" fill="${color}" />
       ${band(185, hem, 6.6)}
       <path d="M87.5 174H112.5L114.6 184H85.4Z" fill="${pocket}" />
       <path d="M88.4 175.2L86.6 183M111.6 175.2L113.4 183" stroke="${seam}" stroke-width="1" />
       ${print}
-      ${hood(color, skin, hem)}`;
+      ${collar ?? hood(color, skin, hem)}`;
 }
 
 const dyes = (c: string): string[] => (isLight(c) ? ['#f2a154', '#e2689c', '#5aa9d6'] : ['#ffd45e', lighter(c, 0.62), isDark(c) ? '#8a5bd0' : darker(c, 0.3)]);
@@ -76,7 +77,7 @@ const dyes = (c: string): string[] => (isLight(c) ? ['#f2a154', '#e2689c', '#5aa
 const openPanel = 'M76.5 157Q76 142 92 140L95.6 152L94.8 189.4H81Q78 189 77.6 183Q75.4 169 76.5 157Z';
 
 export const TOPS: Record<string, Top> = {
-  estampada: { isPrinted: true, sleeve: long, art: (c, skin) => hoodie(c, skin, `<image href="${HOODIE_PRINT}" x="88" y="155" width="24" height="18.67" />`) },
+  estampada: { isPrinted: true, sleeve: long, art: (c, skin) => hoodie(c, skin, `<image href="${HOODIE_PRINT}" x="88" y="155" width="24" height="18.67" />`, roundNeck(skin, edge(c), 2.2)) },
   sudadera: { isPrinted: true, sleeve: long, art: (c, skin) => `${hoodie(c, skin, '')}${strings(contrast(c))}${line('M86.6 168.6q3.6 2.2 7 1.2M113 165.6q-2.6 2.8-6 2.8', edge(c), 1, 'opacity=".8"')}` },
   camiseta: {
     sleeve: short,
