@@ -3,8 +3,8 @@
 import type { SetLog } from './data';
 import { parseNumber } from './progress';
 
-// Kilos that add up without the dust of binary fractions (0.1 + 0.2).
-const clean = (kilos: number): string => String(Number(kilos.toFixed(2)));
+// Kilos as the app writes them, without the dust of binary fractions (0.1 + 0.2).
+const clean = (kilos: number): string => String(Number(kilos.toFixed(2))).replace('.', ',');
 
 const numberIn = (text: string): number => (text.trim() ? parseNumber(text) || 0 : 0);
 
@@ -21,6 +21,6 @@ export function stepReps(text: string, by: 1 | -1): string {
   return next > 0 ? String(next) : '';
 }
 
-// The figures of a set: its own and, only where it has none yet, last time's.
+// The figures of a set: its own and, only where it has none yet, last time's. Once done, they are what was done.
 export const shownSet = (set: SetLog, previous: SetLog | undefined): { weight: string; reps: string } =>
-  ({ weight: set.weight || previous?.weight || '', reps: set.reps || previous?.reps || '' });
+  (set.done ? { weight: set.weight, reps: set.reps } : { weight: set.weight || previous?.weight || '', reps: set.reps || previous?.reps || '' });

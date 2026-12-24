@@ -9,8 +9,8 @@ import { animate, navigate, pop, prefersReducedMotion, type NavKind } from '../s
 import { askChoice, askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
 import { nextPending, openExercise } from './focus';
-import { moreMenuHtml, setupMoreMenus } from './more-menu';
-import { formatSets, isSided, missingField, nextRow, nextWeight, previousSet, restsAfter, rowOrder, shouldRaiseWeight, type SideOrder } from './sides';
+import { setupMoreMenus } from './more-menu';
+import { formatSets, isSided, missingField, nextWeight, previousSet, restsAfter, shouldRaiseWeight, type SideOrder } from './sides';
 import { openSessionEditor, type SessionEditorContext } from './session-editor';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
 import { syncBlock } from './blocks';
@@ -34,6 +34,8 @@ import { NAV_ITEMS, navFor, navHtml, scrollPageTop, watchKeyboard } from './nav'
 import { parentOf, titleOf, type View } from './screens';
 import { goingDay } from './today-home';
 import { renderHome } from './today-home-view';
+import { stepReps, stepWeight } from './set-steps';
+import { canRemoveSet, exerciseHtml, figuresOf, noteLabel, stripHtml, type ExerciseView } from './workout-view';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
@@ -64,10 +66,10 @@ import { adoptBankNames, bankForDef, bankIfLoaded, bankSheetFor, loadBank } from
 import { openBankSheet } from './bank-sheet';
 import { exercisePicture } from './bank-rows';
 import { openTodayPicker } from './exercise-sheet';
-import { addToday, canSkip, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday, type TodayRow } from './today';
+import { addToday, canSkip, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday } from './today';
 import {
   activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, isBlankStart, markSetDone, markSetUndone, migrate, nextDayId,
-  MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sessionDuration, setsToday,
+  MAX_NOTE_LENGTH, sessionDuration, setsToday,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
 import { applyTheme, keepScreenOn, looks, refreshSettings, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
@@ -346,51 +348,21 @@ function applyDayColor(): void {
   themeMeta?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || color);
 }
 
-// Where you are in the day: which exercise is open, as «Ejercicio 3 de 5».
-function heroStep(day: RoutineDay): string {
-  const open = openId(day);
-  if (!open) return 'Todo hecho';
-  const { exercises } = todayDay(day, ensureDraft(day));
-  return `Ejercicio ${exercises.findIndex((exercise) => exercise.exerciseId === open) + 1} de ${exercises.length}`;
-}
-
+// The exercise on screen: the one tapped, also one skipped today; else the first with sets left, or the last of all.
 function openId(day: RoutineDay): string | undefined {
+  const { entries } = ensureDraft(day);
+  const rows = todayRows(day, ensureDraft(day));
+  const tapped = chosen?.dayId === day.id ? chosen.exerciseId : undefined;
+  if (tapped && rows.some((row) => row.exercise.exerciseId === tapped)) return tapped;
+  const live = rows.filter((row) => !row.skipped).map((row) => row.exercise.exerciseId);
+  return openExercise(live, entries) ?? live.at(-1) ?? rows[0]?.exercise.exerciseId;
+}
+
+// What comes after one of them, skipped or not: the next with sets left, wrapping round to the top.
+function nextAfter(day: RoutineDay, exerciseId: string): string | undefined {
   const draft = ensureDraft(day);
-  return openExercise(todayDay(day, draft).exercises.map((exercise) => exercise.exerciseId), draft.entries,
-    chosen?.dayId === day.id ? chosen.exerciseId : undefined);
-}
-
-function renderHero(day: RoutineDay): string {
-  const { done, total } = dayProgress();
-  return `
-    <section class="hero">
-      <div class="hero-row">
-        <div class="hero-text">
-          <h2>${escapeHtml(day.name)}</h2>
-          <p class="hero-focus">${escapeHtml(day.focus)}</p>
-        </div>
-        <div class="hero-sets" aria-hidden="true"><span class="hero-count"><b>${done}</b>/${total}</span><small>series</small></div>
-      </div>
-      <div class="hero-meta">
-        <span class="hero-step" aria-live="polite">${heroStep(day)}</span>
-        <div class="hero-bar" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"
-             style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>
-      </div>
-    </section>`;
-}
-
-// The exercise's picture where its number was, covered by the day's colour and a tick once it is done. On the open
-// card it opens the «ficha técnica», with a «?» in its corner to say so.
-function thumbHtml(exerciseId: string, complete: boolean, open: boolean): string {
-  const bank = bankIfLoaded();
-  const def = data.exercises[exerciseId];
-  const sheet = bank && def ? bankSheetFor(def, bank) : undefined;
-  const inner = `${exercisePicture(def, bank)}<span class="ex-thumb-done">${icon('check')}</span>`;
-  const attrs = `class="ex-thumb${complete ? ' is-done' : ''}" data-thumb="${escapeHtml(exerciseId)}"`;
-  if (!open || !sheet) return `<span ${attrs}>${inner}</span>`;
-  const name = escapeHtml(exerciseName(data, exerciseId));
-  return `<button type="button" ${attrs} data-action="bank-info" data-bank="${escapeHtml(sheet.id)}"
-            aria-label="Ficha técnica de ${name}" aria-haspopup="dialog">${inner}<span class="ex-thumb-help">${icon('help')}</span></button>`;
+  const order = todayRows(day, draft).filter((row) => !row.skipped || row.exercise.exerciseId === exerciseId).map((row) => row.exercise.exerciseId);
+  return nextPending(order, draft.entries, exerciseId);
 }
 
 // The bank's equipment of an exercise, once the bank has loaded.
@@ -421,12 +393,6 @@ function progressionLabel(exerciseId: string, next: { weight?: string }): string
   return isAssisted(data.exercises[exerciseId]) ? `Prueba con ${next.weight} kg de ayuda` : `Prueba con ${next.weight} kg`;
 }
 
-// What ticking an empty row fills in: last time's set as it was. Going up is only suggested by the tag above the
-// rows; the person types the new weight when they take it.
-function copySource(exercise: RoutineExercise, sets: SetLog[], index: number): SetLog | undefined {
-  return previousSet(lastSetsFor(exercise.exerciseId), sets, index);
-}
-
 // The note left on this exercise in the latest workout that has one.
 function lastNoteFor(exerciseId: string): { text: string; date: string } | undefined {
   for (let i = data.sessions.length - 1; i >= 0; i--) {
@@ -436,196 +402,144 @@ function lastNoteFor(exerciseId: string): { text: string; date: string } | undef
   return undefined;
 }
 
-// A row (or a pair, one-sided) can go only while the last one is empty, and one set always stays.
-function canRemoveSet(sets: SetLog[], perSet: number): boolean {
-  return sets.length > perSet && sets.slice(-perSet).every((set) => !set.done && !set.weight && !set.reps);
-}
-
-// In the ⋯ menu.
-const noteLabel = (text: string | undefined): string => (text ? 'Editar nota' : 'Añadir nota');
-
-// A note, shown as its text once written. Tapping it (or its line in the ⋯ menu) opens the field, which folds back
-// into the text when it loses focus.
-function noteHtml(text: string | undefined, field: string, label: string, placeholder: string): string {
-  return `
-      <button type="button" class="note-view" data-action="note-open" aria-label="${label}: ${escapeHtml(text ?? '')}. Editar"${text === undefined ? ' hidden' : ''}>
-        ${icon('note')}<span>${escapeHtml(text ?? '')}</span></button>
-      <textarea class="ex-note" ${field} rows="2" maxlength="${MAX_NOTE_LENGTH}" placeholder="${placeholder}" aria-label="${label}" hidden>${escapeHtml(text ?? '')}</textarea>`;
-}
-
-// Under the sets, what is only for this workout: the ⋯ menu (the note, swapping or skipping the exercise) and, on the
-// right, today's sets with − and +. One that was left halfway offers to take it up again instead.
-function exerciseToolsHtml({ exercise, stopped }: TodayRow, sets: SetLog[], draft: Session): string {
-  const id = exercise.exerciseId;
-  const exId = escapeHtml(id);
-  const name = escapeHtml(exerciseName(data, id));
-  const perSet = isSided(sets) ? 2 : 1;
-  const count = sets.length / perSet;
-  const note = draft.notes?.[id];
-  const last = lastNoteFor(id);
-  const extra = draft.extraSets?.[id] ?? 0;
-  const complete = sets.every((set) => set.done);
-  const day = currentDay();
-  const menu = moreMenuHtml({ key: 'ex-id', id, name: exerciseName(data, id), items: [
-    { action: 'note-open', icon: 'note', label: noteLabel(note) },
-    ...(stopped || complete ? [] : [
-      { action: 'today-swap', icon: 'swap', label: 'Cambiar ejercicio', hint: 'solo hoy' },
-      { action: 'today-skip', icon: 'skip', label: 'Saltar ejercicio', hint: 'solo hoy', disabled: !day || !canSkip(draft, day, id) },
-    ] as const),
-  ] });
-  return `
-      <div class="ex-tools">
-        ${menu}
-        ${stopped ? `<button type="button" class="ex-tool ex-resume" data-action="today-resume" data-ex-id="${exId}" aria-label="Recuperar las series de ${name}">Recuperar</button>` : `<div class="ex-sets-today" role="group" aria-label="Series de hoy">
-          <span class="ex-sets-count${extra ? ' is-changed' : ''}">${count} ${count === 1 ? 'serie' : 'series'}${extra ? ` <small>hoy</small>` : ''}</span>
-          <button type="button" class="set-step" data-action="set-remove" data-ex-id="${exId}" ${canRemoveSet(sets, perSet) ? '' : 'disabled'}
-                  aria-label="Quitar la última serie de ${name}, solo hoy">${icon('minus')}</button>
-          <button type="button" class="set-step" data-action="set-add" data-ex-id="${exId}" ${count >= MAX_SETS_PER_EXERCISE ? 'disabled' : ''}
-                  aria-label="Añadir una serie a ${name}, solo hoy">${icon('plus')}</button>
-        </div>`}
-      </div>
-      ${noteHtml(note, `data-note="${exId}"`, `Nota de ${name}`, 'Algo para recordar la próxima vez…')}
-      ${last ? `<p class="ex-last-note">${icon('note')}<span><b>${formatDate(last.date)}:</b> ${escapeHtml(last.text)}</span></p>` : ''}`;
-}
-
-// Skipped today: a quiet line in its place, with the way back.
-function skippedHtml(exerciseId: string): string {
-  const name = escapeHtml(exerciseName(data, exerciseId));
-  return `
-    <div class="card exercise is-skipped">
-      ${thumbHtml(exerciseId, false, false)}
-      <span class="ex-skip-text"><span class="ex-fold-name">${name}</span><span class="tag">Hoy no</span></span>
-      <button type="button" class="ex-tool" data-action="today-resume" data-ex-id="${escapeHtml(exerciseId)}" aria-label="Recuperar ${name}">Recuperar</button>
-    </div>`;
-}
-
-function renderExercise(row: TodayRow, sets: SetLog[], previous: SetLog[] | undefined, open: boolean, draft: Session): string {
-  const { exercise, extra } = row;
-  const name = exerciseName(data, exercise.exerciseId);
-  const exId = escapeHtml(exercise.exerciseId);
-  const complete = sets.every((set) => set.done);
-  // Folded: one line that opens on tap. Its sets stay in the draft; only the inputs are not drawn.
-  if (!open) {
-    const done = sets.filter((set) => set.done).length;
-    return `
-    <button type="button" class="card exercise is-folded ${complete ? 'complete' : ''}"
-            data-open="${exId}" aria-label="${escapeHtml(name)}, ${done} de ${sets.length} series. Abrir">
-      ${thumbHtml(exercise.exerciseId, complete, false)}
-      <span class="ex-fold-name">${escapeHtml(name)}</span>
-      <span class="ex-fold-count">${done}/${sets.length}</span>
-    </button>`;
-  }
-  const sided = isSided(sets);
-  const next = progression(exercise, previous);
-  const guide = previous ? borrowedFrom(exercise.exerciseId) : undefined;
-
-  return `
-    <section class="card exercise is-open ${complete ? 'complete' : ''}" aria-current="step">
-      <div class="ex-head">
-        ${thumbHtml(exercise.exerciseId, complete, true)}
-        <div class="ex-title">
-          <h3 tabindex="-1">${escapeHtml(name)}</h3>
-          <p>${escapeHtml(exercise.notes ?? '')}</p>
-        </div>
-        <div class="ex-meta">
-          <span class="ex-target">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
-          <span class="ex-rest" aria-label="Descanso ${formatRestLabel(exercise.restSeconds)} min">${icon('timer')} ${formatRestLabel(exercise.restSeconds)} min</span>
-        </div>
-      </div>
-      <div class="ex-tags">${extra ? '<span class="tag tag-today">Solo hoy</span>' : ''}${next ? `<span class="tag tag-raise">${icon('arrowUp')} ${escapeHtml(progressionLabel(exercise.exerciseId, next))}</span>` : ''}${guide ? `<span class="tag tag-guide">Pesos de ${escapeHtml(exerciseName(data, guide))}</span>` : ''}</div>
-      <div class="sets ${sided ? 'is-sided' : ''}${sided && sideOrder(exercise.exerciseId) === 'alternate' ? ' is-alt' : ''}">${setRowsHtml(exercise.exerciseId, sets, previous)}</div>
-      ${exerciseToolsHtml(row, sets, draft)}
-    </section>`;
-}
-
 const sideOrder = (exerciseId: string): SideOrder => data.exercises[exerciseId]?.sideOrder ?? 'alternate';
 
-// The rows of the open exercise, in the order they are done. `data-set` is always the position in the draft.
-function setRowsHtml(exerciseId: string, sets: SetLog[], previous: SetLog[] | undefined): string {
-  const name = escapeHtml(exerciseName(data, exerciseId));
-  const exId = escapeHtml(exerciseId);
-  const sided = isSided(sets);
-  const order = sideOrder(exerciseId);
-  const next = nextRow(sets, order);
-  const alternate = sided && order === 'alternate';
-  // The tick leads each row, where the set number used to be; alternating sides add which side it is.
-  const head = `<div class="set set-head"><span></span>${alternate ? '<span></span>' : ''}<span>kg</span><span>reps</span></div>`;
-  const rows = rowOrder(sets, order).map((index, at) => {
-    const set = sets[index];
-    const prev = previousSet(previous, sets, index);
-    const number = sided ? Math.floor(index / 2) + 1 : index + 1;
-    const right = set.side === 'R';
-    const label = `serie ${number}${sided ? (right ? ' derecha' : ' izquierda') : ''} de ${name}`;
-    const title = sided && order === 'block' && (at === 0 || at === sets.length / 2) ? `<p class="set-group">${right ? 'Derecha' : 'Izquierda'}</p>${head}` : '';
-    return `${title}
-      <div class="set ${set.done ? 'done' : ''} ${index === next ? 'next' : ''}">
-        <button class="set-check" data-check="${exId}" data-set="${index}" aria-pressed="${set.done}" aria-label="Hecha: ${label}">${icon('check')}</button>
-        ${alternate ? `<span class="set-side-tag">${right ? 'Der' : 'Izq'}</span>` : ''}
-        <input inputmode="decimal" placeholder="${escapeHtml(prev?.weight || 'kg')}" value="${escapeHtml(set.weight)}"
-               data-ex="${exId}" data-set="${index}" data-field="weight" aria-label="Peso, ${label}" />
-        <input inputmode="numeric" placeholder="${escapeHtml(prev?.reps || 'reps')}" value="${escapeHtml(set.reps)}"
-               data-ex="${exId}" data-set="${index}" data-field="reps" aria-label="Repeticiones, ${label}" />
-      </div>`;
-  }).join('');
-  return sided && order === 'block' ? rows : head + rows;
+// ---- The open exercise ----
+
+// The set opened by hand. Forgotten once ticked, closed or on another exercise.
+let selectedSet: { exerciseId: string; index: number } | undefined;
+// Sets whose weight was taken down to nothing by hand, so last time's does not come back. Only while the app is open.
+const clearedWeights = new Set<string>();
+const clearedKey = (draft: Session, exerciseId: string, index: number): string => [draft.id, exerciseId, index].join('|');
+
+const setsView = (draft: Session, exerciseId: string): Pick<ExerciseView, 'sets' | 'previous' | 'cleared'> => {
+  const sets = draft.entries[exerciseId] ?? [];
+  return { sets, previous: lastSetsFor(exerciseId), cleared: new Set(sets.flatMap((_, index) => (clearedWeights.has(clearedKey(draft, exerciseId, index)) ? [index] : []))) };
+};
+
+function exerciseView(day: RoutineDay, exerciseId: string): ExerciseView {
+  const draft = ensureDraft(day);
+  const row = todayRows(day, draft).find((item) => item.exercise.exerciseId === exerciseId)!;
+  const shared = setsView(draft, exerciseId);
+  const raise = progression(row.exercise, shared.previous);
+  const guide = shared.previous ? borrowedFrom(exerciseId) : undefined;
+  const bank = bankIfLoaded();
+  const def = data.exercises[exerciseId];
+  const last = lastNoteFor(exerciseId);
+  const next = nextAfter(day, exerciseId);
+  return {
+    row, name: exerciseName(data, exerciseId), ...shared, order: sideOrder(exerciseId),
+    selected: selectedSet?.exerciseId === exerciseId && shared.sets[selectedSet.index] ? selectedSet.index : undefined,
+    tags: [
+      ...(row.extra ? [{ kind: 'today' as const, text: 'Solo hoy' }] : []),
+      ...(raise ? [{ kind: 'raise' as const, text: progressionLabel(exerciseId, raise) }] : []),
+      ...(guide ? [{ kind: 'guide' as const, text: `Pesos de ${exerciseName(data, guide)}` }] : []),
+    ],
+    sheetId: bank && def ? bankSheetFor(def, bank)?.id : undefined,
+    note: draft.notes?.[exerciseId], lastNote: last && { date: formatDate(last.date), text: last.text },
+    changedToday: !!draft.extraSets?.[exerciseId], canSkip: canSkip(draft, day, exerciseId),
+    next: next ? { id: next, name: exerciseName(data, next) } : undefined,
+  };
 }
 
-function exercisesHtml(day: RoutineDay, draft: ReturnType<typeof ensureDraft>): string {
-  const open = openId(day);
-  const rows = todayRows(day, draft).map((row) => {
-    const id = row.exercise.exerciseId;
-    return row.skipped ? skippedHtml(id) : renderExercise(row, draft.entries[id], lastSetsFor(id), id === open, draft);
+const stripOf = (day: RoutineDay, open: string): string => {
+  const draft = ensureDraft(day);
+  return stripHtml(todayRows(day, draft), draft.entries, open, (id) => exerciseName(data, id), (id) => exercisePicture(data.exercises[id], bankIfLoaded()));
+};
+
+// The strip keeps the open one in the middle, as far as it can slide.
+function showInStrip(figure: HTMLElement | null | undefined, behavior: ScrollBehavior): void {
+  const strip = figure?.parentElement;
+  if (figure && strip) strip.scrollTo({ left: figure.offsetLeft - (strip.clientWidth - figure.offsetWidth) / 2, behavior: prefersReducedMotion() ? 'auto' : behavior });
+}
+const openFigure = (): HTMLElement | null => app.querySelector<HTMLElement>('.wk-strip [aria-current]');
+
+// Its pictures stay where they are while the exercises are the same; only their marks change.
+function drawStrip(day: RoutineDay, open: string): void {
+  const strip = app.querySelector<HTMLElement>('.wk-strip');
+  if (!strip) return;
+  const fresh = document.createElement('div');
+  fresh.innerHTML = stripOf(day, open);
+  const figures = [...strip.children] as HTMLElement[];
+  const next = [...fresh.children] as HTMLElement[];
+  if (figures.length !== next.length || figures.some((figure, i) => figure.dataset.open !== next[i].dataset.open)) strip.replaceChildren(...next);
+  else figures.forEach((figure, i) => {
+    for (const name of ['class', 'aria-label', 'aria-current']) {
+      const value = next[i].getAttribute(name);
+      if (value === null) figure.removeAttribute(name); else figure.setAttribute(name, value);
+    }
   });
-  return `${rows.join('')}
-    <button type="button" class="btn rt-new" data-action="today-add">${icon('plus')} Añadir ejercicio, solo hoy</button>`;
+  showInStrip(openFigure(), 'smooth');
 }
 
-// Redraws the list after the open exercise changes and brings the open one into view. `byTap`: the user opened it,
-// so focus moves to its title (the tapped button is gone); an automatic advance leaves focus alone.
-function refocusExercises(byTap = false): void {
+// Redraws the open exercise in place, with the strip and the bar. The focus goes on where it makes sense.
+function drawExercise(): void {
+  const day = workoutDay();
+  const box = app.querySelector<HTMLElement>('.wk-ex');
+  const open = day && openId(day);
+  if (!day || !box || !open) return;
+  const had = box.contains(document.activeElement) ? document.activeElement as HTMLElement : undefined;
+  const { set, check, action } = had?.dataset ?? {};
+  const before = box.querySelector<HTMLElement>('.wk-cur')?.dataset.set;
+  box.classList.remove('is-advancing');
+  box.innerHTML = exerciseHtml(exerciseView(day, open));
+  drawStrip(day, open);
+  updateProgress();
+  const current = box.querySelector<HTMLElement>('.wk-cur');
+  if (current && current.dataset.set !== before && !prefersReducedMotion()) {
+    animate(current, [{ opacity: 0.4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+  }
+  if (!had) return;
+  const same = check ? box.querySelector<HTMLElement>(`.wk-check[data-set="${set}"]`) : action === 'set-close' ? box.querySelector<HTMLElement>(`.wk-line[data-set="${before}"]`) : null;
+  (same ?? current?.querySelector<HTMLElement>('.go') ?? box.querySelector<HTMLElement>('.wk-next .go') ?? box.querySelector<HTMLElement>('#wk-name'))?.focus({ preventScroll: true });
+}
+
+// Moves to the exercise now in `chosen`. By touch the focus follows; when it goes on by itself, it is left alone.
+function refocusExercises(focus?: 'strip' | 'title'): void {
   window.clearTimeout(refocusTimer);
-  const day = currentDay();
-  const list = app.querySelector<HTMLElement>('.exercises');
-  if (view !== 'workout' || !day || !list) return;
+  const box = app.querySelector<HTMLElement>('.wk-ex');
+  if (!workoutDay() || !box) return;
   app.querySelector('main')?.classList.remove('enter');
-  list.innerHTML = exercisesHtml(day, ensureDraft(day));
-  updateRing();
-  const card = list.querySelector<HTMLElement>('.exercise.is-open');
-  if (!card) return;
+  selectedSet = undefined;
+  drawExercise();
   const still = prefersReducedMotion();
-  card.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
-  if (byTap) card.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
-  if (!still) animate(card, [{ opacity: 0.4, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  app.querySelector('main.container')?.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+  (focus === 'strip' ? openFigure() : focus === 'title' ? box.querySelector<HTMLElement>('#wk-name') : null)?.focus({ preventScroll: true });
+  if (!still) animate(box, [{ opacity: 0.4, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.23,1,.32,1)' });
 }
 
-// Folds the finished exercise a beat after its tick, so the tick is seen. Never while a field in the list is being
-// typed in: it waits for that field to lose focus, so the keyboard and the edit are not thrown away.
-function scheduleRefocus(dayId: string): void {
+// Leaves the finished exercise a beat after its last tick, so the tick is seen. Never while something is being typed
+// in it: it waits for that field to lose the focus, so neither the keyboard nor the text is thrown away.
+function scheduleAdvance(dayId: string, exerciseId: string): void {
   window.clearTimeout(refocusTimer);
   refocusTimer = window.setTimeout(() => {
-    if (currentDay()?.id !== dayId) return;
+    if (workoutDay()?.id !== dayId) return;
     const field = document.activeElement;
-    if (!(field instanceof HTMLInputElement && field.closest('.exercises'))) { refocusExercises(); return; }
-    field.addEventListener('blur', () => {
-      // The next field may already have focus; wait for the list to be left entirely.
-      window.setTimeout(() => {
-        if (document.activeElement instanceof HTMLInputElement && document.activeElement.closest('.exercises')) scheduleRefocus(dayId);
-        else if (currentDay()?.id === dayId) refocusExercises();
-      }, 0);
-    }, { once: true });
+    if (field instanceof HTMLElement && field.matches('.wk-ex input, .wk-ex textarea')) {
+      field.addEventListener('blur', () => scheduleAdvance(dayId, exerciseId), { once: true });
+      return;
+    }
+    chosen = { dayId, exerciseId };
+    refocusExercises();
   }, prefersReducedMotion() ? 0 : 450);
 }
 
 function renderWorkout(): string {
   const day = currentDay();
-  const empty = `<div class="card empty">${icon('dumbbell')}Esta rutina aún no tiene ejercicios
-    <button class="btn btn-primary empty-action" data-action="edit-routine">Editar rutina</button></div>`;
   if (picking || !day) return renderHome(data, bankIfLoaded(), new Date());
-  const draft = ensureDraft(day);
-  if (todayRows(day, draft).length === 0) return renderHero(day) + empty;
+  const open = openId(day);
+  if (!open) {
+    return `<section class="hm-block"><h2 class="x">Este día aún no tiene ejercicios</h2>
+      <button type="button" class="go" data-action="edit-routine">${icon('edit')}Editar rutina</button></section>`;
+  }
+  const { done, total } = dayProgress();
   return `
-    ${renderHero(day)}
-    <div class="exercises">${exercisesHtml(day, draft)}</div>`;
+    <div class="wk">
+      <div class="wk-strip" role="group" aria-label="Ejercicios">${stripOf(day, open)}</div>
+      <div class="wk-bar" role="progressbar" aria-label="Series hechas" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>
+      <section class="wk-ex" aria-labelledby="wk-name">${exerciseHtml(exerciseView(day, open))}</section>
+      <p class="sr-only" aria-live="polite" data-said></p>
+    </div>`;
 }
 
 // A way out of a workout left half done (a busy machine, no time): only once something is ticked and
@@ -638,7 +552,7 @@ const isDayComplete = (): boolean => { const { done, total } = dayProgress(); re
 const finishLabel = (complete: boolean): string => (complete ? 'Terminar entreno' : 'Terminar con lo hecho');
 const finishTopHtml = (): string => {
   const complete = isDayComplete();
-  return `<button type="button" class="top-finish${complete ? ' is-ready' : ''}" data-action="${complete ? 'finish' : 'finish-early'}"
+  return `<button type="button" class="pill top-finish${complete ? ' is-ready' : ''}" data-action="${complete ? 'finish' : 'finish-early'}"
             aria-label="${finishLabel(complete)}"${complete || canFinishEarly() ? '' : ' hidden'}>Terminar</button>`;
 };
 
@@ -749,95 +663,48 @@ function renderHistory(): string {
     <div class="history">${addSessionHtml}${weeks}</div>`;
 }
 
-interface BottomState {
-  mode: 'rest' | 'progress';
-  percent: number;
-  html: string;
-  time?: string;
-}
+// The rest: a dark bar over the tabs that fills up as it runs, and slides away between rests.
+const secondsLeft = (): number => Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000));
 
-function bottomState(): BottomState {
-  const { done, total } = dayProgress();
-  const rest = Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000));
-  if (rest > 0) {
-    const time = formatRestLabel(rest);
-    return {
-      mode: 'rest',
-      percent: (1 - rest / restTotal) * 100,
-      time,
-      // One row, so the set to do next stays in sight: the clock, its controls and the games.
-      html: `<div class="rest-main">
-               ${restBuddyHtml()}
-               <div class="rest-clock"><span class="rest-time" role="timer" aria-label="Descanso">${time}</span><span class="rest-label">Descanso</span></div>
-               <button class="btn-ghost rest-btn" data-action="rest-add">+15 s</button>
-               <button class="btn-ghost rest-btn" data-action="rest-skip">Saltar</button>
-               <button class="btn-play" data-action="games" aria-label="Jugar mientras descansas">Jugar</button>
-             </div>`,
-    };
-  }
-  // Outside a rest the bar stays hidden: «Terminar» lives in the top bar (see finishTopHtml).
-  return {
-    mode: 'progress',
-    percent: total ? (done / total) * 100 : 0,
-    html: `<div class="progress"><strong>${escapeHtml(currentDay()?.name ?? '')}</strong><span class="series-count">${done}/${total} series</span></div>`,
-  };
-}
+const restHtml = (time: string): string => `
+      ${restBuddyHtml()}
+      <span class="rest-time x" role="timer" aria-label="Descanso">${time}</span>
+      <button type="button" class="rest-btn" data-action="rest-add">+15 s</button>
+      <button type="button" class="rest-btn" data-action="rest-skip">Saltar</button>
+      <button type="button" class="rest-btn is-play" data-action="games" aria-label="Jugar mientras descansas">Jugar</button>`;
 
-let bottomMode = '';
+let isResting: boolean | undefined;
 
-// Patches the bottom bar in place so its progress bar and buttons animate instead of being rebuilt.
+// Patches the bar in place, so that it moves instead of being rebuilt.
 function refreshBottom(): void {
   const footer = document.getElementById('bottom');
   const inner = document.getElementById('bottom-inner');
   const fill = document.getElementById('bar-fill');
   if (!footer || !inner || !fill) return;
-
-  const state = bottomState();
-  fill.style.transform = `scaleX(${state.percent / 100})`;
-
-  if (state.mode !== bottomMode) {
-    const firstFill = bottomMode === '';
-    const startsRest = state.mode === 'rest' && !firstFill;
-    const wasHidden = bottomMode === 'progress';
-    bottomMode = state.mode;
-    footer.classList.toggle('is-rest', state.mode === 'rest');
-    footer.classList.remove('is-ready');
-    // Only there while resting, or with every set done (it holds «Terminar»): the hero already counts the sets.
-    footer.classList.toggle('is-hidden', state.mode === 'progress');
-    inner.innerHTML = state.html;
-    // The bar rises when a rest starts: a small spring so the eye catches it.
-    if (startsRest && !prefersReducedMotion()) {
-      const from = wasHidden ? 'translateY(calc(100% + 24px))' : 'translateY(14px) scale(.97)';
-      animate(footer, [{ transform: from }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+  const left = secondsLeft();
+  const time = formatRestLabel(left);
+  if (left) fill.style.transform = `scaleX(${1 - left / restTotal})`;
+  // The last seconds: the character gets up, ready for the next set.
+  footer.classList.toggle('is-ready', left > 0 && restEndsAt - Date.now() <= 3000);
+  if ((left > 0) !== isResting) {
+    const isStarting = left > 0 && isResting === false;
+    isResting = left > 0;
+    footer.classList.toggle('is-rest', isResting);
+    footer.classList.toggle('is-hidden', !isResting);
+    if (!isResting) return;
+    inner.innerHTML = restHtml(time);
+    // It rises with a small spring, so the eye catches it.
+    if (isStarting && !prefersReducedMotion()) {
+      animate(footer, [{ transform: 'translateY(calc(100% + 24px))' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.34,1.4,.64,1)' });
     }
-    if (!firstFill) animate(inner, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
     return;
   }
-
-  if (state.mode === 'rest') {
-    // The last seconds: the character gets up, ready for the next set.
-    footer.classList.toggle('is-ready', restEndsAt - Date.now() <= 3000);
-    const time = inner.querySelector('.rest-time');
-    if (time && time.textContent !== state.time) {
-      time.textContent = state.time!;
-      animate(time, [{ opacity: 0.35, transform: 'translateY(-5px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
-    }
-  } else {
-    const { done, total } = dayProgress();
-    const count = inner.querySelector('.series-count');
-    if (count) count.textContent = `${done}/${total} series`;
-  }
+  const clock = inner.querySelector('.rest-time');
+  if (left && clock && clock.textContent !== time) clock.textContent = time;
 }
 
-// During a workout its name is the title of the top bar, and its progress takes the place of the line under it once the day's card has scrolled away.
+// During a workout its name is the title of the top bar.
 const workoutDay = (): RoutineDay | undefined => (view === 'workout' && !picking ? currentDay() : undefined);
-
-function workoutBar(): string {
-  const day = workoutDay();
-  if (!day) return '';
-  const { done, total } = dayProgress();
-  return `<div class="top-progress" aria-hidden="true" style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>`;
-}
 
 // The right of the top bar: what can be done from here.
 function topActions(day: RoutineDay | undefined): string {
@@ -863,34 +730,12 @@ function markScrolled(): void {
 }
 app.addEventListener('scroll', markScrolled, { capture: true, passive: true });
 
-let heroWatch: IntersectionObserver | undefined;
-function watchHero(): void {
-  heroWatch?.disconnect();
-  const hero = app.querySelector('.hero');
-  const top = app.querySelector<HTMLElement>('.top');
-  top?.classList.remove('is-hero-gone');
-  if (!hero || !top || !('IntersectionObserver' in window)) return;
-  heroWatch = new IntersectionObserver(([entry]) => {
-    // Gone once most of it has scrolled up under the bar (its name with it), not only when the last pixel has.
-    top.classList.toggle('is-hero-gone', entry.intersectionRatio < 0.5 && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0));
-  }, { root: app.querySelector('main.container'), threshold: [0, 0.5, 1] });
-  heroWatch.observe(hero);
-}
-
-function updateRing(): void {
-  const day = currentDay();
+// How much of the workout is done: the bar under the strip and «Terminar» in the corner.
+function updateProgress(): void {
   const { done, total } = dayProgress();
-  app.querySelector<HTMLElement>('.top-progress')?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
-  const bar = app.querySelector<HTMLElement>('.hero-bar');
+  const bar = app.querySelector<HTMLElement>('.wk-bar');
   bar?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
   bar?.setAttribute('aria-valuenow', String(done));
-  const count = app.querySelector('.hero-count');
-  if (count) {
-    count.innerHTML = `<b>${done}</b>/${total}`;
-    animate(count, [{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 260 });
-  }
-  const step = app.querySelector('.hero-step');
-  if (step && day) step.textContent = heroStep(day);
   const finish = app.querySelector<HTMLButtonElement>('.top-finish');
   if (finish) {
     const complete = isDayComplete();
@@ -926,6 +771,9 @@ onStoreChange((namespace) => {
 });
 app.addEventListener('focusout', () => { if (isBehind) window.setTimeout(catchUp, 0); });
 
+// Letters that fit on one line beside the arrow and «Terminar»; a longer name takes two smaller ones.
+const LONG_TITLE = 10;
+
 function render(animateEntry = false): void {
   // A routine-name field still focused would lose its edit when the markup below replaces it.
   commitFocusedField(app);
@@ -939,6 +787,7 @@ function render(animateEntry = false): void {
   applyDayColor();
   const day = workoutDay();
   const parent = parentOf(view);
+  const title = day ? day.name : titleOf(view);
 
   const content = {
     workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
@@ -962,15 +811,14 @@ function render(animateEntry = false): void {
             : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Volver sin guardar">${icon('back')}</button>`
             : parent ? `<button class="top-back" data-action="back" aria-label="Volver a ${titleOf(parent)}">${icon('back')}</button>`
             : day ? `<button class="top-back" data-action="change-day" aria-label="Volver a Entreno">${icon('back')}</button>` : ''}
-          <h1 class="top-title">${escapeHtml(day ? day.name : titleOf(view))}</h1>
+          <h1 class="top-title${title.length > LONG_TITLE ? ' is-long' : ''}">${escapeHtml(title)}</h1>
           <div class="top-side">${topActions(day)}</div>
         </div>
-        ${workoutBar()}
       </div>
     </header>
     <main class="container ${animateEntry ? 'enter' : ''}">${isProgress(view) ? progressTabs() : ''}${content}</main>
     ${view !== 'workout' || picking ? '' : `<footer class="bottom${restEndsAt > Date.now() ? '' : ' is-hidden'}" id="bottom">
-      <div class="bar"><div id="bar-fill"></div></div>
+      <div class="bar" id="bar-fill"></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
   const main = app.querySelector('main.container');
@@ -980,9 +828,9 @@ function render(animateEntry = false): void {
   mountHome();
   // Seen once drawn in «Logros»: the red dots stay for this visit and are gone on the next one.
   if (view === 'medals') medalsSeen.save(medalsFor(data).filter((medal) => medal.unlocked).map((medal) => medal.id));
-  bottomMode = '';
+  isResting = undefined;
   refreshBottom();
-  watchHero();
+  showInStrip(openFigure(), 'auto');
   mountRoutines(view === 'routines' ? app : null, routinesContext());
   void keepScreenOn(view === 'workout');
 }
@@ -1169,89 +1017,146 @@ function addRest(): void {
 
 // What the rest games see of the rest: the same countdown and buttons as the bottom bar.
 const restClock: RestClock = {
-  secondsLeft: () => Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000)),
+  secondsLeft,
   totalSeconds: () => restTotal,
   addFifteen: addRest,
   skip: stopRest,
 };
 
-// Ticking a set only touches its row, its card, the ring and the bottom bar: no full re-render,
-// so the transitions run and the scroll position and focus stay where they are.
-function toggleSet(button: HTMLElement): void {
-  const day = dayNow()!;
-  const exercise = day.exercises.find((e) => e.exerciseId === button.dataset.check)!;
-  const index = Number(button.dataset.set);
-  const sets = ensureDraft(day).entries[exercise.exerciseId];
+// Ticks a set, or takes its tick back. What it shows is what is saved, last time's figures included.
+function toggleSet(exerciseId: string, index: number): void {
+  const day = currentDay();
+  const exercise = day && dayNow()?.exercises.find((item) => item.exerciseId === exerciseId);
+  if (!day || !exercise) return;
+  window.clearTimeout(refocusTimer);
+  const draft = ensureDraft(day);
+  const shared = setsView(draft, exerciseId);
+  const { sets, previous } = shared;
   const log = sets[index];
-  const order = sideOrder(exercise.exerciseId);
-  const previous = copySource(exercise, sets, index);
-  // Ticking an empty set copies last session's values: the usual "same as last time" case.
-  if (!log.done && !log.weight && !log.reps && previous) {
-    log.weight = previous.weight;
-    log.reps = previous.reps;
-  }
-  const row = button.closest('.set')!;
-  const field = (name: 'weight' | 'reps'): HTMLInputElement => row.querySelector<HTMLInputElement>(`[data-field="${name}"]`)!;
-  // Nothing to save yet: instead of ticking, the tap goes to the field that is missing (typing the reps ticks the set).
-  const last = lastSetsFor(exercise.exerciseId);
-  const unweighted = !!last?.some((set) => set.reps) && last.every((set) => !set.weight);
-  const missing = log.done ? undefined : missingField(log, unweighted);
-  if (missing) {
-    // Last time's weight may have been copied without its reps.
-    field('weight').value = log.weight;
-    persist();
-    field(missing).setAttribute('aria-invalid', 'true');
-    field(missing).focus();
-    return;
-  }
-  log.done = !log.done;
-  // Un-ticking a set that still holds the values the tick copied undoes the copy too, so a stray tick
-  // leaves nothing behind (the card would otherwise read «A medias · 0 de N series»).
-  if (!log.done && previous && log.weight === previous.weight && log.reps === previous.reps) {
-    log.weight = '';
-    log.reps = '';
-  }
-  // The workout's length runs from the first tick to the latest one; it is never shown while training.
-  if (log.done) markSetDone(ensureDraft(day), new Date()); else markSetUndone(ensureDraft(day));
-  persist();
-
-  row.classList.toggle('done', log.done);
-  button.setAttribute('aria-pressed', String(log.done));
-  field('weight').value = log.weight;
-  field('reps').value = log.reps;
-  if (log.done) pop(button);
-
-  const card = button.closest('.exercise')!;
-  const next = nextRow(sets, order);
-  card.querySelectorAll<HTMLElement>('.set-check').forEach((check) => check.closest('.set')!.classList.toggle('next', Number(check.dataset.set) === next));
-  const complete = sets.every((set) => set.done);
-  const finishedOpen = complete && log.done && card.classList.contains('is-open');
-  if (card.classList.contains('complete') !== complete) {
-    card.classList.toggle('complete', complete);
-    const thumb = card.querySelector<HTMLElement>('.ex-thumb')!;
-    thumb.classList.toggle('is-done', complete);
-    pop(thumb);
-  }
-
-  updateRing();
+  if (!log) return;
   if (log.done) {
-    // Alternating sides, the rest waits for the other one.
-    if (restsAfter(sets, index, order)) startRest(exercise.restSeconds); else refreshBottom();
+    log.done = false;
+    // One that still holds last time's figures, copied by the tick, is left empty again: a stray tick leaves nothing.
+    const before = previousSet(previous, sets, index);
+    if (before && log.weight === before.weight && log.reps === before.reps) { log.weight = ''; log.reps = ''; }
+    markSetUndone(draft);
+  } else {
+    const shown = figuresOf(shared, index);
+    const unweighted = shared.cleared.has(index) || (!!previous?.some((set) => set.reps) && previous.every((set) => !set.weight));
+    const missing = missingField({ ...log, ...shown }, unweighted);
+    // Nothing to save yet: instead of ticking, it goes to the figure that is missing.
+    if (missing) { askFigure(exerciseId, index, missing); return; }
+    Object.assign(log, shown);
+    log.done = true;
+    // The workout's length runs from the first tick to the latest one; it is never shown while training.
+    markSetDone(draft, new Date());
   }
-  else refreshBottom();
-  // The rest bar may have risen over the set to do now: bring it back into view (.is-rest sets the scroll padding).
-  // Not while typing: the browser already keeps the field with the focus on screen.
-  if (log.done && !complete && !(document.activeElement instanceof HTMLInputElement)) {
-    card.querySelector('.set.next')?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  }
-  // The open exercise is complete: fold it and open the next one, after a beat so the tick is seen.
-  if (finishedOpen) {
-    const order = day.exercises.map((item) => item.exerciseId);
-    const next = nextPending(order, ensureDraft(day).entries, exercise.exerciseId);
-    chosen = next ? { dayId: day.id, exerciseId: next } : undefined;
-    scheduleRefocus(day.id);
+  persist();
+  selectedSet = undefined;
+  const isFinished = log.done && sets.every((set) => set.done);
+  // It stays on screen for a beat, with its last tick, before going on by itself.
+  if (isFinished) chosen = { dayId: day.id, exerciseId };
+  drawExercise();
+  // Alternating sides, the rest waits for the other one.
+  if (log.done && restsAfter(sets, index, sideOrder(exerciseId))) startRest(exercise.restSeconds); else refreshBottom();
+  const box = app.querySelector<HTMLElement>('.wk-ex');
+  if (log.done) pop(box?.querySelector(`.wk-check[data-set="${index}"] i`));
+  const next = isFinished ? nextAfter(day, exerciseId) : undefined;
+  if (next) {
+    box?.classList.add('is-advancing');
+    scheduleAdvance(day.id, next);
+  } else if (log.done) {
+    // The bar of the rest may have risen over the set to do now (.is-rest sets the room under it).
+    box?.querySelector('.wk-cur, .wk-next')?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 }
+
+function openSet(exerciseId: string, index: number): void {
+  window.clearTimeout(refocusTimer);
+  selectedSet = { exerciseId, index };
+  drawExercise();
+  app.querySelector('.wk-cur')?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+}
+
+function askFigure(exerciseId: string, index: number, field: 'weight' | 'reps'): void {
+  openSet(exerciseId, index);
+  const input = app.querySelector<HTMLInputElement>(`.wk-cur input[data-field="${field}"]`);
+  input?.setAttribute('aria-invalid', 'true');
+  input?.focus();
+}
+
+// ---- − and + ----
+
+// Where the control of a figure points to: its set, in the workout on screen.
+function figureAt({ dataset }: HTMLElement): { draft: Session; exerciseId: string; index: number; field: 'weight' | 'reps'; log: SetLog } | undefined {
+  const day = workoutDay();
+  if (!day || !dataset.ex || dataset.set === undefined || (dataset.field !== 'weight' && dataset.field !== 'reps')) return undefined;
+  const draft = ensureDraft(day);
+  const index = Number(dataset.set);
+  const log = draft.entries[dataset.ex]?.[index];
+  return log && { draft, exerciseId: dataset.ex, index, field: dataset.field, log };
+}
+
+// Writes down a figure without ticking the set, and says whether it had to change.
+function writeFigure(at: NonNullable<ReturnType<typeof figureAt>>, text: string): void {
+  at.log[at.field] = text;
+  if (at.field === 'weight') {
+    const key = clearedKey(at.draft, at.exerciseId, at.index);
+    if (text.trim()) clearedWeights.delete(key); else clearedWeights.add(key);
+  }
+  persist();
+}
+
+function showFigure(input: HTMLInputElement, at: NonNullable<ReturnType<typeof figureAt>>): void {
+  if (input.value !== at.log[at.field]) input.value = at.log[at.field];
+  input.placeholder = figuresOf(setsView(at.draft, at.exerciseId), at.index)[at.field] || '–';
+  input.style.setProperty('--len', String((input.value || input.placeholder).length));
+  input.removeAttribute('aria-invalid');
+}
+
+function stepFigure(button: HTMLElement): void {
+  const at = figureAt(button);
+  const input = button.closest('.wk-num')?.querySelector('input');
+  if (!at || !input) return;
+  const by = button.dataset.step === '1' ? 1 : -1;
+  const shared = setsView(at.draft, at.exerciseId);
+  const shown = figuresOf(shared, at.index)[at.field];
+  const next = at.field === 'reps' ? stepReps(shown, by) : stepWeight(shown, by, weightStep(at.exerciseId), isAssisted(data.exercises[at.exerciseId]));
+  // One rep is the least of a set that is done, or of one that would go back to last time's.
+  if (next === shown || (at.field === 'reps' && !next && (at.log.done || previousSet(shared.previous, shared.sets, at.index)?.reps))) return;
+  writeFigure(at, next);
+  showFigure(input, at);
+  const said = app.querySelector('[data-said]');
+  if (said) said.textContent = next ? `${next} ${at.field === 'weight' ? 'kilos' : 'repeticiones'}` : 'Sin peso';
+}
+
+// Held down, they go on by themselves; the click that comes when it is let go is then not one more step.
+const HOLD_MS = 400;
+const REPEAT_MS = 90;
+let holdTimer = 0;
+let wasHeld = false;
+function stopHold(): void {
+  window.clearTimeout(holdTimer);
+  window.clearInterval(holdTimer);
+}
+app.addEventListener('pointerdown', (event) => {
+  stopHold();
+  wasHeld = false;
+  const button = (event.target as HTMLElement).closest<HTMLElement>('[data-step]');
+  if (!button || event.button !== 0) return;
+  holdTimer = window.setTimeout(() => {
+    wasHeld = true;
+    stepFigure(button);
+    holdTimer = window.setInterval(() => { if (button.isConnected) stepFigure(button); else stopHold(); }, REPEAT_MS);
+  }, HOLD_MS);
+});
+for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, stopHold);
+app.addEventListener('contextmenu', (event) => { if ((event.target as HTMLElement).closest('[data-step]')) event.preventDefault(); });
+// A finger that slides off the button lets it go.
+app.addEventListener('pointermove', (event) => {
+  if (!holdTimer || !wasHeld) return;
+  if (!document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-step]')) stopHold();
+});
 
 // Rest games this workout already finished, or undefined with no workout open (then nothing locks).
 const gamesDone = (): GameId[] | undefined => {
@@ -1480,7 +1385,7 @@ function changeSetsToday(exerciseId: string, change: 1 | -1): void {
 function showToday(dayId: string, open: string | undefined): void {
   chosen = open ? { dayId, exerciseId: open } : undefined;
   persist();
-  refocusExercises(true);
+  refocusExercises('title');
   refreshBottom();
 }
 
@@ -1545,22 +1450,23 @@ function openPickerToday(day: RoutineDay, from: string | undefined, onPick: (ids
   openTodayPicker(routinesContext(), { ...day, exercises: live }, from, onPick);
 }
 
-// Redraws the list where it is (no scrolling), then puts focus back on the tool that was used.
+// Redraws the exercise where it is (no scrolling), then puts the focus back on the tool that was used.
 function redrawExercises(exerciseId: string, action: string): void {
-  const day = currentDay();
-  const list = app.querySelector<HTMLElement>('.exercises');
-  if (!day || !list) return;
-  app.querySelector('main')?.classList.remove('enter');
-  list.innerHTML = exercisesHtml(day, ensureDraft(day));
-  updateRing();
+  drawExercise();
   refreshBottom();
-  const tool = list.querySelector<HTMLButtonElement>(`[data-action="${action}"]${exerciseId && `[data-ex-id="${CSS.escape(exerciseId)}"]`}`);
-  (tool && !tool.disabled ? tool : list.querySelector<HTMLElement>('.exercise.is-open h3'))?.focus({ preventScroll: true });
+  const box = app.querySelector<HTMLElement>('.wk-ex');
+  if (action === 'today-add') {
+    box?.querySelector<HTMLElement>('[data-more]')?.focus({ preventScroll: true });
+    showInStrip(app.querySelector<HTMLElement>('.wk-strip')?.lastElementChild as HTMLElement | null, 'smooth');
+    return;
+  }
+  const tool = box?.querySelector<HTMLButtonElement>(`[data-action="${action}"][data-ex-id="${CSS.escape(exerciseId)}"]`);
+  (tool && !tool.disabled ? tool : box?.querySelector<HTMLElement>('#wk-name'))?.focus({ preventScroll: true });
 }
 
 // The note's field opens in place of its text, and folds back when it loses focus.
 function noteParts(inside: Element): { field?: HTMLTextAreaElement; view?: HTMLElement; label?: HTMLElement } {
-  const box = inside.closest('.exercise');
+  const box = inside.closest('.wk-ex');
   return {
     field: box?.querySelector<HTMLTextAreaElement>('.ex-note') ?? undefined,
     view: box?.querySelector<HTMLElement>('.note-view') ?? undefined,
@@ -1584,24 +1490,27 @@ function closeNote(field: HTMLTextAreaElement): void {
   if (view) {
     view.hidden = !text;
     view.querySelector('span')!.textContent = field.value;
+    view.setAttribute('aria-label', `${field.getAttribute('aria-label')}: ${text}. Editar`);
   }
   if (label) label.textContent = noteLabel(text);
 }
 
 app.addEventListener('focusout', (event) => {
   const field = event.target;
-  if (field instanceof HTMLTextAreaElement && field.classList.contains('ex-note') && field.closest('.exercises')) closeNote(field);
+  if (field instanceof HTMLTextAreaElement && field.classList.contains('ex-note') && field.closest('.wk-ex')) closeNote(field);
 });
 
 app.addEventListener('input', (event) => {
-  const input = event.target as HTMLInputElement;
-  const { ex, set, field } = input.dataset;
-  if (!ex || set === undefined || !field) return;
-  const day = currentDay();
-  if (!day) return;
-  ensureDraft(day).entries[ex][Number(set)][field as 'weight' | 'reps'] = input.value;
-  input.removeAttribute('aria-invalid');
-  persist();
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const at = figureAt(input);
+  if (!at) return;
+  writeFigure(at, input.value);
+  showFigure(input, at);
+});
+// Touching a figure is to write another one: the first digit takes the place of what was there.
+app.addEventListener('focusin', (event) => {
+  if (event.target instanceof HTMLInputElement && event.target.closest('.wk-cur')) event.target.select();
 });
 
 // Notes are kept as they are typed, so nothing is lost if the app is closed mid-sentence.
@@ -1619,31 +1528,36 @@ app.addEventListener('input', (event) => {
   persist();
 });
 
-// Filling a set ticks it: once the field loses focus with reps written (and a weight, unless the
-// exercise had none last time), it counts as done and the rest timer starts, as if ✓ had been tapped.
-// It runs on «change», not while typing, so moving from kg to reps does not tick a half-filled set.
-// A tap on ✓ while typing in a set blurs the field first, and its «change» would auto-tick the set just before
-// the tap's own click unticks it. While a ✓ is being pressed the auto-tick waits: the tap decides.
-let pressedCheck: HTMLElement | undefined;
-app.addEventListener('pointerdown', (event) => {
-  pressedCheck = (event.target as HTMLElement).closest<HTMLElement>('.set-check') ?? undefined;
-}, true);
-const releaseCheck = (): void => { window.setTimeout(() => { pressedCheck = undefined; }, 0); };
-app.addEventListener('pointerup', releaseCheck, true);
-app.addEventListener('pointercancel', releaseCheck, true);
+// Writing the reps ticks the set: once they are left, it counts as done and the rest starts, as if its button had been
+// touched. Not when what is touched next is still in that set (its other figure, − or +): it is not finished yet.
+// What is being pressed must still be there when it is let go, so the tick waits for that click and goes just before it.
+let pressed: Element | undefined;
+let pendingTick: (() => void) | undefined;
+function flushTick(): void {
+  const tick = pendingTick;
+  pendingTick = undefined;
+  tick?.();
+}
+document.addEventListener('pointerdown', (event) => { pressed = event.target as Element; }, true);
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, () => window.setTimeout(() => { pressed = undefined; flushTick(); }, 0), true);
+}
+document.addEventListener('click', flushTick, true);
 
 app.addEventListener('change', (event) => {
-  const input = event.target as HTMLInputElement;
-  const { ex, set } = input.dataset;
-  if (!ex || set === undefined || !input.dataset.field) return;
-  const day = currentDay();
-  const sets = day && ensureDraft(day).entries[ex];
-  const log = sets?.[Number(set)];
-  if (!sets || !log || log.done || !log.reps.trim()) return;
-  const lastWeight = previousSet(lastSetsFor(ex), sets, Number(set))?.weight;
-  if (!log.weight.trim() && lastWeight) return;
-  const button = input.closest('.set')?.querySelector<HTMLElement>('.set-check');
-  if (button && button !== pressedCheck) toggleSet(button);
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const at = figureAt(input);
+  const dayId = currentDay()?.id;
+  if (!at || at.field !== 'reps' || at.log.done || !at.log.reps.trim()) return;
+  const block = input.closest('.wk-cur');
+  if (pressed && block?.contains(pressed)) return;
+  pendingTick = () => {
+    const now = document.activeElement;
+    if (now !== input && now instanceof HTMLInputElement && block?.contains(now)) return;
+    if (!at.log.done && currentDay()?.id === dayId) toggleSet(at.exerciseId, at.index);
+  };
+  if (!pressed) window.setTimeout(flushTick, 0);
 });
 
 // The archived routines <details> keeps its state across list re-renders.
@@ -1703,7 +1617,7 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.open) {
     const day = currentDay();
     if (day) chosen = { dayId: day.id, exerciseId: target.dataset.open };
-    refocusExercises(true);
+    refocusExercises(target.closest('.wk-strip') ? 'strip' : 'title');
   } else if (target.dataset.pickDay) {
     pickDay(target.dataset.pickDay);
   } else if (target.dataset.action === 'change-day') {
@@ -1712,7 +1626,23 @@ app.addEventListener('click', async (event) => {
     if (target.dataset.day === selectedDayId) return;
     showStatsDay(target.dataset.day);
   } else if (target.dataset.check) {
-    toggleSet(target);
+    toggleSet(target.dataset.check, Number(target.dataset.set));
+  } else if (target.dataset.step) {
+    if (!wasHeld) stepFigure(target);
+    wasHeld = false;
+  } else if (target.dataset.action === 'set-done') {
+    const day = currentDay();
+    const open = day && openId(day);
+    const index = Number(target.dataset.set);
+    // Leaving the reps may have ticked it already.
+    if (day && open && !ensureDraft(day).entries[open][index]?.done) toggleSet(open, index);
+  } else if (target.dataset.action === 'set-open') {
+    const day = currentDay();
+    const open = day && openId(day);
+    if (open) openSet(open, Number(target.dataset.set));
+  } else if (target.dataset.action === 'set-close') {
+    selectedSet = undefined;
+    drawExercise();
   } else if (target.dataset.action === 'rest-add') {
     addRest();
   } else if (target.dataset.action === 'games') {
@@ -1803,9 +1733,8 @@ void loadBank().then((bank) => {
   document.querySelector('[data-bank-count]')?.replaceChildren(`${bank.list.length}, con vídeo y técnica`);
   // «Rutinas» was drawn without the number of exercises.
   document.querySelector('.rt-bank small')?.replaceChildren(`${bank.list.length} ejercicios con vídeo y técnica`);
-  for (const thumb of document.querySelectorAll<HTMLElement>('.exercise .ex-thumb')) {
-    thumb.outerHTML = thumbHtml(thumb.dataset.thumb!, thumb.classList.contains('is-done'), !!thumb.closest('.exercise.is-open'));
-  }
+  // The open exercise was drawn without its «ficha técnica», nor the step of its weight.
+  if (!app.querySelector('.wk-ex :focus')) drawExercise();
   for (const thumb of document.querySelectorAll<HTMLElement>('.rt-ex .ex-thumb')) {
     thumb.innerHTML = exercisePicture(data.exercises[thumb.dataset.thumb!], bank);
   }
