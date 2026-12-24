@@ -4,6 +4,7 @@ import '@fontsource-variable/montserrat';
 import '../shared/base.css';
 import './gym.css';
 import './home.css';
+import './ui.css';
 import { animate, navigate, pop, prefersReducedMotion, type NavKind } from '../shared/motion';
 import { askChoice, askConfirm } from '../shared/confirm';
 import { celebrate, type CelebrationStyle } from './celebrate';
@@ -15,7 +16,7 @@ import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock 
 import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
-import { blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './shop';
+import { balance, blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './shop';
 import { minimiOf, ownedItems } from './held';
 import { homeOf, ownedHomes, type HomeId } from './homes';
 import { ownedPets, petOf, type PetId } from './pets';
@@ -23,13 +24,14 @@ import { openStatusSheet } from './status-sheet';
 import { medalSheet, navAvatar, renderMedals, renderProfile, sayLabel, saysButton } from './profile';
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
-import { friendsCard, renderFriendLists, renderFriends, requestsButton } from './friends-view';
+import { renderFriendLists, renderFriends, requestsButton } from './friends-view';
 import { meFrom, moodOf, peopleOf, pickIds, skyAt } from './plaza';
 import { comeNear, enterPlaza, flowerInPlaza, leavePlaza, mountPlaza, plazaSlot, updatePlaza } from './plaza-stage';
-import { flowerInCard, plazaCard, PLAZA_NAME, type Point } from './plaza-view';
+import { flowerInCard, plazaCard, type Point } from './plaza-view';
 import { friendsState, handleFriendsClick, onFriendsChange, openFriend, receivedCount, redrawList, refreshFriends, submitRequest, suggest } from './friends-screen';
 import { startCardSync } from './card-sync';
-import { navFor, navHtml, scrollPageTop, watchKeyboard } from './nav';
+import { NAV_ITEMS, navFor, navHtml, scrollPageTop, watchKeyboard } from './nav';
+import { parentOf, titleOf, type View } from './screens';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
@@ -70,7 +72,6 @@ import { applyTheme, keepScreenOn, looks, refreshSettings, renderSettings, restF
 
 const store = createSyncedStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
-type View = 'workout' | 'history' | 'stats' | 'days' | 'routines' | 'shop' | 'profile' | 'settings' | 'medals' | 'friends' | 'plaza';
 let view: View = 'workout';
 const routinesState = { screen: 'list' } as RoutinesState;
 // The day picked in «¿Qué toca?», kept on this phone until midnight so reopening the app goes straight to it.
@@ -96,16 +97,11 @@ let restTimer = 0;
 const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
-// The title of each section in the top bar; the sections themselves are the tabs of the bottom bar (nav.ts).
-// «Progreso» holds three tabs, the summary (`stats`), each workout day (`days`) and the list of workouts (`history`).
-const TITLES = { workout: 'Entreno', routines: 'Rutinas', stats: 'Progreso', shop: 'Tienda', profile: 'Perfil' } as const;
-
 applyTheme(data);
 
 const PROGRESS_TABS = { stats: 'General', days: 'Por entreno', history: 'Historial' } as const;
 type ProgressTab = keyof typeof PROGRESS_TABS;
 const isProgress = (id: string): id is ProgressTab => id in PROGRESS_TABS;
-const viewTitle = (): string => (view === 'settings' ? 'Ajustes' : view === 'medals' ? 'Logros' : view === 'friends' ? 'Amigos' : view === 'plaza' ? PLAZA_NAME : TITLES[navFor(view)]);
 
 // Bottom tab bar. It lives outside #app so re-renders never cut its transitions; render() only marks the current tab.
 const tabbar = document.createElement('nav');
@@ -127,18 +123,19 @@ function updateTabbar(): void {
     if (tab.dataset.view === navFor(view)) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   });
+  tabbar.style.setProperty('--at', String(NAV_ITEMS.findIndex((item) => item.id === navFor(view))));
   updateFriendsBadge();
   syncKeyboard();
 }
 
-// «Perfil» wears how many wait for an answer.
+// «Amigos» wears how many wait for an answer.
 function updateFriendsBadge(): void {
-  const tab = tabbar.querySelector<HTMLElement>('[data-view="profile"]');
+  const tab = tabbar.querySelector<HTMLElement>('[data-view="friends"]');
   if (!tab) return;
   const waiting = receivedCount();
   if (waiting) {
     tab.dataset.badge = waiting > 9 ? '9+' : String(waiting);
-    tab.setAttribute('aria-label', `Perfil, solicitudes de amistad: ${waiting}`);
+    tab.setAttribute('aria-label', `Amigos, solicitudes de amistad: ${waiting}`);
   } else {
     delete tab.dataset.badge;
     tab.removeAttribute('aria-label');
@@ -149,10 +146,12 @@ tabbar.addEventListener('click', (event) => {
   const item = (event.target as HTMLElement).closest<HTMLElement>('[data-view]');
   if (!item) return;
   const next = item.dataset.view as View;
-  // Tapping «Rutinas» again from the editor goes back to the list; «Perfil» again from «Ajustes», back to the profile.
-  const changed = next !== navFor(view) || (view === 'routines' && routinesState.screen !== 'list') || view === 'settings' || view === 'medals' || view === 'friends' || view === 'plaza';
-  if (!changed) return;
-  if (next === 'profile') void refreshFriends();
+  // Tapping the current tab goes back to its first screen, and once there, to its top.
+  if (next === view) {
+    if (workoutDay() && activeRoutine(data).days.length > 1) changeDay(); else scrollPageTop();
+    return;
+  }
+  if (next === 'friends') void refreshFriends();
   leaveRoutine(() => {
     view = next;
     // Back in Entreno: the workout in progress or picked today, else the question again («Por entreno» may have moved the day).
@@ -864,11 +863,7 @@ function refreshBottom(): void {
   }
 }
 
-// In the top bar during a workout: «Cambiar entreno», and the day in brief (name, sets, a progress line) that shows
-// once its card has scrolled away, so where you are never leaves the screen.
-// During a workout the header keeps its usual height, so its hairline never moves between screens: «Cambiar entreno»
-// is the arrow of the left slot, and once the day's card scrolls away its name and count take the routine's place
-// under the title, while the day's progress takes the hairline's.
+// During a workout its name is the title of the top bar, and its progress takes the place of the line under it once the day's card has scrolled away.
 const workoutDay = (): RoutineDay | undefined => (view === 'workout' && !picking ? currentDay() : undefined);
 
 function workoutBar(): string {
@@ -878,13 +873,29 @@ function workoutBar(): string {
   return `<div class="top-progress" aria-hidden="true" style="--pct:${total ? (done / total) * 100 : 0}%"><i></i></div>`;
 }
 
-function workoutSubtitle(routineName: string): string {
-  const day = workoutDay();
-  const routine = `<p class="top-routine"><span class="sr-only">Rutina activa: </span>${routineName}</p>`;
-  if (!day) return routine;
-  const { done, total } = dayProgress();
-  return `<div class="top-sub">${routine}<p class="top-day-mini" aria-hidden="true"><span>${escapeHtml(day.name)}</span><b class="top-day-count">${done}/${total}</b></p></div>`;
+// The right of the top bar: what can be done from here.
+function topActions(day: RoutineDay | undefined): string {
+  if (day) return finishTopHtml();
+  if (isEditingRoutine()) return '<button class="btn rt-save" data-action="rt-save">Listo</button>';
+  if (view === 'workout' && !isBlankStart(data)) {
+    const name = escapeHtml(activeRoutine(data).name);
+    return `<button type="button" class="pill top-routine" data-action="open" data-view="routines" aria-label="Rutina activa: ${name}. Ver rutinas">${icon('calendar')}<span>${name}</span></button>`;
+  }
+  if (view === 'routines' && !isBlankStart(data)) return makerButton();
+  if (view === 'profile') {
+    const coins = balance(data);
+    return `<button type="button" class="pill" data-action="open" data-view="shop" aria-label="Tienda. Tienes ${coins} ${coins === 1 ? 'moneda' : 'monedas'}">${coinMini()}${coins}</button>
+      <button type="button" class="ic" data-action="open" data-view="settings" aria-label="Ajustes">${icon('gear')}</button>`;
+  }
+  if (view === 'friends') return `${requestsButton(friendsState())}<button type="button" class="ic" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button>`;
+  return '';
 }
+
+// The line under the top bar shows only once something has gone under it.
+function markScrolled(): void {
+  app.querySelector('.top')?.classList.toggle('is-scrolled', (app.querySelector('main.container')?.scrollTop ?? 0) > 2);
+}
+app.addEventListener('scroll', markScrolled, { capture: true, passive: true });
 
 let heroWatch: IntersectionObserver | undefined;
 function watchHero(): void {
@@ -904,8 +915,6 @@ function updateRing(): void {
   const day = currentDay();
   const { done, total } = dayProgress();
   app.querySelector<HTMLElement>('.top-progress')?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
-  const mini = app.querySelector('.top-day-count');
-  if (mini) mini.textContent = `${done}/${total}`;
   const bar = app.querySelector<HTMLElement>('.hero-bar');
   bar?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
   bar?.setAttribute('aria-valuenow', String(done));
@@ -962,13 +971,14 @@ function render(animateEntry = false): void {
     syncSplash(minimiOf(data));
   }
   applyDayColor();
-  const routineName = escapeHtml(activeRoutine(data).name);
+  const day = workoutDay();
+  const parent = parentOf(view);
 
   const content = {
     workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
     routines: () => renderRoutines(routinesState, routinesContext().data),
     shop: () => renderShop(data),
-    profile: () => renderProfile(data, new Set(medalsSeen.load()), friendsCard(friendsState())),
+    profile: () => renderProfile(data, new Set(medalsSeen.load())),
     settings: () => renderSettings(data, accountInfo()),
     medals: () => renderMedals(data, new Set(medalsSeen.load())),
     friends: () => renderFriends(friendsState(), plazaEntry()),
@@ -978,26 +988,16 @@ function render(animateEntry = false): void {
 
   // Redrawing replaces the scrolling content: it keeps its place, as the page did when it scrolled itself.
   const scrolled = app.querySelector('main.container')?.scrollTop ?? 0;
-  // The title names the section; in «Ajustes», the left slot goes back to the profile it was opened from.
   app.innerHTML = `
-    <header class="top">
+    <header class="top${parent || day ? ' is-inner' : ''}">
       <div class="top-inner">
         <div class="top-row">
-          ${view === 'settings' ? `<button class="menu-btn" data-action="settings" aria-label="Volver al perfil">${icon('back')}</button>`
-            : view === 'medals' ? `<button class="menu-btn" data-action="medals" aria-label="Volver al perfil">${icon('back')}</button>`
-            : view === 'friends' ? `<button class="menu-btn" data-action="friends" aria-label="Volver al perfil">${icon('back')}</button>`
-            : view === 'plaza' ? `<button class="menu-btn" data-action="plaza" aria-label="Volver a Amigos">${icon('back')}</button>`
-            : workoutDay() && activeRoutine(data).days.length > 1 ? `<button class="menu-btn change-day" data-action="change-day" aria-label="Cambiar entreno">${icon('back')}</button>`
-            : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Volver sin guardar">${icon('back')}</button>` : '<span></span>'}
-          <div class="top-titles">
-            <h1 class="top-title">${viewTitle()}</h1>
-            ${view === 'workout' && !isBlankStart(data) ? workoutSubtitle(routineName) : ''}
-          </div>
-          ${workoutDay() ? finishTopHtml()
-            : view === 'profile' ? `<button class="menu-btn" data-action="settings" aria-label="Ajustes">${icon('gear')}</button>`
-            : view === 'friends' ? `<span class="fr-actions">${requestsButton(friendsState())}<button class="menu-btn" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button></span>`
-            : isEditingRoutine() ? '<button class="btn rt-save" data-action="rt-save">Listo</button>'
-            : view === 'routines' && !isBlankStart(data) ? makerButton() : '<span></span>'}
+          ${view === 'plaza' ? `<button class="top-back" data-action="plaza" aria-label="Volver a Amigos">${icon('back')}</button>`
+            : isEditingRoutine() ? `<button class="rt-leave" data-action="rt-back" aria-label="Volver sin guardar">${icon('back')}</button>`
+            : parent ? `<button class="top-back" data-action="back" aria-label="Volver a ${titleOf(parent)}">${icon('back')}</button>`
+            : day && activeRoutine(data).days.length > 1 ? `<button class="top-back" data-action="change-day" aria-label="Volver a Entreno">${icon('back')}</button>` : ''}
+          <h1 class="top-title">${escapeHtml(day ? day.name : titleOf(view))}</h1>
+          <div class="top-side">${topActions(day)}</div>
         </div>
         ${workoutBar()}
       </div>
@@ -1009,6 +1009,7 @@ function render(animateEntry = false): void {
     </footer>`}`;
   const main = app.querySelector('main.container');
   if (main) main.scrollTop = scrolled;
+  markScrolled();
   if (view === 'plaza') mountPlaza(app); else leavePlaza();
   mountHome();
   // Seen once drawn in «Logros»: the red dots stay for this visit and are gone on the next one.
@@ -1028,27 +1029,29 @@ function showStatsDay(dayId: string): void {
   app.querySelector<HTMLElement>('.stats-day .day-tab.active')?.focus({ preventScroll: true });
 }
 
-// «Logros» opens from its card in «Perfil» and goes back to it, with the focus on that card.
-function toggleMedals(): void {
-  const isOpen = view === 'medals';
-  navigate(isOpen ? 'pop' : 'push', (animated) => {
-    view = isOpen ? 'profile' : 'medals';
+// A screen that hangs from another one: its button opens it and its arrow goes back, with the focus on that button.
+function openView(next: View): void {
+  leaveRoutine(() => navigate('push', (animated) => {
+    resetRoutines(routinesState);
+    view = next;
     render(!animated);
     scrollPageTop();
-    app.querySelector<HTMLElement>('[data-action="medals"]')?.focus({ preventScroll: true });
-  });
+    app.querySelector<HTMLElement>('[data-action="back"]')?.focus({ preventScroll: true });
+  }));
 }
 
-// «Amigos» opens from its card in «Perfil» and goes back to it, like «Logros».
-function toggleFriends(): void {
-  const isOpen = view === 'friends';
-  void refreshFriends();
-  navigate(isOpen ? 'pop' : 'push', (animated) => {
-    view = isOpen ? 'profile' : 'friends';
+function goBack(): void {
+  const from = view;
+  const parent = parentOf(from);
+  if (!parent) return;
+  leaveRoutine(() => navigate('pop', (animated) => {
+    resetRoutines(routinesState);
+    view = parent;
+    if (parent === 'workout') resetDay();
     render(!animated);
     scrollPageTop();
-    app.querySelector<HTMLElement>('[data-action="friends"]')?.focus({ preventScroll: true });
-  });
+    app.querySelector<HTMLElement>(`[data-action="open"][data-view="${from}"]`)?.focus({ preventScroll: true });
+  }));
 }
 
 const plazaEntry = (): string => {
@@ -1109,25 +1112,7 @@ function showFriends(): void {
       if (hadFocus) app.querySelector<HTMLElement>('.fr-bell')?.focus({ preventScroll: true });
     }
     redrawList(lists, renderFriendLists(friendsState()));
-    return;
   }
-  const card = app.querySelector<HTMLElement>('.friends-card');
-  if (!card) return;
-  const hadFocus = card === document.activeElement;
-  card.outerHTML = friendsCard(friendsState());
-  if (hadFocus) app.querySelector<HTMLElement>('.friends-card')?.focus({ preventScroll: true });
-}
-
-// «Ajustes» opens from «Perfil» and goes back to it.
-function toggleSettings(): void {
-  const isOpen = view === 'settings';
-  navigate(isOpen ? 'pop' : 'push', (animated) => {
-    resetRoutines(routinesState);
-    view = isOpen ? 'profile' : 'settings';
-    render(!animated);
-    scrollPageTop();
-    app.querySelector<HTMLElement>('[data-action="settings"]')?.focus({ preventScroll: true });
-  });
 }
 
 // Moves to another screen with an iOS-style transition; without View Transitions it falls back to the entry animation.
@@ -1736,12 +1721,10 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'progress-tab') {
     const tab = target.dataset.tab!;
     if (isProgress(tab) && tab !== view) { view = tab; render(); scrollPageTop(); }
-  } else if (target.dataset.action === 'settings') {
-    leaveRoutine(toggleSettings);
-  } else if (target.dataset.action === 'medals') {
-    toggleMedals();
-  } else if (target.dataset.action === 'friends') {
-    toggleFriends();
+  } else if (target.dataset.action === 'open') {
+    openView(target.dataset.view as View);
+  } else if (target.dataset.action === 'back') {
+    goBack();
   } else if (target.dataset.action === 'plaza') {
     togglePlaza();
   } else if (target.dataset.action === 'bank-info') {

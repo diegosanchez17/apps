@@ -1,0 +1,87 @@
+/* The shapes every screen shares, after gym.css so that they win over the older ones: the top bar, the tab bar, the
+   main button, the pills and the boxed icons. Colours are always the theme's variables, so the themes of the shop
+   need nothing of their own here. */
+
+:root {
+  --round-block: 28px; --round-card: 20px; --round-btn: 16px; --round-icon: 14px;
+}
+
+/* ---------- Shared pieces ---------- */
+
+/* Titles and figures in the wide cut. */
+.x { font-family: var(--display); font-stretch: 125%; font-weight: 800; letter-spacing: -.01em; }
+
+/* The one main button of a screen. */
+.go {
+  display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 56px; padding: 8px 18px;
+  border: 0; border-radius: var(--round-btn); background: var(--text); color: var(--bg); font-size: 17px; font-weight: 700; line-height: 1.2;
+}
+.go .icon { width: 20px; height: 20px; }
+.go.is-soft { background: var(--surface); color: var(--text); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 44px; padding: 0 15px; border: 0; border-radius: 99px;
+  background: var(--surface); color: var(--text); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.pill > :is(.icon, svg) { flex: none; width: 18px; height: 18px; }
+.pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* A boxed icon: edit, copy, delete and what sits at the right of the top bar. */
+.ic {
+  display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--round-icon);
+  background: var(--surface); color: var(--text);
+}
+.ic .icon { width: 20px; height: 20px; }
+
+/* On a block they take the tone that goes over it. */
+:is(.card, .block, .st-group) :is(.pill, .ic, .go.is-soft) { background: var(--surface-2); }
+@media (hover: hover) { :is(.pill, .ic, .go.is-soft):hover { background: var(--sand); } }
+:is(.go, .pill, .ic, .top-back, .rt-leave):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ---------- Top bar ---------- */
+
+.top { padding: 10px 16px 8px; border-bottom-color: transparent; transition: border-color 160ms var(--ease-out); }
+/* The line comes only once something has gone under it. */
+.top.is-scrolled { border-bottom-color: var(--hairline); }
+.top.is-inner { padding-left: 8px; }
+.top-inner { max-width: 528px; }
+.top-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.top-title {
+  flex: 1 1 auto; text-align: left; font-family: var(--display); font-stretch: 125%; font-size: 31px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15;
+}
+.is-inner .top-title { font-size: 25px; }
+.top-side { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.top-side:empty { display: none; }
+.top-routine { flex: 0 1 auto; margin: 0; font-size: 15px; color: var(--text); }
+:is(.top-back, .rt-leave) {
+  display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--round-icon); background: transparent; color: inherit;
+}
+:is(.top-back, .rt-leave) .icon { width: 24px; height: 24px; }
+.rt-save { border: 0; border-radius: 99px; background: var(--text); color: var(--bg); }
+.fr-bell .fr-badge { top: -4px; left: 28px; }
+@media (max-width: 359px) {
+  .top-title { font-size: 27px; }
+  .is-inner .top-title { font-size: 22px; }
+}
+
+/* ---------- Tab bar ---------- */
+
+:root { --nav-h: 80px; }
+.tabbar {
+  left: 14px; right: 14px; max-width: 528px; grid-template-columns: repeat(4, 1fr); padding: 4px; border-radius: 99px;
+  background: var(--surface-2); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* The pill under the current tab: one piece that slides from tab to tab (--at, main.ts). */
+.tab-pill {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 99px; background: var(--text);
+  transform: translateX(calc(var(--at, 0) * 100%)); transition: transform 220ms var(--ease-out);
+}
+.tab { height: 58px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.tab[aria-current="page"] { background: none; color: var(--bg); }
+.tab[aria-current="page"] .nav-face { box-shadow: 0 0 0 2px var(--bg); }
+.tab:focus-visible { outline-color: var(--text); }
+.tab[aria-current="page"]:focus-visible { outline-color: var(--bg); outline-offset: -5px; }
+.tab[data-badge]::after { box-shadow: 0 0 0 2px var(--surface-2); }
+/* While the screens change, only the live bar is drawn: a fading copy of the old one would leave a second pill behind. */
+::view-transition-old(tabbar) { display: none; }
+::view-transition-new(tabbar) { animation: none; }

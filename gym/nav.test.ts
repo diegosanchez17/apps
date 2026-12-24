@@ -3,19 +3,19 @@ import { isTypingField, NAV_ITEMS, navFor, navHtml } from './nav';
 import { brokenPaths } from './svg-paths.testing';
 
 describe('Tab bar', () => {
-  it('lists the five sections in order', () => {
-    expect(NAV_ITEMS.map((item) => item.label)).toEqual(['Entreno', 'Rutinas', 'Progreso', 'Tienda', 'Perfil']);
+  it('lists the four sections in order', () => {
+    expect(NAV_ITEMS.map((item) => item.label)).toEqual(['Entreno', 'Progreso', 'Minimi', 'Amigos']);
   });
 
   it('keeps the tab of the section a screen belongs to', () => {
     expect(navFor('history')).toBe('stats');
     expect(navFor('days')).toBe('stats');
-    expect(navFor('settings')).toBe('profile');
-    expect(navFor('friends')).toBe('profile');
-    expect(navFor('shop')).toBe('shop');
+    expect(navFor('routines')).toBe('workout');
+    for (const view of ['shop', 'settings', 'medals'] as const) expect(navFor(view)).toBe('profile');
+    expect(navFor('friends')).toBe('friends');
   });
 
-  it('marks only the current tab and shows the face on «Perfil»', () => {
+  it('marks only the current tab and shows the face on «Minimi»', () => {
     const html = navHtml('stats', '<svg/>');
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toMatch(/data-view="stats"[^>]*aria-current="page"/);
@@ -32,13 +32,13 @@ describe('Tab bar', () => {
   });
 });
 
-it('the plaza belongs to «Perfil»', () => {
-  expect(navFor('plaza')).toBe('profile');
+it('the plaza belongs to «Amigos»', () => {
+  expect(navFor('plaza')).toBe('friends');
 });
 
 it('draws the bar with solid icons, whole and in the colour of the tab', () => {
   const icons = navHtml('workout', '').match(/<svg.*?<\/svg>/gs) ?? [];
-  expect(icons).toHaveLength(4);
+  expect(icons).toHaveLength(3);
   for (const svg of icons) {
     expect(svg).toContain('fill="currentColor"');
     expect(brokenPaths(svg)).toEqual([]);

@@ -38,13 +38,7 @@ describe('Profile', () => {
   it('leaves «Ajustes» to the gear of the top bar', () => {
     const html = renderProfile(migrate({ sessions: [] }), new Set());
     expect(html).toContain('profile-card');
-    expect(html).not.toContain('data-action="settings"');
-  });
-
-  it('keeps the card of «Amigos» between the numbers and the medals', () => {
-    const html = renderProfile(migrate({ sessions: [] }), new Set(), '<i id="friends"></i>');
-    expect(html.indexOf('pf-stats')).toBeLessThan(html.indexOf('id="friends"'));
-    expect(html.indexOf('id="friends"')).toBeLessThan(html.indexOf('trophies-card'));
+    expect(html).not.toContain('data-view="settings"');
   });
 
   it('shows the numbers and the 26 medals on their screen, marking the new ones until seen', () => {
@@ -104,7 +98,7 @@ describe('Medal preview', () => {
     const data = migrate({ sessions: [] });
     data.sessions = [{ id: 's', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
     const html = renderProfile(data, new Set());
-    expect(html).toContain('data-action="medals"');
+    expect(html).toContain('data-view="medals"');
     expect(html).toContain('1 de 26');
     expect(html).toContain('md-new');
     expect(html).not.toContain('class="md-group"');

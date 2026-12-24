@@ -1,5 +1,5 @@
-// The «Perfil» view: the person's character with its name and level, three lifetime numbers and the trophy case.
-// «Ajustes» opens from the gear of the top bar.
+// The «Minimi» view: the person's character with its name and level, three lifetime numbers and the trophy case.
+// «Tienda» and «Ajustes» open from the top bar.
 
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
@@ -107,8 +107,7 @@ export function medalPreview(medals: readonly Medal[]): { recent: Medal[]; next?
 const counter = (earned: number, total: number): string => `
       <div class="trophies-bar" aria-hidden="true"><i style="--done:${earned / total}"></i></div>`;
 
-// `friends` is the card of «Amigos» (friends-view.ts), already drawn.
-export function renderProfile(data: GymData, seen: ReadonlySet<string>, friends = ''): string {
+export function renderProfile(data: GymData, seen: ReadonlySet<string>): string {
   const stats = lifetimeStats(data);
   const medals = medalsFor(data);
   const earned = medals.filter((medal) => medal.unlocked).length;
@@ -122,8 +121,7 @@ export function renderProfile(data: GymData, seen: ReadonlySet<string>, friends 
       ${stat(`${stats.hours} h`, 'entrenadas')}
       ${stat(`${stats.bestStreak} sem`, 'mejor racha')}
     </div>
-    ${friends}
-    <button type="button" class="trophies-card" data-action="medals" aria-label="Logros: ${earned} de ${medals.length}${unseen ? ', hay nuevos' : ''}">
+    <button type="button" class="trophies-card" data-action="open" data-view="medals" aria-label="Logros: ${earned} de ${medals.length}${unseen ? ', hay nuevos' : ''}">
       <span class="trophies-head"><b>Logros</b><span>${earned} de ${medals.length}${icon('chevron')}</span></span>
       ${counter(earned, medals.length)}
       <span class="trophies-peek" aria-hidden="true">
@@ -171,7 +169,7 @@ export function medalSheet(medal: Medal): string {
     </div>`;
 }
 
-// The face of the character, the icon of «Perfil» in the tab bar.
+// The face of the character, the icon of «Minimi» in the tab bar.
 export function navAvatar(data: GymData): string {
   return characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '71 88 58 58', shake: false, print: false, className: 'nav-face' });
 }

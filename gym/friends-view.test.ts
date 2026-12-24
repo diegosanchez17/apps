@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Friend, FriendKind } from './friends';
 import { DEFAULT_CHARACTER } from './character';
-import { addSheet, friendsCard, friendSheet, renderFriendLists, renderFriends, renderRequests, renderSuggestions, requestsButton, requestsSheet, type FriendsState } from './friends-view';
+import { addSheet, friendSheet, renderFriendLists, renderFriends, renderRequests, renderSuggestions, requestsButton, requestsSheet, type FriendsState } from './friends-view';
 
 const person = (id: string, kind: FriendKind, over: Partial<Friend> = {}): Friend => ({ id, username: id, kind, card: null, ...over });
 const state = (friends: Friend[], over: Partial<FriendsState> = {}): FriendsState => ({ status: 'ready', friends, busy: new Set(), ...over });
@@ -128,21 +128,5 @@ describe('friendSheet', () => {
     const html = friendSheet(person('luis', 'friend'), now);
     expect(html).toContain('Sin datos todavía');
     expect(html).not.toContain('<dl');
-  });
-});
-
-describe('friendsCard', () => {
-  it('counts who trained today', () => {
-    const now = new Date(2026, 11, 10, 12).getTime();
-    const today = { ...card, last_workout: '2026-12-10' };
-    expect(friendsCard(state([person('ana', 'friend', { card: today }), person('luis', 'friend')]), now)).toContain('1 ha entrenado hoy');
-    expect(friendsCard(state([person('ana', 'friend', { card: today }), person('luis', 'friend', { card: today })]), now)).toContain('2 han entrenado hoy');
-  });
-
-  it('wears the number only for requests received', () => {
-    expect(friendsCard(state([person('pablo', 'sent')]))).not.toContain('fr-badge');
-    const html = friendsCard(state([person('marta', 'received')]));
-    expect(html).toMatch(/fr-badge[^>]*>1</);
-    expect(html).toContain('1 solicitud por responder');
   });
 });

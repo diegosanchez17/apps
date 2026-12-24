@@ -1,27 +1,23 @@
 // The tab bar at the bottom: one tap to each section, always at hand except while typing.
 
 import { icon, type IconName } from '../shared/icons';
+import { rootOf, type View } from './screens';
 
-export type NavId = 'workout' | 'routines' | 'stats' | 'shop' | 'profile';
+export type NavId = 'workout' | 'stats' | 'profile' | 'friends';
 
 export const NAV_ITEMS: readonly { id: NavId; label: string; icon: IconName | 'avatar' }[] = [
   { id: 'workout', label: 'Entreno', icon: 'dumbbellSolid' },
-  { id: 'routines', label: 'Rutinas', icon: 'calendarSolid' },
-  { id: 'stats', label: 'Progreso', icon: 'medalSolid' },
-  { id: 'shop', label: 'Tienda', icon: 'bagSolid' },
-  { id: 'profile', label: 'Perfil', icon: 'avatar' },
+  { id: 'stats', label: 'Progreso', icon: 'chartSolid' },
+  { id: 'profile', label: 'Minimi', icon: 'avatar' },
+  { id: 'friends', label: 'Amigos', icon: 'peopleSolid' },
 ];
 
-// The tab a screen belongs to: the tabs of «Progreso» stay in it, and «Ajustes», «Logros», «Amigos» and its plaza are opened from «Perfil».
-export function navFor(view: string): NavId {
-  if (view === 'history' || view === 'days' || view === 'stats') return 'stats';
-  if (view === 'settings' || view === 'profile' || view === 'medals' || view === 'friends' || view === 'plaza') return 'profile';
-  return view as NavId;
-}
+// The tab a screen belongs to.
+export const navFor = (view: View): NavId => rootOf(view) as NavId;
 
-// The buttons inside the bar; `avatar` is the face of the character for «Perfil».
+// The buttons inside the bar, over the pill that slides to the current one; `avatar` is the face of the character for «Minimi».
 export function navHtml(current: NavId, avatar: string): string {
-  return NAV_ITEMS.map((item) => `
+  return `<i class="tab-pill" aria-hidden="true"></i>` + NAV_ITEMS.map((item) => `
     <button type="button" class="tab" data-view="${item.id}"${item.id === current ? ' aria-current="page"' : ''}>
       ${item.icon === 'avatar' ? avatar : icon(item.icon)}<span>${item.label}</span>
     </button>`).join('');

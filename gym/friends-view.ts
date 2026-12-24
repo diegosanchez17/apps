@@ -1,4 +1,4 @@
-// The drawings of «Amigos»: its card in «Perfil», the screen and the sheet of a friend. Only HTML; the state and what
+// The drawings of «Amigos»: the screen and the sheet of a friend. Only HTML; the state and what
 // the buttons do live in friends-screen.ts.
 
 import { escapeHtml } from '../shared/html';
@@ -10,7 +10,7 @@ import { characterSvg } from './character-art';
 import type { Friend, FriendKind } from './friends';
 import { homeShade, homeSvg } from './home-art';
 import { DEFAULT_HOME, type HomeId } from './homes';
-import { daysSince, FACE, isBedtime, moodOf, personOf, type Person } from './plaza';
+import { isBedtime, moodOf, personOf, type Person } from './plaza';
 import { figureArt } from './plaza-view';
 
 export interface FriendsState {
@@ -88,14 +88,13 @@ export function renderFriendLists(state: FriendsState, now = Date.now()): string
     : '<p class="fr-note fr-empty">Aún no tienes amigos aquí. Pídeles su usuario y envíales una solicitud.</p>');
 }
 
-// How many wait for an answer of ours, on the corner of whatever leads to them. The words go in its label.
+// How many wait for an answer of ours, on the corner of the bell. The words go in its label.
 const badge = (count: number): string => (count ? `<i class="fr-badge" aria-hidden="true">${count > 9 ? '9+' : count}</i>` : '');
-const waitingText = (count: number): string => `${count} ${count === 1 ? 'solicitud' : 'solicitudes'} por responder`;
 
 // Beside «+»: the requests, in a sheet of their own.
 export function requestsButton(state: FriendsState): string {
   const waiting = of(state, 'received').length;
-  return `<button type="button" class="menu-btn fr-bell" data-friend-act="requests" aria-label="Solicitudes${waiting ? `, ${waiting} por responder` : ''}">${icon('bell')}${badge(waiting)}</button>`;
+  return `<button type="button" class="ic fr-bell" data-friend-act="requests" aria-label="Solicitudes${waiting ? `, ${waiting} por responder` : ''}">${icon('bell')}${badge(waiting)}</button>`;
 }
 
 export function renderRequests(state: FriendsState): string {
@@ -154,27 +153,6 @@ export const addSheet = (): string => `
       <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     </div>
     <div class="fr-add">${requestForm('fr-username-sheet')}</div>`;
-
-// The entry in «Perfil»: the first friends looking over its edge, and how many wait for an answer.
-export function friendsCard(state: FriendsState, now = Date.now()): string {
-  const friends = of(state, 'friend');
-  const waiting = of(state, 'received').length;
-  const today = friends.filter(({ card }) => card && daysSince(card.last_workout, now) === 0).length;
-  const detail = waiting ? waitingText(waiting)
-    : today ? `${today} ${today === 1 ? 'ha' : 'han'} entrenado hoy`
-    : friends.length ? `${friends.length} ${friends.length === 1 ? 'amigo' : 'amigos'}`
-    : state.status === 'ready' ? 'Añade a alguien' : '';
-  const bust = (friend: Friend): string => {
-    const person = personOf(friend);
-    return characterSvg({ ...person.character, mood: FACE[moodOf(person, now)] }, { view: '56 76 88 88', shake: false, print: false });
-  };
-  return `
-    <button type="button" class="friends-card" data-action="friends">
-      <span class="fr-card-text"><b>Amigos${badge(waiting)}</b><small>${detail}</small></span>
-      <span class="fr-peek" aria-hidden="true">${friends.slice(0, 3).map(bust).join('')}</span>
-      ${icon('chevron')}
-    </button>`;
-}
 
 export function friendSheet(friend: Friend, now = Date.now()): string {
   const person = personOf(friend);
