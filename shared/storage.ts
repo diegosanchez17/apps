@@ -2,6 +2,7 @@
 // Data lives in the browser of each phone; exportJson/importJson are the backup path.
 // createSyncedStore also uploads to the person's account (the gym); createStore stays on the phone only.
 
+import { graft, pick, same } from './merge';
 import { SYNCED, type SyncedNs } from './sync';
 
 // Asks the browser to keep this site's data under storage pressure and, in Safari, past its 7-day limit for
@@ -23,18 +24,33 @@ export function createStore<T>(namespace: string, fallback: T) {
 // The local copy stays the immediate source (load/save are synchronous, so the app works offline); each user
 // has their own keys, and what is saved is uploaded a little later. Uploads that fail stay pending until the
 // next try, even across restarts.
+// Nothing is ever replaced blindly: an upload only goes over the version of the cloud this phone knows, and a save only
+// over what this tab last read. When there is something newer, both are joined from the last copy they had in common.
+// Next to each store, under the same prefix: `rev:` the version of the cloud it comes from; while it is pending,
+// `base:` that version's data; and `sent:` an upload with no answer yet, which may have arrived or not.
 
 const USER_KEY = 'apps:current-user';
 const UPLOAD_DELAY_MS = 2000;
+// Times an upload is tried again, joined with what the cloud has, before leaving it for later.
+const MAX_TRIES = 4;
 
-export type Uploader = (namespace: SyncedNs, data: unknown) => Promise<void>;
+export interface CloudRow { data: unknown; rev: string }
+export interface Cloud {
+  // Over the version `rev` only (none: as a new row). Gives the version it leaves, or null if the cloud has another one.
+  upload(namespace: SyncedNs, data: unknown, rev: string | undefined): Promise<string | null>;
+  fetch(namespace: SyncedNs): Promise<CloudRow | undefined>;
+}
+export type Merger = (namespace: SyncedNs, base: unknown, mine: unknown, theirs: unknown) => unknown;
 
+const plainMerger: Merger = (_namespace, base, mine, theirs) => pick(base, mine, theirs);
+let cloud: Cloud | null = null;
+let merger: Merger = plainMerger;
 let user: string | null = readUser();
-let uploader: Uploader | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let flushing: Promise<void> | undefined;
 let again = false;
 const listeners = new Set<(pending: number) => void>();
+const storeListeners = new Set<(namespace: SyncedNs) => void>();
 
 function readUser(): string | null {
   try { return localStorage.getItem(USER_KEY); } catch { return null; }
@@ -54,6 +70,30 @@ export function setStoreUser(userId: string | null): void {
 export const currentStoreUser = (): string | null => user;
 
 const userKey = (name: string): string => `apps:u:${user}:${name}`;
+
+function read(name: string): string | null {
+  try { return localStorage.getItem(userKey(name)); } catch { return null; }
+}
+
+// Says whether it could be kept: storage may be full or blocked.
+function write(name: string, value: string | null): boolean {
+  try {
+    if (value === null) localStorage.removeItem(userKey(name));
+    else localStorage.setItem(userKey(name), value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parse(raw: string | null): unknown {
+  try { return raw === null ? undefined : JSON.parse(raw); } catch { return undefined; }
+}
+
+// An old copy left in its place would pass for the last one in common, so without room there is none.
+function writeBase(namespace: SyncedNs, raw: string | null): void {
+  if (!write(`base:${namespace}`, raw)) write(`base:${namespace}`, null);
+}
 
 export function pendingNamespaces(): SyncedNs[] {
   if (!user) return [];
@@ -80,23 +120,31 @@ export function onSyncChange(listener: (pending: number) => void): () => void {
   return () => listeners.delete(listener);
 }
 
+// Hears of a store that changed from outside: the cloud, another tab, or a save joined with either.
+export function onStoreChange(listener: (namespace: SyncedNs) => void): () => void {
+  storeListeners.add(listener);
+  return () => storeListeners.delete(listener);
+}
+
+const tellStore = (namespace: SyncedNs): void => { for (const listener of storeListeners) listener(namespace); };
+
+export function watchOtherTabs(): void {
+  window.addEventListener('storage', (event) => {
+    const namespace = SYNCED.find((ns) => event.key === userKey(ns));
+    if (namespace && event.newValue !== null) tellStore(namespace);
+  });
+}
+
 export function readLocal(namespace: SyncedNs): unknown | undefined {
-  if (!user) return undefined;
-  try {
-    const raw = localStorage.getItem(userKey(namespace));
-    return raw ? JSON.parse(raw) : undefined;
-  } catch {
-    return undefined;
-  }
+  return user ? parse(read(namespace)) : undefined;
 }
 
 export function writeLocal(namespace: SyncedNs, data: unknown, opts: { dirty: boolean }): void {
   if (!user) return;
-  try {
-    localStorage.setItem(userKey(namespace), JSON.stringify(data));
-  } catch {
-    // Private mode or storage full: kept for this session only.
-  }
+  // With nothing pending, what is here is what the cloud has: the copy to compare with later.
+  if (opts.dirty && !pendingNamespaces().includes(namespace)) writeBase(namespace, read(namespace));
+  // Private mode or storage full: kept for this session only.
+  write(namespace, JSON.stringify(data));
   if (opts.dirty) markPending(namespace);
 }
 
@@ -107,8 +155,70 @@ function markPending(namespace: SyncedNs): void {
   timer = setTimeout(() => void flushPending(), UPLOAD_DELAY_MS);
 }
 
-export function setUploader(upload: Uploader | null): void {
-  uploader = upload;
+const isPending = (namespace: SyncedNs): boolean => pendingNamespaces().includes(namespace);
+const settle = (namespace: SyncedNs): void => { if (isPending(namespace)) setPending(pendingNamespaces().filter((ns) => ns !== namespace)); };
+
+export function setCloud(next: Cloud | null): void {
+  cloud = next;
+}
+
+export function setMerger(next: Merger): void {
+  merger = next;
+}
+
+export const cloudVersion = (namespace: SyncedNs): string | undefined => (user ? read(`rev:${namespace}`) ?? undefined : undefined);
+
+// The cloud has this version: it comes in as it is, or joined with what is waiting here to go up.
+export function adoptCloud(namespace: SyncedNs, row: CloudRow): void {
+  if (!user) return;
+  const mine = parse(read(namespace));
+  const waiting = isPending(namespace) && mine !== undefined;
+  const sent = parse(read(`sent:${namespace}`));
+  const base = sent !== undefined && same(sent, row.data) ? sent : parse(read(`base:${namespace}`));
+  const next = waiting ? merger(namespace, base, mine, row.data) : row.data;
+  const changed = !same(next, mine);
+  // Without room for it, the phone stays on the version it had, and its next upload is refused and joined.
+  if (changed && !write(namespace, JSON.stringify(next))) return;
+  const isLeft = waiting && !same(next, row.data);
+  writeBase(namespace, isLeft ? JSON.stringify(row.data) : null);
+  write(`rev:${namespace}`, row.rev);
+  write(`sent:${namespace}`, null);
+  if (isLeft) markPending(namespace); else settle(namespace);
+  if (changed) tellStore(namespace);
+}
+
+async function uploadStore(to: Cloud, namespace: SyncedNs): Promise<void> {
+  const owner = user;
+  for (let tries = 0; tries < MAX_TRIES && isPending(namespace); tries++) {
+    const known = cloudVersion(namespace);
+    // Another tab or a download may get ahead while this waits: then the answer is no longer worth it.
+    const isLate = (): boolean => cloudVersion(namespace) !== known;
+    if (read(`sent:${namespace}`) !== null) {
+      const row = await to.fetch(namespace);
+      if (user !== owner) return;
+      if (isLate()) continue;
+      if (row && row.rev !== known) { adoptCloud(namespace, row); continue; }
+    }
+    const raw = read(namespace);
+    if (raw === null) return;
+    write(`sent:${namespace}`, raw);
+    const rev = await to.upload(namespace, JSON.parse(raw), known);
+    if (user !== owner) return;
+    if (isLate()) continue;
+    write(`sent:${namespace}`, null);
+    if (rev !== null) {
+      write(`rev:${namespace}`, rev);
+      // Changed again while it was going up: that part is still pending.
+      if (read(namespace) !== raw) { writeBase(namespace, raw); return; }
+      writeBase(namespace, null);
+      settle(namespace);
+      return;
+    }
+    const row = await to.fetch(namespace);
+    if (user !== owner) return;
+    if (isLate()) continue;
+    if (row) adoptCloud(namespace, row); else write(`rev:${namespace}`, null);
+  }
 }
 
 // Uploads every pending store now. One that changed again while it was going up stays pending.
@@ -119,16 +229,11 @@ export function flushPending(): Promise<void> {
       again = false;
       const owner = user;
       for (const namespace of pendingNamespaces()) {
-        if (!uploader || user !== owner) return;
-        const raw = localStorage.getItem(userKey(namespace));
-        if (raw === null) continue;
+        if (!cloud || user !== owner) return;
         try {
-          await uploader(namespace, JSON.parse(raw));
+          await uploadStore(cloud, namespace);
         } catch {
-          continue;  // Offline or a server error: it stays pending for the next try.
-        }
-        if (user === owner && localStorage.getItem(userKey(namespace)) === raw) {
-          setPending(pendingNamespaces().filter((ns) => ns !== namespace));
+          // Offline or a server error: it stays pending for the next try.
         }
       }
     } while (again);
@@ -137,13 +242,39 @@ export function flushPending(): Promise<void> {
 }
 
 export function createSyncedStore<T>(namespace: SyncedNs, fallback: T) {
-  const store = storeAt(() => userKey(namespace), namespace, fallback);
+  // What this tab last read or wrote. If the phone's copy is another one, someone else changed it since.
+  let last: { user: string | null; raw: string | null } | undefined;
+  const lastRaw = (): string | null => (last?.user === user ? last!.raw : null);
+
+  // Joins `value`, in place, with a newer copy.
+  function join(value: T, raw: string): void {
+    graft(value, merger(namespace, parse(lastRaw()), JSON.parse(JSON.stringify(value)), JSON.parse(raw)) as T);
+  }
+
   return {
-    ...store,
-    load: (): T => (user ? store.load() : structuredClone(fallback)),
+    ...storeAt(() => userKey(namespace), namespace, fallback),
+    load(): T {
+      if (!user) return structuredClone(fallback);
+      const raw = read(namespace);
+      last = { user, raw };
+      return (parse(raw) as T | undefined) ?? structuredClone(fallback);
+    },
     save(value: T): void {
       if (!user) return;
+      const raw = read(namespace);
+      const isBehind = raw !== null && raw !== lastRaw();
+      if (isBehind) join(value, raw);
       writeLocal(namespace, value, { dirty: true });
+      last = { user, raw: read(namespace) };
+      if (isBehind) tellStore(namespace);
+    },
+    // Brings `value`, the data this tab works with, up to date with the phone's copy. Says whether it was behind.
+    refresh(value: T): boolean {
+      const raw = user ? read(namespace) : null;
+      if (raw === null || raw === lastRaw()) return false;
+      join(value, raw);
+      last = { user, raw };
+      return true;
     },
   };
 }

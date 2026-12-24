@@ -20,6 +20,8 @@ npm test
 
 - Needs an account (username + password; Supabase gets a hidden `username@diegosanchez17.github.io` email). Each person's data lives in Supabase, one JSON row per store (`user_stores`), protected by Row Level Security; only the public key is in the app.
 - The phone keeps a copy per account and works offline; changes go up about 2 s later, or when the connection comes back («Ajustes» shows «Pendiente de subir» until then).
+- Two phones or tabs never overwrite each other. An upload only goes over the version of the cloud the phone knows (`updated_at`) and a save only over what the tab last read; otherwise both copies are joined from the last one they had in common (`shared/storage.ts`, rules in `gym/store-merge.ts`). Coming back to the app brings what other phones saved.
+- Supabase keeps 30 days of earlier versions, to give back a lost workout by hand (`supabase/versions.sql`, steps in `supabase/README.md`).
 - One-time setup (project, auth settings, SQL, GitHub variables): [`supabase/README.md`](supabase/README.md). Locally, `.env.local` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - No emails yet: a forgotten password is changed by hand in Supabase → Authentication → Users.
 - The exercise sheets show an animated figure instead of photos: the videos in `gym/moves/`, recorded by `npm run figure` (`scripts/gym-figure/README.md`). The figure derives from [Écorché](https://github.com/Charleeh/ecorche), BodyParts3D and Z-Anatomy, so those videos are CC BY-SA 4.0 (`gym/moves/LICENSE.md`).

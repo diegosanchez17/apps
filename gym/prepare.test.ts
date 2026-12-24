@@ -18,7 +18,7 @@ function memoryStorage(): Storage {
 
 let prepare: Prepare;
 let storage: Storage_;
-const cloud = (entries: [SyncedNs, unknown][] = []) => async () => new Map(entries);
+const cloud = (entries: [SyncedNs, unknown][] = []) => async () => new Map(entries.map(([ns, data]) => [ns, { data, rev: 'r1' }]));
 
 beforeEach(async () => {
   vi.stubGlobal('localStorage', memoryStorage());
@@ -61,12 +61,13 @@ it('takes the cloud copy when nothing is pending here', async () => {
   expect(JSON.parse(localStorage.getItem('apps:u:a:gym')!)).toEqual({ n: 2 });
 });
 
-it('keeps local changes not uploaded yet, and leaves them pending', async () => {
+it('joins changes not uploaded yet with what the cloud has, and leaves them pending', async () => {
+  const saved = (id: string, date: string) => ({ version: 2, routines: [{ id: 'r', name: 'R', createdAt: date, days: [] }], sessions: [{ id, date, routineId: 'r', dayId: 'd', entries: {} }] });
   localStorage.setItem('apps:migrated', '1');
-  localStorage.setItem('apps:u:a:gym', '{"n":1}');
+  localStorage.setItem('apps:u:a:gym', JSON.stringify(saved('here', '2026-12-23T18:00:00Z')));
   localStorage.setItem('apps:u:a:dirty', '["gym"]');
-  await prepare.prepareUser('a', cloud([['gym', { n: 2 }]]));
-  expect(JSON.parse(localStorage.getItem('apps:u:a:gym')!)).toEqual({ n: 1 });
+  await prepare.prepareUser('a', cloud([['gym', saved('there', '2026-12-22T18:00:00Z')]]));
+  expect(JSON.parse(localStorage.getItem('apps:u:a:gym')!).sessions.map((session: { id: string }) => session.id)).toEqual(['there', 'here']);
   expect(storage.pendingNamespaces()).toEqual(['gym']);
 });
 

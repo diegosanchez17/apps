@@ -1,18 +1,20 @@
 // Leaves this phone's copy of a person's stores ready before the app loads: their keys, the data from before the
 // login (once per phone), and what the cloud holds. DOM-free so it can be unit-tested.
 
-import { pendingNamespaces, setStoreUser, writeLocal } from '../shared/storage';
-import { legacyPlan, resolveOnStart, SYNCED, type SyncedNs } from '../shared/sync';
+import { adoptCloud, setMerger, setStoreUser, writeLocal, type CloudRow } from '../shared/storage';
+import { legacyPlan, SYNCED, type SyncedNs } from '../shared/sync';
 
 const MIGRATED_KEY = 'apps:migrated';
 const legacyKey = (ns: SyncedNs): string => `apps:${ns}`;
 
 // 'needs-cloud': this phone never got the account from the cloud and cannot now. Starting anyway would open the
 // seed data, which the first save would upload over the whole account; the person has to retry with a connection.
-export async function prepareUser(userId: string, pull: () => Promise<Map<SyncedNs, unknown> | 'timeout' | 'offline'>): Promise<'ready' | 'needs-cloud'> {
+export async function prepareUser(userId: string, pull: () => Promise<Map<SyncedNs, CloudRow> | 'timeout' | 'offline'>): Promise<'ready' | 'needs-cloud'> {
   setStoreUser(userId);
   const pulledKey = `apps:u:${userId}:pulled`;
-  const remote = await pull();
+  // A chunk it shares with main.ts, so the sign-in screen does not wait for the whole data model.
+  const [remote, { mergeStore }] = await Promise.all([pull(), import('./store-merge')]);
+  setMerger(mergeStore);
   // Without the cloud's answer it is unknown whether the account is empty: the old data waits for the next start.
   if (!(remote instanceof Map)) return localStorage.getItem(pulledKey) !== null ? 'ready' : 'needs-cloud';
 
@@ -30,12 +32,8 @@ export async function prepareUser(userId: string, pull: () => Promise<Map<Synced
   }
   localStorage.setItem(MIGRATED_KEY, new Date().toISOString());
 
-  const pending = pendingNamespaces();
-  for (const ns of SYNCED) {
-    const action = resolveOnStart(pending.includes(ns), remote.has(ns) ? { data: remote.get(ns) } : undefined);
-    if (action === 'take-remote') writeLocal(ns, remote.get(ns), { dirty: false });
-    // Pending changes stay as they are and go up with the next flush (startSync).
-  }
+  // What is waiting here to go up is joined with it, and goes up with the next flush (startSync).
+  for (const [ns, row] of remote) adoptCloud(ns, row);
   localStorage.setItem(pulledKey, new Date().toISOString());
   return 'ready';
 }

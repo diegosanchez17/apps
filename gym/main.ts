@@ -44,7 +44,7 @@ import {
 } from './progress';
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
-import { createStore, createSyncedStore, keepStorage } from '../shared/storage';
+import { createStore, createSyncedStore, keepStorage, onStoreChange } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import { accountInfo, loadAccount, openPasswordSheet, signOut } from './account';
 import {
@@ -65,7 +65,7 @@ import {
   MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sessionDuration, setsToday,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
-import { applyTheme, keepScreenOn, looks, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
+import { applyTheme, keepScreenOn, looks, refreshSettings, renderSettings, restFinished, saveSettings, settings, type GymSettings, type ToggleKey } from './settings';
 
 const store = createSyncedStore<GymData>('gym', migrate({}));
 let data: GymData = migrate(store.load());
@@ -934,9 +934,35 @@ function updateRing(): void {
   }
 }
 
+// The phone's copy changed from outside: another phone saved something, or another tab. It comes in the next time the
+// screen is drawn, which is right away unless something is open on top or being written. Until then nothing can be
+// lost: every save joins both (createSyncedStore).
+let isBehind = false;
+const isBusy = (): boolean => isGamesOpen() || isCharacterEditorOpen() || isSheetOpen() || isEditingRoutine()
+  || !!document.querySelector('dialog[open]') || !!app.querySelector('input:focus, textarea:focus, select:focus');
+
+function catchUp(): void {
+  if (isBehind && !isBusy()) render();
+}
+
+onStoreChange((namespace) => {
+  if (namespace !== 'gym' && namespace !== 'gym-settings') return;
+  isBehind = true;
+  // After whatever is saving now has finished with the screen.
+  window.setTimeout(catchUp, 0);
+});
+app.addEventListener('focusout', () => { if (isBehind) window.setTimeout(catchUp, 0); });
+
 function render(animateEntry = false): void {
   // A routine-name field still focused would lose its edit when the markup below replaces it.
   commitFocusedField(app);
+  if (isBehind && !isBusy()) {
+    isBehind = false;
+    store.refresh(data);
+    refreshSettings();
+    applyTheme(data);
+    syncSplash(data.character);
+  }
   applyDayColor();
   const routineName = escapeHtml(activeRoutine(data).name);
 

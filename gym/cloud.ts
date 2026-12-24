@@ -2,10 +2,13 @@
 // Only the public key lives in the app; Row Level Security (supabase/schema.sql) keeps each person to their rows.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { flushPending, setUploader, type Uploader } from '../shared/storage';
+import { adoptCloud, cloudVersion, currentStoreUser, flushPending, setCloud, watchOtherTabs, type Cloud, type CloudRow } from '../shared/storage';
 import { SYNCED, type SyncedNs } from '../shared/sync';
 
 const TABLE = 'user_stores';
+const UPLOAD_TIMEOUT_MS = 20_000;
+// Postgres's code for a row that is already there.
+const DUPLICATE = '23505';
 
 let client: SupabaseClient | null = null;
 
@@ -29,8 +32,10 @@ export function setClientForTests(fake: SupabaseClient | null): void {
   client = fake;
 }
 
-// Every store of the account, or why not: Supabase took longer than `timeoutMs` or could not be reached.
-export async function pullAll(timeoutMs: number): Promise<Map<SyncedNs, unknown> | 'timeout' | 'offline'> {
+let hasPulled = false;
+
+// Every store of the account with its version (when it was saved), or why not: Supabase took longer than `timeoutMs` or could not be reached.
+export async function pullAll(timeoutMs: number): Promise<Map<SyncedNs, CloudRow> | 'timeout' | 'offline'> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), timeoutMs); });
@@ -38,11 +43,11 @@ export async function pullAll(timeoutMs: number): Promise<Map<SyncedNs, unknown>
     try {
       // In this order on purpose: the offline worker of earlier versions may still be in charge the first time this one
       // opens, and it answers «namespace, data» with the copy it kept from the time before.
-      const { data, error } = await supabase().from(TABLE).select('data, namespace');
+      const { data, error } = await supabase().from(TABLE).select('data, namespace, updated_at');
       if (error || !data) return 'offline' as const;
-      const rows = new Map<SyncedNs, unknown>();
-      for (const row of data as { namespace: string; data: unknown }[]) {
-        if ((SYNCED as readonly string[]).includes(row.namespace)) rows.set(row.namespace as SyncedNs, row.data);
+      const rows = new Map<SyncedNs, CloudRow>();
+      for (const row of data as { namespace: string; data: unknown; updated_at: string }[]) {
+        if ((SYNCED as readonly string[]).includes(row.namespace)) rows.set(row.namespace as SyncedNs, { data: row.data, rev: row.updated_at });
       }
       return rows;
     } catch {
@@ -50,25 +55,68 @@ export async function pullAll(timeoutMs: number): Promise<Map<SyncedNs, unknown>
     }
   })();
   try {
-    return await Promise.race([request, late]);
+    const answer = await Promise.race([request, late]);
+    if (answer instanceof Map) hasPulled = true;
+    return answer;
   } finally {
     clearTimeout(timer);
   }
 }
 
-export const upload: Uploader = async (namespace, data) => {
-  const { error } = await supabase().from(TABLE).upsert({ namespace, data }, { onConflict: 'user_id,namespace' });
-  if (error) throw new Error(error.message);
+export const gymCloud: Cloud = {
+  // The filter by version and the write are one single step in Postgres, so two phones cannot both go over the same one.
+  async upload(namespace, data, rev) {
+    const table = supabase().from(TABLE);
+    const { data: rows, error } = await orTimeout<{ data: { updated_at: string }[] | null; error: { code?: string; message: string } | null }>(rev === undefined
+      ? table.insert({ namespace, data }).select('updated_at')
+      : table.update({ data }).eq('namespace', namespace).eq('updated_at', rev).select('updated_at'), UPLOAD_TIMEOUT_MS);
+    if (error && !(rev === undefined && error.code === DUPLICATE)) throw new Error(error.message);
+    return rows?.[0]?.updated_at ?? null;
+  },
+  async fetch(namespace) {
+    const { data, error } = await orTimeout(supabase().from(TABLE).select('data, updated_at').eq('namespace', namespace), UPLOAD_TIMEOUT_MS);
+    if (error) throw new Error(error.message);
+    const row = data[0] as { data: unknown; updated_at: string } | undefined;
+    return row && { data: row.data, rev: row.updated_at };
+  },
 };
 
-// Uploads go to Supabase from now on; whatever waits is retried when the connection or the app comes back.
+// Brings what other phones have saved since; asking costs a few bytes when there is nothing new.
+export async function pullChanges(): Promise<void> {
+  const user = currentStoreUser();
+  if (!user) return;
+  try {
+    const { data } = await orTimeout(supabase().from(TABLE).select('updated_at, namespace'));
+    for (const row of (data ?? []) as { namespace: string; updated_at: string }[]) {
+      const namespace = SYNCED.find((ns) => ns === row.namespace);
+      if (currentStoreUser() !== user) return;
+      if (!namespace || row.updated_at === cloudVersion(namespace)) continue;
+      const known = cloudVersion(namespace);
+      const fresh = await gymCloud.fetch(namespace);
+      // An upload may have got ahead meanwhile: this answer would take the phone back to before it.
+      if (fresh && currentStoreUser() === user && cloudVersion(namespace) === known) adoptCloud(namespace, fresh);
+    }
+  } catch {
+    // Offline: on the next return to the app.
+  }
+}
+
+async function catchUp(): Promise<void> {
+  await flushPending();
+  await pullChanges();
+}
+
+// Uploads go to Supabase from now on. When the connection or the app comes back, whatever waits goes up and what other
+// phones saved comes down: an app left open for hours goes on from the latest.
 export function startSync(): void {
-  setUploader(upload);
-  window.addEventListener('online', () => void flushPending());
+  setCloud(gymCloud);
+  watchOtherTabs();
+  window.addEventListener('online', () => void catchUp());
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void flushPending();
+    if (document.visibilityState === 'visible') void catchUp();
   });
-  void flushPending();
+  // Opened with this phone's copy because the cloud was slow: what is new comes in as soon as it answers.
+  void (hasPulled ? flushPending() : catchUp());
 }
 
 export function authError(message: string): string {

@@ -44,3 +44,22 @@ describe('renderSettings: layout', () => {
     expect(html).toMatch(/<button[^>]*class="[^"]*st-logout[^"]*"[^>]*data-action="logout"[^>]*>[^<]*Cerrar sesión<\/button>\s*<\/div>\s*$/);
   });
 });
+
+describe('refreshSettings', () => {
+  it('brings in what another phone chose', async () => {
+    const map = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, removeItem: (k: string) => { map.delete(k); } });
+    vi.resetModules();
+    const storage = await import('../shared/storage');
+    storage.setStoreUser('a');
+    const { refreshSettings, saveSettings, settings } = await import('./settings');
+    settings.markToday = true;
+    saveSettings();
+    storage.writeLocal('gym-settings', { theme: 'dark', markToday: true, celebration: 'fireworks' }, { dirty: false });
+    refreshSettings();
+    expect(settings).toEqual({ theme: 'dark', markToday: true, celebration: 'fireworks' });
+    storage.writeLocal('gym-settings', { theme: 'gone', markToday: true, celebration: 'fireworks' }, { dirty: false });
+    refreshSettings();
+    expect(settings.theme).toBe('system');
+  });
+});

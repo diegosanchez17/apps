@@ -1,17 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legacyPlan, resolveOnStart, SYNCED } from './sync';
-
-describe('resolveOnStart', () => {
-  it('pushes when this phone has changes not uploaded yet, even if the cloud has data', () => {
-    expect(resolveOnStart(true, { data: 1 })).toBe('push');
-  });
-  it('takes the cloud copy when nothing is pending here', () => {
-    expect(resolveOnStart(false, { data: 1 })).toBe('take-remote');
-  });
-  it('keeps the local copy when the cloud has nothing for that store', () => {
-    expect(resolveOnStart(false, undefined)).toBe('keep');
-  });
-});
+import { legacyPlan, SYNCED } from './sync';
 
 describe('legacyPlan', () => {
   it('does nothing once the phone was migrated (a second account on the same phone)', () => {

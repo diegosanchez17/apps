@@ -27,7 +27,16 @@ const THEMES: Record<Theme, string> = { system: 'Como el móvil', light: 'Claro'
 // index.html reads this same key before the first paint, so a forced theme never flashes the other one.
 const store = createSyncedStore<Partial<GymSettings>>('gym-settings', {});
 export const settings: GymSettings = { ...DEFAULTS, ...store.load() };
-if (!(settings.theme in THEMES)) settings.theme = 'system';
+fixTheme();
+
+function fixTheme(): void {
+  if (!(settings.theme in THEMES)) settings.theme = 'system';
+}
+
+// Chosen on another phone meanwhile.
+export function refreshSettings(): void {
+  if (store.refresh(settings)) fixTheme();
+}
 
 export function saveSettings(): void {
   store.save(settings);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishCard, startCardSync } from './card-sync';
 import { setClientForTests } from './cloud';
 import { migrate } from './data';
-import { flushPending, setStoreUser, setUploader, writeLocal } from '../shared/storage';
+import { flushPending, setStoreUser, setCloud, writeLocal } from '../shared/storage';
 
 const named = (characterName: string) => ({ ...migrate({}), characterName });
 let answer: () => Promise<{ error: { message: string } | null }>;
@@ -18,7 +18,7 @@ beforeEach(() => {
   setClientForTests({ from: (table: string) => { expect(table).toBe('cards'); return { upsert }; } } as never);
   setStoreUser('ana');
 });
-afterEach(() => { setStoreUser(null); setUploader(null); setClientForTests(null); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { setStoreUser(null); setCloud(null); setClientForTests(null); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('publishCard', () => {
   it('uploads the card, and only again once it changes', async () => {
@@ -70,7 +70,7 @@ describe('startCardSync', () => {
     vi.stubGlobal('window', { addEventListener: vi.fn() });
     vi.stubGlobal('document', { addEventListener: vi.fn(), visibilityState: 'visible' });
     let up = false;
-    setUploader(async () => { if (!up) throw new Error('offline'); });
+    setCloud({ upload: async () => { if (!up) throw new Error('offline'); return 'r1'; }, fetch: async () => undefined });
     writeLocal('gym', {}, { dirty: true });
     startCardSync(() => named('Kiko'));
     await flushPending();
