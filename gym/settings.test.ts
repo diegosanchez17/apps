@@ -11,7 +11,7 @@ describe('renderSettings: account', () => {
   it('says everything is in the cloud when nothing is pending', () => {
     const html = renderSettings(data, { name: 'ana', pending: 0 });
     expect(html).toContain('Guardado en la nube');
-    expect(html).toContain('<b>ana</b>');
+    expect(html).toContain('>ana</b>');
   });
 
   it('says there are changes waiting to go up', () => {
@@ -41,6 +41,11 @@ describe('renderSettings: layout', () => {
     expect(html).not.toContain('data-action="export"');
     expect(html).not.toContain('data-action="import"');
     expect(html).not.toContain('data-action="wipe"');
+  });
+
+  it('is a list of lines, each with what is chosen at its end', () => {
+    expect(html.match(/class="li"/g)).toHaveLength(4);
+    expect(html).not.toContain('class="pref"');
   });
 
   it('puts «Cuenta» after the rest and «Cerrar sesión» last, as a red button', () => {

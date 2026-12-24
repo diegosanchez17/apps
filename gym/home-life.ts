@@ -72,6 +72,8 @@ export function saysPlace(x: number, width: number, bubble: number, gap = 38): {
   return { left: Math.max(8, Math.min(width - 8 - bubble, left)), isLeft };
 }
 
+const zoomOf = (stage: HTMLElement): number => stage.getBoundingClientRect().width / stage.offsetWidth || 1;
+
 // A jump of the pet and a few hearts over it.
 export function pleasePet(pet: Element): void {
   const art = pet.matches('svg') ? pet : pet.querySelector('.pet');
@@ -81,12 +83,13 @@ export function pleasePet(pet: Element): void {
   if (!stage || prefersReducedMotion()) return;
   const box = pet.getBoundingClientRect();
   const frame = stage.getBoundingClientRect();
+  const zoom = zoomOf(stage);
   for (let i = 0; i < 3; i++) {
     const heart = document.createElement('i');
     heart.className = 'hm-heart';
     heart.innerHTML = icon('heart');
-    heart.style.left = `${box.left - frame.left + box.width / 2}px`;
-    heart.style.top = `${box.top - frame.top}px`;
+    heart.style.left = `${(box.left - frame.left + box.width / 2) / zoom}px`;
+    heart.style.top = `${(box.top - frame.top) / zoom}px`;
     stage.append(heart);
     const x = (i - 1) * 20;
     heart.animate([{ transform: `translate(${x / 2}px, 6px) scale(.7)`, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: `translate(${x}px, ${-34 - (i % 2) * 10}px) scale(1)`, opacity: 0 }],
@@ -117,7 +120,9 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
   const room = (edge = EDGE): Room => {
     const frame = stage.getBoundingClientRect();
     const box = pet()?.getBoundingClientRect();
-    return { reach: Math.min(FAR, Math.max(0, frame.width / 2 - edge)), pet: box && box.left + box.width / 2 - frame.left - frame.width / 2 };
+    // In «Minimi» the stage is drawn larger: back to its own pixels.
+    const zoom = zoomOf(stage);
+    return { reach: Math.min(FAR, Math.max(0, frame.width / zoom / 2 - edge)), pet: box && (box.left + box.width / 2 - frame.left - frame.width / 2) / zoom };
   };
   const spot = ({ x, depth }: Place): { translate: string; scale: string } => ({ translate: `${x}px ${(-depth * DEPTH).toFixed(1)}px`, scale: (1 - depth * SHRINK).toFixed(3) });
   const put = (): void => { Object.assign(mover.style, spot(place)); };

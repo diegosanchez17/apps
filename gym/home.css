@@ -2,10 +2,8 @@
    x = 400 of the 640 of the drawing. */
 .home { position: absolute; bottom: 0; width: 640px; height: 290px; pointer-events: none; }
 
-/* In «Perfil», the Minimi in the middle and the furniture around it; on a wide card it grows to reach both sides, and on
-   the narrowest phones it shrinks so that nothing is left out. */
-.pf-stage > .home { left: 50%; width: max(640px, 133.4%); height: auto; aspect-ratio: 640 / 290; transform: translateX(-62.5%); }
-@media (max-width: 360px) { .pf-stage > .home { width: 540px; } }
+/* In «Minimi», the Minimi in the middle and the furniture around it, whole; the stage is drawn larger (.pf-stage). */
+.pf-stage > .home { left: 50%; transform: translateX(-62.5%); }
 
 .fr-stage > .home { left: 50%; margin-left: -400px; }
 

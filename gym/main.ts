@@ -16,7 +16,7 @@ import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock 
 import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
-import { balance, blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './shop';
+import { blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './shop';
 import { minimiOf, ownedItems } from './held';
 import { homeOf, ownedHomes, type HomeId } from './homes';
 import { ownedPets, petOf, type PetId } from './pets';
@@ -168,11 +168,14 @@ tabbar.addEventListener('click', (event) => {
 });
 
 // Kept with «Listo», also for the opening screen of the next visit.
-function editCharacter(naming = false): void {
+// `part`: where it was opened from — the name, the clothes, the house or the pet — and where the focus goes back to.
+function editCharacter(part = ''): void {
   openCharacterEditor({
     character: minimiOf(data),
     name: data.characterName,
-    naming,
+    naming: part === 'name',
+    ...((part === 'ropa' || part === 'casa') && { tab: part }),
+    ...(part === 'mascota' && { tab: 'casa' as const, focusPets: true }),
     home: homeOf(data),
     homes: ownedHomes(data),
     items: ownedItems(data),
@@ -191,9 +194,9 @@ function editCharacter(naming = false): void {
       syncSplash(minimiOf(data));
     },
     onClose() {
-      if (view === 'settings' || view === 'profile') render();
-      if (view === 'settings') app.querySelector<HTMLElement>('[data-action="character"]')?.focus({ preventScroll: true });
-      else if (view === 'profile') app.querySelector<HTMLElement>('[data-character]')?.focus({ preventScroll: true });
+      if (view !== 'profile') return;
+      render();
+      (app.querySelector<HTMLElement>(`[data-character="${part}"]`) ?? app.querySelector<HTMLElement>('[data-character]'))?.focus({ preventScroll: true });
     },
   });
 }
@@ -715,11 +718,6 @@ function topActions(day: RoutineDay | undefined): string {
     return `<button type="button" class="pill top-routine" data-action="open" data-view="routines" aria-label="Rutina activa: ${name}. Ver rutinas">${icon('calendar')}<span>${name}</span></button>`;
   }
   if (view === 'routines' && !isBlankStart(data)) return activeTools(data);
-  if (view === 'profile') {
-    const coins = balance(data);
-    return `<button type="button" class="pill" data-action="open" data-view="shop" aria-label="Tienda. Tienes ${coins} ${coins === 1 ? 'moneda' : 'monedas'}">${coinMini()}${coins}</button>
-      <button type="button" class="ic" data-action="open" data-view="settings" aria-label="Ajustes">${icon('gear')}</button>`;
-  }
   if (view === 'friends') return `${requestsButton(friendsState())}<button type="button" class="ic" data-friend-act="add" aria-label="Añadir amigo">${icon('plus')}</button>`;
   return '';
 }
@@ -804,7 +802,7 @@ function render(animateEntry = false): void {
   // Redrawing replaces the scrolling content: it keeps its place, as the page did when it scrolled itself.
   const scrolled = app.querySelector('main.container')?.scrollTop ?? 0;
   app.innerHTML = `
-    <header class="top${parent || day ? ' is-inner' : ''}">
+    <header class="top${parent || day ? ' is-inner' : ''}${view === 'profile' ? ' is-bare' : ''}">
       <div class="top-inner">
         <div class="top-row">
           ${view === 'plaza' ? `<button class="top-back" data-action="plaza" aria-label="Volver a Amigos">${icon('back')}</button>`
@@ -1708,7 +1706,7 @@ app.addEventListener('click', async (event) => {
     const medal = medalsFor(data).find(({ id }) => id === target.dataset.medal);
     if (medal) openSheet(medalSheet(medal));
   } else if (target.dataset.character !== undefined) {
-    editCharacter(target.dataset.character === 'name');
+    editCharacter(target.dataset.character);
   }
 });
 

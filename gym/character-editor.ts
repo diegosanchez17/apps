@@ -29,6 +29,9 @@ export interface CharacterEditorOptions {
   pets: readonly PetId[];
   // Opens with the cursor in the name.
   naming?: boolean;
+  // Opens on its clothes or on its house, or further down, on the pets.
+  tab?: 'ropa' | 'casa';
+  focusPets?: boolean;
   // Called by «Listo» when something changed; undefined, still without a character of their own.
   onSave(character: Character | undefined, name: string | undefined, home: HomeId, pet: PetId | undefined): void;
   onClose?(): void;
@@ -415,12 +418,13 @@ export function openCharacterEditor(next: CharacterEditorOptions): void {
   holdable = next.items;
   past = [];
   nameInput().value = next.name ?? '';
-  tab = TABS[0];
+  tab = TABS.find(({ id }) => id === next.tab) ?? TABS[0];
   document.getElementById('app')!.inert = true;
   document.documentElement.classList.add('ce-open');
   root.inert = false;
   root.classList.add('open');
   renderTab();
+  if (next.focusPets) $('#ce-pets').scrollIntoView({ block: 'start' });
   exit.opened();
   (next.naming ? nameInput() : root).focus({ preventScroll: true });
 }

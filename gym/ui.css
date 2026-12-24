@@ -100,7 +100,7 @@
 }
 li:last-child > .li { border-bottom: 0; }
 .li-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.li-main b { font-weight: 700; }
+.li-main b, b.li-main { font-weight: 700; }
 .li-end { flex: none; max-width: 55%; color: var(--muted); font-size: 14px; font-weight: 500; text-align: right; }
 .li > .icon:last-child { flex: none; width: 16px; height: 16px; color: var(--muted); }
 .li:active:not(:disabled) { transform: none; background: var(--surface); }
@@ -472,6 +472,70 @@ li:last-child > .li { border-bottom: 0; }
   .pr-totals li + li { padding-left: 10px; }
   .exp-row, .session-row { gap: 10px; }
 }
+
+/* ---------- «Minimi» ---------- */
+
+/* The house is the top of the screen: the title is only for screen readers, the buttons stand over the wall. */
+.top.is-bare { position: absolute; padding: 0; border: 0; view-transition-name: none; }
+.top.is-bare .top-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pf-room { --zoom: 1.1; position: relative; height: calc(290px * var(--zoom)); margin: 0 -16px; overflow: hidden; }
+/* Everything in it keeps the pixels it was drawn in, and grows as one. */
+.pf-stage { width: calc(100% / var(--zoom)); height: 290px; transform: scale(var(--zoom)); transform-origin: 0 0; }
+@media (min-width: 360px) { .pf-room { --zoom: 1.24; } }
+@media (min-width: 390px) { .pf-room { --zoom: 1.35; } }
+@media (min-width: 430px) { .pf-room { --zoom: 1.48; } }
+@media (min-width: 562px) { .pf-room { margin-top: 12px; border-radius: var(--round-block); } }
+.pf-stage .hm-says { top: 58px; }
+.pf-room > :is(.pill, .ic) { position: absolute; z-index: 2; top: 12px; background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .16); }
+.pf-coins { left: 16px; margin: 0; color: var(--text); font-size: 16px; }
+.pf-gear { right: 16px; border-radius: 50%; }
+.pf-room button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; box-shadow: 0 0 0 5px var(--bg); }
+
+.pf-id { gap: 14px; padding: 18px 0 0; background: none; box-shadow: none; }
+.pf-num { width: 62px; height: 62px; }
+.pf-num b { font: inherit; font-size: min(22px, calc(48px / var(--digits))); line-height: 1; letter-spacing: -.02em; }
+.pf-ring path { stroke-width: 11; }
+.pf-ring-track { stroke: color-mix(in srgb, var(--text) 12%, transparent); }
+.pf-ring-fill { stroke: var(--brand); }
+.pf-who { container-type: inline-size; gap: 3px; }
+.pf-name { margin: 0; font-size: clamp(16px, calc(100cqi / (var(--len) * .8)), 25px); font-weight: 800; }
+.pf-rank { margin: 0; font-size: 15px; font-weight: 500; color: var(--muted); }
+.pf-rank span { padding: 0; background: none; color: inherit; font: inherit; }
+.pf-call { min-height: 32px; padding: 0 14px; background: var(--surface); font-size: 15px; }
+.pf-create { margin-top: 16px; }
+
+.pf-doors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 20px 0 0; padding: 0; list-style: none; }
+.pf-door { display: grid; gap: 7px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; font-weight: 600; text-align: center; }
+.pf-door span { display: grid; place-items: center; height: 56px; border-radius: var(--round-btn); background: var(--surface); transition: background-color 160ms var(--ease-out); }
+.pf-door .icon { width: 22px; height: 22px; }
+@media (hover: hover) { .pf-door:hover span { background: var(--sand); } }
+.pf-door:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; border-radius: var(--round-icon); }
+
+.trophies-card { margin-top: 26px; padding: 0; border-radius: var(--round-icon); background: none; }
+.trophies-head { align-items: center; padding: 0; }
+.trophies-head b { font-family: var(--font); font-size: 17px; font-weight: 700; font-stretch: 100%; }
+.trophies-head span { gap: 4px; font-size: 14px; font-weight: 500; }
+.trophies-card:focus-visible { outline-color: var(--text); outline-offset: 6px; }
+.md-title { font-size: 13px; font-weight: 600; }
+.md-progress { font-size: 13px; font-weight: 500; }
+.md-group { margin: 26px 0 8px; font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+.trophies .trophies-bar { margin: 8px 0 0; }
+
+/* ---------- «Ajustes» ---------- */
+
+.settings { gap: 26px; }
+.st-section { gap: 2px; }
+.settings .st-title { padding: 0; font-family: var(--font); font-size: 17px; font-weight: 700; font-stretch: 100%; text-transform: none; }
+.settings .li { min-height: 56px; cursor: pointer; }
+.settings label.li { padding-block: 0; }
+.settings div.li { cursor: default; }
+/* The choice is plain text at the end of its line; the whole line opens it. */
+.settings .select { min-width: 0; max-width: 62%; }
+.settings .select select { width: 100%; min-height: 54px; padding: 0 24px 0 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 500; text-align: right; text-align-last: right; text-overflow: ellipsis; }
+.settings .select select option { background: var(--bg); color: var(--text); }
+.settings .select .icon { right: 0; transform: none; }
+.settings .li:has(select:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 10px; }
+.st-logout { width: auto; justify-self: start; min-height: 44px; margin: -8px -12px 0; padding: 0 12px; border-radius: var(--round-icon); background: none; }
 
 /* ---------- Sheets and the exercise bank ---------- */
 

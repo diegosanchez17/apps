@@ -23,7 +23,7 @@ describe('Profile', () => {
     data.character = { ...DEFAULT_CHARACTER };
     expect(profileHead(data)).toContain('Ponle nombre');
     data.characterName = '<i>Kiko';
-    expect(profileHead(data)).toContain('&#60;i&#62;Kiko</p>');
+    expect(profileHead(data)).toContain('&#60;i&#62;Kiko</h2>');
     expect(profileHead(data)).not.toContain('Ponle nombre');
   });
 
@@ -31,14 +31,29 @@ describe('Profile', () => {
     const data = migrate({ sessions: [], character: DEFAULT_CHARACTER, characterName: 'Kiko' });
     const [stage, words] = profileHead(data, now).split('class="pf-id"');
     expect(stage).toMatch(/class="home"[\s\S]*class="pf-me"/);
-    expect(stage).not.toMatch(/Kiko|Nivel|pf-week/);
-    for (const word of ['Kiko', 'Nivel 1', 'pf-week']) expect(words).toContain(word);
+    expect(stage).not.toMatch(/Kiko|Nivel/);
+    for (const word of ['Kiko', 'Nivel 1']) expect(words).toContain(word);
   });
 
-  it('leaves «Ajustes» to the gear of the top bar', () => {
-    const html = renderProfile(migrate({ sessions: [] }), new Set());
-    expect(html).toContain('profile-card');
-    expect(html).not.toContain('data-view="settings"');
+  it('opens «Tienda» from the coins and «Ajustes» from the gear, over the house', () => {
+    const html = renderProfile(migrate({ sessions: [] }), new Set(), now);
+    const room = html.slice(0, html.indexOf('class="pf-id"'));
+    expect(room).toMatch(/data-action="open" data-view="shop" aria-label="Tienda. Tienes \d+ monedas"/);
+    expect(room).toContain('data-view="settings"');
+  });
+
+  it('has a way in to the clothes, the house, the pet and the shop', () => {
+    const doors = renderProfile(migrate({ sessions: [] }), new Set(), now).match(/<ul class="pf-doors"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect([...doors.matchAll(/<\/span>([^<]+)<\/button>/g)].map((m) => m[1])).toEqual(['Ropa', 'Casa', 'Mascota', 'Tienda']);
+    for (const part of ['ropa', 'casa', 'mascota']) expect(doors).toContain(`data-character="${part}"`);
+    expect(doors).toContain('data-view="shop"');
+  });
+
+  it('leaves the totals to «Progreso» and the week to «Entreno»', () => {
+    const data = migrate({ sessions: [] });
+    data.sessions = [{ id: 's1', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {}, durationSeconds: 3600 }];
+    const html = renderProfile(data, new Set(), now);
+    expect(html).not.toMatch(/entrenadas|racha|Esta semana/);
   });
 
   it('shows the numbers and the 26 medals on their screen, marking the new ones until seen', () => {
@@ -49,16 +64,6 @@ describe('Profile', () => {
     expect(html.match(/data-medal="/g)).toHaveLength(26);
     expect(html.match(/md-new/g)).toHaveLength(1);
     expect(renderMedals(data, new Set(['entrenos-1']))).not.toContain('md-new');
-  });
-
-  it('shows this week on the card, small, the trained days filled as in «Progreso»', () => {
-    const data = migrate({ sessions: [] });
-    data.sessions = [{ id: 's1', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
-    const html = profileHead(data, now);
-    const week = html.match(/<ol class="pf-week" aria-label="Esta semana">([\s\S]*?)<\/ol>/)?.[1] ?? '';
-    expect(week.match(/<li/g)).toHaveLength(7);
-    expect(week.match(/is-done/g)).toHaveLength(1);
-    expect(week).toContain('jueves (hoy): entrenado');
   });
 
   it('draws the face of the character for the tab bar', () => {

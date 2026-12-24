@@ -1,24 +1,25 @@
-// The «Minimi» view: the person's character with its name and level, three lifetime numbers and the trophy case.
-// «Tienda» and «Ajustes» open from the top bar.
+// The «Minimi» view: the person's character at home, its name and level, the ways in to its clothes, its house, its pet
+// and the shop, and the last medals. The coins and «Ajustes» stand over the house.
 
 import { escapeHtml } from '../shared/html';
-import { icon } from '../shared/icons';
+import { icon, type IconName } from '../shared/icons';
 import { homeFigure, saysClass } from './at-home';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import type { GymData } from './data';
-import { homeShade, homeSvg } from './home-art';
+import { homeSvg } from './home-art';
 import { isBedtime, meFrom } from './plaza';
 import { minimiOf } from './held';
 import { homeOf } from './homes';
 import { levelFor } from './level';
 import { petSvg } from './pet-art';
 import { petName, petOf } from './pets';
-import { lifetimeStats, MEDAL_GROUPS, medalsFor, type Medal } from './achievements';
+import { MEDAL_GROUPS, medalsFor, type Medal } from './achievements';
 import { medalSvg } from './medal-art';
-import { weekDots } from './progress';
+import { coinMini } from './coin-art';
+import { balance } from './shop';
 
-// The card at the top of the profile: its whole house with the Minimi in the middle and, under it, who it is.
+// The top of the profile: its whole house with the Minimi in the middle and, under it, who it is.
 // The level fills its ring clockwise from twelve o'clock, on a circle of radius 54 in a 120 box.
 const RING = 'M60 6a54 54 0 1 1 0 108 54 54 0 1 1 0-108';
 
@@ -45,7 +46,9 @@ export function profileHead(data: GymData, now = Date.now()): string {
   const special = data.sessions.length || isBedtime(now) ? homeFigure(meFrom(data, now), now, home, 'pf-guy') : undefined;
   const figure = special ?? characterSvg(minimiOf(data) ?? DEFAULT_CHARACTER, { view: '58 86 84 168', className: 'pf-guy hm-calm', stature: 0.5 });
   // Over the house, only what it says.
+  const coins = balance(data);
   return `
+    <section class="pf-room" aria-label="Tu Minimi">
     <div class="pf-stage">
       ${homeSvg(home, isBedtime(now))}
       <button type="button" class="pf-me" data-character aria-label="${data.character || data.characterName ? 'Editar tu Minimi' : 'Crear tu Minimi'}">
@@ -54,22 +57,36 @@ export function profileHead(data: GymData, now = Date.now()): string {
       </button>
       ${petButton(data, now)}${saysButton(data, now)}
     </div>
-    <div class="pf-id" style="--shade:${homeShade(home)}">
-      <span class="pf-num" style="--done:${done / needed};--digits:${String(level).length}" aria-hidden="true">
+      <button type="button" class="pill pf-coins" data-action="open" data-view="shop" aria-label="Tienda. Tienes ${coins} ${coins === 1 ? 'moneda' : 'monedas'}">${coinMini()}${coins}</button>
+      <button type="button" class="ic pf-gear" data-action="open" data-view="settings" aria-label="Ajustes">${icon('gear')}</button>
+    </section>
+    <div class="pf-id">
+      <span class="pf-num x" style="--done:${done / needed};--digits:${String(level).length}" aria-hidden="true">
         <svg class="pf-ring" viewBox="0 0 120 120"><path class="pf-ring-track" d="${RING}"/>${done ? `<path class="pf-ring-fill" pathLength="1" d="${RING}"/>` : ''}</svg>
-        <b>${level}</b><small>Nivel</small>
+        <b>${level}</b>
       </span>
       <div class="pf-who">
-        ${name ? `<p class="pf-name" style="--len:${[...name].length}">${escapeHtml(name)}</p>`
+        ${name ? `<h2 class="pf-name x" style="--len:${[...name].length}">${escapeHtml(name)}</h2>`
     : data.character ? '<button type="button" class="pf-call" data-character="name">Ponle nombre</button>' : ''}
-        <p class="pf-rank"><b>Nivel ${level}</b> <span>${rank}</span>${data.character || data.characterName
-    ? `<button type="button" class="icon-act pf-say" data-action="status" aria-label="${sayLabel(data)}">${icon('say')}</button>` : ''}</p>
+        <p class="pf-rank"><b>Nivel ${level}</b> <span>${rank}</span></p>
         <p class="sr-only">${left} ${left === 1 ? 'entreno' : 'entrenos'} para el ${level + 1}</p>
-        <ol class="pf-week" aria-label="Esta semana">${weekDots(data, now)}</ol>
       </div>
+      ${data.character || data.characterName ? `<button type="button" class="ic pf-say" data-action="status" aria-label="${sayLabel(data)}">${icon('say')}</button>` : ''}
     </div>
-    ${data.character || data.characterName ? '' : `<button type="button" class="pf-create" data-character>Crea tu Minimi ${icon('chevron')}</button>`}`;
+    ${data.character || data.characterName ? '' : '<button type="button" class="go pf-create" data-character>Crea tu Minimi</button>'}`;
 }
+
+// The ways in: the editor on its clothes, on the house or down on the pets, and the shop.
+const DOORS: readonly { label: string; glyph: IconName; opens: string }[] = [
+  { label: 'Ropa', glyph: 'shirt', opens: 'data-character="ropa"' },
+  { label: 'Casa', glyph: 'bed', opens: 'data-character="casa"' },
+  { label: 'Mascota', glyph: 'paw', opens: 'data-character="mascota"' },
+  { label: 'Tienda', glyph: 'bagSolid', opens: 'data-action="open" data-view="shop"' },
+];
+const doors = (): string => `
+    <ul class="pf-doors">${DOORS.map(({ label, glyph, opens }) => `
+      <li><button type="button" class="pf-door" ${opens}><span>${icon(glyph)}</span>${label}</button></li>`).join('')}
+    </ul>`;
 
 const ONE_DECIMAL = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 const LONG_DATE = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -79,8 +96,6 @@ export function medalProgress(medal: Medal): string {
   const have = medal.unit === 't' ? ONE_DECIMAL.format(Math.floor(medal.have * 10) / 10) : String(Math.floor(medal.have));
   return `${have}/${medal.need}${medal.unit ? ` ${medal.unit}` : ''}`;
 }
-
-const stat = (value: string, label: string): string => `<div class="pf-stat"><b>${value}</b><span>${label}</span></div>`;
 
 // The medal grid cell: the drawing (with a dot while not looked at), the title and, when locked, how far along.
 function medalItem(medal: Medal, seen: ReadonlySet<string>, i: number): string {
@@ -93,7 +108,7 @@ function medalItem(medal: Medal, seen: ReadonlySet<string>, i: number): string {
       </button>`;
 }
 
-// What the profile card shows: the last three earned (dated ones newest first, then the undated ones) and the locked
+// What the profile shows: the last three earned (dated ones newest first, then the undated ones) and the locked
 // one closest to done (the smaller goal on a tie).
 export function medalPreview(medals: readonly Medal[]): { recent: Medal[]; next?: Medal } {
   const stamp = (medal: Medal): number => (medal.at ? Date.parse(medal.at) : -Infinity);
@@ -107,23 +122,17 @@ export function medalPreview(medals: readonly Medal[]): { recent: Medal[]; next?
 const counter = (earned: number, total: number): string => `
       <div class="trophies-bar" aria-hidden="true"><i style="--done:${earned / total}"></i></div>`;
 
-export function renderProfile(data: GymData, seen: ReadonlySet<string>): string {
-  const stats = lifetimeStats(data);
+export function renderProfile(data: GymData, seen: ReadonlySet<string>, now = Date.now()): string {
   const medals = medalsFor(data);
   const earned = medals.filter((medal) => medal.unlocked).length;
   const unseen = medals.some((medal) => medal.unlocked && !seen.has(medal.id));
   const { recent, next } = medalPreview(medals);
   const shown = [...recent, ...(next ? [next] : [])];
   return `
-    <section class="profile-card" aria-label="Tu Minimi">${profileHead(data)}</section>
-    <div class="pf-stats">
-      ${stat(String(stats.workouts), stats.workouts === 1 ? 'entreno' : 'entrenos')}
-      ${stat(`${stats.hours} h`, 'entrenadas')}
-      ${stat(`${stats.bestStreak} sem`, 'mejor racha')}
-    </div>
+    ${profileHead(data, now)}
+    ${doors()}
     <button type="button" class="trophies-card" data-action="open" data-view="medals" aria-label="Logros: ${earned} de ${medals.length}${unseen ? ', hay nuevos' : ''}">
       <span class="trophies-head"><b>Logros</b><span>${earned} de ${medals.length}${icon('chevron')}</span></span>
-      ${counter(earned, medals.length)}
       <span class="trophies-peek" aria-hidden="true">
         ${shown.map((medal) => `
         <span class="md-peek${medal.unlocked ? '' : ' is-locked'}">
