@@ -34,7 +34,7 @@
 .ic .icon { width: 20px; height: 20px; }
 
 /* On a block they take the tone that goes over it. */
-:is(.card, .block, .st-group) :is(.pill, .ic, .go.is-soft) { background: var(--surface-2); }
+:is(.card, .hm-block, .st-group) :is(.pill, .ic, .go.is-soft) { background: var(--surface-2); }
 @media (hover: hover) { :is(.pill, .ic, .go.is-soft):hover { background: var(--sand); } }
 :is(.go, .pill, .ic, .top-back, .rt-leave):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
@@ -85,3 +85,83 @@
 /* While the screens change, only the live bar is drawn: a fading copy of the old one would leave a second pill behind. */
 ::view-transition-old(tabbar) { display: none; }
 ::view-transition-new(tabbar) { animation: none; }
+
+/* ---------- Rows of a list ---------- */
+
+.li {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border);
+  background: none; color: var(--text); font-size: 15px; font-weight: 700; line-height: 1.25; text-align: left;
+}
+li:last-child > .li { border-bottom: 0; }
+.li-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.li-main b { font-weight: 700; }
+.li-end { flex: none; max-width: 55%; color: var(--muted); font-size: 14px; font-weight: 500; text-align: right; }
+.li > .icon:last-child { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.li:active:not(:disabled) { transform: none; background: var(--surface); }
+.li:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 10px; }
+
+/* ---------- «Entreno», its first screen ---------- */
+
+.hm { padding-top: 8px; }
+.hm-week { display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; }
+.hm-week li {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 700;
+}
+.hm-week .is-today { background: none; box-shadow: inset 0 0 0 2px var(--text); color: var(--text); }
+.hm-week .is-done { background: var(--c-from); color: var(--c-on); }
+.hm-week .is-done.is-today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+
+/* The block, with room over it for whoever sits on its edge: the seat of the drawing is 90 px under its top. */
+.hm-seat { position: relative; padding-top: 98px; }
+.hm-seat.is-over { padding-top: 22px; }
+.hm-perch { position: absolute; z-index: 1; top: 8px; right: 20px; width: 92px; height: 146px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.hm-perch .chr { display: block; width: 100%; height: 100%; overflow: visible; }
+.hm-perch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 16px; }
+.hm-say { position: absolute; left: 0; right: 124px; bottom: calc(100% - 88px); margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.hm-say span { display: inline-block; padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: var(--surface); }
+
+.hm-block { border-radius: var(--round-block); background: var(--surface); padding: 22px 20px 20px; }
+.hm-block h2 { margin: 0; font-size: 30px; line-height: 1.04; overflow-wrap: break-word; hyphens: auto; }
+/* The one on the block with a figure on it: its name keeps clear of the feet. */
+.hm-block.is-day h2, .hm-seat:not(.is-over) > .hm-block h2 { padding-right: 92px; }
+.hm-detail { margin: 7px 0 0; font-size: 15px; font-weight: 500; color: var(--muted); }
+.hm-block .go { margin-top: 16px; }
+.hm-block .go + .go { margin-top: 10px; }
+.hm-block.is-day { background: var(--c-from); color: var(--c-on); cursor: pointer; }
+.hm-block.is-day .hm-detail { font-weight: 700; font-size: 14px; color: inherit; }
+/* Always the dark button on the day's colour, whatever the theme: it is the colour that decides, not the page. */
+.hm-block.is-day .go { background: #1c1a1b; color: #fff; }
+.hm-figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.hm-fig { position: relative; aspect-ratio: 1; border-radius: var(--round-icon); background: #fff; overflow: hidden; color: #6f6468; }
+.hm-pic, .hm-pic > * { display: grid; place-items: center; width: 100%; height: 100%; }
+.hm-pic img { object-fit: cover; }
+.hm-fig.is-done .hm-pic { opacity: .45; }
+.hm-fig i { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #1c1a1b; color: #fff; }
+.hm-fig i .icon { width: 13px; height: 13px; }
+.hm-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(255 255 255 / .82); color: #1c1a1b; font-size: 17px; font-weight: 700; }
+
+/* Done for today: what it left, beside the one who did it. */
+.hm-block.is-over { position: relative; min-height: 206px; overflow: hidden; }
+.hm-sum { max-width: calc(100% - 128px); }
+.hm-block.is-over h2 { font-size: 26px; }
+.hm-won { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-weight: 700; }
+.hm-detail + .hm-won { margin-top: 14px; }
+.hm-won svg { width: 20px; height: 20px; flex: none; }
+.hm-stand { position: absolute; right: 26px; bottom: -4px; width: 86px; height: 200px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+.hm-stand .chr { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.hm-title { margin: 26px 0 4px; font-family: var(--font); font-size: 17px; font-weight: 700; letter-spacing: 0; }
+.hm-list { margin: 0; padding: 0; list-style: none; }
+.hm-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+.hm-bank {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 76px; margin-top: 14px; padding: 12px 18px;
+  border: 0; border-radius: var(--round-card); background: var(--surface); color: var(--text); text-align: left;
+}
+.hm-bank b { display: block; font-size: 17px; font-weight: 700; }
+.hm-bank small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.hm-bank .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+@media (max-width: 359px) {
+  .hm-week li { width: 36px; height: 36px; }
+  .hm-block h2 { font-size: 26px; }
+  .hm-figs { gap: 6px; }
+}

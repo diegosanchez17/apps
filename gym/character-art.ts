@@ -203,9 +203,9 @@ export function characterSvg(character: Character, options: { view?: string; cla
   </svg>`;
 }
 
-// ---------- Poses around the screen (buddy.ts) ----------
+// ---------- Poses ----------
 
-export type Pose = 'sit' | 'peek' | 'hang' | 'lie';
+export type Pose = 'sit' | 'hang';
 
 let clips = 0;
 
@@ -215,8 +215,8 @@ const joint = (x: number, y: number, name: string, markup: string): string => {
   return `<g transform="translate(${left} ${top})"><g class="${name}"><g transform="translate(${-left} ${-top})">${markup}</g></g></g>`;
 };
 
-// The figure in a pose, empty-handed. Seat, shoulders or hands at the anchor buddy.ts puts on a card's edge.
-// `print`: with the bitmap of the hoodie. Lying down it snores.
+// The figure sitting on an edge (buddy.ts, plaza.ts) or hanging from the bar of the plaza, empty-handed.
+// `print`: with the bitmap of the hoodie.
 export function poseSvg(character: Character, pose: Pose, view: string, options: { print?: boolean } = {}): string {
   const look = { ...dressForSeason(character), item: 'nada' };
   const whole = parts(look, 0);
@@ -239,15 +239,8 @@ export function poseSvg(character: Character, pose: Pose, view: string, options:
       ${head(p.back)}<g clip-path="url(#${id}h)">${p.bodyBare}</g>${shin('l')}${shin('r')}
       <g transform="translate(0 ${hip}) scale(1 ${squash}) translate(0 ${-hip})"><g clip-path="url(#${id}u)">${p.legs}</g></g>
       ${p.torso}${p.armCalm}${top}`;
-  } else if (pose === 'peek') {
-    // Only the top half shows, so the legs layer (which carries the skin of the body) is left out: the body goes alone.
-    body = `${head(p.back)}${p.bodyBare}${p.torso}${p.armsUp}${top}`;
-  } else if (pose === 'hang') {
-    body = `<g class="swing">${head(p.back)}${p.legs}${p.torso}${p.armsUp}${top}</g>`;
   } else {
-    // Lying on its side for a nap, head to the left.
-    body = `<g transform="rotate(-90 100 167)">${head(p.back)}${p.legs}${p.torso}${p.armCalm}${top}</g>
-      <g class="zz" fill="currentColor" font-weight="800"><text x="22" y="126" font-size="11">z</text><text x="32" y="116" font-size="14">z</text><text x="44" y="104" font-size="17">Z</text></g>`;
+    body = `<g class="swing">${head(p.back)}${p.legs}${p.torso}${p.armsUp}${top}</g>`;
   }
   return `<svg class="chr pose-${pose}" viewBox="${view}" aria-hidden="true">${body}</svg>`;
 }

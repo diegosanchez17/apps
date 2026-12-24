@@ -151,52 +151,16 @@ html.ce-open { overflow: hidden; }
   100% { transform: none; }
 }
 
-/* «¿Qué toca?»: around the cards, in a different pose each time it is touched (buddy.ts places it).
-   It sits to the right of the title, on the second card, and there is room below the last row to hang. */
-.chooser-list { position: relative; isolation: isolate; padding-bottom: 140px; }
-.chooser-list .pick-day { z-index: 1; }
-.perch {
-  position: absolute; z-index: 2; padding: 0; border: 0; background: none; color: var(--muted);
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-}
-.perch:not([data-placed]) { visibility: hidden; }
-.perch.is-behind { z-index: 0; }
-.perch .chr { display: block; width: 100%; height: 100%; overflow: visible; }
-.perch:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; border-radius: 12px; }
-.enter .perch { animation: enter 380ms var(--ease-out) 270ms both; }
-
-/* Alive while it waits: swinging its shins, swaying from the edge, snoring. */
-.perch .shin { transform-box: view-box; animation: perch-shin 1.6s ease-in-out infinite alternate; }
-.perch .shin-l { transform-origin: 89px 197px; }
-.perch .shin-r { transform-origin: 111px 197px; animation-delay: -.8s; }
+/* Alive while it waits on «Entreno»: swinging its shins. */
+.hm-perch .shin { transform-box: view-box; animation: perch-shin 1.6s ease-in-out infinite alternate; }
+.hm-perch .shin-l { transform-origin: 89px 197px; }
+.hm-perch .shin-r { transform-origin: 111px 197px; animation-delay: -.8s; }
 @keyframes perch-shin { from { transform: rotate(14deg); } to { transform: rotate(-10deg); } }
-.perch .swing { transform-box: view-box; transform-origin: 100px 104px; animation: perch-swing 2.4s ease-in-out infinite alternate; }
-@keyframes perch-swing { from { transform: rotate(4deg); } to { transform: rotate(-4deg); } }
-.perch .zz text { animation: perch-z 2.4s ease-out infinite both; }
-.perch .zz text:nth-child(2) { animation-delay: .8s; }
-.perch .zz text:nth-child(3) { animation-delay: 1.6s; }
+/* The Zs of whoever sleeps at home (home.css). */
 @keyframes perch-z { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
 
-/* What it says, only when touched: beside its head, pointing at it. */
-.perch-say {
-  position: absolute; z-index: 3; max-width: min(60%, 220px); margin: 0; padding: 9px 13px; border-radius: 16px;
-  background: var(--text); color: var(--bg); font-size: 14px; font-weight: 700; line-height: 1.3;
-  box-shadow: 0 8px 20px -10px rgb(0 0 0 / .5); pointer-events: none;
-  opacity: 0; transform: scale(.85); transform-origin: left center;
-  transition: opacity 160ms ease-out, transform 160ms ease-out;
-}
-.perch-say.is-left { transform-origin: right center; }
-.perch-say.is-below { transform-origin: var(--tail) top; }
-.perch-say.is-on { opacity: 1; transform: none; transition: opacity 200ms ease-out, transform 320ms cubic-bezier(.34, 1.56, .64, 1); }
-.perch-say::before {
-  content: ""; position: absolute; top: 12px; left: -5px; width: 12px; height: 12px; border-radius: 2px;
-  background: inherit; transform: rotate(45deg);
-}
-.perch-say.is-left::before { left: auto; right: -5px; }
-.perch-say.is-below::before { top: -5px; left: calc(var(--tail) - 6px); }
 @media (prefers-reduced-motion: reduce) {
-  .perch .shin, .perch .swing, .perch .zz text { animation: none; }
-  .perch-say, .perch-say.is-on { transform: none; transition: opacity 160ms; }
+  .hm-perch .shin { animation: none; }
 }
 
 /* The rest bar: a sip every few seconds while the clock runs (the opening screen's sip, spread over 4 s),

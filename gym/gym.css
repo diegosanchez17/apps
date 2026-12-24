@@ -1052,8 +1052,6 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   from { opacity: 0; transform: translateY(6px); }
 }
 .enter .hero,
-.enter .chooser-title,
-.enter .pick-day,
 .enter .exercise,
 .enter .history > *,
 .enter .settings > * {
@@ -2157,57 +2155,5 @@ html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .sh-wallet { padding
   .ex-name-row .ex-icon { width: 44px; }
 }
 
-/* ---------- «¿Qué toca?» ---------- */
-
-.chooser { padding-top: 6px; }
-.chooser-title {
-  margin: 10px 0 16px; font-family: var(--display); font-weight: 850; font-stretch: 112%;
-  font-size: clamp(22px, 6.4vw, 28px); line-height: 1.1; text-wrap: balance;
-}
-.chooser-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-/* Up to four days the question always fits the screen: on a short phone the squares give up some height instead of
-   making the screen scroll. More days keep their squares and scroll. */
-#app > .container:has(> .chooser) { display: flex; flex-direction: column; }
-#app > .container > .chooser { flex: 1 0 auto; display: flex; flex-direction: column; }
-.chooser:not(:has(.pick-day:nth-child(5 of .pick-day))) .chooser-list {
-  flex: 1 1 0; min-height: 260px; container-type: size; align-content: start;
-}
-.chooser:not(:has(.pick-day:nth-child(5 of .pick-day))) .pick-day { aspect-ratio: auto; height: min(calc(50cqw - 6px), calc(50cqh - 6px)); }
-/* Each day is a square painted like the workout header it grows into. */
-.pick-day {
-  position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1;
-  min-width: 0; padding: 14px; border: 0; border-radius: var(--radius-xl); text-align: left;
-  background: var(--from); color: var(--on);
-  box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--c) 70%, transparent);
-  transition: transform 180ms var(--ease-out);
-}
-.pick-day:active { transform: scale(.96); }
-.pick-day:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
-.pick-day-text { display: grid; gap: 3px; min-width: 0; }
-.pick-day-text b {
-  margin-bottom: 4px; font-family: var(--display); font-weight: 850; font-stretch: 112%; font-size: clamp(15px, 4.6vw, 19px);
-  line-height: 1.05; text-transform: uppercase; overflow-wrap: break-word; hyphens: auto;
-}
-.pick-day-text span { font-size: 12.5px; font-weight: 600; opacity: .85; }
-.pick-day-text .pick-day-when { font-weight: 800; opacity: 1; }
-.pick-day-tag {
-  position: absolute; top: 12px; left: 12px; padding: 3px 8px; border-radius: 6px;
-  font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-  background: var(--on); color: var(--from);
-}
-
-/* The zoom between a tile and the workout's header: they share one name only during that transition. */
-[data-nav="zoom"] .pick-day.is-zooming, [data-nav="zoom"] .hero { view-transition-name: day-zoom; }
-::view-transition-group(day-zoom) {
-  overflow: hidden; border-radius: var(--radius-xl);
-  animation-duration: 520ms; animation-timing-function: var(--ease-ios);
-}
-::view-transition-old(day-zoom), ::view-transition-new(day-zoom) { height: 100%; object-fit: cover; object-position: left bottom; }
-::view-transition-old(day-zoom) { animation: nav-fade-out 220ms var(--ease-out) both; }
-::view-transition-new(day-zoom) { animation: nav-fade-in 320ms var(--ease-out) 80ms both; }
-[data-nav="zoom"]::view-transition-old(root) { animation: nav-fade-out 200ms var(--ease-out) both; }
-[data-nav="zoom"]::view-transition-new(root) { animation: nav-rise 460ms var(--ease-ios) 120ms both; }
+/* Less motion fades screens in with this. */
 @keyframes nav-fade-in { from { opacity: 0; } }
-
-/* Back to the question: the arrow on the left of the header. */
-.change-day:focus-visible { outline: 2px solid var(--day-ink); outline-offset: 2px; }

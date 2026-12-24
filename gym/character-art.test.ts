@@ -272,7 +272,7 @@ describe('Character drawing', () => {
   });
 });
 
-describe('Poses on the cards', () => {
+describe('Sitting', () => {
   it('keeps the shoulders and chest at full height under a top without sleeves', () => {
     // The legs layer carries the skin of the body and is squashed to sit; the part above the hip must not be.
     const torsoSkin = 'M78.5 156Q78.5 142.4 92 141';
@@ -281,17 +281,12 @@ describe('Poses on the cards', () => {
     expect(svg.slice(0, svg.indexOf('class="shin'))).toContain(torsoSkin);
   });
 
-  it('peeking (no legs drawn) still has the skin of the body under a sleeveless top', () => {
-    expect(poseSvg({ ...DEFAULT_CHARACTER, top: 'tirantes' }, 'peek', '64 88 72 150')).toContain('M78.5 156Q78.5 142.4 92 141');
-  });
-
-  it('every top that leaves skin in sight keeps it, sitting and peeking', () => {
+  it('every top that leaves skin in sight keeps it, sitting', () => {
     const torsoSkin = 'M78.5 156Q78.5 142.4 92 141';
     for (const { id: top } of OPTIONS.top) {
       if (!bodyArt(top, '#000000')) continue;
       const sitting = poseSvg({ ...DEFAULT_CHARACTER, top }, 'sit', '64 88 72 150');
       expect(sitting.slice(0, sitting.indexOf('class="shin')), top).toContain(torsoSkin);
-      expect(poseSvg({ ...DEFAULT_CHARACTER, top }, 'peek', '64 88 72 150'), top).toContain(torsoSkin);
     }
   });
 });

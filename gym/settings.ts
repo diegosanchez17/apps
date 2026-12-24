@@ -1,11 +1,9 @@
-// Preferences of the gym app (theme, celebration, suggested day) and the «Ajustes» view.
+// Preferences of the gym app (theme, celebration) and the «Ajustes» view.
 // They live apart from GymData but travel with the account like the rest.
 
 import { createSyncedStore } from '../shared/storage';
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
-import { DEFAULT_CHARACTER } from './character';
-import { characterSvg } from './character-art';
 import type { GymData } from './data';
 import { effective, owns, SHOP_ITEMS, type Looks, type ShopKind } from './shop';
 
@@ -13,13 +11,11 @@ export type Theme = 'system' | 'light' | 'dark' | 'midnight' | 'sand' | 'forest'
 
 export interface GymSettings {
   theme: Theme;
-  // «Hoy» on the day that follows the last one trained (off: the routine is not done in a fixed order).
-  markToday: boolean;
   // Bought in «Tienda»; `effective` sends anything not owned back to the default.
   celebration: string;
 }
 
-const DEFAULTS: GymSettings = { theme: 'system', markToday: false, celebration: 'fireworks' };
+const DEFAULTS: GymSettings = { theme: 'system', celebration: 'fireworks' };
 const THEMES: Record<Theme, string> = { system: 'Como el móvil', light: 'Claro', dark: 'Oscuro', midnight: 'Medianoche', sand: 'Arena', forest: 'Bosque',
   lavender: 'Lavanda', peach: 'Melocotón', carbon: 'Carbón', abyss: 'Abismo', vino: 'Vino', kawaii: 'Hello Kitty', trainer: 'Pokémon',
 };
@@ -89,16 +85,6 @@ document.addEventListener('visibilitychange', () => {
 
 // ---- View ----
 
-export type ToggleKey = 'markToday';
-
-function toggleRow(key: ToggleKey, title: string, detail: string): string {
-  return `
-    <button class="pref pref-toggle" role="switch" aria-checked="${settings[key]}" data-setting="${key}">
-      <span class="pref-text"><b>${title}</b><span>${detail}</span></span>
-      <span class="switch" aria-hidden="true"></span>
-    </button>`;
-}
-
 type Option = { value: string; label: string };
 
 // The default first, then what you own of that kind.
@@ -142,11 +128,6 @@ export function renderSettings(data: GymData, account: AccountInfo): string {
       <section class="st-section" aria-labelledby="st-look">
         <h2 class="st-title" id="st-look">Apariencia</h2>
         <div class="st-group">
-          <button type="button" class="pref pref-character" data-action="character">
-            ${characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '71 88 58 58', shake: false, print: false })}
-            <span class="pref-text"><b>Tu Minimi</b><span>${data.characterName ? escapeHtml(data.characterName) : data.character ? 'Sale en la intro y en tu perfil' : 'Crea el tuyo para la intro y tu perfil'}</span></span>
-            ${icon('chevron')}
-          </button>
           <label class="pref">
             <span class="pref-text"><b>Tema</b><span>${themes.length > 3 ? 'Incluye los de la Tienda' : 'Fondo claro u oscuro'}</span></span>
             ${select('theme', 'Tema', themes, current.theme)}
@@ -155,13 +136,6 @@ export function renderSettings(data: GymData, account: AccountInfo): string {
             <span class="pref-text"><b>Celebración</b><span>Al terminar entrenos y juegos</span></span>
             ${select('celebration', 'Celebración', bought(data, 'celebration', 'fireworks', 'Fuegos artificiales'), current.celebration)}
           </label>
-        </div>
-      </section>
-
-      <section class="st-section" aria-labelledby="st-train">
-        <h2 class="st-title" id="st-train">Entreno</h2>
-        <div class="st-group">
-          ${toggleRow('markToday', 'Marcar el día que toca', 'Etiqueta «Toca hoy» en el día siguiente al último que entrenaste')}
         </div>
       </section>
 

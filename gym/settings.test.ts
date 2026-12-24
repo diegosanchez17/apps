@@ -31,6 +31,11 @@ describe('renderSettings: layout', () => {
   const data = migrate({ sessions: [] });
   const html = renderSettings(data, { name: 'ana', pending: 0 });
 
+  it('leaves the Minimi to its own screen, and the day that comes next to «Entreno»', () => {
+    expect(html).not.toContain('data-action="character"');
+    expect(html).not.toContain('Marcar el día');
+  });
+
   it('no longer has a «Datos» section: everything is in the account', () => {
     expect(html).not.toContain('id="st-data"');
     expect(html).not.toContain('data-action="export"');
@@ -39,7 +44,7 @@ describe('renderSettings: layout', () => {
   });
 
   it('puts «Cuenta» after the rest and «Cerrar sesión» last, as a red button', () => {
-    expect(html.indexOf('id="st-account"')).toBeGreaterThan(html.indexOf('id="st-train"'));
+    expect(html.indexOf('id="st-account"')).toBeGreaterThan(html.indexOf('id="st-look"'));
     expect(html.indexOf('data-action="logout"')).toBeGreaterThan(html.indexOf('data-action="change-password"'));
     expect(html).toMatch(/<button[^>]*class="[^"]*st-logout[^"]*"[^>]*data-action="logout"[^>]*>[^<]*Cerrar sesión<\/button>\s*<\/div>\s*$/);
   });
@@ -53,11 +58,12 @@ describe('refreshSettings', () => {
     const storage = await import('../shared/storage');
     storage.setStoreUser('a');
     const { refreshSettings, saveSettings, settings } = await import('./settings');
-    settings.markToday = true;
+    settings.theme = 'light';
     saveSettings();
+    // `markToday` was an option once: phones that still have it saved lose nothing and see nothing.
     storage.writeLocal('gym-settings', { theme: 'dark', markToday: true, celebration: 'fireworks' }, { dirty: false });
     refreshSettings();
-    expect(settings).toEqual({ theme: 'dark', markToday: true, celebration: 'fireworks' });
+    expect(settings).toMatchObject({ theme: 'dark', celebration: 'fireworks' });
     storage.writeLocal('gym-settings', { theme: 'gone', markToday: true, celebration: 'fireworks' }, { dirty: false });
     refreshSettings();
     expect(settings.theme).toBe('system');
