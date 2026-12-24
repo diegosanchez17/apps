@@ -57,6 +57,9 @@
 .is-inner .top-title.is-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 19px; line-height: 1.12; white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
 .top-side { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .top-side:empty { display: none; }
+/* Who gives way when they do not both fit: beside «Entreno», the routine's name; on an inner screen, the title. */
+.top:not(.is-inner) .top-title { flex-shrink: 0; }
+.is-inner .top-side, .rt-save { flex-shrink: 0; }
 .top-routine { flex: 0 1 auto; margin: 0; font-size: 15px; color: var(--text); }
 :is(.top-back, .rt-leave) {
   display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--round-icon); background: transparent; color: inherit;
@@ -118,18 +121,22 @@ li:last-child > .li { border-bottom: 0; }
 .hm-week .is-done.is-today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 
 /* The block, with room over it for whoever sits on its edge: the seat of the drawing is 90 px under its top. */
-.hm-seat { position: relative; padding-top: 98px; }
+.hm-seat { display: grid; grid-template-columns: minmax(0, 1fr); }
 .hm-seat.is-over { padding-top: 22px; }
-.hm-perch { position: absolute; z-index: 1; top: 8px; right: 20px; width: 92px; height: 146px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.hm-perch { position: relative; z-index: 1; grid-area: 1 / 1; place-self: end; margin: 8px 20px -56px 0; width: 92px; height: 146px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .hm-perch .chr { display: block; width: 100%; height: 100%; overflow: visible; }
 .hm-perch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 16px; }
-.hm-say { position: absolute; left: 0; right: 124px; bottom: calc(100% - 88px); margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+/* Its phrase ends just over the block and grows upwards, making room for itself. */
+.hm-say { grid-area: 1 / 1; place-self: end start; margin: 10px 124px 10px 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
 .hm-say span { display: inline-block; padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: var(--surface); }
 
 .hm-block { border-radius: var(--round-block); background: var(--surface); padding: 22px 20px 20px; }
 .hm-block h2 { margin: 0; font-size: 30px; line-height: 1.04; overflow-wrap: break-word; hyphens: auto; }
 /* The one on the block with a figure on it: its name keeps clear of the feet. */
 .hm-block.is-day h2, .hm-seat:not(.is-over) > .hm-block h2 { padding-right: 92px; }
+/* As big as its longest word lets it be in what the feet leave, so no word is cut in two. */
+.hm-block.is-day { container-type: inline-size; }
+.hm-block.is-day h2 { font-size: clamp(18px, calc((100cqi - 92px) / (var(--word) * .78)), 30px); }
 .hm-detail { margin: 7px 0 0; font-size: 15px; font-weight: 500; color: var(--muted); }
 .hm-block .go { margin-top: 16px; }
 .hm-block .go + .go { margin-top: 10px; }
@@ -357,7 +364,7 @@ li:last-child > .li { border-bottom: 0; }
 .rt-name.is-long { font-size: 19px; }
 .rt-name:focus { border-color: var(--text); }
 .rt-days { gap: 8px; margin: 0 -16px; padding: 4px 16px 12px; }
-.rt-days .day-tab, .rt-days .day-tab[data-day-id] { min-width: 0; max-width: 190px; min-height: 44px; padding: 0 16px; border-radius: 99px; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.rt-days .day-tab, .rt-days .day-tab[data-day-id] { min-width: 44px; max-width: 190px; min-height: 44px; padding: 0 16px; border-radius: 99px; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
 .rt-days .day-tab strong { font-family: var(--font); font-size: 15px; font-weight: 700; letter-spacing: 0; color: var(--text); }
 .rt-days .day-tab.active strong { color: var(--day-on); }
 .rt-days .rt-add-day { min-width: 44px; padding: 0 12px; color: var(--text); }

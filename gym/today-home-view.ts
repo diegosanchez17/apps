@@ -43,14 +43,17 @@ function figures(data: GymData, bank: BankIndex | undefined, exercises: RoutineD
   }).join('')}</div>`;
 }
 
+const longestWord = (name: string): number => Math.max(...name.split(/\s+/).map((word) => word.length));
+
 function dayBlock(data: GymData, bank: BankIndex | undefined, state: HomeState & { kind: 'going' | 'next' }, now: Date): string {
   const { day } = state;
   const { exercises, done, total, finished } = progressOf(data, day, now);
-  const going = state.kind === 'going';
+  // However long ago it was begun: one left half done can also be the one that comes next.
+  const going = done > 0;
   const time = dayTimeLabel(data, activeRoutine(data).id, day);
   const detail = going ? `A medias, ${done} de ${total} series` : [plural(exercises.length, 'ejercicio', 'ejercicios'), time].filter(Boolean).join(' · ');
   return `
-    <section class="hm-block is-day" style="${escapeHtml(paintStyle(day.color))}" aria-labelledby="hm-title">
+    <section class="hm-block is-day" style="${escapeHtml(paintStyle(day.color))};--word:${longestWord(day.name)}" aria-labelledby="hm-title">
       <h2 class="x" id="hm-title">${escapeHtml(day.name)}</h2>
       <p class="hm-detail">${detail}</p>
       ${figures(data, bank, exercises, finished)}
@@ -105,13 +108,14 @@ function row(data: GymData, day: RoutineDay, now: Date): string {
 export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date): string {
   const state = homeState(data, now);
   const others = otherDays(data, state);
+  const isUnderWay = (state.kind === 'going' || state.kind === 'next') && progressOf(data, state.day, now).done > 0;
   const week = state.kind === 'blank' ? '' : `<ol class="hm-week" aria-label="Esta semana">${weekDots(data, now.getTime())}</ol>`;
   const block = state.kind === 'blank' ? blankBlock() : state.kind === 'empty' ? emptyBlock()
     : state.kind === 'done' ? doneBlock(data, state.session) : dayBlock(data, bank, state, now);
   return `
     <div class="hm">
       ${week}
-      <div class="hm-seat${state.kind === 'done' ? ' is-over' : ''}">${state.kind === 'done' ? '' : perchHtml(data, now.getTime())}${block}</div>
+      <div class="hm-seat${state.kind === 'done' ? ' is-over' : ''}">${state.kind === 'done' ? '' : perchHtml(data, now.getTime(), isUnderWay)}${block}</div>
       ${state.kind === 'blank' ? bankEntryHtml(bank?.list.length) : ''}
       ${others.length ? `<h2 class="hm-title">${state.kind === 'done' ? 'Lo siguiente' : 'O elige otro'}</h2><ul class="hm-list">${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
     </div>`;

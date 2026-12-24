@@ -23,8 +23,12 @@ export function daysSinceLast(data: GymData, now: number): number | undefined {
   return Math.max(0, Math.round((startOfDay(now) - startOfDay(Date.parse(last))) / DAY_MS));
 }
 
-// The face follows the week: glad when it goes well, serious and then sad the longer it has been.
-export function greeting(data: GymData, now = Date.now()): Greeting {
+const GO_ON: Greeting = { mood: 'sonrisa', text: '¿Seguimos donde lo dejamos?' };
+
+// The face follows the week: glad when it goes well, serious and then sad the longer it has been. With a workout begun
+// and not finished, that comes first.
+export function greeting(data: GymData, now = Date.now(), isUnderWay = false): Greeting {
+  if (isUnderWay) return GO_ON;
   const days = daysSinceLast(data, now);
   if (days === undefined) return { mood: 'guino', text: '¡Hola! ¿Estrenamos la rutina?' };
   const weekDone = thisWeek(data, now).count >= weeklyGoal(data);
@@ -32,7 +36,7 @@ export function greeting(data: GymData, now = Date.now()): Greeting {
     ? { mood: 'enamorada', text: '¡Semana completa! Eres una máquina.' }
     : { mood: 'carcajada', text: '¡Hoy ya está! Ahora toca recuperar.' };
   if (weekDone) return { mood: 'picara', text: 'Semana cumplida. Lo de hoy es de propina.' };
-  if (days === 1) return { mood: 'sonrisa', text: '¿Seguimos donde lo dejamos?' };
+  if (days === 1) return GO_ON;
   if (days === 2) return { mood: 'picara', text: 'Dos días de descanso… ¿hoy volvemos?' };
   if (days <= 4) return { mood: 'seria', text: `Llevamos ${days} días sin entrenar.` };
   return { mood: 'triste', text: `Te echo de menos… ${days} días ya.` };
@@ -65,8 +69,8 @@ const SITTING = 'sit';
 const SIT_VIEW = '40 80 120 190';
 
 // It sits on the block, with today's phrase beside it.
-export function perchHtml(data: GymData, now = Date.now()): string {
-  const { mood, text } = greeting(data, now);
+export function perchHtml(data: GymData, now = Date.now(), isUnderWay = false): string {
+  const { mood, text } = greeting(data, now, isUnderWay);
   return `<p class="hm-say"><span>${escapeHtml(text)}</span></p>${buddy(mood, SITTING, 'hm-perch')}`;
 }
 

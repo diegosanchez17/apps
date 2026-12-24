@@ -46,6 +46,35 @@ describe('The home of «Entreno»', () => {
     expect(html.match(/is-done/g)).toHaveLength(2);
   });
 
+  // Left half done last night, or finished without «Terminar»: nothing was saved, so it is still the day that comes next.
+  it('says so when the one that comes next was left half done, however long ago', () => {
+    for (const ticked of [4, 15]) {
+      const data = gym([day('Uno'), day('Dos')], [session('Uno', 96)]);
+      open(data, 'Dos', ticked, 20);
+      const html = home(data);
+      expect(block(html)).toContain('data-pick-day="Dos"');
+      expect(block(html)).toContain(`A medias, ${ticked} de 15 series`);
+      expect(block(html)).toContain('Seguir');
+      expect(block(html)).not.toContain('Empezar');
+    }
+  });
+
+  it('never says it has been days without training over a workout that has begun', () => {
+    for (const hours of [1, 20]) {
+      const data = gym([day('Uno'), day('Dos')], [session('Uno', 96)]);
+      expect(home(data)).toContain('sin entrenar.');
+      open(data, 'Dos', 4, hours);
+      expect(home(data)).not.toContain('sin entrenar.');
+      expect(home(data)).toContain('¿Seguimos donde lo dejamos?');
+    }
+  });
+
+  // The name shares its line with the feet of the Minimi: its size follows its longest word, so none is cut in two.
+  it('sizes the name by its longest word', () => {
+    expect(block(home(gym([day('Cuádriceps y femoral')])))).toMatch(/--word:10[;"]/);
+    expect(block(home(gym([day('Día 1')])))).toMatch(/--word:3[;"]/);
+  });
+
   it('leaves one forgotten days ago in the list, with what it had', () => {
     const data = gym([day('Uno'), day('Dos')]);
     open(data, 'Dos', 3, 72);

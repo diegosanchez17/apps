@@ -66,6 +66,7 @@ import { openBankSheet } from './bank-sheet';
 import { exercisePicture } from './bank-rows';
 import { bankCount } from './bank-views';
 import { openTodayPicker } from './exercise-sheet';
+import { typedTick } from './typed-tick';
 import { addToday, canSkip, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday } from './today';
 import {
   activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, isBlankStart, markSetDone, markSetUndone, migrate, nextDayId,
@@ -263,6 +264,7 @@ function resetDay(): void {
 function pickDay(dayId: string): void {
   todayStore.save({ routineId: activeRoutine(data).id, dayId, date: new Date().toDateString() });
   chosen = undefined;
+  selectedSet = undefined;
   window.clearTimeout(refocusTimer);
   navigate('push', (animated) => {
     selectedDayId = dayId;
@@ -515,6 +517,9 @@ function refocusExercises(focus?: 'strip' | 'title'): void {
   const still = prefersReducedMotion();
   app.querySelector('main.container')?.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   (focus === 'strip' ? openFigure() : focus === 'title' ? box.querySelector<HTMLElement>('#wk-name') : null)?.focus({ preventScroll: true });
+  // Gone on by itself, the only word of it is said aloud.
+  const said = app.querySelector<HTMLElement>('[data-said]');
+  if (!focus && said) said.textContent = `Siguiente: ${box.querySelector('#wk-name')?.firstChild?.textContent ?? ''}`;
   if (!still) animate(box, [{ opacity: 0.4, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.23,1,.32,1)' });
 }
 
@@ -1543,21 +1548,12 @@ app.addEventListener('input', (event) => {
   persist();
 });
 
-// Writing the reps ticks the set: once they are left, it counts as done and the rest starts, as if its button had been
-// touched. Not when what is touched next is still in that set (its other figure, − or +): it is not finished yet.
-// What is being pressed must still be there when it is let go, so the tick waits for that click and goes just before it.
-let pressed: Element | undefined;
-let pendingTick: (() => void) | undefined;
-function flushTick(): void {
-  const tick = pendingTick;
-  pendingTick = undefined;
-  tick?.();
-}
-document.addEventListener('pointerdown', (event) => { pressed = event.target as Element; }, true);
-for (const type of ['pointerup', 'pointercancel']) {
-  document.addEventListener(type, () => window.setTimeout(() => { pressed = undefined; flushTick(); }, 0), true);
-}
-document.addEventListener('click', flushTick, true);
+// Writing the reps ticks the set once they are left (typed-tick.ts).
+const typed = typedTick((run, ms) => window.setTimeout(run, ms));
+document.addEventListener('pointerdown', (event) => typed.press(event.target), true);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => typed.release(), true);
+document.addEventListener('click', () => typed.click(), true);
+document.addEventListener('input', () => typed.type(), true);
 
 app.addEventListener('change', (event) => {
   const input = event.target;
@@ -1566,13 +1562,11 @@ app.addEventListener('change', (event) => {
   const dayId = currentDay()?.id;
   if (!at || at.field !== 'reps' || at.log.done || !at.log.reps.trim()) return;
   const block = input.closest('.wk-cur');
-  if (pressed && block?.contains(pressed)) return;
-  pendingTick = () => {
+  typed.leave((target) => target instanceof Node && !!block?.contains(target), () => {
     const now = document.activeElement;
     if (now !== input && now instanceof HTMLInputElement && block?.contains(now)) return;
     if (!at.log.done && currentDay()?.id === dayId) toggleSet(at.exerciseId, at.index);
-  };
-  if (!pressed) window.setTimeout(flushTick, 0);
+  });
 });
 
 // The archived routines <details> keeps its state across list re-renders.

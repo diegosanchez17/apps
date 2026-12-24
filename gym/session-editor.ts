@@ -161,7 +161,7 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
     ${original
       ? `<div class="se-day-head"><p class="se-day-name">${escapeHtml(original.day?.name ?? dayOf(original.dayId)?.name ?? '')}</p>
          <button type="button" class="icon-act" data-se-delete aria-label="Borrar entreno">${icon('trash')}</button></div>`
-      : `<div class="se-days" role="group" aria-label="Entreno" style="--n:${days.length}">${dayTabs()}</div>`}
+      : `<div class="se-days" role="group" aria-label="Entreno">${dayTabs()}</div>`}
     <div class="se-meta">
       <div class="field"><span>Fecha</span><div class="metric-seg se-when" role="group" aria-label="Fecha">${whenHtml()}</div></div>
       <label class="field se-minutes"><span>Duración</span>

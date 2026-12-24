@@ -253,7 +253,7 @@ html:has(#app[inert]) { overflow: hidden; }
 .says-text:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
 .says-count { position: absolute; right: 16px; top: 50%; translate: 0 -50%; color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .says-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
-.says-idea { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 650; transition: transform 160ms var(--ease-out); }
+.says-idea { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 650; transition: transform 160ms var(--ease-out); }
 .says-idea:active { transform: scale(.96); }
 .says-note { margin: 0 4px; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .says-foot { display: flex; align-items: center; gap: 12px; }
@@ -344,6 +344,7 @@ html:has(#app[inert]) { overflow: hidden; }
   border: 0; border-radius: 999px; background: var(--surface-2, rgba(127, 127, 127, .14)); color: var(--muted);
 }
 .md-sheet-x .icon { width: 20px; height: 20px; }
+.md-sheet-x::after { content: ''; position: absolute; inset: -2px; }
 .md-sheet-x:active { transform: scale(.94); }
 
 /* ---------- Day selector ---------- */
@@ -512,12 +513,15 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .ex-last-note b { font-weight: 700; color: var(--text); }
 .finish-early-btn { display: inline-flex; align-items: center; gap: 6px; }
 .finish-early-btn .icon { width: 15px; height: 15px; }
-.se-days { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
-.se-days .day-tab { padding: 10px 4px; background: var(--surface-2); }
-.se-days .day-tab strong { white-space: normal; text-wrap: balance; font-size: 12px; line-height: 1.15; }
+/* As many to a line as their names allow. */
+.se-days { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.se-days .day-tab { flex: 1 1 auto; max-width: 100%; min-height: 44px; padding: 8px 14px; background: var(--surface-2); }
+.se-days .day-tab strong { white-space: normal; text-wrap: balance; font-size: 13px; line-height: 1.15; }
 .se-days .day-tab.active { background: var(--day-from); }
 .se-day-name { margin: 0; font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 15px; text-transform: uppercase; color: var(--day-ink); }
 .se-meta { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 12px; align-items: end; }
+/* The three dates and the minutes do not fit side by side on a small phone. */
+@media (max-width: 379px) { .se-meta { grid-template-columns: minmax(0, 1fr); } }
 .se-when { display: grid; grid-template-columns: auto auto minmax(0, 1fr); width: 100%; }
 .se-when .metric-btn { min-height: 40px; padding: 0 12px; font-size: 13.5px; }
 .se-pick { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; overflow: hidden; }
@@ -848,6 +852,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
    with what. The answer stays under the thumb. */
 .is-maker .ex-titles h2 { white-space: normal; text-wrap: balance; line-height: 1.15; }
 .is-maker .bb-label { margin-top: 18px; }
+.is-maker .ex-chip { flex: 1 1 auto; padding: 0 6px; }
 .rm-body {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 14px 16px 12px 14px;
   border-radius: 24px; background: var(--surface);
