@@ -372,6 +372,8 @@ export function mountRoutines(root: HTMLElement | null, ctx: RoutinesContext): v
         const from = event.oldDraggableIndex;
         const to = event.newDraggableIndex;
         if (from === undefined || to === undefined || from === to) return;
+        // The day on show stays the same one, also when none has been picked yet and it is just the first.
+        state.dayId = selectedDay(routine, state)?.id;
         moveDay(ctx.data, routine.id, from, to);
         // Re-render once Sortable has finished its own cleanup.
         queueMicrotask(() => saveEdit(ctx));

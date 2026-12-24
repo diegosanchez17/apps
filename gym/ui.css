@@ -435,7 +435,7 @@ li:last-child > .li { border-bottom: 0; }
 .pr-length { white-space: nowrap; }
 .pr-what { display: block; font-size: 14px; font-weight: 500; color: var(--muted); }
 .pr-volume .pc-delta, .exp-row .pc-delta { font-size: 14px; font-weight: 700; color: var(--muted); }
-.pr-volume .pc-delta.up, .exp-row .pc-delta.up { color: var(--ok); }
+:is(.pr-volume, .exp-row) .pc-delta.up, .pc-delta.up { color: color-mix(in srgb, var(--ok) 68%, var(--text)); }
 .stats-day .rt-days { margin: -10px -16px -12px; }
 
 /* Lines on the page, as in every list; the one unfolded keeps its place. */
@@ -535,7 +535,10 @@ li:last-child > .li { border-bottom: 0; }
 .settings .select select option { background: var(--bg); color: var(--text); }
 .settings .select .icon { right: 0; transform: none; }
 .settings .li:has(select:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 10px; }
-.st-logout { width: auto; justify-self: start; min-height: 44px; margin: -8px -12px 0; padding: 0 12px; border-radius: var(--round-icon); background: none; }
+.st-logout { width: auto; justify-self: start; min-height: 44px; margin: -8px -12px 0; padding: 0 12px; border-radius: var(--round-icon); background: none; color: color-mix(in srgb, var(--danger) 88%, var(--text)); }
+
+/* On the soft tone of the day, the words in the ink of the theme: the day's own ink falls short on the sand ones. */
+:is(.bank-phase[aria-pressed="true"], .bank-phase[aria-selected="true"], .bank-muscle.is-main, .bank-focus li.is-main) { color: var(--text); }
 
 /* ---------- «Tienda» ---------- */
 
