@@ -64,7 +64,7 @@ Barra flotante con **Entreno, Progreso, Minimi y Amigos**. La activa lleva una p
 | Pantalla | Hoy | Nueva |
 |---|---|---|
 | Rutinas, editor de rutina, banco | Pestaña Rutinas | Entreno, botón con el nombre de la rutina |
-| Crear rutina automáticamente | Varita sin nombre | «Nueva rutina» |
+| Crear rutina automáticamente | Varita sin nombre | «Nueva rutina» (entera) y «Añadir día» (uno) |
 | Tienda | Pestaña propia | Minimi |
 | Logros, Ajustes | Perfil | Minimi |
 | Amigos y plaza | Dentro de Perfil | Pestaña propia |
@@ -124,8 +124,10 @@ De arriba abajo (`menu-lados-primera-vez.webp`, `noche.webp`):
 ## Rutinas
 Se abre desde Entreno (`rutina-dia-banco.webp`).
 
-- **Lista:** la activa arriba con sus días y el enfoque de cada uno, y editar y duplicar en iconos. Debajo, «Otras rutinas» con «Activar» y su «···», las archivadas plegadas, el banco y «Nueva rutina».
-- **Nueva rutina:** una hoja con «La hago yo» y «Que me la haga la app».
+- **Lista:** la activa arriba con sus días y el enfoque de cada uno, y editar y duplicar en iconos. Debajo, «Otras rutinas» con «Activar» y su «···», las archivadas plegadas y el banco. Cada lista acaba con lo que se le añade: «Añadir día» al final de los días y «Nueva rutina» al final de las rutinas, con la misma forma y sin botón grande.
+- **Una rutina es un conjunto de días** (cambio del 24-12-2026, pedido al probarla): se crean por separado y ninguna de las dos hojas ofrece la otra.
+  - **Nueva rutina:** «La hago yo» o «Que me la haga la app». La app pregunta cuántos días (de 2 a 6), cuánto tiempo y con qué, y propone todos: 2, tren superior e inferior; 3, empuje, tirón y pierna; 4, superior e inferior dos veces; 5, los tres más superior e inferior; 6, los tres dos veces. Sin material no hay ejercicios de tirón, así que va por mitades del cuerpo. Cada día se abre para cambiarlo antes de «Crear rutina». No se activa sola.
+  - **Añadir día:** «Lo hago yo» o «Que me lo haga la app», desde la lista o desde el editor. La hoja dice a qué rutina va, y el botón final también.
 - **Editor:** el nombre se toca para cambiarlo, los días van en pastillas que se ordenan arrastrando y los ejercicios en líneas. Bajo las pastillas, el nombre y el enfoque del día con editar y quitar en iconos; editar abre su hoja de siempre (nombre, nombre corto, enfoque y color). «Listo» guarda, y al salir con cambios pregunta, como hoy.
 - **Banco:** sigue siendo una hoja, aunque el dibujo la enseñe como pantalla. Buscador, grupos musculares con figura, «Tu rutina» y «Vistos hace poco», con sus filtros de hoy. Elegir un ejercicio para añadir o cambiar usa las mismas piezas.
 

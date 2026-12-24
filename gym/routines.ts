@@ -17,8 +17,9 @@ import { isUnilateral, sideOrderHtml } from './sides';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
 import { bankEntryHtml } from './bank-views';
-import { openNewRoutine } from './new-routine-sheet';
-import { openRoutineMaker } from './routine-maker-sheet';
+import { askWhoMakes } from './maker-choice-sheet';
+import { keepAsDay, keepAsRoutine } from './routine-maker';
+import { openMaker } from './routine-maker-sheet';
 import { bankIfLoaded } from './bank';
 import { exercisePicture } from './bank-rows';
 import { askConfirm } from '../shared/confirm';
@@ -128,6 +129,12 @@ export function activeTools(data: GymData): string {
   return tool('rt-edit', 'edit', 'Editar') + tool('rt-dup', 'copy', 'Duplicar');
 }
 
+// The last row of a list, with what is added to it: a day to this routine, or a routine beside the others.
+const addRow = (action: string, label: string): string => `
+      <li><button type="button" class="li rt-line rt-add" data-action="${action}" aria-haspopup="dialog">
+        <span class="rt-plus" aria-hidden="true">${icon('plus')}</span><b class="li-main">${label}</b>
+      </button></li>`;
+
 // The routine in use: each day with its first figure, its colour, what it trains and how much; it opens the editor on it.
 function renderActive(data: GymData, routine: Routine): string {
   const day = (d: RoutineDay): string => {
@@ -141,7 +148,7 @@ function renderActive(data: GymData, routine: Routine): string {
   };
   return `
       <p class="rt-meta">${summary(data, routine, true)}</p>
-      <ul class="hm-list" aria-label="Días de la rutina">${routine.days.map(day).join('')}</ul>`;
+      <ul class="hm-list" aria-label="Días de la rutina">${routine.days.map(day).join('')}${addRow('rt-add-day', 'Añadir día')}</ul>`;
 }
 
 // Any other routine: a row with its dates, «Activar» and (unless archived) the ⋯ menu; its name opens the editor.
@@ -176,14 +183,14 @@ function renderList(data: GymData): string {
   const archived = data.routines.filter((r) => r.id !== active.id && r.archived).sort(recent);
   return `
     <div class="routines">${renderActive(data, active)}
-      ${others.length ? `<h2 class="hm-title">Otras rutinas</h2><ul class="hm-list">${others.map((r) => renderOther(data, r, false)).join('')}</ul>` : ''}
+      <h2 class="hm-title">Otras rutinas</h2>
+      <ul class="hm-list">${others.map((r) => renderOther(data, r, false)).join('')}${addRow('rt-new', 'Nueva rutina')}</ul>
       ${archived.length ? `
         <details class="rt-archived" ${archivedOpen ? 'open' : ''}>
           <summary>Archivadas (${archived.length})${icon('chevron')}</summary>
           <ul class="hm-list">${archived.map((r) => renderOther(data, r, true)).join('')}</ul>
         </details>` : ''}
       ${bankEntryHtml(bankIfLoaded()?.list.length)}
-      <button type="button" class="go" data-action="rt-new" aria-haspopup="dialog">${icon('plus')}Nueva rutina</button>
     </div>`;
 }
 
@@ -601,7 +608,7 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
     state.dayId = dayId;
     // Only the day's content changes: a quick fade instead of replaying the editor's entry animation.
     ctx.rerender();
-    for (const element of document.querySelectorAll('.rt-day-card, .rt-exercises, [data-action="rt-add-exercise"]')) {
+    for (const element of document.querySelectorAll('.rt-day, .rt-exercises, [data-action="rt-add-exercise"]')) {
       animate(element, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
     }
     document.querySelector<HTMLElement>(`[data-action="rt-day"][data-day-id="${CSS.escape(dayId)}"]`)?.focus({ preventScroll: true });
@@ -659,7 +666,17 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
     const again = document.querySelector<HTMLElement>(`.rt-ex-row.is-open ${selector}`);
     (again && !(again as HTMLButtonElement).disabled ? again : document.querySelector<HTMLElement>('.rt-ex-row.is-open .ex-stepper button:not(:disabled)'))?.focus({ preventScroll: true });
   } else if (action === 'rt-add-day') {
-    openDaySheet(ctx, routine.id);
+    askWhoMakes('day', {
+      hand: () => openDaySheet(ctx, routine.id),
+      app: () => openMaker(ctx.data, {
+        kind: 'day', routineId: routine.id,
+        keep(made, bank) {
+          state.dayId = keepAsDay(ctx.data, made, bank, routine.id).id;
+          saveEdit(ctx);
+          closeSheet();
+        },
+      }),
+    }, routine.name);
   } else if (action === 'rt-exercise' || action === 'rt-add-exercise') {
     const day = selectedDay(routine, state);
     if (!day) return true;
@@ -680,6 +697,45 @@ function activate(ctx: RoutinesContext, id: string): void {
   showToast('Rutina activada', routine.name, { color: routine.days[0]?.color });
 }
 
+function makeRoutineForMe(ctx: RoutinesContext): void {
+  const isFirst = isBlankStart(ctx.data);
+  openMaker(ctx.data, {
+    kind: 'routine',
+    keep(days, bank) {
+      const routine = keepAsRoutine(ctx.data, days, bank);
+      ctx.persist();
+      closeSheet();
+      ctx.rerender();
+      showToast('Rutina creada', routine.name, {
+        color: routine.days[0].color,
+        ...(!isFirst && { action: { label: 'Activar', onClick: () => activate(ctx, routine.id) } }),
+      });
+    },
+  });
+}
+
+// From the list. By hand it is filled in the editor, already on that day; made by the app, it needs nothing else.
+function addDayTo(ctx: RoutinesContext, routine: Routine): void {
+  askWhoMakes('day', {
+    hand() {
+      closeSheet();
+      const next = editRoutine(ctx.data, routine.id);
+      if (next.screen === 'edit') next.dayId = addDay(next.copy.data, routine.id).id;
+      openEditor(ctx, next);
+    },
+    app: () => openMaker(ctx.data, {
+      kind: 'day', routineId: routine.id,
+      keep(made, bank) {
+        const day = keepAsDay(ctx.data, made, bank, routine.id);
+        ctx.persist();
+        closeSheet();
+        ctx.rerender();
+        showToast('Día añadido', `${day.name}, en ${routine.name}`, { color: day.color });
+      },
+    }),
+  }, routine.name);
+}
+
 export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): boolean {
   const button = target.closest<HTMLElement>('[data-action^="rt-"]');
   if (!button) return false;
@@ -698,14 +754,17 @@ export function handleRoutinesClick(target: HTMLElement, ctx: RoutinesContext): 
     openBankBrowser(data);
     return true;
   }
-  const makeForMe = (): void => openRoutineMaker({ data, persist: ctx.persist, rerender: ctx.rerender, activate: ({ id: made }) => activate(ctx, made) });
   if (action === 'rt-make') {
-    makeForMe();
+    makeRoutineForMe(ctx);
+    return true;
+  }
+  if (action === 'rt-add-day') {
+    addDayTo(ctx, activeRoutine(data));
     return true;
   }
   const routine = id ? findRoutine(data, id) : undefined;
   if (action === 'rt-new') {
-    openNewRoutine({ app: makeForMe, hand: () => openEditor(ctx, editRoutine(data)) });
+    askWhoMakes('routine', { app: () => makeRoutineForMe(ctx), hand: () => { closeSheet(); openEditor(ctx, editRoutine(data)); } });
   } else if (!routine) {
     return false;
   } else if (action === 'rt-edit') {

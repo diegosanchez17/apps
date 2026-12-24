@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import bankData from './bank-data.json';
 import { BANK_GROUPS, makeBankIndex, type BankExercise } from './bank';
-import { activeRoutine, createExerciseDef, isBlankStart, migrate, type GymData } from './data';
+import { activeRoutine, createExerciseDef, createRoutine, isBlankStart, migrate, type GymData } from './data';
 import { KITS, POOL, type Kit } from './routine-pool';
 import {
-  availableGroups, countFor, keepAsDay, keepAsRoutine, knownExercises, makeWorkout, MAX_EXERCISES, maxCount, minutesFor, nameOf, PRESETS,
-  swapExercise, TIMES, titleOf, withCount, type Made,
+  availableGroups, countFor, keepAsDay, keepAsRoutine, knownExercises, makeRoutine, makeWorkout, MAX_EXERCISES, maxCount, minutesFor, nameOf,
+  PRESETS, ROUTINE_DAYS, swapExercise, TIMES, titleOf, weekOf, withCount, type Made,
 } from './routine-maker';
 
 const bank = makeBankIndex(bankData as BankExercise[]);
@@ -271,41 +271,105 @@ describe('Its name', () => {
   });
 });
 
+describe('A whole routine', () => {
+  const kits = Object.keys(KITS) as Kit[];
+  const options = (seed = 1, hidden = new Set<string>()) => ({ random: seeded(seed), known: new Set<string>(), hidden });
+  const routine = (days: number, kit: Kit = 'gym', minutes = 40, seed = 1): Made[] => makeRoutine({ days, minutes, kit }, bank, options(seed));
+
+  it('shares the week out as it is usually done, each day with a name of its own', () => {
+    const names = (days: number): string[] => weekOf(days, 'gym').map(({ title }) => title);
+    expect(names(2)).toEqual(['Tren superior', 'Tren inferior']);
+    expect(names(3)).toEqual(['Empuje', 'Tirón', 'Pierna']);
+    expect(names(4)).toEqual(['Tren superior A', 'Tren inferior A', 'Tren superior B', 'Tren inferior B']);
+    expect(names(5)).toEqual(['Empuje', 'Tirón', 'Pierna', 'Tren superior', 'Tren inferior']);
+    expect(names(6)).toEqual(['Empuje A', 'Tirón A', 'Pierna A', 'Empuje B', 'Tirón B', 'Pierna B']);
+  });
+
+  it('has the days asked for, each with exercises and within its time, whatever the equipment', () => {
+    for (const days of ROUTINE_DAYS) for (const kit of kits) for (const minutes of TIMES) {
+      const made = routine(days, kit, minutes);
+      const where = `${days} días, ${kit}, ${minutes} min`;
+      expect(made, where).toHaveLength(days);
+      expect(new Set(made.map(titleOf)).size, where).toBe(days);
+      for (const day of made) {
+        expect(day.exercises.length, `${where}, ${titleOf(day)}`).toBeGreaterThanOrEqual(2);
+        expect(day.minutes, `${where}, ${titleOf(day)}`).toBeLessThanOrEqual(minutes * 1.1);
+      }
+    }
+  });
+
+  it('leaves no big muscle out of the week', () => {
+    for (const days of ROUTINE_DAYS) for (const kit of kits) for (const seed of [1, 2, 3]) {
+      const trained = new Set(routine(days, kit, 40, seed).flatMap(groupsOf));
+      const can = availableGroups(kit);
+      for (const group of ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Abdomen', 'Cuádriceps', 'Femoral', 'Glúteo'].filter((g) => can.includes(g))) {
+        expect(trained, `${days} días, ${kit}`).toContain(group);
+      }
+    }
+  });
+
+  it('does not train the same way the days that come twice', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const [first, , second] = routine(4, 'gym', 40, seed).map(idsOf);
+      expect(second.filter((id) => first.includes(id)).length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('keeps the name of a day when its exercises change', () => {
+    const [push] = routine(3);
+    const more = withCount(push, push.exercises.length + 1, bank, options());
+    expect(titleOf(more)).toBe('Empuje');
+    expect(titleOf(swapExercise(more, 0, bank, options())!)).toBe('Empuje');
+  });
+
+  it('skips a day with everything hidden', () => {
+    const legs = new Set(['Cuádriceps', 'Femoral', 'Glúteo', 'Gemelo'].flatMap((group) => POOL[group].flatMap((move) => move.gym ?? [])));
+    expect(makeRoutine({ days: 3, minutes: 40, kit: 'gym' }, bank, options(1, legs)).map(titleOf)).toEqual(['Empuje', 'Tirón']);
+  });
+});
+
 describe('Keeping it', () => {
   let data: GymData;
   beforeEach(() => { data = migrate(undefined); });
   const made = make({ groups: ['Espalda', 'Bíceps'] });
 
-  it('becomes the first routine of someone who had none', () => {
+  const week = makeRoutine({ days: 3, minutes: 40, kit: 'gym' }, bank, { random: seeded(1), known: new Set(), hidden: new Set() });
+
+  it('becomes the first routine of someone who had none, with all its days', () => {
     expect(isBlankStart(data)).toBe(true);
-    const routine = keepAsRoutine(data, made, bank);
+    const routine = keepAsRoutine(data, week, bank);
     expect(data.routines).toEqual([routine]);
     expect(activeRoutine(data)).toBe(routine);
-    expect(routine).toMatchObject({ name: 'Bíceps y espalda', days: [{ name: 'Bíceps y espalda', focus: '' }] });
+    expect(routine.name).toBe('Rutina de 3 días');
+    expect(routine.days.map(({ name }) => name)).toEqual(['Empuje', 'Tirón', 'Pierna']);
+    expect(routine.days[0].focus).toBe('Pecho · hombro · tríceps');
     expect(isBlankStart(data)).toBe(false);
   });
 
-  it('is a new routine that leaves the active one alone', () => {
-    keepAsRoutine(data, made, bank);
+  it('is a new routine that leaves the active one alone, each day in its own colour', () => {
+    keepAsRoutine(data, week, bank);
     const active = activeRoutine(data);
-    const legs = keepAsRoutine(data, make({ groups: presetOf('Pierna') }), bank);
+    const before = JSON.stringify(active);
+    const other = keepAsRoutine(data, week.slice(0, 2), bank);
     expect(activeRoutine(data)).toBe(active);
+    expect(JSON.stringify(active)).toBe(before);
     expect(data.routines).toHaveLength(2);
-    expect(legs.days).toHaveLength(1);
-    expect(legs.days[0].focus).toBe('Cuádriceps · femoral · glúteo · gemelo');
-    expect(legs.days[0].color).not.toBe(active.days[0].color);
+    expect(other.name).toBe('Rutina de 2 días');
+    expect(other.days).toHaveLength(2);
+    expect(new Set(active.days.map(({ color }) => color)).size).toBe(3);
   });
 
-  it('or one more day of the active routine', () => {
-    const active = keepAsRoutine(data, made, bank);
-    const day = keepAsDay(data, make({ groups: ['Abdomen'] }), bank);
-    expect(data.routines).toHaveLength(1);
-    expect(active.days.map((d) => d.name)).toEqual(['Bíceps y espalda', 'Abdominales']);
-    expect(day.color).not.toBe(active.days[0].color);
+  it('or one more day of the routine it is for, and of no other', () => {
+    const active = keepAsRoutine(data, week, bank);
+    const other = createRoutine(data, 'Verano');
+    const day = keepAsDay(data, make({ groups: ['Abdomen'] }), bank, other.id);
+    expect(active.days).toHaveLength(3);
+    expect(other.days.map(({ name }) => name)).toEqual(['Día 1', 'Abdominales']);
+    expect(day.color).not.toBe(other.days[0].color);
   });
 
   it('keeps the sets, reps and rest shown, linked to the bank', () => {
-    const [day] = keepAsRoutine(data, made, bank).days;
+    const day = keepAsDay(data, made, bank, activeRoutine(data).id);
     expect(day.exercises.map(({ sets, reps, restSeconds }) => ({ sets, reps, restSeconds })))
       .toEqual(made.exercises.map(({ sets, reps, restSeconds }) => ({ sets, reps, restSeconds })));
     expect(day.exercises.map((e) => data.exercises[e.exerciseId].bankId)).toEqual(idsOf(made));
@@ -318,7 +382,7 @@ describe('Keeping it', () => {
     expect(knownExercises(data, bank)).toEqual({ known: new Set([id]), hidden: new Set() });
     mine.hidden = true;
     expect(knownExercises(data, bank).hidden).toEqual(new Set([id]));
-    const [day] = keepAsRoutine(data, made, bank).days;
+    const day = keepAsDay(data, made, bank, activeRoutine(data).id);
     expect(day.exercises[0].exerciseId).toBe(mine.id);
     expect(mine.hidden).toBeUndefined();
   });

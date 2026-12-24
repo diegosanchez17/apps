@@ -1,9 +1,10 @@
-// «Crear automáticamente»: a workout made from the muscles, the number of exercises (or the time) and the equipment the
-// person chooses, out of the hand-picked exercises of routine-pool.ts. Rules only, no screen: that is routine-maker-sheet.ts.
+// What the app makes for the person, out of the hand-picked exercises of routine-pool.ts: a day, from its muscles, the
+// number of exercises (or the time) and the equipment; or a whole routine, which is several of those days, from how many
+// there are in a week. Rules only, no screen: that is routine-maker-sheet.ts.
 
 import { BANK_GROUPS, bankForDef, linkedDef, type BankExercise, type BankIndex } from './bank';
 import {
-  activateRoutine, activeRoutine, addDay, addExercise, createExerciseDef, createRoutine, isBlankStart, suggestDay,
+  activateRoutine, activeRoutine, addDay, addExercise, createExerciseDef, createRoutine, isBlankStart,
   type GymData, type Routine, type RoutineDay,
 } from './data';
 import { POOL, type Kit, type Move, type Role } from './routine-pool';
@@ -22,7 +23,8 @@ export const PRESETS: readonly { label: string; groups: string[] }[] = [
   { label: 'Cuerpo entero', groups: ['Pecho', 'Espalda', 'Hombro', 'Abdomen', 'Cuádriceps', 'Femoral'] },
 ];
 
-export interface Request { groups: readonly string[]; count: number; kit: Kit }
+// `title`: what the day is called in the routine it was made for; without it, its muscles name it.
+export interface Request { groups: readonly string[]; count: number; kit: Kit; title?: string }
 
 export interface MadeExercise {
   bankId: string; group: string; move: string; role: Role; sets: number; reps: string; restSeconds: number;
@@ -181,6 +183,51 @@ function finish(request: Request, drawn: readonly (Drawn & { seen?: string[] })[
 export const makeWorkout = (request: Request, bank: BankIndex, options: Options): Made =>
   finish(request, draw(request, options), bank, options.hidden);
 
+// ---- A whole routine ----
+
+export const ROUTINE_DAYS = [2, 3, 4, 5, 6] as const;
+
+export interface PlannedDay { title: string; groups: readonly string[] }
+
+// The usual ways of sharing the body out. The abs go where there is most room for them.
+const PUSH: PlannedDay = { title: 'Empuje', groups: ['Pecho', 'Hombro', 'Tríceps'] };
+const PULL: PlannedDay = { title: 'Tirón', groups: ['Espalda', 'Bíceps', 'Abdomen'] };
+const LEGS: PlannedDay = { title: 'Pierna', groups: ['Cuádriceps', 'Femoral', 'Glúteo', 'Gemelo'] };
+const UPPER: PlannedDay = { title: 'Tren superior', groups: ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps'] };
+const LOWER: PlannedDay = { title: 'Tren inferior', groups: ['Cuádriceps', 'Femoral', 'Glúteo', 'Abdomen', 'Gemelo'] };
+const SPLITS: Record<number, readonly PlannedDay[]> = {
+  2: [UPPER, LOWER], 3: [PUSH, PULL, LEGS], 4: [UPPER, LOWER, UPPER, LOWER], 5: [PUSH, PULL, LEGS, UPPER, LOWER], 6: [PUSH, PULL, LEGS, PUSH, PULL, LEGS],
+};
+// Nothing pulls without equipment, so there the week goes by halves of the body.
+const BARE_UPPER: PlannedDay = { title: 'Tren superior', groups: ['Pecho', 'Tríceps', 'Abdomen'] };
+const BARE_WHOLE: PlannedDay = { title: 'Cuerpo entero', groups: ['Pecho', 'Cuádriceps', 'Glúteo', 'Femoral', 'Abdomen'] };
+const BARE_SPLITS: Record<number, readonly PlannedDay[]> = {
+  2: [BARE_UPPER, LEGS], 3: [BARE_UPPER, LEGS, BARE_WHOLE], 4: [BARE_UPPER, LEGS, BARE_UPPER, LEGS],
+  5: [BARE_UPPER, LEGS, BARE_WHOLE, BARE_UPPER, LEGS], 6: [BARE_UPPER, LEGS, BARE_WHOLE, BARE_UPPER, LEGS, BARE_WHOLE],
+};
+
+// The days of a routine, in order. The ones that come twice are told apart by a letter.
+export function weekOf(days: number, kit: Kit): PlannedDay[] {
+  const week = (kit === 'none' ? BARE_SPLITS : SPLITS)[days] ?? [];
+  return week.map((day, at) => {
+    const isTwice = week.filter(({ title }) => title === day.title).length > 1;
+    return isTwice ? { ...day, title: `${day.title} ${week.slice(0, at).some(({ title }) => title === day.title) ? 'B' : 'A'}` } : day;
+  });
+}
+
+// Every day of the routine, made one after another: what one has already is left for last in the next ones.
+export function makeRoutine({ days, minutes, kit }: { days: number; minutes: number; kit: Kit }, bank: BankIndex, options: Options): Made[] {
+  const avoid = new Set(options.avoid);
+  const made: Made[] = [];
+  for (const { title, groups } of weekOf(days, kit)) {
+    const day = makeWorkout({ title, groups, kit, count: countFor(groups, kit, minutes, options.hidden) }, bank, { ...options, avoid });
+    if (!day.exercises.length) continue;
+    day.exercises.forEach(({ bankId }) => avoid.add(bankId));
+    made.push(day);
+  }
+  return made;
+}
+
 // The same workout with more or fewer exercises: the ones that stay keep their place.
 export function withCount(made: Made, count: number, bank: BankIndex, options: Options): Made {
   const request = { ...made.request, count: Math.max(1, Math.min(count, MAX_EXERCISES)) };
@@ -244,8 +291,11 @@ export function nameOf(groups: readonly string[]): string {
 }
 
 const trained = (made: Made): string[] => [...new Set(made.exercises.map(({ group }) => group))];
-// What was asked for when it was a shortcut (a leg day without calves is still one); else, the muscles it does train.
-export const titleOf = (made: Made): string => presetOf(made.request.groups) ?? nameOf(trained(made));
+// Its place in a routine, or what was asked for when it was a shortcut (a leg day without calves is still one); else, the
+// muscles it does train.
+export const titleOf = (made: Made): string => made.request.title ?? presetOf(made.request.groups) ?? nameOf(trained(made));
+// Its muscles, for the line under its name; empty when the name already says them all.
+export const focusOfDay = (made: Made): string => focusOf(trained(made), titleOf(made));
 
 // The muscles under the name of the day, when the name does not already say them all.
 function focusOf(groups: readonly string[], name: string): string {
@@ -273,7 +323,7 @@ export function knownExercises(data: GymData, bank: BankIndex): Pick<Options, 'k
 // Fills a day with the workout. Exercises the person already has are used as they are, with their weights.
 function fillDay(data: GymData, routineId: string, day: RoutineDay, made: Made, bank: BankIndex): void {
   day.name = titleOf(made);
-  day.focus = focusOf(trained(made), day.name);
+  day.focus = focusOfDay(made);
   for (const { bankId, sets, reps, restSeconds } of made.exercises) {
     const exercise = bank.byId.get(bankId);
     if (!exercise) continue;
@@ -284,27 +334,20 @@ function fillDay(data: GymData, routineId: string, day: RoutineDay, made: Made, 
   }
 }
 
-// One more day of the active routine.
-export function keepAsDay(data: GymData, made: Made, bank: BankIndex): RoutineDay {
-  const routine = activeRoutine(data);
-  const day = addDay(data, routine.id);
-  fillDay(data, routine.id, day, made, bank);
+// One more day of a routine.
+export function keepAsDay(data: GymData, made: Made, bank: BankIndex, routineId: string): RoutineDay {
+  const day = addDay(data, routineId);
+  fillDay(data, routineId, day, made, bank);
   return day;
 }
 
-// A routine of its own, with that one day. The active one stays as it is, unless the person had none yet: then this is it.
-export function keepAsRoutine(data: GymData, made: Made, bank: BankIndex): Routine {
-  if (isBlankStart(data)) {
-    const first = activeRoutine(data);
-    first.name = keepAsDay(data, made, bank).name;
-    activateRoutine(data, first.id);
-    return first;
-  }
-  const { color } = suggestDay(data, activeRoutine(data).id);
-  const routine = createRoutine(data, '');
-  const [day] = routine.days;
-  day.color = color;
-  fillDay(data, routine.id, day, made, bank);
-  routine.name = day.name;
+// A routine with all those days. The active one stays as it is, unless the person had none yet: then this is it.
+export function keepAsRoutine(data: GymData, days: readonly Made[], bank: BankIndex): Routine {
+  const isFirst = isBlankStart(data);
+  const routine = isFirst ? activeRoutine(data) : createRoutine(data, '');
+  routine.name = `Rutina de ${days.length} ${days.length === 1 ? 'día' : 'días'}`;
+  routine.days = [];
+  for (const made of days) keepAsDay(data, made, bank, routine.id);
+  if (isFirst) activateRoutine(data, routine.id);
   return routine;
 }
