@@ -9,6 +9,7 @@ import { characterSvg } from './character-art';
 import type { GymData } from './data';
 import { homeShade, homeSvg } from './home-art';
 import { isBedtime, meFrom } from './plaza';
+import { minimiOf } from './held';
 import { homeOf } from './homes';
 import { levelFor } from './level';
 import { petSvg } from './pet-art';
@@ -42,7 +43,7 @@ export function profileHead(data: GymData, now = Date.now()): string {
   const home = homeOf(data);
   // With no workout yet there is nothing to be sad about, only a first day ahead.
   const special = data.sessions.length || isBedtime(now) ? homeFigure(meFrom(data, now), now, home, 'pf-guy') : undefined;
-  const figure = special ?? characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '58 86 84 168', className: 'pf-guy hm-calm', stature: 0.5 });
+  const figure = special ?? characterSvg(minimiOf(data) ?? DEFAULT_CHARACTER, { view: '58 86 84 168', className: 'pf-guy hm-calm', stature: 0.5 });
   // Over the house, only what it says.
   return `
     <div class="pf-stage">

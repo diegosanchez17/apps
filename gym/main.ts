@@ -16,6 +16,7 @@ import { syncBlock } from './blocks';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { blockPassed, coinsFor, recordGame, shopItem, type ShopItem } from './shop';
+import { minimiOf, ownedItems } from './held';
 import { homeOf, ownedHomes, type HomeId } from './homes';
 import { ownedPets, petOf, type PetId } from './pets';
 import { openStatusSheet } from './status-sheet';
@@ -35,7 +36,7 @@ import { syncSplash } from './character-splash';
 import { enableBuddies, perchHtml, restBuddyHtml } from './buddy';
 import { DEFAULT_CHARACTER } from './character';
 import { liveAtHome, pleasePet, settleSays } from './home-life';
-import { openEarnSheet, openItemSheet, renderShop } from './shop-view';
+import { openEarnSheet, openItemSheet, renderShop, yours } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
@@ -165,11 +166,12 @@ tabbar.addEventListener('click', (event) => {
 // Kept with «Listo», also for the opening screen of the next visit.
 function editCharacter(naming = false): void {
   openCharacterEditor({
-    character: data.character,
+    character: minimiOf(data),
     name: data.characterName,
     naming,
     home: homeOf(data),
     homes: ownedHomes(data),
+    items: ownedItems(data),
     pet: petOf(data),
     pets: ownedPets(data),
     onSave(character, name, home, pet) {
@@ -182,7 +184,7 @@ function editCharacter(naming = false): void {
       if (pet) data.pet = pet;
       else if (petOf(data)) delete data.pet;
       persist();
-      syncSplash(data.character);
+      syncSplash(minimiOf(data));
     },
     onClose() {
       if (view === 'settings' || view === 'profile') render();
@@ -214,7 +216,7 @@ let stillAtHome = (): void => {};
 function mountHome(): void {
   stillAtHome();
   stillAtHome = view !== 'profile' ? () => {}
-    : liveAtHome(app.querySelector<HTMLElement>('.pf-stage'), data.character ?? DEFAULT_CHARACTER, { isLively: moodOf(meFrom(data, Date.now()), Date.now()) === 'today', stature: 0.5 });
+    : liveAtHome(app.querySelector<HTMLElement>('.pf-stage'), minimiOf(data) ?? DEFAULT_CHARACTER, { isLively: moodOf(meFrom(data, Date.now()), Date.now()) === 'today', stature: 0.5 });
 }
 
 document.addEventListener('keydown', (event) => {
@@ -961,7 +963,7 @@ function render(animateEntry = false): void {
     store.refresh(data);
     refreshSettings();
     applyTheme(data);
-    syncSplash(data.character);
+    syncSplash(minimiOf(data));
   }
   applyDayColor();
   const routineName = escapeHtml(activeRoutine(data).name);
@@ -1334,15 +1336,24 @@ function openShopItem(id: string): void {
     render();
     showToast('¡Ya está en casa!', `${item.name} · en tu perfil`, { icon: icon('check') });
   };
+  const hold = (item: ShopItem): void => {
+    data.character = { ...(data.character ?? DEFAULT_CHARACTER), item: item.id };
+    persist();
+    syncSplash(minimiOf(data));
+    render();
+    showToast('¡A la mano!', `${item.name} · en tu perfil`, { icon: icon('check') });
+  };
   openItemSheet(data, id, {
     bought(item) {
+      // Bought to be held: it goes straight to the hand. What was there is kept, in the editor.
+      if (item.kind === 'item') { hold(item); return; }
       // With no other there, a new pet goes straight home.
       if (item.kind === 'pet' && !petOf(data)) { takeHome(item); return; }
       persist();
       // A choice kept from before (say, after restoring an older backup) applies again as soon as it is owned.
       applyTheme(data);
       render();
-      showToast('¡Es tuya!', `${item.name} · ya puedes ${item.kind === 'pet' ? 'llevarla a casa' : 'usarla'}`, { icon: coinMini() });
+      showToast(`¡Es ${yours(item.kind)}!`, `${item.name} · ya puedes ${item.kind === 'pet' ? 'llevarla a casa' : item.kind === 'theme' ? 'usarlo' : 'usarla'}`, { icon: coinMini() });
     },
     use(item) {
       if (item.kind === 'palette') {
@@ -1357,6 +1368,7 @@ function openShopItem(id: string): void {
         return;
       }
       if (item.kind === 'pet') { takeHome(item); return; }
+      if (item.kind === 'item') { hold(item); return; }
       if (item.kind === 'theme') settings.theme = item.id as GymSettings['theme'];
       else settings.celebration = item.id;
       saveSettings();
@@ -1365,7 +1377,7 @@ function openShopItem(id: string): void {
       showToast('Puesta', item.kind === 'theme' ? `Tema ${item.name}` : `${item.name} al terminar el entreno`, { icon: icon('check') });
     },
     tryIt: (item) => tryItem(item.id),
-    inUse: (item) => (item.kind === 'home' ? homeOf(data) : item.kind === 'pet' ? petOf(data) : item.kind === 'theme' ? looks(data).theme : looks(data).celebration) === item.id,
+    inUse: (item) => (item.kind === 'home' ? homeOf(data) : item.kind === 'pet' ? petOf(data) : item.kind === 'item' ? (minimiOf(data) ?? DEFAULT_CHARACTER).item : item.kind === 'theme' ? looks(data).theme : looks(data).celebration) === item.id,
   });
 }
 
@@ -1845,7 +1857,7 @@ app.addEventListener('submit', (event) => {
 });
 
 loadAccount(() => { if (view === 'settings' && !isSheetOpen()) render(); });
-enableBuddies(() => data.character ?? DEFAULT_CHARACTER, () => data.characterName);
+enableBuddies(() => minimiOf(data) ?? DEFAULT_CHARACTER, () => data.characterName);
 render();
 // The bank is its own chunk: once it arrives, the exercises on screen get their photo and their «ficha técnica».
 void loadBank().then((bank) => {
@@ -1871,7 +1883,7 @@ if (data.sessions.length) void keepStorage();
 
 // The opening screen (index.html) animates on its own; once it has faded, take it out of the page. A tap skips it.
 // The drawing may have changed with an update of the app: the next opening screen gets the current one.
-syncSplash(data.character);
+syncSplash(minimiOf(data));
 const splash = document.getElementById('splash');
 if (splash) {
   splash.addEventListener('animationend', (event) => { if (event.target === splash) splash.remove(); });

@@ -1922,6 +1922,8 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .sh-kind-palette.sh-card .sh-preview, .sh-kind-celebration.sh-card .sh-preview { height: 96px; }
 .sh-kind-pet.sh-card .sh-preview { height: 116px; background: linear-gradient(#a9d3e0 76%, #8cbf8a 76%); }
 .sh-kind-pet.sh-card .pet { width: 90px; height: 90px; }
+.sh-kind-item.sh-card .sh-preview { height: 116px; background: #d9cec5; }
+.sh-kind-item.sh-card .held { width: 104px; height: 104px; }
 .sh-name { font-size: 14px; font-weight: 700; line-height: 1.2; }
 /* Not affordable yet: only the price says so; the preview keeps its true colours. */
 .sh-card.is-short .sh-price { color: var(--muted); }
@@ -1957,9 +1959,10 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .sh-sheet { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 4px; text-align: center; }
 .sh-preview-lg { width: 168px; height: 208px; margin: 4px 0 14px; border-radius: 24px; box-shadow: var(--shadow); }
 .sh-kind-palette .sh-preview-lg, .sh-kind-celebration .sh-preview-lg { width: 220px; height: 150px; }
-/* A home, with one's own Minimi already in it; a pet, at home with it. */
-:is(.sh-kind-home, .sh-kind-pet) .sh-preview-lg { width: 100%; max-width: 320px; height: 200px; }
+/* A home, with one's own Minimi already in it; a pet, at home with it; an object, in its hand. */
+:is(.sh-kind-home, .sh-kind-pet, .sh-kind-item) .sh-preview-lg { width: 100%; max-width: 320px; height: 200px; }
 .sh-tenant { position: absolute; left: 50%; bottom: 9px; height: 162px; translate: -50% 0; }
+.sh-holder { position: absolute; left: 50%; bottom: 0; height: 184px; translate: -50% 0; }
 .sh-kind-palette .sh-preview-lg .sh-days { gap: 10px; padding: 20px; }
 .sh-kind-celebration .sh-preview-lg .sh-sample { width: 176px; height: 112px; }
 .sh-sheet-kind { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

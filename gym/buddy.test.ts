@@ -33,7 +33,7 @@ describe('greeting', () => {
 });
 
 describe('dressForSeason', () => {
-  it('puts the Christmas hat on everyone from December to Twelfth Night, whatever they wear, except over a scarf', () => {
+  it('puts the Christmas hat on everyone from December to Twelfth Night, whatever they wear, except over a scarf or a turban', () => {
     expect(isChristmas(new Date(2026, 11, 1))).toBe(true);
     expect(isChristmas(new Date(2027, 0, 6))).toBe(true);
     expect(isChristmas(new Date(2027, 0, 7))).toBe(false);
@@ -41,7 +41,7 @@ describe('dressForSeason', () => {
     const bare = { ...DEFAULT_CHARACTER, head: 'nada' };
     expect(dressForSeason(bare, new Date(2026, 11, 17)).head).toBe('navidad');
     for (const { id } of OPTIONS.head) {
-      expect(dressForSeason({ ...bare, head: id }, new Date(2026, 11, 17)).head, id).toBe(id === 'panuelo' ? 'panuelo' : 'navidad');
+      expect(dressForSeason({ ...bare, head: id }, new Date(2026, 11, 17)).head, id).toBe(id === 'panuelo' || id === 'turbante' ? id : 'navidad');
     }
     expect(dressForSeason({ ...bare, head: 'gorra' }, new Date(2027, 0, 7)).head).toBe('gorra');
     expect(dressForSeason(bare, new Date(2026, 6, 1)).head).toBe('nada');

@@ -7,7 +7,9 @@ import { icon, type IconName } from '../shared/icons';
 import { sample, type CelebrationStyle } from './celebrate';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
+import { itemSvg } from './character-items';
 import type { GymData } from './data';
+import { minimiOf } from './held';
 import { homeThumb } from './home-art';
 import { homeOf, type HomeId } from './homes';
 import { MASCOTS } from './mascots';
@@ -19,11 +21,14 @@ import { balance, buy, COIN_RULES, MAX_COINS, owns, shopFamily, shopItem, type C
 const FAMILIES: { kind: ShopKind; title: string; note: string }[] = [
   { kind: 'home', title: 'Casas', note: 'Donde vive tu Minimi' },
   { kind: 'pet', title: 'Mascotas', note: 'Viven con tu Minimi' },
+  { kind: 'item', title: 'Objetos', note: 'Para la mano de tu Minimi' },
   { kind: 'theme', title: 'Temas', note: 'El fondo de toda la app' },
   { kind: 'celebration', title: 'Celebraciones', note: 'Lo que sale al terminar el entreno' },
   { kind: 'palette', title: 'Paletas', note: 'Colores nuevos para tus días' },
 ];
-const KIND_NAME: Record<ShopKind, string> = { theme: 'Tema', celebration: 'Celebración', palette: 'Paleta', home: 'Casa', pet: 'Mascota' };
+const KIND_NAME: Record<ShopKind, string> = { theme: 'Tema', celebration: 'Celebración', palette: 'Paleta', home: 'Casa', pet: 'Mascota', item: 'Objeto' };
+// «Tuya» or «tuyo», as the name of its family asks.
+export const yours = (kind: ShopKind): string => (kind === 'theme' || kind === 'item' ? 'tuyo' : 'tuya');
 
 // What each theme looks like, for its preview (the real colours live in gym.css). `accent`: the colour its day card
 // takes. `image`: the theme's own background tile (public/gym/mascots/), set inline so the relative URL resolves
@@ -45,7 +50,7 @@ const coins = (n: number): string => `${n} ${n === 1 ? 'moneda' : 'monedas'}`;
 const price = (n: number): string => `<span class="sh-price">${coinMini()}${n}</span>`;
 
 // A phone in miniature for a theme, the day's colours as chips for a palette, the animation's still for a celebration,
-// the room itself for a home, the animal for a pet.
+// the room itself for a home, the animal for a pet, the object alone.
 function preview(item: ShopItem): string {
   switch (item.kind) {
     case 'palette':
@@ -62,18 +67,20 @@ function preview(item: ShopItem): string {
       return homeThumb(item.id as HomeId);
     case 'pet':
       return petSvg(item.id as PetId);
+    case 'item':
+      return itemSvg(item.id);
   }
 }
 
-// Under the name: «Tuya» once owned, else its price, dimmed while it cannot be paid yet.
+// Under the name: «Tuya» (or «Tuyo») once owned, else its price, dimmed while it cannot be paid yet.
 const tag = (data: GymData, item: ShopItem): string =>
-  owns(data, item.id) ? `<span class="sh-own">${icon('check')}Tuya</span>` : price(item.price);
+  owns(data, item.id) ? `<span class="sh-own">${icon('check')}${yours(item.kind) === 'tuyo' ? 'Tuyo' : 'Tuya'}</span>` : price(item.price);
 
 function card(data: GymData, item: ShopItem): string {
   const state = owns(data, item.id) ? 'is-owned' : balance(data) >= item.price ? 'is-ready' : 'is-short';
   return `
     <li><button type="button" class="sh-card ${state} sh-kind-${item.kind}" data-action="shop-item" data-id="${item.id}"
-        aria-label="${escapeHtml(item.name)}, ${owns(data, item.id) ? 'tuya' : coins(item.price)}">
+        aria-label="${escapeHtml(item.name)}, ${owns(data, item.id) ? yours(item.kind) : coins(item.price)}">
       <span class="sh-preview">${preview(item)}</span>
       <span class="sh-name">${escapeHtml(item.name)}</span>
       ${tag(data, item)}
@@ -128,10 +135,13 @@ export function openEarnSheet(): void {
     </div>`);
 }
 
-// In its sheet, a home comes with one's own Minimi already in it, and a pet is at home with it.
+// In its sheet, a home comes with one's own Minimi already in it, a pet is at home with it, and an object is in its hand.
 function largePreview(data: GymData, item: ShopItem): string {
-  if (item.kind !== 'home' && item.kind !== 'pet') return preview(item);
-  const tenant = characterSvg(data.character ?? DEFAULT_CHARACTER, { view: '40 82 120 174', className: 'sh-tenant', shake: false });
+  if (item.kind !== 'home' && item.kind !== 'pet' && item.kind !== 'item') return preview(item);
+  const minimi = minimiOf(data) ?? DEFAULT_CHARACTER;
+  // Closer, from the waist up: the object is what is being bought.
+  if (item.kind === 'item') return homeThumb(homeOf(data)) + characterSvg({ ...minimi, item: item.id }, { view: '46 76 108 94', className: 'sh-holder' });
+  const tenant = characterSvg(minimi, { view: '40 82 120 174', className: 'sh-tenant', shake: false });
   return item.kind === 'home' ? preview(item) + tenant : homeThumb(homeOf(data)) + tenant + petSvg(item.id as PetId, 'hm-pet');
 }
 
@@ -152,14 +162,14 @@ export function openItemSheet(data: GymData, id: string, actions: ItemSheetActio
   let main: string;
   if (owned) {
     main = actions.inUse(item)
-      ? `<button type="button" class="btn sh-main" disabled>${icon('check')} ${item.kind === 'pet' ? 'En casa' : 'En uso'}</button>`
-      : `<button type="button" class="btn btn-primary sh-main" data-sheet-action="use">${item.kind === 'palette' ? 'Usar en Rutinas' : item.kind === 'pet' ? 'Llevar a casa' : 'Usar'}</button>`;
+      ? `<button type="button" class="btn sh-main" disabled>${icon('check')} ${item.kind === 'pet' ? 'En casa' : item.kind === 'item' ? 'En la mano' : 'En uso'}</button>`
+      : `<button type="button" class="btn btn-primary sh-main" data-sheet-action="use">${item.kind === 'palette' ? 'Usar en Rutinas' : item.kind === 'pet' ? 'Llevar a casa' : item.kind === 'item' ? 'Coger' : 'Usar'}</button>`;
   } else if (have >= item.price) {
     main = `<button type="button" class="btn btn-primary sh-main is-buy" data-sheet-action="buy">Comprar ${price(item.price)}</button>`;
   } else {
     main = `<button type="button" class="btn sh-main is-short" disabled style="--have:${Math.round((have / item.price) * 100)}%">Te faltan ${coins(item.price - have)}</button>`;
   }
-  const note = owned ? 'Es tuya.' : have >= item.price ? `Te quedarán ${coins(have - item.price)}.` : `Tienes ${coins(have)}.`;
+  const note = owned ? `Es ${yours(item.kind)}.` : have >= item.price ? `Te quedarán ${coins(have - item.price)}.` : `Tienes ${coins(have)}.`;
 
   openSheet(`
     <div class="sheet-grab" aria-hidden="true"></div>

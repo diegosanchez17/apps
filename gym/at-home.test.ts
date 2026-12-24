@@ -36,10 +36,10 @@ describe('at home', () => {
     expect(profileHead(mine(), noon)).not.toContain('hm-pace');
   });
 
-  it('takes the hat and the glasses off to sleep, but never a scarf', () => {
+  it('takes the hat and the glasses off to sleep, but never a scarf or a turban', () => {
     const asleep = (over: object) => homeFigure(personOf(friend(null, over)), night, 'habitacion')!.replace(/walk\d+/g, '');
     expect(asleep({ head: 'gorra', glasses: 'sol', item: 'nada' })).toBe(asleep({ head: 'nada', glasses: 'ninguna' }));
-    expect(asleep({ head: 'panuelo' })).not.toBe(asleep({ head: 'nada' }));
+    for (const head of ['panuelo', 'turbante']) expect(asleep({ head }), head).not.toBe(asleep({ head: 'nada' }));
   });
 
   it('sleeps in a bed seen from the side: longer than tall, lying along it', () => {

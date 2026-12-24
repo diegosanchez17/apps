@@ -98,6 +98,8 @@ html.ce-open { overflow: hidden; }
 .ce-name { font-size: 11px; font-weight: 600; line-height: 1.25; }
 .ce-option[aria-checked="true"] { color: var(--text); }
 .ce-option[aria-checked="true"] .ce-art { background: #f0c4bd; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--brand); }
+/* A measuring wall: without it the three heights look alike. */
+[data-group="height"] .ce-option .ce-art { background-image: repeating-linear-gradient(to bottom, transparent 0 11.5%, rgb(60 44 38 / .2) 11.5% 12.5%); }
 .ce-option:active { transform: scale(.95); }
 .ce-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The colours of the clothes are many: one row that scrolls, so the garments stay in sight. */
@@ -111,6 +113,8 @@ html.ce-open { overflow: hidden; }
 }
 .ce-swatch[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 22%, transparent), 0 0 0 2px var(--bg), 0 0 0 4.5px var(--brand); }
 .ce-swatch:active { transform: scale(.92); }
+/* An iris with its pupil; --c2, the other eye of whoever has one of each colour. */
+.ce-swatch[data-trait="eyeColor"] { background: radial-gradient(circle at 38% 34%, #fff 0 8%, transparent 9.5%), radial-gradient(circle, #14161b 0 28%, transparent 30%), radial-gradient(circle, transparent 52%, rgb(0 0 0 / .3) 70%), linear-gradient(90deg, var(--c) 50%, var(--c2, var(--c)) 50%); }
 .ce-tab:focus-visible, .ce-option:focus-visible, .ce-reset:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .ce-option:focus-visible { border-radius: 18px; }
 .ce-swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 6px; }

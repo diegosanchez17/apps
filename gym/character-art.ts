@@ -3,9 +3,10 @@
 // Everything comes from option ids (character.ts), so nothing stored or imported ever reaches the markup.
 
 import { mix } from '../shared/color';
-import { colorOf, DEFAULT_CHARACTER, dressForSeason, type Character } from './character';
-import { BLACK_HOODIE, bodyArt, lowerParts, sleeveOf, topArt } from './character-clothes';
+import { colorOf, DEFAULT_CHARACTER, dressForSeason, isKept, ODD_EYE, type Character } from './character';
+import { BLACK_HOODIE, bodyArt, edge, lowerParts, sleeveOf, topArt } from './character-clothes';
 import { isHolding, isTasty, itemArt, landedArt } from './character-items';
+import { beardArt, browColor, browsArt, browWidth, earsArt, eyesArt, frecklesArt, headArt, isDeep, lashesArt, LINE, moustacheArt, shutEyes, shutLine } from './character-face';
 import { moodOf, opensEyes, opensMouth } from './character-mood';
 import { coversHair, earringArt, glassesArt, headwear, isDarkGlasses, topOf } from './character-extras';
 import { armTattoo, bodySkin, faceMarks, legSkin, limbMarks, neckTattoo, type Limb } from './character-skin';
@@ -17,89 +18,17 @@ export const LAYERS = [
 export type Layer = (typeof LAYERS)[number];
 export type Pieces = Record<Layer, string>;
 
-const LINE = '#1b1d22';
-
-// ---------- Face ----------
-
-// Short hairs of a three-day beard: along the jaw, the chin and over the lip, sparser towards the cheeks. Scattered
-// with a fixed recipe, so every drawing is the same.
-const STUBBLE = (() => {
-  const hairs: string[] = [];
-  for (let row = 0; row < 13; row++) {
-    for (let col = 0; col < 29; col++) {
-      const noise = (seed: number): number => { const n = Math.sin((row * 37 + col + 1) * seed) * 1000; return n - Math.floor(n); };
-      const dx = (col - 14) * 1.1 + (row % 2) * 0.55 + (noise(12.9) - 0.5) * 1;
-      const y = 121.4 + row * 0.95 + (noise(78.2) - 0.5) * 0.9;
-      const side = Math.abs(dx);
-      const top = side > 12.5 ? 120.4 : side > 6 ? 123.6 + (12.5 - side) * 0.22 : 121.9;
-      const isMouth = (dx / 5) ** 2 + ((y - 126.3) / 1.9) ** 2 < 1;
-      if (dx ** 2 + (y - 117.6) ** 2 > 15.1 ** 2 || y < top || isMouth || (y < top + 1.4 && side > 6 && noise(4.7) < 0.5)) continue;
-      hairs.push(`M${(100 + dx).toFixed(1)} ${y.toFixed(1)}l${(dx * 0.02 + (noise(3.3) - 0.5) * 0.3).toFixed(2)} .5`);
-    }
-  }
-  return hairs.join('');
-})();
-
-// The mouth is drawn over the face, so these beards keep clear of it: the bare patch of a full beard is as
-// big as the mouth, and the goatee starts under it. The moustache is apart (moustacheArt): it goes over the mouth.
-// `wide`: the mood opens the mouth down to about y 131 (see opensMouth).
-function beardArt(style: string, H: string, skin: string, wide: boolean): string {
-  const full = (bottom: string): string =>
-    `M84.4 119Q85.6 122.4 88.4 123.4Q92 125 94.4 123.4Q100 121 105.6 123.4Q108 125 111.6 123.4Q114.4 122.4 115.6 119Q117.4 130 ${bottom}Q82.6 130 84.4 119Z`;
-  const lips = wide
-    ? `<ellipse cx="100" cy="127.7" rx="6.6" ry="4.6" fill="${skin}" />`
-    : `<ellipse cx="100" cy="126.6" rx="5.8" ry="2.8" fill="${skin}" />`;
-  switch (style) {
-    case 'tres-dias': {
-      // Three soft shadows, darker towards the jaw, and the hairs on top.
-      const shade = (d: string, opacity: number): string => `<path d="${d}" fill="${H}" opacity="${opacity}" />`;
-      return `${shade('M84.3 119.4Q86.6 123.6 91 124.2Q94 124.4 95.6 122.8Q100 121 104.4 122.8Q106 124.4 109 124.2Q113.4 123.6 115.7 119.4A15.8 15.8 0 0 1 84.3 119.4Z', 0.12)}
-      ${shade('M84.9 122.4Q88 127 93.4 127.8Q100 130.6 106.6 127.8Q112 127 115.1 122.4A15.8 15.8 0 0 1 84.9 122.4Z', 0.12)}
-      ${shade('M87 127Q93 130.6 100 130.8Q107 130.6 113 127A15.8 15.8 0 0 1 87 127Z', 0.1)}
-      <path d="${STUBBLE}" fill="none" stroke="${H}" stroke-width=".36" stroke-linecap="round" opacity=".5" />`;
-    }
-    case 'perilla': return wide
-      ? `<path d="M96 132.8Q100 131.8 104 132.8Q104 137.8 100 139Q96 137.8 96 132.8Z" fill="${H}" />`
-      : `<path d="M95.6 130.4Q100 129 104.4 130.4Q104.4 137 100 138.4Q95.6 137 95.6 130.4Z" fill="${H}" />`;
-    case 'corta': return `<path d="${full('109.6 134Q100 138.4 90.4 134')}" fill="${H}" />${lips}`;
-    case 'larga': return `<path d="${full('112 139Q106 150 100 151.4Q94 150 88 139')}" fill="${H}" />${lips}
-      <path d="M95 135q.6 6 3.4 10.6M105 135q-.6 6-3.4 10.6" fill="none" stroke="${mix(H, '#ffffff', 0.8)}" stroke-width="1" stroke-linecap="round" />`;
-    default: return '';
-  }
-}
-
-// Drawn after the mouth of every face, so it covers the upper lip as a real one does.
-const moustacheArt = (style: string, H: string): string =>
-  (style === 'bigote' ? `<path d="M100 122.4Q95.6 121 92 124.8Q96.4 126 100 124Q103.6 126 108 124.8Q104.4 121 100 122.4Z" fill="${H}" />` : '');
-
-// Open eyes of the calm pose, centred on 93.5 and 106.5. With a wink, only the first.
-function eyesArt(style: string, iris: string, isWink = false): string {
-  const look = (r: number, y = 0): string => `<circle cy="${y}" r="${r}" fill="${iris}" /><circle cy="${y}" r="${(r * 0.52).toFixed(2)}" fill="${LINE}" /><circle cx=".7" cy="${(y - 0.8).toFixed(1)}" r=".6" fill="#fff" />`;
-  const lid = (d: string, width = 1.1): string => `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="${width}" stroke-linecap="round" />`;
-  // Drawn as the right eye; the left one is its mirror.
-  const eye = {
-    almendrados: `<path d="M-3.8.8Q-1-3.2 3.8-1Q1.6 2.8-3.8.8Z" fill="#fff" />${look(1.75, -0.3)}${lid('M-3.8.8Q-1-3.2 3.9-1.1')}`,
-    rasgados: `<path d="M-3.8.5Q0-2 3.9-.6Q.6 2-3.8.5Z" fill="#fff" />${look(1.35)}${lid('M-3.9.5Q0-2.2 4-.8', 1.3)}`,
-    grandes: `<ellipse rx="3.7" ry="4.3" fill="#fff" />${look(2.6, 0.2)}${lid('M-3.5-1.8Q0-5.8 3.5-1.8')}`,
-    pestanas: `<ellipse rx="3.1" ry="3.4" fill="#fff" />${look(2.1, 0.1)}${lid('M-3-1.2Q0-4.8 3.2-1.4M3-1.6l1.9-1.5M1.8-2.8l1.1-1.9', 1.2)}`,
-  }[style] ?? `<ellipse rx="3.3" ry="2.7" fill="#fff" />${look(2.1)}${lid('M-3.3-.7Q0-3.9 3.3-.7')}`;
-  return `<g transform="translate(93.5 118) scale(-1 1)">${eye}</g>${isWink ? '' : `<g transform="translate(106.5 118)">${eye}</g>`}`;
-}
-
-const LASHES = `<path d="M90.8 114.6l-1.9-1.5M92 113.6l-1.1-1.9M109.2 114.6l1.9-1.5M108 113.6l1.1-1.9" fill="none" stroke="${LINE}" stroke-width="1.1" stroke-linecap="round" />`;
-
 // ---------- Body ----------
 
 // Wider or narrower around the middle; arms change thickness and move out a little.
 const BUILD: Record<string, { scale: number; arm: number; out: number }> = {
   delgada: { scale: 0.91, arm: 9.4, out: -1.4 }, media: { scale: 1, arm: 11, out: 0 }, ancha: { scale: 1.13, arm: 13.4, out: 2.4 },
+  grande: { scale: 1.23, arm: 14.8, out: 4.4 }, musculosa: { scale: 1.04, arm: 16, out: 3 },
 };
 const widen = (markup: string, scale: number): string =>
   (scale === 1 ? markup : `<g transform="matrix(${scale} 0 0 1 ${(100 * (1 - scale)).toFixed(2)} 0)">${markup}</g>`);
 
 // ---------- Everything together ----------
-
-const FRECKLES = [[88.6, 121.6], [91, 122.6], [89.6, 124.4], [92.6, 124.2], [107.4, 124.2], [109, 122.6], [111.4, 121.6], [110.4, 124.4]];
 
 // How far the height moves everything over the hips; the legs make up for it.
 export const liftOf = (c: Character): number => ({ alta: -10, baja: 10 }[c.height] ?? 0);
@@ -116,13 +45,13 @@ interface ArmParts { x: number; tattooed: string; plain: string; cuff: string; h
 
 function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: string; skirt: string; arm: ArmParts } {
   const skin = colorOf(c, 'skin');
-  const isDeep = c.skin === 'moreno' || c.skin === 'ebano';
   // On deep skin the original brown of the mouth would not be seen.
-  const mouth = isDeep ? '#d08a7c' : c.skin === 'castano' ? '#3d1a12' : '#7a3e2a';
+  const mouth = isDeep(skin) ? '#d08a7c' : c.skin === 'castano' ? '#3d1a12' : '#7a3e2a';
   const crease = c.skin === DEFAULT_CHARACTER.skin ? '#c98d63' : darker(skin, 0.18);
   const H = colorOf(c, 'hairColor');
   const L = c.hairColor === DEFAULT_CHARACTER.hairColor ? '#6b4630' : c.hairColor === 'blanco' ? '#b9bac2' : mix(H, '#ffffff', 0.74);
   const iris = colorOf(c, 'eyeColor');
+  const irises = [iris, c.eyeColor === 'dispares' ? ODD_EYE : iris] as const;
   const topColor = c.top === 'estampada' ? BLACK_HOODIE : colorOf(c, 'topColor');
   const { scale, arm, out } = BUILD[c.build] ?? BUILD.media;
 
@@ -133,25 +62,23 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   const isCapped = coversHair(c.head);
   const shown = (markup = ''): string => (isCovered ? '' : isCapped ? underCap(markup) : markup);
   const earring = isCovered ? '' : earringArt(c.earrings);
-  const freckles = c.freckles !== 'si' ? '' : `<g fill="${isDeep ? darker(skin, 0.45) : mix('#8a4a28', skin, 0.6)}">${FRECKLES.map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".45" />`).join('')}</g>`;
 
   // Faces
-  // Each kind has its own arch, not only its width. A fringe hides part of them, as in life: they share its colour.
-  const kind = { finas: { width: 1.1, d: 'M103.2 112.8q3.4-3.4 7.2-.6' }, normales: { width: 2, d: 'M103.2 112.4q3.6-2 7 .4' }, gruesas: { width: 3, d: 'M103.4 112.4q3.6-1.2 6.8.6' } }[c.brows];
-  const browColor = kind ? H : LINE;
-  const brow = (d: string, color = browColor): string => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${kind?.width ?? 1.6}" stroke-linecap="round" />`;
-  const restBrows = kind ? both(brow(kind.d)) : '';
-  const mood = moodOf(c.mood, mouth, darker(skin, 0.13), LINE);
-  const moustache = moustacheArt(c.beard, H);
+  const browTone = browColor(H, L, skin);
+  const brow = (d: string, color: string): string => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${browWidth(c.brows)}" stroke-linecap="round" />`;
+  const restBrows = browsArt(c.brows, browTone, skin);
+  const eyelid = darker(skin, 0.13);
+  const mood = moodOf(c.mood, mouth, eyelid, LINE, shutLine(skin));
+  const moustache = moustacheArt(c.beard, H, L);
   const glasses = glassesArt(c.glasses);
-  const shut = `<path d="M90.5 118.5q3-3.2 6 0M103.5 118.5q3-3.2 6 0" fill="none" stroke="${LINE}" stroke-width="1.7" stroke-linecap="round" />`;
+  const shut = shutEyes(skin);
   // Open eyes close for the sip: they share the classes, and so the timing, of the smile and the pursed lips.
   const tasty = isTasty(c.item);
   const isShut = c.eyes === 'felices' && !opensEyes(c.mood);
-  const openEyes = mood?.eyes ?? `${eyesArt(c.eyes, iris, mood?.isWink)}${mood?.isWink ? `<path d="M103 118.8q3.4-3.4 7 0" fill="none" stroke="${LINE}" stroke-width="1.7" stroke-linecap="round" />` : ''}${mood?.lids ?? ''}`;
+  const openEyes = mood?.eyes ?? `${eyesArt(c.eyes, irises, eyelid, mood?.isWink)}${mood?.isWink ? `<path d="M103 118.8q3.4-3.4 7 0" fill="none" stroke="${LINE}" stroke-width="1.7" stroke-linecap="round" />` : ''}${mood?.lids ?? ''}`;
   const seenEyes = mood?.isWide ? `<g transform="matrix(1.06 0 0 1.28 -6 -33)">${openEyes}</g>` : openEyes;
   const calmEyes = isShut && !mood?.eyes ? shut : !tasty ? seenEyes : `<g class="sip-smile">${seenEyes}</g><g class="sip-lips">${shut}</g>`;
-  const lashes = c.eyes === 'pestanas' ? LASHES : '';
+  const lashes = lashesArt(c.eyes);
 
   // Arms: the sleeve follows the garment in every pose.
   const sleeve = sleeveOf(c.top, topColor);
@@ -160,13 +87,15 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   const cuff = sleeve.under ? darker(sleeve.under, 0.2) : sleeve.cuff ?? darker(sleeve.color, 0.22);
   const stroke = (d: string, color: string, width: number, extra = ''): string =>
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${extra} />`;
+  // A sleeve, darker along the side away from the light: it tells the arm from the body of the same colour behind it.
+  const cloth = (d: string, color: string, width: number, extra = ''): string => `${stroke(d, edge(color), width, extra)}<g transform="translate(-.7 -.7)">${stroke(d, color, width - 1.4, extra)}</g>`;
   // `whole` is the arm; the others, where a sleeve to the elbow and a short one end, and the edge of the short one.
-  const limb = (whole: string, elbow: string, short: string, edge: string, onSkin = ''): string => {
-    const rings = sleeve.rings ? `<path d="${whole}" fill="none" stroke="${sleeve.rings}" stroke-width="${arm.toFixed(1)}" stroke-linejoin="round" stroke-dasharray="4.5 5.5" stroke-dashoffset="-5" />` : '';
+  const limb = (whole: string, elbow: string, short: string, trim: string, onSkin = '', prints: number[][] = []): string => {
+    const rings = sleeve.rings ? `<path d="${whole}" fill="none" stroke="${sleeve.rings}" stroke-width="${arm.toFixed(1)}" stroke-linejoin="round" stroke-dasharray="${sleeve.ringDash ?? '4.5 5.5'}" stroke-dashoffset="-5" />` : '';
     const stripes = sleeve.stripes ? stroke(whole, sleeve.stripes, 4.6) + stroke(whole, sleeve.color, 1.8) : '';
-    const base = isLong ? stroke(whole, longColor, arm) + rings + stripes : stroke(whole, skin, arm - 2.6) + onSkin;
-    if (sleeve.length === 'codo') return base + stroke(elbow, sleeve.color, arm + 2);
-    if (sleeve.length === 'corta') return base + (sleeve.trim ? stroke(edge, sleeve.trim, arm + 0.4) : '') + stroke(short, sleeve.color, arm + 0.4);
+    const base = isLong ? cloth(whole, longColor, arm) + rings + stripes : stroke(whole, skin, arm - 2.6) + onSkin;
+    if (sleeve.length === 'codo') return base + cloth(elbow, sleeve.color, arm + 2);
+    if (sleeve.length === 'corta') return base + (sleeve.trim ? stroke(trim, sleeve.trim, arm + 0.4) : '') + cloth(short, sleeve.color, arm + 0.4) + prints.map(([x, y]) => (sleeve.motif ? `<g transform="translate(${x.toFixed(1)} ${y})">${sleeve.motif}</g>` : '')).join('');
     return base;
   };
   const left = 80 - out;
@@ -180,8 +109,8 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   const down: Limb = [[left, 151], [left - 4, 174], [left - 4, 187]];
   const up: Limb = [[left, 151], [left - 14, 131], [left - 17, 113]];
   const upRight: Limb = up.map(([x, y]) => [200 - x, y] as const);
-  const sleeved = (tattoo: string): string => limb(`M${left} 151l-4 23 0 13`, `M${left} 151l-3.2 18`, `M${left} 151l-2 10`, `M${left} 151l-2.4 12.2`, marked(down) + tattoo);
-  const downCuff = isLong ? `<rect x="${left - 9}" y="185" width="10" height="5" rx="2.5" fill="${cuff}" />` : '';
+  const sleeved = (tattoo: string): string => limb(`M${left} 151l-4 23 0 13`, `M${left} 151l-3.2 18`, `M${left} 151l-2 10`, `M${left} 151l-2.4 12.2`, marked(down) + tattoo, [[left - 1.2, 156.4]]);
+  const downCuff = isLong ? `<rect x="${(left - 4 - (arm - 1) / 2).toFixed(1)}" y="185" width="${(arm - 1).toFixed(1)}" height="5" rx="2.5" fill="${cuff}" />` : '';
   const downHand = `<circle cx="${left - 4}" cy="193" r="4.5" fill="${skin}" />`;
   const hanging = (tattoo: string): string => `${sleeved(tattoo)}
       ${downCuff}
@@ -195,30 +124,30 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
     legs,
     torso: widen(topArt(c.top, topColor, skin) + neckTattoo(c), scale),
     armCalm: hanging(armTattoo(c, down, bare)) + (isEmpty ? `<g transform="matrix(-1 0 0 1 200 0)">${hanging('')}</g>` : ''),
-    armsUp: `${limb(`M${left} 151l-14-20-3-18M${right} 151l14-20 3-18`, `M${left} 151l-11.6-16.6M${right} 151l11.6-16.6`, `M${left} 151l-7-10M${right} 151l7-10`, `M${left} 151l-8.3-11.9M${right} 151l8.3-11.9`, marked(up) + marked(upRight) + armTattoo(c, up, bare))}
+    armsUp: `${limb(`M${left} 151l-14-20-3-18M${right} 151l14-20 3-18`, `M${left} 151l-11.6-16.6M${right} 151l11.6-16.6`, `M${left} 151l-7-10M${right} 151l7-10`, `M${left} 151l-8.3-11.9M${right} 151l8.3-11.9`, marked(up) + marked(upRight) + armTattoo(c, up, bare), [[left - 3.6, 145.4], [right + 3.6, 145.4]])}
       ${isLong ? `<path d="M${left - 19.5} 112.5l7.5-1.5M${right + 12} 111l7.5 1.5" stroke="${cuff}" stroke-width="5" stroke-linecap="round" />` : ''}
       <circle cx="${left - 17}" cy="106" r="5" fill="${skin}" /><circle cx="${right + 17}" cy="106" r="5" fill="${skin}" />`,
-    head: `<circle cx="84" cy="119" r="3" fill="${skin}" /><circle cx="116" cy="119" r="3" fill="${skin}" />
+    head: `${earsArt(skin)}
       ${hair.ears ? '' : earring}
-      <circle cx="100" cy="118" r="16" fill="${skin}" />
-      ${faceMarks(c, skin)}${beardArt(c.beard, H, skin, opensMouth(c.mood))}
+      ${headArt(skin)}
+      ${faceMarks(c, skin)}${beardArt(c.beard, H, L, opensMouth(c.mood))}
       ${isCapped && hair.capFront ? hair.capFront : shown(hair.front)}
       ${hair.ears ? earring : ''}
       ${headwear(c.head, colorOf(c, 'headColor'), c.hair === 'calvo' ? skin : H, sit, hair.ears)}
       <circle${cheek} cx="89.5" cy="123" r="2.6" fill="#ef4444" opacity="0.22" /><circle${cheek} cx="110.5" cy="123" r="2.6" fill="#ef4444" opacity="0.22" />
-      ${freckles}`,
-    faceCalm: `${mood?.brows ? '' : restBrows}${calmEyes}${mood?.brows ? brow(mood.brows, H) : ''}
+      ${frecklesArt(c.freckles, skin)}`,
+    faceCalm: `${mood?.brows ? '' : restBrows}${calmEyes}${mood?.brows ? brow(mood.brows, browTone) : ''}
       ${mood ? `<g${tasty ? ' class="sip-smile"' : ''}>${mood.mouth}${mood.extra}</g>` : `<path${tasty ? ' class="sip-smile"' : ''} d="M96 125.5q4 3 8 0" fill="none" stroke="${mouth}" stroke-width="1.5" stroke-linecap="round" />`}
       ${tasty ? `<ellipse class="sip-lips" cx="100.6" cy="125.6" rx="2" ry="1.7" fill="${mouth}" />` : ''}${moustache}${glasses}`,
     faceLook: `${restBrows}<ellipse cx="94" cy="117.5" rx="3.1" ry="3.7" fill="#fff" /><ellipse cx="106" cy="117.5" rx="3.1" ry="3.7" fill="#fff" />
-      <circle class="pupil" cx="94" cy="115.2" r="1.7" fill="${iris}" /><circle class="pupil" cx="106" cy="115.2" r="1.7" fill="${iris}" />${lashes}
+      <circle class="pupil" cx="94" cy="115.2" r="1.7" fill="${iris}" /><circle class="pupil" cx="106" cy="115.2" r="1.7" fill="${irises[1]}" />${lashes}
       <path d="M97 126.5h6" stroke="${mouth}" stroke-width="1.5" stroke-linecap="round" />${moustache}${glasses}`,
     faceScared: `<circle cx="93.5" cy="117.5" r="4.7" fill="#fff" /><circle cx="106.5" cy="117.5" r="4.7" fill="#fff" />
-      <circle class="pupil" cx="93.5" cy="115" r="1.5" fill="${iris}" /><circle class="pupil" cx="106.5" cy="115" r="1.5" fill="${iris}" />${lashes && `<g transform="translate(0 -.8)">${lashes}</g>`}
-      ${brow('M89 111.6l7-2.4M104 109.2l7 2.4')}
+      <circle class="pupil" cx="93.5" cy="115" r="1.5" fill="${iris}" /><circle class="pupil" cx="106.5" cy="115" r="1.5" fill="${irises[1]}" />${lashes && `<g transform="translate(0 -.8)">${lashes}</g>`}
+      ${brow('M89 111.6l7-2.4M104 109.2l7 2.4', c.brows === 'sin' ? LINE : browTone)}
       <ellipse cx="100" cy="127" rx="3.2" ry="4.2" fill="#5b1d16" />${moustache}
       <path d="M113.6 112.4q-2.6 4.2 0 6q2.6-1.8 0-6Z" fill="#7dd3fc" />${isDarkGlasses(c.glasses) ? `<g transform="translate(0 -12)">${glasses}</g>` : glasses}`,
-    sipArm: isEmpty ? '' : limb('M120 151l8 23-15-23', 'M120 151l6 17.2', 'M120 151l3.6 10.4', 'M120 151l4.3 12.4', marked([[120, 151], [128, 174], [113, 151]])),
+    sipArm: isEmpty ? '' : limb('M120 151l8 23-15-23', 'M120 151l6 17.2', 'M120 151l3.6 10.4', 'M120 151l4.3 12.4', marked([[120, 151], [128, 174], [113, 151]]), [[121.8, 156.4]]),
     item: itemArt(c.item),
     sipHand: isEmpty ? '' : `${isLong ? `<path d="M115.5 147.5l3 6" stroke="${cuff}" stroke-width="6" stroke-linecap="round" />` : ''}
       <circle cx="114" cy="145" r="4.5" fill="${skin}" />`,
@@ -242,6 +171,9 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   };
 }
 
+// The hoodie without its bitmap, too heavy for where it would not be seen.
+const unprinted = (torso: string): string => torso.replace(/<image [^>]*>/, '');
+
 // The calm pose, whole. `view` is the viewBox; `shake: false` takes away what they hold and hangs both arms, so nothing covers the face; `print: false` skips the bitmap of the hoodie where it would not be seen; `stature` is how much of the height shows, none by default: a close-up frames everyone alike.
 // `season: false` (the editor) draws exactly what was chosen, without the hat of the season.
 export function characterSvg(character: Character, options: { view?: string; className?: string; print?: boolean; shake?: boolean; stature?: number; season?: boolean } = {}): string {
@@ -249,12 +181,12 @@ export function characterSvg(character: Character, options: { view?: string; cla
   const dressed = season ? dressForSeason(character) : character;
   const look = shake ? dressed : { ...dressed, item: 'nada' };
   const lift = liftOf(look) * stature;
-  const p = pieces(print || look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, lift);
+  const p = pieces(look, lift);
   const raise = (markup: string): string => (lift ? `<g transform="translate(0 ${lift})">${markup}</g>` : markup);
   const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
   return `
   <svg class="chr ${className}" viewBox="${view}" aria-hidden="true">
-    ${raise(head(p.back))}${p.legs}${raise(`${p.torso}${p.armCalm}${head(p.head + p.faceCalm)}
+    ${raise(head(p.back))}${p.legs}${raise(`${print ? p.torso : unprinted(p.torso)}${p.armCalm}${head(p.head + p.faceCalm)}
     ${shake ? `<g class="sip">${p.sipArm}
       <g transform="translate(0 4)">
         ${p.item}
@@ -274,7 +206,8 @@ let clips = 0;
 // `print`: with the bitmap of the hoodie. Lying down it snores.
 export function poseSvg(character: Character, pose: Pose, view: string, options: { print?: boolean } = {}): string {
   const look = { ...dressForSeason(character), item: 'nada' };
-  const p = parts(options.print || look.top !== 'estampada' ? look : { ...look, top: 'sudadera', topColor: 'negro' }, 0);
+  const whole = parts(look, 0);
+  const p = options.print ? whole : { ...whole, torso: unprinted(whole.torso) };
   const head = (markup: string): string => `<g transform="translate(0 4)">${markup}</g>`;
   const top = head(p.head + p.faceCalm);
   let body: string;
@@ -384,7 +317,7 @@ export interface Bedding { cloth: string; trim: string; wood: string }
 // The mattress goes over the hair, so that a long one ends on the pillow.
 // `onTop`: whoever sleeps on the blanket (pet-art.ts), which rises and falls with it.
 export function bedSvg(character: Character, { cloth, trim, wood }: Bedding, className = '', onTop = ''): string {
-  const p = parts({ ...dressForSeason(character.head === 'panuelo' ? character : { ...character, head: 'nada' }), mood: 'dormida', item: 'nada', glasses: 'ninguna' }, 0);
+  const p = parts({ ...dressForSeason(isKept(character.head) ? character : { ...character, head: 'nada' }), mood: 'dormida', item: 'nada', glasses: 'ninguna' }, 0);
   const skin = colorOf(character, 'skin');
   const wash = darker(cloth, 0.16);
   const light = mix(cloth, '#ffffff', 0.8);

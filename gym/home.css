@@ -39,12 +39,15 @@
 
 .pet-tail, .pet-ear, .pet-wing { transform-box: fill-box; }
 .pet-tail { transform-origin: 0 100%; animation: pet-wag 900ms ease-in-out infinite alternate; }
-:is([data-pet-id="gato"], [data-pet-id="dragon"]) .pet-tail { animation-duration: 1.9s; }
+:is([data-pet-id="gato"], [data-pet-id="dragon"], [data-pet-id="ajolote"]) .pet-tail { animation-duration: 1.9s; }
 @keyframes pet-wag { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
 .pet-ear { transform-origin: 60% 100%; animation: pet-ear 4.8s ease-in-out infinite; }
 @keyframes pet-ear { 0%, 84%, 100% { transform: none; } 88%, 96% { transform: rotate(-9deg); } 92% { transform: rotate(3deg); } }
 .pet-wing { transform-origin: 100% 100%; animation: pet-wing 3.6s ease-in-out infinite; }
 :is(.is-right, [data-pet-id="loro"] .pet-wing).pet-wing { transform-origin: 0 100%; animation-name: pet-wing-right; }
+/* The penguin's hang from the shoulder. */
+[data-pet-id="pinguino"] .pet-wing { transform-origin: 100% 0; }
+[data-pet-id="pinguino"] .pet-wing.is-right { transform-origin: 0 0; }
 @keyframes pet-wing { 0%, 76%, 100% { transform: none; } 82%, 94% { transform: rotate(9deg); } 88% { transform: rotate(-3deg); } }
 @keyframes pet-wing-right { 0%, 76%, 100% { transform: none; } 82%, 94% { transform: rotate(-9deg); } 88% { transform: rotate(3deg); } }
 .pet-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: pet-blink 5.2s linear infinite; }

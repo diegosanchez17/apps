@@ -5,6 +5,7 @@ import { cardFrom, liveStreak, type Card } from './card';
 import { DEFAULT_CHARACTER, type Character } from './character';
 import type { GymData } from './data';
 import type { Friend } from './friends';
+import { minimiOf } from './held';
 
 // `unknown`: a friend without a card yet, who has not opened the version that sends it.
 // `sad`: five days or more without training.
@@ -55,7 +56,7 @@ export function labelOf(person: Person, now: number): string {
 }
 
 export const meFrom = (data: GymData, now: number): Person =>
-  ({ id: ME, name: 'Tú', isMe: true, character: data.character ?? DEFAULT_CHARACTER, card: cardFrom(data, now) });
+  ({ id: ME, name: 'Tú', isMe: true, character: minimiOf(data) ?? DEFAULT_CHARACTER, card: cardFrom(data, now) });
 
 const onlyFriends = (friends: Friend[]): Friend[] => friends.filter((friend) => friend.kind === 'friend');
 

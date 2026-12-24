@@ -3,6 +3,7 @@
 
 import { DEFAULT_CHARACTER, fixCharacter, fixName, type Character } from './character';
 import type { GymData } from './data';
+import { minimiOf } from './held';
 import { DEFAULT_HOME, fixHome, homeOf, type HomeId } from './homes';
 import { levelFor } from './level';
 import { fixPet, petOf, type PetId } from './pets';
@@ -35,7 +36,8 @@ function characterFrom(data: GymData): Card['character'] {
   const home = homeOf(data);
   const pet = petOf(data);
   const extras: Extras = { ...(home !== DEFAULT_HOME && { home }), ...(pet && { pet }), ...(data.status && { status: data.status }) };
-  return Object.keys(extras).length ? { ...(data.character ?? DEFAULT_CHARACTER), ...extras } : data.character ?? null;
+  const minimi = minimiOf(data);
+  return Object.keys(extras).length ? { ...(minimi ?? DEFAULT_CHARACTER), ...extras } : minimi ?? null;
 }
 
 export function cardFrom(data: GymData, now = Date.now()): Card {

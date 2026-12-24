@@ -5,8 +5,9 @@ import './character.css';
 import { askConfirm } from '../shared/confirm';
 import { icon } from '../shared/icons';
 import { animate } from '../shared/motion';
-import { DEFAULT_CHARACTER, fixName, isChristmas, NAME_LENGTH, OPTIONS, TRAITS, type Character, type Option, type Trait } from './character';
+import { DEFAULT_CHARACTER, fixName, isChristmas, NAME_LENGTH, ODD_EYE, OPTIONS, TRAITS, type Character, type Option, type Trait } from './character';
 import { characterSvg } from './character-art';
+import { coversShoes } from './character-clothes';
 import { hasHeadColor } from './character-extras';
 import { isSkinHidden, undressed } from './character-skin';
 import { hidesEyes, opensEyes } from './character-mood';
@@ -22,6 +23,8 @@ export interface CharacterEditorOptions {
   // The room it lives in and the ones it can move to.
   home: HomeId;
   homes: readonly HomeId[];
+  // The objects it can hold (held.ts).
+  items: readonly string[];
   // The pet at home and the ones it could be.
   pet: PetId | undefined;
   pets: readonly PetId[];
@@ -35,12 +38,12 @@ export interface CharacterEditorOptions {
 // `view` is the part of the drawing each option shows; traits without it are colours, shown as swatches.
 const TRAIT: Record<Trait, { label: string; view?: string }> = {
   skin: { label: 'Tono de piel' }, mood: { label: 'Expresión', view: '82 106 36 32' }, eyes: { label: 'Ojos', view: '82 106 36 32' }, eyeColor: { label: 'Color de ojos' },
-  brows: { label: 'Cejas', view: '85 103 30 26' }, freckles: { label: 'Pecas', view: '82 108 36 32' }, build: { label: 'Complexión', view: '40 80 120 176' },
+  brows: { label: 'Cejas', view: '85 106 30 30' }, freckles: { label: 'Pecas', view: '82 108 36 32' }, build: { label: 'Complexión', view: '52 128 96 96' },
   height: { label: 'Altura', view: '40 80 120 176' }, armInk: { label: 'Tatuaje en el brazo', view: '60 150 36 40' }, bodyInk: { label: 'Tatuaje en el torso', view: '71 137 58 58' },
-  legInk: { label: 'Tatuaje en la pierna', view: '75 206 30 30' }, marks: { label: 'Marcas de la piel', view: '64 102 72 72' },
-  hair: { label: 'Peinado', view: '65 80 70 78' }, hairColor: { label: 'Color de pelo' }, beard: { label: 'Barba', view: '78 108 44 50' },
-  glasses: { label: 'Gafas', view: '80 102 40 38' }, earrings: { label: 'Pendientes', view: '76 106 32 32' }, head: { label: 'En la cabeza', view: '65 80 70 78' },
-  headColor: { label: 'Color del accesorio' }, top: { label: 'Arriba', view: '60 134 80 70' }, topColor: { label: 'Color de arriba' }, item: { label: 'En la mano', view: '84 106 50 50' },
+  legInk: { label: 'Tatuaje en la pierna', view: '75 206 30 30' }, marks: { label: 'Marcas de la piel', view: '70 104 60 60' },
+  hair: { label: 'Peinado', view: '65 80 70 78' }, hairColor: { label: 'Color de pelo' }, beard: { label: 'Barba', view: '74 110 52 52' },
+  glasses: { label: 'Gafas', view: '80 102 40 38' }, earrings: { label: 'Pendientes', view: '71 109 30 30' }, head: { label: 'En la cabeza', view: '70 82 60 60' },
+  headColor: { label: 'Color del accesorio' }, top: { label: 'Arriba', view: '60 134 80 70' }, topColor: { label: 'Color de arriba' }, item: { label: 'En la mano', view: '92 112 48 48' },
   bottom: { label: 'Abajo', view: '68 190 64 64' }, bottomColor: { label: 'Color de abajo' },
   shoes: { label: 'Calzado', view: '74 204 52 52' }, shoesColor: { label: 'Color del calzado' },
 };
@@ -66,6 +69,7 @@ let isOwn = false;
 let start: Character | undefined;
 let home: HomeId = HOMES[0].id;
 let homes: readonly HomeId[] = [];
+let holdable: readonly string[] = [];
 let pet: PetId | undefined;
 let pets: readonly PetId[] = [];
 // Only while choosing what to hold: the rest of the time it would cover the face.
@@ -122,6 +126,12 @@ const optionArt = (trait: Trait, id: string): string => {
   // A scarf or a cap would hide the very hair or earrings being chosen, and sunglasses the eyes.
   if (trait === 'hair' || trait === 'earrings') look.head = 'nada';
   if (trait === 'mood' || trait === 'eyes' || trait === 'brows') look.glasses = 'ninguna';
+  // Nothing over the forehead, or a fringe would hide the eyebrows.
+  if (trait === 'brows') { look.hair = 'rapado'; look.head = 'nada'; }
+  // The marks go on down the arms.
+  if (trait === 'marks') look.top = 'tirantes';
+  // Long trousers leave little of a shoe in sight.
+  if (trait === 'shoes' && coversShoes(look.bottom)) look.bottom = 'corto';
   // Some expressions bring their own eyes or eyebrows: each option is seen as it is.
   if (trait === 'eyes' || trait === 'brows') look.mood = 'sonrisa';
   return characterSvg(look, { view, shake: trait === 'item', print: trait === 'top', stature: trait === 'height' || trait === 'build' ? 1 : 0, season: false });
@@ -129,15 +139,19 @@ const optionArt = (trait: Trait, id: string): string => {
 
 function groupHtml(trait: Trait): string {
   const { label, view } = TRAIT[trait];
-  const items = (OPTIONS[trait] as readonly Option[]).map((option) => {
+  const all = OPTIONS[trait] as readonly Option[];
+  const mine = trait === 'item' ? all.filter(({ id }) => holdable.includes(id)) : all;
+  const left = all.length - mine.length;
+  const buttons = mine.map((option) => {
     const attrs = `type="button" role="radio" data-trait="${trait}" data-id="${option.id}"`;
     return view ? `<button ${attrs} class="ce-option"><span class="ce-art"></span><span class="ce-name">${option.label}</span></button>`
-      : `<button ${attrs} class="ce-swatch" style="--c:${option.color}" aria-label="${option.label}" title="${option.label}"></button>`;
+      : `<button ${attrs} class="ce-swatch" style="--c:${option.color}${option.id === 'dispares' ? `;--c2:${ODD_EYE}` : ''}" aria-label="${option.label}" title="${option.label}"></button>`;
   }).join('');
   return `<section class="ce-group" data-group="${trait}"><h3 id="ce-${trait}">${label}</h3>
     <p class="ce-note" role="status" hidden>Ahora te lo tapa la ropa.</p>${trait === 'head' && isChristmas(new Date()) ? `
-    <p class="ce-note">Hasta el 6 de enero todos llevan gorro de Navidad, salvo con pañuelo. Después vuelve lo que elijas aquí.</p>` : ''}
-    <div class="${view ? 'ce-options' : trait === 'eyeColor' || trait === 'hairColor' ? 'ce-swatches is-strip is-double' : OPTIONS[trait].length > 10 ? 'ce-swatches is-strip' : 'ce-swatches'}" role="radiogroup" aria-labelledby="ce-${trait}">${items}</div></section>`;
+    <p class="ce-note">Hasta el 6 de enero todos llevan gorro de Navidad, salvo con pañuelo o turbante. Después vuelve lo que elijas aquí.</p>` : ''}
+    <div class="${view ? 'ce-options' : trait === 'eyeColor' || OPTIONS[trait].length > 16 ? 'ce-swatches is-strip is-double' : OPTIONS[trait].length > 10 ? 'ce-swatches is-strip' : 'ce-swatches'}" role="radiogroup" aria-labelledby="ce-${trait}">${buttons}</div>${left ? `
+    <p class="ce-more">Hay ${left} más en la Tienda.</p>` : ''}</section>`;
 }
 
 function homesHtml(): string {
@@ -154,8 +168,8 @@ function petsHtml(): string {
   const option = (id: string, name: string, art: string): string =>
     `<button type="button" role="radio" data-pick-pet="${id}" class="ce-option"><span class="ce-art">${art}</span><span class="ce-name">${name}</span></button>`;
   return `<section class="ce-group"><h3 id="ce-pets">Mascota</h3>
-    ${pets.length ? `<div class="ce-options ce-pets" role="radiogroup" aria-labelledby="ce-pets">${option('', 'Ninguna', icon('close'))}${PETS.filter(({ id }) => pets.includes(id)).map(({ id, name }) => option(id, name, petSvg(id))).join('')}</div>` : ''}
-    ${left ? `<p class="ce-more">${pets.length ? `Hay ${left} más en la Tienda.` : 'Aún no tienes ninguna. Están en la Tienda.'}</p>` : ''}</section>`;
+    <div class="ce-options ce-pets" role="radiogroup" aria-labelledby="ce-pets">${option('', 'Ninguna', icon('close'))}${PETS.filter(({ id }) => pets.includes(id)).map(({ id, name }) => option(id, name, petSvg(id))).join('')}</div>
+    ${left ? `<p class="ce-more">Hay ${left} más en la Tienda.</p>` : ''}</section>`;
 }
 
 function renderTab(): void {
@@ -173,6 +187,7 @@ function renderTab(): void {
   zoom = undefined;
   frame(tab.traits[0]);
   refresh();
+  watchOptions(panel);
   // Only sideways: scrollIntoView would also move the panel.
   panel.querySelectorAll<HTMLElement>('.is-strip').forEach((strip) => {
     const swatch = strip.querySelector<HTMLElement>('[aria-checked="true"]');
@@ -215,6 +230,37 @@ function drawHome(): void {
   });
 }
 
+// The option pictures are many: only the ones in sight are drawn at each change, and the rest when they come near.
+const NEAR = 200;
+const stale = new WeakSet<Element>();
+// What each picture was drawn with, its own trait aside: choosing some glasses changes none of the pictures of glasses.
+const drawnWith = new WeakMap<Element, string>();
+let sight: IntersectionObserver | undefined;
+
+function drawOption(button: HTMLElement): void {
+  stale.delete(button);
+  const trait = button.dataset.trait as Trait;
+  const rest = JSON.stringify({ ...current, [trait]: undefined });
+  if (drawnWith.get(button) === rest) return;
+  drawnWith.set(button, rest);
+  button.querySelector('.ce-art')!.innerHTML = optionArt(trait, button.dataset.id!);
+}
+function watchOptions(panel: HTMLElement): void {
+  sight?.disconnect();
+  sight = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) if (isIntersecting && stale.has(target)) drawOption(target as HTMLElement);
+  }, { root: panel, rootMargin: `${NEAR}px 0px` });
+  panel.querySelectorAll('.ce-option[data-trait]').forEach((button) => sight!.observe(button));
+}
+function redrawOptions(): void {
+  const panel = $('.ce-panel');
+  const { top, bottom } = panel.getBoundingClientRect();
+  const options = [...panel.querySelectorAll<HTMLElement>('.ce-option[data-trait]')];
+  options.forEach((button) => stale.add(button));
+  // A little further than the observer looks, so that none is left between the two.
+  options.filter((button) => { const at = button.getBoundingClientRect(); return at.height > 0 && at.bottom > top - NEAR * 1.5 && at.top < bottom + NEAR * 1.5; }).forEach(drawOption);
+}
+
 // Redraws in place, so focus and scroll stay where they were.
 function refresh(): void {
   // Not `disabled`: undoing the last change would drop the focus.
@@ -229,10 +275,9 @@ function refresh(): void {
       const isOn = button.dataset.id === current[trait];
       button.setAttribute('aria-checked', String(isOn));
       button.tabIndex = isOn ? 0 : -1;
-      const art = button.querySelector('.ce-art');
-      if (art) art.innerHTML = optionArt(trait, button.dataset.id!);
     });
   }
+  redrawOptions();
   const reset = layer!.querySelector<HTMLElement>('.ce-reset');
   if (reset) reset.hidden = !isOwn;
 }
@@ -378,6 +423,7 @@ export function openCharacterEditor(next: CharacterEditorOptions): void {
   homes = next.homes;
   pet = next.pet;
   pets = next.pets;
+  holdable = next.items;
   past = [];
   nameInput().value = next.name ?? '';
   tab = TABS[0];

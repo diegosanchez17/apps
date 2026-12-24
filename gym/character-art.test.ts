@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { colorOf, DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
 import { characterSvg, LAYERS, liftOf, pieces, poseSvg, walkerSvg } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
-import { bodyArt, lowerParts } from './character-clothes';
+import { bodyArt, coversShoes, lowerParts } from './character-clothes';
+import { hasHeadColor } from './character-extras';
 import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
 import html from './index.html?raw';
 
@@ -28,8 +29,10 @@ describe('Character drawing', () => {
   });
 
   it('draws every top with every bottom, and every shoe with both', () => {
-    for (const top of OPTIONS.top) for (const bottom of OPTIONS.bottom) for (const shoes of OPTIONS.shoes) {
-      expectSound({ ...DEFAULT_CHARACTER, top: top.id, bottom: bottom.id, shoes: shoes.id });
+    for (const { id: top } of OPTIONS.top) for (const { id: bottom } of OPTIONS.bottom) expectSound({ ...DEFAULT_CHARACTER, top, bottom });
+    // All that reaches the shoes from a top is whether it is long, short or bare.
+    for (const top of ['camiseta', 'corta', 'tirantes']) for (const { id: bottom } of OPTIONS.bottom) for (const { id: shoes } of OPTIONS.shoes) {
+      expectSound({ ...DEFAULT_CHARACTER, top, bottom, shoes });
     }
   });
 
@@ -40,9 +43,40 @@ describe('Character drawing', () => {
     }
   });
 
+  it('every garment takes the colour chosen for it, whichever it is', () => {
+    for (const [trait, layer, colors] of [['top', 'torso', 'topColor'], ['bottom', 'legs', 'bottomColor'], ['shoes', 'legs', 'shoesColor']] as const) for (const { id } of OPTIONS[trait]) {
+      if (id === 'estampada') continue;
+      const drawings = OPTIONS[colors].map((color) => pieces({ ...DEFAULT_CHARACTER, [trait]: id, [colors]: color.id })[layer]);
+      expect(new Set(drawings).size, id).toBe(OPTIONS[colors].length);
+    }
+  });
+
+  it('a long sleeve is told from the body it hangs by, in every colour', () => {
+    for (const { id, color } of OPTIONS.topColor) {
+      const { armCalm } = pieces({ ...DEFAULT_CHARACTER, top: 'sudadera', topColor: id });
+      const arm = [...armCalm.matchAll(/<path d="M80 151l-4 23 0 13" fill="none" stroke="(#[0-9a-f]{6})"/g)].map((match) => match[1]);
+      expect(arm, id).toHaveLength(2);
+      expect(arm[1], id).toBe(color);
+      expect(arm[0], id).not.toBe(color);
+    }
+  });
+
+  it('the clothes can be drawn many times on a page', () => {
+    for (const [trait, layer] of [['top', 'torso'], ['bottom', 'legs'], ['shoes', 'legs']] as const) for (const { id } of OPTIONS[trait]) {
+      expect(pieces({ ...DEFAULT_CHARACTER, [trait]: id })[layer], id).not.toMatch(/ id="|url\(/);
+    }
+  });
+
+  it('torn jeans show the skin of whoever wears them', () => {
+    for (const { id, color } of OPTIONS.skin) {
+      const { garment } = lowerParts({ top: 'camiseta', bottom: 'rotos', bottomColor: '#123456', shoes: 'lona', shoesColor: '#654321' }, color!, 1, (markup) => markup, { body: '', leg: '' }, 0);
+      expect(garment, id).toContain(color);
+    }
+  });
+
   it('the bare waist goes under the trousers, never over them', () => {
     const belly = 'L119.6 200H80.4';
-    for (const top of ['top', 'tirantes', 'bandana']) {
+    for (const top of ['top', 'tirantes', 'bandana', 'culturista']) {
       const p = pieces({ ...DEFAULT_CHARACTER, top, bottomColor: 'amarillo' });
       expect(p.torso).not.toContain(belly);
       expect(p.legs.indexOf(belly)).toBeGreaterThan(-1);
@@ -54,6 +88,16 @@ describe('Character drawing', () => {
     const legs = (bottom: string): string => pieces({ ...DEFAULT_CHARACTER, bottom, shoes: 'peludas' }).legs;
     expect(legs('corto')).toContain('M81.4 225H96.8');
     expect(legs('campana')).not.toContain('M81.4 225H96.8');
+    for (const shoes of ['militares', 'agua']) {
+      const boots = (bottom: string): string => pieces({ ...DEFAULT_CHARACTER, bottom, shoes }).legs;
+      expect(boots('campana').length, shoes).not.toBe(boots('corto').length);
+      expect(lowerParts({ top: 'camiseta', bottom: 'corto', bottomColor: '#123456', shoes, shoesColor: '#654321' }, '#ffffff', 1, (markup) => markup, { body: '', leg: '' }, 0).over, shoes).not.toBe('');
+    }
+  });
+
+  it('knows which trousers fall over the shoes', () => {
+    expect(['cargo', 'campana', 'larga', 'pijama'].every(coversShoes)).toBe(true);
+    expect(['corto', 'mallas', 'plisada', 'karate', 'nadie'].some(coversShoes)).toBe(false);
   });
 
   it('legs, socks and shoes share their axis in every build', () => {
@@ -62,10 +106,51 @@ describe('Character drawing', () => {
     }
   });
 
-  it('the three kinds of eyebrows have their own shape', () => {
-    const faces = ['sin', 'finas', 'normales', 'gruesas'].map((brows) => pieces({ ...DEFAULT_CHARACTER, brows }).faceCalm.match(/d="M103\.[^"]+(?=" fill="none" stroke="#(?!1b1d22))/)?.[0]);
-    expect(faces[0]).toBeUndefined();
-    expect(new Set(faces).size).toBe(4);
+  it('every kind of eyebrows, eyes, beard, freckles, skin and build has a drawing of its own', () => {
+    for (const trait of ['brows', 'eyes', 'eyeColor', 'beard', 'freckles', 'skin', 'build'] as const) {
+      const drawings = OPTIONS[trait].map(({ id }) => JSON.stringify(pieces({ ...DEFAULT_CHARACTER, eyes: 'redondos', [trait]: id })));
+      expect(new Set(drawings).size, trait).toBe(drawings.length);
+    }
+  });
+
+  it('eyebrows are told from a fringe of their colour, whichever it is', () => {
+    for (const skin of ['porcelana', 'ebano']) for (const { id, color } of OPTIONS.hairColor) {
+      const { faceCalm } = pieces({ ...DEFAULT_CHARACTER, skin, hairColor: id, brows: 'normales' });
+      expect(faceCalm, id).not.toContain(color);
+      expect(faceCalm, id).not.toBe(pieces({ ...DEFAULT_CHARACTER, skin, hairColor: id, brows: 'sin' }).faceCalm);
+    }
+  });
+
+  it('closed eyes are seen on the deepest skin, over a lighter eyelid', () => {
+    const face = (skin: string): string => pieces({ ...DEFAULT_CHARACTER, skin }).faceCalm;
+    for (const skin of ['moreno', 'ebano', 'azabache']) expect(face(skin), skin).toContain('class="lid"');
+    expect(face('calido')).not.toContain('class="lid"');
+  });
+
+  it('eyes of one colour each keep it on every face', () => {
+    const odd = pieces({ ...DEFAULT_CHARACTER, eyes: 'redondos', eyeColor: 'dispares' });
+    for (const face of [odd.faceCalm, odd.faceLook, odd.faceScared]) for (const color of ['#3b82c4', '#6b3f1f']) expect(face).toContain(color);
+  });
+
+  it('nothing on the head, the face or the skin uses an id: they are drawn many times on a page', () => {
+    for (const trait of ['mood', 'eyes', 'brows', 'beard', 'freckles', 'marks', 'glasses', 'earrings', 'head', 'armInk', 'bodyInk', 'legInk'] as const) for (const { id } of OPTIONS[trait]) {
+      const p = pieces({ ...DEFAULT_CHARACTER, top: 'top', bottom: 'corto', [trait]: id });
+      expect(p.head + p.faceCalm + p.armCalm + p.legs + p.torso, `${trait} ${id}`).not.toMatch(/ id="|url\(/);
+    }
+  });
+
+  it('what is worn on the head takes every colour, or says it has its own', () => {
+    for (const { id } of OPTIONS.head) {
+      const drawings = new Set(OPTIONS.headColor.map((color) => pieces({ ...DEFAULT_CHARACTER, head: id, headColor: color.id }).head));
+      expect(drawings.size, id).toBe(hasHeadColor(id) ? OPTIONS.headColor.length : 1);
+    }
+  });
+
+  it('a cuff is as wide as its sleeve', () => {
+    const cuff = (build: string): number => Number(/<rect [^>]*width="([\d.]+)"/.exec(pieces({ ...DEFAULT_CHARACTER, build }).armCalm)![1]);
+    const widths = ['delgada', 'media', 'ancha', 'grande', 'musculosa'].map(cuff);
+    expect(widths).toEqual([...widths].sort((a, b) => a - b));
+    expect(new Set(widths).size).toBe(5);
   });
 
   it('every expression has a face of its own, and lets go of it to sip', () => {
@@ -85,6 +170,15 @@ describe('Character drawing', () => {
       expect(p.item).not.toBe('');
       expect(p.itemTop).not.toBe('');
       expect(p.itemTop).not.toContain('sip-');
+    }
+  });
+
+  it('an object can be drawn many times on a page, and an empty straw leaves no dot at its tip', () => {
+    for (const { id } of OPTIONS.item) {
+      const { item, itemTop } = pieces({ ...DEFAULT_CHARACTER, item: id });
+      expect(item + itemTop, id).not.toMatch(/ id="|url\(/);
+      // Its dash of 1 begins again when the path is as long as that.
+      for (const [, length] of item.matchAll(/class="sip-straw"[^>]*pathLength="([^"]+)"/g)) expect(+length, id).toBeLessThan(1);
     }
   });
 
@@ -232,7 +326,7 @@ describe('Walking', () => {
   // Some hats have a drawing inside the drawing: only the outer ones count.
   const layers = (svg: string): string[] => svg.split(/(?=<svg class="chr )/);
   const mirrored = (svg: string): number => svg.split('matrix(-1 0 0 1 200 0)').length;
-  const skirts = ['vaquera', 'plisada'];
+  const skirts = ['vaquera', 'plisada', 'larga'];
 
   it('is three drawings, one over another, with clips of their own', () => {
     const both = walkerSvg(DEFAULT_CHARACTER) + walkerSvg(DEFAULT_CHARACTER);
@@ -285,5 +379,11 @@ describe('Poses in the plaza', () => {
     const plain = poseSvg(DEFAULT_CHARACTER, 'sit', view);
     expect(plain).not.toContain('base64');
     expect(poseSvg(DEFAULT_CHARACTER, 'sit', view, { print: true })).toContain('base64');
+  });
+
+  it('without its print, the hoodie is the same in all the rest', () => {
+    const bare = (svg: string): string => squash(svg.replace(/<image [^>]*>/, '')).replace(/sit\d+/g, '');
+    expect(bare(poseSvg(DEFAULT_CHARACTER, 'sit', view))).toBe(bare(poseSvg(DEFAULT_CHARACTER, 'sit', view, { print: true })));
+    expect(bare(characterSvg(DEFAULT_CHARACTER, { print: false }))).toBe(bare(characterSvg(DEFAULT_CHARACTER)));
   });
 });

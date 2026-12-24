@@ -4,7 +4,7 @@
 import { DAY_COLORS, type GymData, type Session } from './data';
 import { GAME_IDS, type GameId } from './games/state';
 
-export type ShopKind = 'palette' | 'celebration' | 'theme' | 'home' | 'pet';
+export type ShopKind = 'palette' | 'celebration' | 'theme' | 'home' | 'pet' | 'item';
 
 export interface ShopItem {
   id: string;
@@ -44,6 +44,15 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   // Named by the user after what inspired them; colours only, no characters or logos from either brand.
   { id: 'kawaii', kind: 'theme', name: 'Hello Kitty', price: 50 },
   { id: 'trainer', kind: 'theme', name: 'Pokémon', price: 50 },
+  // For the hand of the Minimi; the other objects are free (held.ts).
+  { id: 'balon', kind: 'item', name: 'Balón', price: 8 },
+  { id: 'palomitas', kind: 'item', name: 'Palomitas', price: 10 },
+  { id: 'microfono', kind: 'item', name: 'Micrófono', price: 12 },
+  { id: 'camara', kind: 'item', name: 'Cámara instantánea', price: 15 },
+  { id: 'mando', kind: 'item', name: 'Mando de consola', price: 20 },
+  { id: 'varita', kind: 'item', name: 'Varita mágica', price: 25 },
+  { id: 'guitarra', kind: 'item', name: 'Guitarra eléctrica', price: 30 },
+  { id: 'sable', kind: 'item', name: 'Espada láser', price: 40 },
   // The other four homes are free (homes.ts).
   { id: 'cabana', kind: 'home', name: 'Cabaña', price: 20 },
   { id: 'playa', kind: 'home', name: 'Casa en la playa', price: 25 },
@@ -54,11 +63,14 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: 'atico', kind: 'home', name: 'Ático de noche', price: 50 },
   { id: 'submarino', kind: 'home', name: 'Submarino', price: 60 },
   { id: 'nave', kind: 'home', name: 'Nave espacial', price: 75 },
+  // The other two pets are free (pets.ts).
   { id: 'tortuga', kind: 'pet', name: 'Tortuga', price: 10 },
   { id: 'conejo', kind: 'pet', name: 'Conejo', price: 15 },
-  { id: 'gato', kind: 'pet', name: 'Gato', price: 20 },
-  { id: 'perro', kind: 'pet', name: 'Perro', price: 20 },
+  { id: 'pinguino', kind: 'pet', name: 'Pingüino', price: 20 },
   { id: 'loro', kind: 'pet', name: 'Loro', price: 25 },
+  { id: 'capibara', kind: 'pet', name: 'Capibara', price: 30 },
+  { id: 'panda', kind: 'pet', name: 'Panda', price: 35 },
+  { id: 'ajolote', kind: 'pet', name: 'Ajolote', price: 45 },
   { id: 'dragon', kind: 'pet', name: 'Dragón', price: 60 },
 ];
 
@@ -67,7 +79,12 @@ export function shopFamily(kind: ShopKind): ShopItem[] {
   return SHOP_ITEMS.filter((item) => item.kind === kind).sort((a, b) => a.price - b.price);
 }
 
-export const SHOP_IDS: ReadonlySet<string> = new Set(SHOP_ITEMS.map((item) => item.id));
+// Sold until they became free (pets.ts). With no price they give their coins back; the purchase itself stays, for the
+// medal «Primera compra» and for a phone still on the version that sold them.
+const FREED = ['gato', 'perro'];
+
+// What a purchase may be.
+export const SHOP_IDS: ReadonlySet<string> = new Set([...SHOP_ITEMS.map((item) => item.id), ...FREED]);
 
 export const shopItem = (id: string): ShopItem | undefined => SHOP_ITEMS.find((item) => item.id === id);
 

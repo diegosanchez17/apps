@@ -1,213 +1,87 @@
-// Headwear, glasses and earrings of the character, in head coordinates: the face is a circle of 16 at 100,118.
+// Glasses and earrings of the character, in head coordinates: the face is a circle of 16 at 100,118. What is worn on the
+// head is in character-headwear.ts.
 
-import { mix } from '../shared/color';
-import { both, darker } from './character-hair';
+import { both, darker, dot, fill, GOLD, line, METAL } from './character-cloth';
 
-const line = (d: string, color: string, width: number): string =>
-  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
+export { coversHair, hasHeadColor, headwear, topOf } from './character-headwear';
+
 const STAR = 'M0-5L1.5-1.6L5-1.3L2.3 1L3.2 4.6L0 2.6L-3.2 4.6L-2.3 1L-5-1.3L-1.5-1.6Z';
 const HEART = 'M0 3.6C-1.6 2.4-4 .8-4-1.3C-4-2.7-3-3.5-1.9-3.5C-1-3.5-.3-3 0-2.2C.3-3 1-3.5 1.9-3.5C3-3.5 4-2.7 4-1.3C4 .8 1.6 2.4 0 3.6Z';
-
-// ---------- Headwear ----------
-
-// `covers`: only the hair that hangs below its edge is seen. `height`: how far it sticks out, so the «!» of the fright
-// clears it. `wraps`: it goes round the hair, so it opens up with it, as those that cover it do. `follows`: it sits on top of the hair and goes up with it. `isFixed`: it has its own colour.
-// `drop`: how much lower than usual the hair is.
-interface Headwear { covers?: boolean; wraps?: boolean; height?: number; follows?: boolean; isFixed?: boolean; art(color: string, hair: string, drop: number): string }
-
-const dome = (color: string): string => `<path d="M83 111Q81.6 95 100 94.6Q118.4 95 117 111Z" fill="${color}" />`;
-
-const HEADWEAR: Record<string, Headwear> = {
-  gorra: {
-    covers: true,
-    art: (color) => {
-      const dark = darker(color, 0.28);
-      return `${dome(color)}
-    <path d="M100 94.8v10M91 96.6q-2.6 5-2.8 11M109 96.6q2.6 5 2.8 11" fill="none" stroke="${dark}" stroke-width=".9" />
-    <rect x="97.8" y="93" width="4.4" height="2.6" rx="1.3" fill="${dark}" />
-    <path d="M81.4 110.4Q100 102.6 118.6 110.4Q120.4 113.6 117 113.8Q100 108.4 83 113.8Q79.6 113.6 81.4 110.4Z" fill="${dark}" />`;
-    },
-  },
-  'gorra-atras': {
-    covers: true,
-    art: (color, hair) => {
-      const dark = darker(color, 0.28);
-      return `<path d="M82.8 112.6Q81.2 95 100 94.6Q118.8 95 117.2 112.6Q100 106.4 82.8 112.6Z" fill="${color}" />
-        ${line('M100 94.8v5M90.6 96.8q-3 6-3.2 13M109.4 96.8q3 6 3.2 13', dark, 0.9)}<rect x="97.8" y="93" width="4.4" height="2.6" rx="1.3" fill="${dark}" />
-        <path d="M93.2 108.2Q93.4 101.4 100 101.2Q106.6 101.4 106.8 108.2Q100 107 93.2 108.2Z" fill="${hair}" stroke="${dark}" stroke-width=".9" />
-        ${line('M92.6 109Q100 107.6 107.4 109', dark, 2)}<circle cx="98" cy="108.1" r=".5" fill="${color}" /><circle cx="100" cy="108" r=".5" fill="${color}" /><circle cx="102" cy="108.1" r=".5" fill="${color}" />`;
-    },
-  },
-  visera: {
-    art: (color) => `<path d="M83.6 109.4Q100 103 116.4 109.4L116.2 105Q100 98.8 83.8 105Z" fill="${color}" />${line('M84.4 106.2Q100 100.4 115.6 106.2', mix(color, '#ffffff', 0.7), 0.8)}
-      <path d="M80.4 110Q100 101.6 119.6 110Q122 114.6 118 114.8Q100 108 82 114.8Q78 114.6 80.4 110Z" fill="${darker(color, 0.14)}" opacity=".94" />${line('M85 110Q92 107.2 99 107', mix(color, '#ffffff', 0.45), 1)}`,
-  },
-  gorro: {
-    covers: true, height: 4,
-    art: (color) => {
-      const dark = darker(color, 0.2);
-      return `<path d="M83 108Q80.6 90.6 100 90Q119.4 90.6 117 108Z" fill="${color}" />
-        ${line('M100 91v9M93.4 92.2q-1.8 4-2 9M106.6 92.2q1.8 4 2 9M87.6 95.6q-1.6 3.4-1.6 7M112.4 95.6q1.6 3.4 1.6 7', dark, 1)}
-        <path d="M81.8 105Q100 98.2 118.2 105Q119 108.6 118.2 112.4Q100 105.8 81.8 112.4Q81 108.6 81.8 105Z" fill="${mix(color, '#ffffff', 0.86)}" />
-        ${line('M86.2 105.2v4M90.6 103.8v4M109.4 103.8v4M113.8 105.2v4', dark, 0.8)}<rect x="96.4" y="102.8" width="7.2" height="4.4" rx=".9" fill="#f4efe4" />${line('M98.2 105h3.6', '#8a8172', 0.8)}`;
-    },
-  },
-  // Not in the list: the season puts it on (see dressForSeason).
-  navidad: {
-    covers: true, height: 8, isFixed: true,
-    art: () => `<path d="M83 108Q81.4 92.6 95 88.6Q106.4 85.6 115.2 88.4Q122.6 91.2 124.2 99.4Q120.6 93.6 114.6 94.2Q117.8 100 117 108Z" fill="#d7263d" />
-      ${line('M114.6 94.2Q110.6 95.4 108.4 99.6M96.4 90.6Q90 94 88.4 101', '#a51b2e', 1)}
-      <path d="M81.8 104.4Q100 97.6 118.2 104.4Q119 108 118.2 111.8Q100 105.2 81.8 111.8Q81 108 81.8 104.4Z" fill="#f6f2ea" />
-      ${line('M84 108.6Q100 103 116 108.6', '#ddd5c6', 0.8)}<circle cx="124.2" cy="100" r="3.6" fill="#f6f2ea" /><circle cx="123.2" cy="99" r="1" fill="#fff" />`,
-  },
-  pescador: {
-    covers: true, height: 1,
-    art: (color) => {
-      const dark = darker(color, 0.24);
-      return `<path d="M86.4 105Q86.6 93.8 100 93.6Q113.4 93.8 113.6 105Z" fill="${color}" />
-        <path d="M86.2 102Q100 98 113.8 102L121.6 112.4Q122.2 115 119.4 114.4Q100 107 80.6 114.4Q77.8 115 78.4 112.4Z" fill="${darker(color, 0.1)}" />
-        ${line('M86.2 102Q100 98 113.8 102', dark, 1)}${line('M83.4 106.8Q100 101.4 116.6 106.8M80.6 110.6Q100 104.2 119.4 110.6', dark, 0.5)}
-        <circle cx="91" cy="98.6" r=".7" fill="${dark}" /><circle cx="109" cy="98.6" r=".7" fill="${dark}" />`;
-    },
-  },
-  vaquero: {
-    covers: true, height: 5,
-    art: (color) => {
-      const dark = darker(color, 0.28);
-      return `<g transform="translate(0 2)"><path d="M87.6 105Q86.8 88 93.6 86.6Q97.4 86 100 89Q102.6 86 106.4 86.6Q113.2 88 112.4 105Z" fill="${color}" />${line('M100 89.4Q99.4 93 100 96.6', dark, 0.9)}
-        <path d="M87.5 98.6Q100 101.4 112.5 98.6L112.4 104Q100 106.4 87.6 104Z" fill="${dark}" /><path transform="translate(100 102.2) scale(.56)" d="${STAR}" fill="#ffe9a8" />
-        <path d="M71 98.6Q70.4 96.4 72.8 97Q80 104.4 100 104.6Q120 104.4 127.2 97Q129.6 96.4 129 98.6Q123.6 110.8 100 110.6Q76.4 110.8 71 98.6Z" fill="${color}" />${line('M74 100Q81 108.4 100 108.6Q119 108.4 126 100', mix(color, '#ffffff', 0.62), 0.8)}</g>`;
-    },
-  },
-  bandana: {
-    covers: true,
-    art: (color) => `<path d="M84.6 108.6Q77.6 109.6 75.4 115.4Q79.6 114.8 80.2 119.6Q84.8 116.4 86 110.4Z" fill="${darker(color, 0.22)}" />
-      <path d="M82.8 113.4Q80.8 95.4 100 95Q119.2 95.4 117.2 113.4Q109 105 100 104.8Q91 105 82.8 113.4Z" fill="${color}" />
-      ${[[88, 103], [93.6, 98.4], [100, 101], [106.4, 98.4], [112, 103], [84.8, 108.4], [115.2, 108.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".95" fill="#fff" opacity=".9" />`).join('')}
-      ${line('M84.4 111.6Q91.6 106 100 105.8Q108.4 106 115.6 111.6', mix(color, '#ffffff', 0.6), 0.6)}`,
-  },
-  cinta: {
-    wraps: true,
-    art: (color) => `
-    <path d="M84 112.4Q100 106.4 116 112.4L116 107.4Q100 101.6 84 107.4Z" fill="${color}" />
-    <path d="M84.4 111Q100 105.2 115.6 111" fill="none" stroke="${darker(color, 0.28)}" stroke-width=".9" />`,
-  },
-  diadema: {
-    // It narrows down to the ears, where it goes in behind them.
-    art: (color, _hair, drop) => `<path d="M82.8 119Q79.4 ${97 + drop} 100 ${96.8 + drop}Q120.6 ${97 + drop} 117.2 119Q117.4 ${101.4 + drop} 100 ${101.2 + drop}Q82.6 ${101.4 + drop} 82.8 119Z" fill="${color}" />${line(`M86 ${103.6 + drop}Q89.6 ${99 + drop} 97 ${98.4 + drop}`, mix(color, '#ffffff', 0.5), 0.9)}`,
-  },
-  lazo: {
-    follows: true,
-    art: (color) => {
-      const dark = darker(color, 0.24);
-      const loop = `<path d="M0 0Q-3-6.6-8.4-6.4Q-11.4-5.6-10.6 0Q-11.4 5.4-8.4 6Q-3 6 0 0Z" fill="${color}" /><path d="M-2 0Q-5.6-2.6-8-2.4M-2 .4Q-5.6 2.6-7.6 2.6" fill="none" stroke="${dark}" stroke-width=".8" stroke-linecap="round" />`;
-      return `<g transform="translate(110 100.4) rotate(20) scale(.86)"><path d="M-1 1Q-5 6-5.4 11.4L-2.4 9.8L-.4 12Q1 6 .6 1ZM1 1Q5 6 6.4 10.6L3.4 9.8L2 12.4Q-.4 6 .4 1Z" fill="${dark}" />${loop}<g transform="scale(-1 1)">${loop}</g><rect x="-2.2" y="-2.6" width="4.4" height="5.2" rx="1.6" fill="${dark}" /></g>`;
-    },
-  },
-  mariposas: {
-    art: (color) => {
-      const clip = (x: number, y: number, turn: number, tone: string): string => {
-        const wing = `<path d="M0 0Q-1-3.8-3.6-3.4Q-5.2-2.6-3.6-.2Q-4.6 2.4-2.6 2.6Q-.6 2.6 0 0Z" fill="${tone}" />`;
-        return `<g transform="translate(${x} ${y}) rotate(${turn})">${wing}<g transform="scale(-1 1)">${wing}</g><path d="M0-1.8V2" stroke="#fff" stroke-width=".8" stroke-linecap="round" /></g>`;
-      };
-      const pale = mix(color, '#ffffff', 0.55);
-      return clip(86.6, 107.4, -38, color) + clip(91.8, 101.6, -20, pale) + clip(108.2, 101.6, 20, color) + clip(113.4, 107.4, 38, pale);
-    },
-  },
-  orejas: {
-    follows: true,
-    art: (color) => line('M84.6 109Q86.4 98.6 100 98.4Q113.6 98.6 115.4 109', darker(color, 0.24), 1.8)
-      + both(`<path d="M84.2 104.4L83.8 91Q84.2 89.6 85.6 90.4L96.4 98.4Q89.6 99 84.2 104.4Z" fill="${color}" stroke="${color}" stroke-linejoin="round" /><path d="M86.2 100.4L86 93.8L91.8 98Q88.4 98.6 86.2 100.4Z" fill="#f4a6bd" />`),
-  },
-  cascos: {
-    height: 1,
-    // The band rests on the hair: lower when it is flat, or there is none.
-    art: (color, _hair, drop) => {
-      const dark = darker(color, 0.3);
-      const y = 93.4 + drop * 1.5;
-      return `${line(`M82.4 116Q80.4 ${y + 0.2} 100 ${y}Q119.6 ${y + 0.2} 117.6 116`, dark, 3.4)}${line(`M85.4 ${y + 8.2 - drop * 0.4}Q89.4 ${y + 1.4} 98 ${y + 0.6}`, mix(color, '#ffffff', 0.5), 0.9)}
-        ${both(`<rect x="82" y="112.6" width="4" height="12.8" rx="2" fill="${dark}" /><rect x="77" y="112" width="6.4" height="14" rx="3.2" fill="${color}" />${line('M79.2 115.6v5', mix(color, '#ffffff', 0.5), 1)}`)}`;
-    },
-  },
-  corona: {
-    follows: true, height: 8, isFixed: true,
-    art: () => `<path d="M87.8 103L85.6 91.4L92.6 96.4L100 87.6L107.4 96.4L114.4 91.4L112.2 103Q100 99.2 87.8 103Z" fill="#f2c230" stroke="#f2c230" stroke-linejoin="round" />
-      ${line('M88 101.2Q100 97.4 112 101.2', '#c98f14', 1.1)}<circle cx="100" cy="95.6" r="1.6" fill="#ef3f66" /><circle cx="92.4" cy="99" r="1.1" fill="#49a6e9" /><circle cx="107.6" cy="99" r="1.1" fill="#49a6e9" />
-      <circle cx="85.6" cy="91" r="1.3" fill="#ffe591" /><circle cx="100" cy="87.2" r="1.4" fill="#ffe591" /><circle cx="114.4" cy="91" r="1.3" fill="#ffe591" />`,
-  },
-  panuelo: {
-    art: (color) => `
-    <path d="M83.4 128Q77 140 81.6 147.4Q100 156 118.4 147.4Q123 140 116.6 128Q100 143 83.4 128Z" fill="${darker(color, 0.15)}" />
-    <path fill-rule="evenodd" d="M100 97Q119.6 97.4 119 119Q118.6 133 109 138.6Q100 142.6 91 138.6Q81.4 133 81 119Q80.4 97.4 100 97ZM100 106.4Q87.2 106.6 87.2 119.4Q87.6 132.6 100 133.4Q112.4 132.6 112.8 119.4Q112.8 106.6 100 106.4Z" fill="${color}" />
-    <path d="M86 135Q98 146.6 116.6 140.4M85 102.4q5-3.6 10.6-4" fill="none" stroke="${mix(color, '#ffffff', 0.78)}" stroke-width="1" stroke-linecap="round" />`,
-  },
-};
-
-export const coversHair = (kind: string): boolean => !!HEADWEAR[kind]?.covers;
-export const hasHeadColor = (kind: string): boolean => !!HEADWEAR[kind] && !HEADWEAR[kind].isFixed;
-
-// `sit` is how far up the hair carries it (character-hair.ts). Into the biggest hair it sinks a little, or it would leave the
-// frame of the editor.
-const carried = (sit: number): number => Math.min(sit, 7);
-
-// `isBulky`: hair that comes down over the ears is thick at the sides, and a hat over it opens up to hold it.
-export function headwear(kind: string, color: string, hair: string, sit: number, isBulky = false): string {
-  const it = HEADWEAR[kind];
-  if (!it) return '';
-  const drawn = it.art(color, hair, Math.max(0, -sit));
-  if ((it.covers || it.wraps) && isBulky) return `<g transform="matrix(1.08 0 0 1 -8 0)">${drawn}</g>`;
-  return it.follows && sit ? `<g transform="translate(0 ${-carried(sit)})">${drawn}</g>` : drawn;
-}
-
-// How far the top of the head is from where it is with the original hair.
-export const topOf = (kind: string, rise: number, sit: number): number => {
-  const { covers, follows, height = 0 } = HEADWEAR[kind] ?? {};
-  return covers || kind === 'panuelo' ? height : Math.max(rise, height + (follows ? carried(sit) : 0));
-};
 
 // ---------- Glasses ----------
 
 interface Glasses { isDark?: boolean; art: string }
 const FRAME = '#16181d';
 const SILVER = '#b9c0cb';
-// Left lens, mirrored; then the bridge and the temples.
-const pair = (lens: string, bridge: string, color: string, width = 1.2): string => both(lens) + line(bridge, color, width);
 const TEMPLES = 'M88 116.6L84 115.6M112 116.6L116 115.6';
-const glint = line('M90.2 119.4l2.6-3.6M104 119.4l2.6-3.6', '#fff', 1.1).replace('/>', 'stroke-opacity=".55" />');
+const RIGHT = 'matrix(1 0 0 1 13.6 0)';
+// The left lens, mirrored; then the bridge and the temples, and the light on both lenses, which falls on the same side.
+const pair = (lens: string, bridge: string, color: string, width = 1.2, glint = ''): string =>
+  both(lens) + line(bridge, color, width) + (glint && `${glint}<g transform="${RIGHT}">${glint}</g>`);
+const glint = (d = 'M89.8 119.2l2.6-3.6M92 120.6l1.5-2.1', opacity = 0.6): string => line(d, '#fff', 0.95, `opacity="${opacity}"`);
+// A frame with its lens: clear, tinted, or dark and lighter towards the bottom, as sunglasses are.
+const lens = (d: string, frame: string, width: number, tint = '#fff', opacity = 0.18): string =>
+  `<path d="${d}" fill="${tint}" fill-opacity="${opacity}" stroke="${frame}" stroke-width="${width}" stroke-linejoin="round" />`;
+const faded = (d: string): string => fill(d, '#fff', 'opacity=".13"');
 
-const classic = (lens: string, dark = false): string => `<g fill="${dark ? FRAME : '#fff'}" fill-opacity="${dark ? 1 : 0.16}" stroke="${FRAME}" stroke-width="1.2">${both(lens)}
-    <path d="M98.2 117.2Q100 116 101.8 117.2${TEMPLES}" fill="none" stroke-linecap="round" /></g>${dark ? glint : ''}`;
-const SQUARE = '<rect x="87.6" y="113.8" width="10.8" height="8.4" rx="2" />';
+const ROUND = 'M88 118a5.2 5.2 0 1 0 10.4 0a5.2 5.2 0 1 0-10.4 0Z';
+const SQUARE = 'M89.4 113.6H96.8Q98.6 113.6 98.5 115.4L98.2 120.4Q98 122.4 96 122.4H90.4Q88.2 122.4 88 120.4L87.6 115.4Q87.6 113.6 89.4 113.6Z';
+const BRIDGE = `M98.4 117Q100 115.8 101.6 117${TEMPLES}`;
 
 const GLASSES: Record<string, Glasses> = {
-  redondas: { art: classic('<circle cx="93.2" cy="118" r="5.1" />') },
-  cuadradas: { art: classic(SQUARE) },
-  sol: { isDark: true, art: classic(SQUARE, true) },
+  redondas: { art: pair(lens(ROUND, FRAME, 1.3), BRIDGE, FRAME, 1.2, glint(undefined, 0.7)) },
+  cuadradas: { art: pair(lens(SQUARE, FRAME, 1.5), BRIDGE, FRAME, 1.4, glint(undefined, 0.7)) + line('M89.6 113.4h3.4M103.2 113.4h3.4', '#fff', 0.4, 'opacity=".4"') },
+  sol: { isDark: true, art: pair(lens(SQUARE, FRAME, 1.5, '#23262e', 1) + faded('M88 119.2H98.3L98.2 120.4Q98 122.4 96 122.4H90.4Q88.2 122.4 88 120.4Z'), BRIDGE, FRAME, 1.4, glint()) },
   gato: {
-    art: pair('<path d="M85.6 112.6Q92 114.4 98.2 115.4Q99.2 121.8 93.8 122.6Q88 122.8 87.6 117.4Z" fill="#fff" fill-opacity=".16" stroke="#8f1d3c" stroke-width="1.4" stroke-linejoin="round" />', `M98.4 116.8Q100 115.8 101.6 116.8${TEMPLES}`, '#8f1d3c', 1.3),
+    art: pair(lens('M85 111.8Q92 114 98.2 115.2Q99.4 121.8 93.8 122.8Q88 123 87.4 117.4Z', '#8f1d3c', 1.5) + fill('M84.4 111.2Q91.6 113.4 98.4 114.6L98.2 116.2Q91.6 115.4 87.4 116Z', '#8f1d3c') + dot(87.2, 113.7, 0.5, '#ffd7e0') + dot(89, 114.2, 0.4, '#ffd7e0'), `M98.4 116.8Q100 115.8 101.6 116.8${TEMPLES}`, '#8f1d3c', 1.3, glint('M90.6 120.2l2-2.8', 0.7)),
   },
   'media-montura': {
-    art: pair(`<path d="M88 115Q87.8 122.4 93.2 122.6Q98.4 122.4 98.4 115Z" fill="#fff" fill-opacity=".16" stroke="${SILVER}" stroke-width=".8" />${line('M87.6 114.6Q93 113.4 98.4 115', FRAME, 2.3)}`, `M98.4 116Q100 115.2 101.6 116${TEMPLES}`, FRAME),
+    art: pair(lens('M88 115Q87.8 122.4 93.2 122.6Q98.4 122.4 98.4 115Z', SILVER, 0.9) + line('M87.6 114.6Q93 113.2 98.4 115', FRAME, 2.5) + dot(88.6, 114.6, 0.45, METAL), `M98.4 116Q100 115.2 101.6 116${TEMPLES}`, FRAME, 1.2, glint('M90 120l2.2-3', 0.7)),
   },
   aviador: {
-    art: pair('<path d="M87.6 115Q93 113.6 98.2 115.2Q99 122.6 94.2 123.6Q87.8 124 87.6 115Z" fill="#6a4420" fill-opacity=".62" stroke="#d3a94a" stroke-width=".9" />', `M98 115.2Q100 114.4 102 115.2M98.4 117.4Q100 116.6 101.6 117.4${TEMPLES}`, '#d3a94a', 0.9) + glint,
+    art: pair(lens('M87.6 115Q93 113.6 98.2 115.2Q99 122.6 94.2 123.6Q87.8 124 87.6 115Z', '#d3a94a', 1, '#5f3c1a', 0.68) + fill('M88 119.6H98.2Q97.6 123 94.2 123.4Q89.2 123.6 88 119.6Z', '#e0a45a', 'opacity=".34"'), `M98 115.2Q100 114.4 102 115.2M98.4 117.4Q100 116.6 101.6 117.4${TEMPLES}`, '#d3a94a', 0.95, glint()),
   },
   'sin-montura': {
-    art: pair('<rect x="87.2" y="114.4" width="11.2" height="7" rx="3.2" fill="#f58bb6" fill-opacity=".58" />', `M98.4 117Q100 116 101.6 117${TEMPLES}`, SILVER, 0.9) + glint,
+    art: pair(lens('M90.4 114.4H95.2Q98.4 114.4 98.4 117.8Q98.4 121.4 95.2 121.4H90.4Q87.2 121.4 87.2 117.9Q87.2 114.4 90.4 114.4Z', '#f7b3cd', 0.4, '#f58bb6', 0.56) + fill('M87.3 118.6H98.3Q98 121.4 95.2 121.4H90.4Q87.6 121.4 87.3 118.6Z', '#ffd1e2', 'opacity=".4"'), `M98.4 117Q100 116 101.6 117${TEMPLES}`, SILVER, 0.9, glint('M89.6 118.8l2-2.8M91.8 119.8l1.2-1.7')),
+  },
+  hexagonales: {
+    art: pair(lens('M90.4 113.4H96.2L99 118L96.2 122.6H90.4L87.6 118Z', '#d3a94a', 1.1), `M99 117.6Q100 116.8 101 117.6${TEMPLES}`, '#d3a94a', 1, glint(undefined, 0.7)),
   },
   alargadas: {
-    isDark: true, art: pair(`<ellipse cx="93" cy="118.2" rx="5.6" ry="3.1" fill="${FRAME}" />`, `M98.4 117.4Q100 116.4 101.6 117.4${TEMPLES}`, FRAME) + line('M90 118.6l1.8-2M103.8 118.6l1.8-2', '#fff', 1).replace('/>', 'stroke-opacity=".55" />'),
+    isDark: true, art: pair('<ellipse cx="93" cy="118.2" rx="5.7" ry="3.2" fill="#1b1d24" stroke="#33363f" stroke-width=".6" />' + faded('M87.6 119.2H98.4Q97 121.4 93 121.4Q89 121.4 87.6 119.2Z'), `M98.6 117.4Q100 116.4 101.4 117.4${TEMPLES}`, FRAME, 1.2, glint('M89.8 118.8l1.8-2.2M91.6 119.6l1.2-1.5')),
   },
   envolventes: {
     isDark: true,
-    art: `<path d="M85.6 114.4Q100 111.8 114.4 114.4Q115.4 121.4 110 122.8Q103.8 123.2 100 119.8Q96.2 123.2 90 122.8Q84.6 121.4 85.6 114.4Z" fill="#3d3a8c" stroke="${SILVER}" stroke-width="1" stroke-linejoin="round" />
-      <path d="M86.6 115.4Q100 113 113.4 115.4L113.6 117.4Q100 115.2 86.4 117.4Z" fill="#e668b3" /><path d="M86.4 117.4Q100 115.2 113.6 117.4L113.2 119.2Q100 117 86.8 119.2Z" fill="#8f5be0" />${line('M90 120.6l3-5M93.4 121l1.6-2.6', '#fff', 1).replace('/>', 'stroke-opacity=".6" />')}`,
+    art: `<path d="M85.6 114.4Q100 111.8 114.4 114.4Q115.4 121.4 110 122.8Q103.8 123.2 100 119.8Q96.2 123.2 90 122.8Q84.6 121.4 85.6 114.4Z" fill="#3d3a8c" stroke="${SILVER}" stroke-width="1.1" stroke-linejoin="round" />
+      <path d="M86.6 115.4Q100 113 113.4 115.4L113.6 117.4Q100 115.2 86.4 117.4Z" fill="#ff8f6b" /><path d="M86.4 117.4Q100 115.2 113.6 117.4L113.3 119Q100 116.8 86.7 119Z" fill="#e668b3" /><path d="M86.7 119Q100 116.8 113.3 119Q113 120 112.4 120.6Q106 119 100 118.6Q94 119 87.6 120.6Q87 120 86.7 119Z" fill="#8f5be0" />${line('M89.4 120.6l3.2-5M92.6 121.4l1.8-2.8', '#fff', 1, 'opacity=".6"')}`,
   },
   corazon: {
-    art: pair(`<path transform="translate(93 118.4) scale(1.42)" d="${HEART}" fill="#ff5c8a" fill-opacity=".5" stroke="#e02c5f" stroke-width=".85" />`, `M98.4 116.6Q100 115.8 101.6 116.6${TEMPLES}`, '#e02c5f') + glint,
+    art: pair(`<path transform="translate(93 118.4) scale(1.42)" d="${HEART}" fill="#ff5c8a" fill-opacity=".52" stroke="#e02c5f" stroke-width=".9" />`, `M98.4 116.6Q100 115.8 101.6 116.6${TEMPLES}`, '#e02c5f', 1.2, glint('M89.4 118l1.6-2.6M91.4 119.8l1-1.5', 0.75)),
   },
   estrella: {
-    art: pair(`<path transform="translate(93 118.2) scale(1.34)" d="${STAR}" fill="#ffd84d" fill-opacity=".5" stroke="#e39a12" stroke-width=".95" stroke-linejoin="round" />`, `M98.6 116.8Q100 116 101.4 116.8${TEMPLES}`, '#e39a12'),
+    art: pair(`<path transform="translate(93 118.2) scale(1.38)" d="${STAR}" fill="#ffd84d" fill-opacity=".5" stroke="#e39a12" stroke-width="1" stroke-linejoin="round" />`, `M98.6 116.8Q100 116 101.4 116.8${TEMPLES}`, '#e39a12', 1.2, glint('M91.2 119.4l1.4-2.2', 0.8)),
+  },
+  // Two daisies.
+  flor: {
+    art: pair(`<g transform="translate(93 118)">${[0, 45, 90, 135, 180, 225, 270, 315].map((turn) => `<ellipse cy="-4.6" rx="1.9" ry="2.1" fill="#fff" stroke="#d9d2e4" stroke-width=".3" transform="rotate(${turn})" />`).join('')}<circle r="3.6" fill="#ffc93c" fill-opacity=".72" stroke="#eda31a" stroke-width=".9" /></g>`, `M98.8 117Q100 116 101.2 117${TEMPLES}`, '#eda31a', 1.2, glint('M91.2 118.8l1.4-2', 0.8)),
+  },
+  // Slats instead of lenses, as at the parties of the eighties.
+  persiana: {
+    art: pair(lens(SQUARE, '#19c2b0', 1.5, '#0d5f63', 0.3) + line('M88 115.6H98.2M88 117.5H98.2M88.2 119.4H98M88.6 121.1H97.6', '#19c2b0', 0.95) + line('M89.2 113.4h3.2', '#c9fff6', 0.6), `M98.4 115.4H101.6${TEMPLES}`, '#19c2b0', 1.5),
+  },
+  natacion: {
+    art: line('M84.2 116.4Q86 115.8 88 116.4M115.8 116.4Q114 115.8 112 116.4', '#20253a', 2.4) + pair(lens('M91.8 114H95Q98.8 114.2 98.8 118.2Q98.6 122.2 94.6 122.2Q87.4 122.4 87.2 117.6Q87.4 114 91.8 114Z', '#2a6fdb', 1.6, '#6fd0ff', 0.55) + faded('M88 118.8H98.6Q98 122 94.6 122Q88.8 122.2 88 118.8Z'), 'M98.8 117.4Q100 116.8 101.2 117.4', '#20253a', 1.6, glint('M89.6 118.8l2-2.8M91.8 119.8l1.2-1.7', 0.85)),
+  },
+  // The ones of the meme.
+  pixel: {
+    isDark: true,
+    art: fill('M84 114H116V116H114.4V118H112.8V119.8H111.2V121.6H104.8V119.8H103.2V118H101.6V116.4H98.4V118H96.8V119.8H95.2V121.6H88.8V119.8H87.2V118H85.6V116H84Z', '#0d0e12') + fill('M88.8 116H90.4V117.8H88.8ZM90.4 117.8H92V119.6H90.4ZM92 116H93.6V117.8H92ZM104.8 116H106.4V117.8H104.8ZM106.4 117.8H108V119.6H106.4ZM108 116H109.6V117.8H108Z', '#fff'),
+  },
+  monoculo: {
+    art: lens('M101.2 118a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0-10.8 0Z', '#d3a94a', 1.4) + line('M103.2 115a4.6 4.6 0 0 1 3.4-1.7', '#fff3cd', 0.6) + `<g transform="${RIGHT}">${glint(undefined, 0.75)}</g>` + line('M111.6 120.2Q116.6 125.4 114.4 134', '#d3a94a', 0.8, 'stroke-dasharray=".1 1.3"') + dot(111.7, 120, 0.8, '#d3a94a'),
+  },
+  parche: {
+    art: line('M98 114.2Q107 109.6 114.6 108.4M88.6 116.2L84.8 117.4', FRAME, 1.2) + fill('M88 114.6Q93.4 112.6 98.8 114.4Q99.4 121.4 94 123.6Q87.6 122.4 88 114.6Z', '#1b1d24') + faded('M89 115.4Q93.4 113.8 97.8 115.2L97.7 116.8Q93.2 115.4 89 117Z') + line('M89.6 118.4Q90.2 121 93.8 122.2Q96.8 120.9 97.5 118', '#4a4e5a', 0.5, 'stroke-dasharray="1 .8"'),
   },
 };
 
@@ -216,23 +90,31 @@ export const isDarkGlasses = (style: string): boolean => !!GLASSES[style]?.isDar
 
 // ---------- Earrings ----------
 
-const GOLD = '#f2c94c';
-const bigHoop = (color: string): string => `<circle cx="82.6" cy="126" r="4" fill="none" stroke="${color}" stroke-width="1.1" />`;
+const PLATE = '#d7dce4';
+const ring = (x: number, y: number, r: number, color: string, width: number): string =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${darker(color, 0.2)}" stroke-width="${width}" />${line(`M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r * 0.7} ${(y - r * 0.71).toFixed(2)}`, color, width)}${line(`M${(x - r * 0.9).toFixed(2)} ${(y - r * 0.42).toFixed(2)}A${r} ${r} 0 0 1 ${(x - r * 0.4).toFixed(2)} ${(y - r * 0.9).toFixed(2)}`, '#fff', width * 0.5)}`;
+const stud = (color: string): string => dot(83.4, 122, 1, color) + dot(83.1, 121.7, 0.35, '#fff');
 // On the left ear, whose lobe is at 83.6,122.
 const EARRINGS: Record<string, string> = {
-  'aros-grandes': bigHoop(GOLD), 'aros-grandes-plata': bigHoop('#cfd4dc'),
-  varios: '<circle cx="83.8" cy="123.6" r="1.8" fill="none" stroke="#cfd4dc" stroke-width=".8" /><circle cx="81.8" cy="121" r="1.4" fill="none" stroke="#cfd4dc" stroke-width=".7" /><circle cx="81.2" cy="118" r="1.2" fill="none" stroke="#cfd4dc" stroke-width=".7" />',
-  dilatacion: '<circle cx="83.4" cy="121.4" r="2" fill="#16181d" stroke="#cfd4dc" stroke-width=".6" />',
-  perla: '<circle cx="83.2" cy="123" r="2" fill="#f8f3ea" /><circle cx="82.6" cy="122.4" r=".6" fill="#fff" /><path d="M81.6 124.2q1.4 1.2 3 .2" fill="none" stroke="#cdbfae" stroke-width=".5" stroke-linecap="round" />',
-  largos: `<circle cx="83.4" cy="122" r=".9" fill="${GOLD}" />${line('M83.2 122.6V127', GOLD, 0.6)}<path d="M83.2 126.6L85 130.2L83.2 133L81.4 130.2Z" fill="#5fd0c5" stroke="${GOLD}" stroke-width=".5" />`,
-  cruz: `<circle cx="83.4" cy="122" r=".9" fill="#cfd4dc" />${line('M83.2 123V130.2M81.2 126H85.2', '#cfd4dc', 1.2)}`,
-  estrella: `${line('M83.4 122V124', GOLD, 0.6)}<path transform="translate(83 126.6) scale(.64)" d="${STAR}" fill="${GOLD}" />`,
-  corazon: `${line('M83.4 122V124', '#cfd4dc', 0.6)}<path transform="translate(83 126.4) scale(.78)" d="${HEART}" fill="#ef3f66" />`,
-  cerezas: `${line('M83.4 121.8Q82.8 124.6 81.2 126.8M83.4 121.8Q84 124.8 85 127.6', '#4d8b3a', 0.6)}<circle cx="81" cy="128" r="1.8" fill="#d42a3c" /><circle cx="85" cy="129" r="1.8" fill="#d42a3c" /><circle cx="80.5" cy="127.4" r=".5" fill="#fff" /><circle cx="84.5" cy="128.4" r=".5" fill="#fff" /><path d="M83.4 122q2.6-1.2 3.4.8q-2.2 1-3.4-.8Z" fill="#5da046" />`,
+  aros: ring(83.8, 124, 2.3, PLATE, 1.05),
+  boton: `${dot(83.5, 122, 1.6, darker(GOLD, 0.16))}${dot(83.4, 121.9, 1.3, GOLD)}${dot(83, 121.4, 0.45, '#fff7d6')}`,
+  'aros-grandes': ring(82.6, 126, 4.1, GOLD, 1.3), 'aros-grandes-plata': ring(82.6, 126, 4.1, PLATE, 1.3),
+  varios: ring(83.8, 123.9, 2, PLATE, 0.9) + ring(81.6, 120.9, 1.5, PLATE, 0.8) + ring(81.4, 117.8, 1.3, PLATE, 0.75),
+  dilatacion: `<circle cx="83.4" cy="121.6" r="2.4" fill="#16181d" stroke="${PLATE}" stroke-width=".9" />${line('M81.6 120.6A2.1 2.1 0 0 1 82.8 119.5', '#fff', 0.5)}`,
+  industrial: `${line('M80.8 116.6L86.4 119.8', darker(PLATE, 0.24), 1.1)}${line('M80.8 116.4L86.4 119.6', PLATE, 0.7)}${dot(80.7, 116.5, 1, PLATE)}${dot(86.5, 119.8, 1, PLATE)}${dot(80.4, 116.2, 0.35, '#fff')}${ring(83.8, 123.9, 1.9, PLATE, 0.9)}`,
+  perla: `${dot(83.4, 121.4, 0.7, GOLD)}${dot(83.2, 123.4, 2.3, '#e3d9cb')}${dot(83, 123.2, 1.95, '#faf6ee')}${dot(82.4, 122.5, 0.65, '#fff')}`,
+  largos: `${stud(GOLD)}${line('M83.2 122.8V126.6', GOLD, 0.7)}${fill('M83.2 126.2L85.4 130L83.2 133.6L81 130Z', '#35b3aa', `stroke="${GOLD}" stroke-width=".6"`)}${fill('M83.2 126.8L83.2 132.8L81.4 130Z', '#8ff0e4')}`,
+  cruz: `${stud(PLATE)}${line('M83.2 123.4V131.2M80.8 126.4H85.6', darker(PLATE, 0.24), 1.7)}${line('M83.1 123.3V131M80.9 126.3H85.4', PLATE, 1.1)}`,
+  estrella: `${line('M83.4 122V124', GOLD, 0.6)}<path transform="translate(83 127) scale(.74)" d="${STAR}" fill="${GOLD}" stroke="${darker(GOLD, 0.2)}" stroke-width=".7" stroke-linejoin="round" />${line('M81.8 126.4l.7-1.4', '#fff', 0.6)}`,
+  luna: `${line('M83.4 122V123.6', PLATE, 0.6)}${fill('M84.6 123.6A3.5 3.5 0 1 0 86.2 129.2A4.2 4.2 0 0 1 84.6 123.6Z', PLATE, `stroke="${darker(PLATE, 0.24)}" stroke-width=".5"`)}<path transform="translate(85.8 126.2) scale(.26)" d="${STAR}" fill="${GOLD}" />`,
+  rayo: `${stud(GOLD)}${fill('M84.6 122.8L80.6 128.2H83L81.6 133L86.2 126.8H83.8L85.6 122.8Z', GOLD, `stroke="${darker(GOLD, 0.2)}" stroke-width=".5" stroke-linejoin="round"`)}`,
+  corazon: `${line('M83.4 122V124', PLATE, 0.6)}<path transform="translate(83 126.8) scale(.86)" d="${HEART}" fill="#ef3f66" />${line('M80.9 126q.1-1 .9-1.3', '#ffc2cf', 0.7)}`,
+  cerezas: `${line('M83.4 121.8Q82.8 124.6 81.2 126.8M83.4 121.8Q84 124.8 85 127.6', '#4d8b3a', 0.7)}${dot(81, 128.2, 2, '#d42a3c')}${dot(85.1, 129.4, 2, '#b81f31')}${dot(80.4, 127.5, 0.55, '#ffd0d5')}${dot(84.5, 128.7, 0.55, '#ffd0d5')}${fill('M83.4 122q2.6-1.2 3.4.8q-2.2 1-3.4-.8Z', '#5da046')}`,
+  margaritas: `${[0, 60, 120, 180, 240, 300].map((turn) => `<ellipse cx="83.2" cy="121.8" rx="1.05" ry="1.5" fill="#fff" stroke="#cfc6d8" stroke-width=".25" transform="rotate(${turn} 83.2 123.6)" />`).join('')}${dot(83.2, 123.6, 1.05, '#ffc22e')}`,
+  plumas: `${stud('#c98a4a')}${line('M83.2 122.8V124.6', '#c98a4a', 0.6)}${fill('M83.4 124Q86.2 127.4 84.4 131.4Q83.6 133.4 82 134.6Q80.4 130.4 81 127.4Q81.6 125 83.4 124Z', '#3aa6a0')}${fill('M82.6 130.8L84.4 131.4Q83.6 133.4 82 134.6Q81.2 132.6 81 130.6Z', '#e8743b')}${line('M83.2 125Q83 129.6 82.2 133.4', '#d5f3ee', 0.45)}`,
+  borlas: `${stud(GOLD)}${line('M83.2 122.8V124.4', GOLD, 0.6)}${fill('M81.8 126.4H84.6L85.6 132.8Q83.2 133.8 80.8 132.8Z', '#e0457b')}${line('M82.2 127.4L81.8 132.6M83.2 127.4V133M84.2 127.4L84.6 132.6', '#a92655', 0.45)}<rect x="81.5" y="124.2" width="3.4" height="2.4" rx=".9" fill="${GOLD}" />`,
+  dados: `${line('M83.4 122V124.4', PLATE, 0.6)}<g transform="translate(83 127.2) rotate(-14)"><rect x="-2.6" y="-2.6" width="5.2" height="5.2" rx="1.1" fill="#fff" stroke="#c4c9d4" stroke-width=".5" />${[[-1.3, -1.3], [0, 0], [1.3, 1.3]].map(([x, y]) => dot(x, y, 0.6, '#d42a3c')).join('')}</g>`,
+  mancuernas: `${line('M83.4 122V124.2', PLATE, 0.6)}<g transform="translate(83 127.6) rotate(90)">${line('M-2.4 0H2.4', darker(PLATE, 0.2), 1)}<rect x="-3.7" y="-2.3" width="1.8" height="4.6" rx=".7" fill="#e5383b" /><rect x="1.9" y="-2.3" width="1.8" height="4.6" rx=".7" fill="#e5383b" /></g>`,
 };
 
-export function earringArt(style: string): string {
-  if (style === 'aros') return '<circle cx="84" cy="123.6" r="2" fill="none" stroke="#cfd4dc" stroke-width=".9" /><circle cx="116" cy="123.6" r="2" fill="none" stroke="#cfd4dc" stroke-width=".9" />';
-  if (style === 'boton') return '<circle cx="83.6" cy="122" r="1.3" fill="#f2c94c" /><circle cx="116.4" cy="122" r="1.3" fill="#f2c94c" />';
-  return EARRINGS[style] ? both(EARRINGS[style]) : '';
-}
+export const earringArt = (style: string): string => (EARRINGS[style] ? both(EARRINGS[style]) : '');
