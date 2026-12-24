@@ -126,14 +126,6 @@ html.ce-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) { .ce, .ce.open, .ce-figure, .ce-home .home { transition-duration: 0s; transition-delay: 0s; } }
 
-/* ---------- Settings row ---------- */
-
-.pref-character { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
-.pref-character > .chr { flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--brand); }
-.pref-character > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
-.pref-character:active { background: var(--sand); transform: none; }
-.pref-character:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -2px; }
-
 /* ---------- Out of the menu (gym/buddy.ts) ---------- */
 
 /* The figure as it is, no frame: it can hop out of its box without being cut. */

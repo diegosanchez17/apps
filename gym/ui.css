@@ -20,7 +20,7 @@
 .go.is-soft { background: var(--surface); color: var(--text); }
 
 /* The same main button where the older markup names it otherwise. */
-.btn.btn-primary, :is(.card, .st-group, .sheet-panel) .btn.btn-primary { min-height: 52px; border: 0; border-radius: var(--round-btn); background: var(--text); color: var(--bg); font-weight: 700; }
+.btn.btn-primary, :is(.card, .sheet-panel) .btn.btn-primary { min-height: 52px; border: 0; border-radius: var(--round-btn); background: var(--text); color: var(--bg); font-weight: 700; }
 .btn.btn-primary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 .pill {
@@ -38,7 +38,7 @@
 .ic .icon { width: 20px; height: 20px; }
 
 /* On a block they take the tone that goes over it. */
-:is(.card, .hm-block, .st-group) :is(.pill, .ic, .go.is-soft) { background: var(--surface-2); }
+:is(.card, .hm-block) :is(.pill, .ic, .go.is-soft) { background: var(--surface-2); }
 @media (hover: hover) { :is(.pill, .ic, .go.is-soft):hover { background: var(--sand); } }
 :is(.go, .pill, .ic, .top-back, .rt-leave):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 

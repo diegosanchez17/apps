@@ -1,29 +1,12 @@
-/* «Amigos»: its card in «Perfil», the screen and the sheet of a friend. */
+/* «Amigos»: the screen, the requests and the sheet of a friend. */
 
-.friends-card {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 88px; padding: 0 14px 0 18px; border: 0; border-radius: var(--radius); overflow: hidden;
-  background: var(--surface); color: var(--text); text-align: left; touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  transition: transform 160ms var(--ease-out);
-}
-.friends-card:active { transform: scale(.98); }
-.friends-card > .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
-.fr-card-text { flex: 1; min-width: 0; }
-.fr-card-text b { position: relative; font-family: var(--display); font-size: 22px; font-weight: 900; font-stretch: 118%; }
-.fr-card-text small { display: block; min-height: 1.3em; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); }
 /* How many requests wait, on the corner of what leads to them. */
 .fr-badge, .tab[data-badge]::after {
   box-sizing: border-box; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--brand); color: var(--brand-on);
   font-family: var(--font); font-size: 11px; font-weight: 800; font-stretch: 100%; font-style: normal; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: 0;
 }
-.fr-card-text .fr-badge { position: absolute; top: 0; left: calc(100% + 6px); }
-.fr-actions { display: flex; }
 .fr-bell { position: relative; }
 .fr-bell .fr-badge { position: absolute; top: 3px; left: 24px; box-shadow: 0 0 0 2px var(--bg); }
-/* Cut by the lower edge of the card, as if they were standing behind it. */
-.fr-peek { display: flex; flex: none; align-self: flex-end; }
-.fr-peek .chr { flex: none; width: 70px; height: 70px; }
-.fr-peek .chr + .chr { margin-left: -24px; }
-@media (max-width: 360px) { .fr-peek .chr:nth-child(n + 3) { display: none; } }
 
 /* On the tab, on the shoulder of the face. */
 .tab { position: relative; }
@@ -152,10 +135,10 @@ html:root:is([data-theme="dark"], [data-theme="midnight"], [data-theme="carbon"]
 .fr-sheet-user { flex: 1; min-width: 0; margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .fr-remove { color: var(--muted); }
 
-.friends-card:focus-visible, .fr-tile:focus-visible, :is(.fr-form, .fr-lists, .fr-sheet, .fr-inbox) .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.fr-tile:focus-visible, :is(.fr-form, .fr-lists, .fr-sheet, .fr-inbox) .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .fr-tile.is-today:focus-visible { outline-color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
-  .friends-card, .fr-tile, :is(.fr-form, .fr-lists) .btn { transition: none; }
+  .fr-tile, :is(.fr-form, .fr-lists) .btn { transition: none; }
   .fr-tile .fr-fig > .chr { animation: none !important; }
 }
 :root[data-motion="reduce"] .fr-tile .fr-fig > .chr { animation: none !important; }
