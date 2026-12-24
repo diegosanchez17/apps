@@ -78,9 +78,9 @@ export function profileHead(data: GymData, now = Date.now()): string {
 
 // The ways in: the editor on its clothes, on the house or down on the pets, and the shop.
 const DOORS: readonly { label: string; glyph: IconName; opens: string }[] = [
-  { label: 'Ropa', glyph: 'shirt', opens: 'data-character="ropa"' },
-  { label: 'Casa', glyph: 'bed', opens: 'data-character="casa"' },
-  { label: 'Mascota', glyph: 'paw', opens: 'data-character="mascota"' },
+  { label: 'Ropa', glyph: 'shirtSolid', opens: 'data-character="ropa"' },
+  { label: 'Casa', glyph: 'homeSolid', opens: 'data-character="casa"' },
+  { label: 'Mascota', glyph: 'pawSolid', opens: 'data-character="mascota"' },
   { label: 'Tienda', glyph: 'bagSolid', opens: 'data-action="open" data-view="shop"' },
 ];
 const doors = (): string => `

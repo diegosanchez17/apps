@@ -141,6 +141,7 @@ Tres partes, como hoy (`progreso.webp`).
 ## Minimi
 La casa a lo ancho con el Minimi y la mascota; monedas arriba a la izquierda (abren la Tienda) y Ajustes a la derecha (`minimi-ajustes.webp`). Debajo, nivel, nombre, rango y la frase. Sin personaje, «Crea tu Minimi»; sin nombre, «Ponle nombre».
 
+- **Ropa, Casa, Mascota y Tienda** llevan iconos rellenos sobre fondo liso, los cuatro iguales (24-12-2026; se probaron dibujos con sus cosas y agobiaban).
 - **Ropa, Casa y Mascota** abren el editor en su apartado. **Tienda** abre la tienda. Tocar al Minimi abre el editor, y a la mascota, la acaricia.
 - **Logros:** los últimos conseguidos y el más cercano; al tocar, todos por grupos. Los nuevos llevan un punto.
 - **Tienda:** una familia cada vez, con pastillas. Recuerda la última mientras la app está abierta. Lo que no puedes pagar dice cuánto falta. El saldo, arriba, abre «¿Cómo se ganan?». Las mascotas de los temas Hello Kitty y Pokémon se quedan.
@@ -176,5 +177,5 @@ Cada fase termina con las pruebas en verde y vista en el navegador en 320, 375 y
 
 ## A criterio del constructor
 - Cómo repartir `main.ts` (1.886 líneas) y `gym.css` (más de 2.100). Lo razonable es sacar la portada y la pantalla de entrenar a sus propios archivos y dar a cada pantalla su hoja de estilos.
-- Los iconos que faltan: Progreso, Amigos, ropa y mascota.
+- Los iconos que faltan: Progreso, Amigos, ropa, casa y mascota.
 - Los detalles que no cambian lo descrito: tiempos exactos, sombras y márgenes.

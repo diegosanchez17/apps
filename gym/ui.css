@@ -517,7 +517,9 @@ li:last-child > .li { border-bottom: 0; }
 .pf-doors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 20px 0 0; padding: 0; list-style: none; }
 .pf-door { display: grid; gap: 7px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; font-weight: 600; text-align: center; }
 .pf-door span { display: grid; place-items: center; height: 56px; border-radius: var(--round-btn); background: var(--surface); transition: background-color 160ms var(--ease-out); }
-.pf-door .icon { width: 22px; height: 22px; }
+.pf-door .icon { width: 26px; height: 26px; }
+.pf-door:active { transform: none; }
+.pf-door:active span { background: var(--sand); }
 @media (hover: hover) { .pf-door:hover span { background: var(--sand); } }
 .pf-door:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; border-radius: var(--round-icon); }
 
