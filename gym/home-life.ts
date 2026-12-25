@@ -120,7 +120,7 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
   const room = (edge = EDGE): Room => {
     const frame = stage.getBoundingClientRect();
     const box = pet()?.getBoundingClientRect();
-    // In «Minimi» the stage is drawn larger: back to its own pixels.
+    // In «Minimi» the stage is drawn to another size: back to its own pixels.
     const zoom = zoomOf(stage);
     return { reach: Math.min(FAR, Math.max(0, frame.width / zoom / 2 - edge)), pet: box && (box.left + box.width / 2 - frame.left - frame.width / 2) / zoom };
   };

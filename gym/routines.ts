@@ -139,7 +139,8 @@ const addRow = (action: string, label: string): string => `
 function renderActive(data: GymData, routine: Routine): string {
   const day = (d: RoutineDay): string => {
     const first = d.exercises[0]?.exerciseId;
-    const what = d.exercises.length ? [d.focus, count(d.exercises.length, 'ejercicio', 'ejercicios')].filter(Boolean).join(', ') : 'Sin ejercicios todavía';
+    // The count stays in one piece when the line has to break.
+    const what = d.exercises.length ? [d.focus, count(d.exercises.length, 'ejercicio', 'ejercicios').replace(' ', '\u00a0')].filter(Boolean).join(', ') : 'Sin ejercicios todavía';
     return `
       <li><button type="button" class="li rt-line" data-action="rt-open-day" data-id="${escapeHtml(routine.id)}" data-day="${escapeHtml(d.id)}">
         <span class="rt-pic" aria-hidden="true"><span class="hm-pic"${first ? ` data-figure="${escapeHtml(first)}"` : ''}>${exercisePicture(first ? data.exercises[first] : undefined, bankIfLoaded())}</span></span>
@@ -148,7 +149,7 @@ function renderActive(data: GymData, routine: Routine): string {
   };
   return `
       <p class="rt-meta">${summary(data, routine, true)}</p>
-      <ul class="hm-list" aria-label="Días de la rutina">${routine.days.map(day).join('')}${addRow('rt-add-day', 'Añadir día')}</ul>`;
+      <ul class="hm-list blk" aria-label="Días de la rutina">${routine.days.map(day).join('')}${addRow('rt-add-day', 'Añadir día')}</ul>`;
 }
 
 // Any other routine: a row with its dates, «Activar» and (unless archived) the ⋯ menu; its name opens the editor.
@@ -184,11 +185,11 @@ function renderList(data: GymData): string {
   return `
     <div class="routines">${renderActive(data, active)}
       <h2 class="hm-title">Otras rutinas</h2>
-      <ul class="hm-list">${others.map((r) => renderOther(data, r, false)).join('')}${addRow('rt-new', 'Nueva rutina')}</ul>
+      <ul class="hm-list blk">${others.map((r) => renderOther(data, r, false)).join('')}${addRow('rt-new', 'Nueva rutina')}</ul>
       ${archived.length ? `
         <details class="rt-archived" ${archivedOpen ? 'open' : ''}>
           <summary>Archivadas (${archived.length})${icon('chevron')}</summary>
-          <ul class="hm-list">${archived.map((r) => renderOther(data, r, true)).join('')}</ul>
+          <ul class="hm-list blk">${archived.map((r) => renderOther(data, r, true)).join('')}</ul>
         </details>` : ''}
       ${bankEntryHtml(bankIfLoaded()?.list.length)}
     </div>`;
@@ -319,7 +320,7 @@ function renderEdit(data: GymData, state: EditState): string {
         <button type="button" class="ic" data-action="rt-day-edit" aria-label="Editar día" title="Editar día">${icon('edit')}</button>
         <button type="button" class="ic" data-action="rt-day-remove" aria-label="Quitar día" title="Quitar día">${icon('trash')}</button>
       </section>
-      ${total ? `<ol class="rt-exercises" aria-label="Ejercicios de ${escapeHtml(day.name)}">${rows}</ol>` : ''}
+      ${total ? `<ol class="rt-exercises blk" aria-label="Ejercicios de ${escapeHtml(day.name)}">${rows}</ol>` : ''}
       <button type="button" class="go is-soft" data-action="rt-add-exercise">${icon('plus')}Añadir ejercicios</button>
     </div>`;
 }

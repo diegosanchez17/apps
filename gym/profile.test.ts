@@ -11,7 +11,7 @@ describe('Profile', () => {
     const data = migrate({ sessions: [] });
     expect(profileHead(data)).toContain('1 entreno para el 2');
     data.sessions = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }));
-    expect(profileHead(data)).toContain('<b>Nivel 4</b> <span>En marcha</span>');
+    expect(profileHead(data)).toMatch(/<small>Nivel<\/small> <b class="x">4<\/b>[\s\S]*En marcha/);
     expect(profileHead(data)).toContain('--done:0.5');
     expect(profileHead(data)).toContain('2 entrenos para el 5');
   });
@@ -29,24 +29,25 @@ describe('Profile', () => {
 
   it('writes nothing over the house: only the Minimi stands in it', () => {
     const data = migrate({ sessions: [], character: DEFAULT_CHARACTER, characterName: 'Kiko' });
-    const [stage, words] = profileHead(data, now).split('class="pf-id"');
+    const [stage, words] = profileHead(data, now).split('class="pf-id blk"');
     expect(stage).toMatch(/class="home"[\s\S]*class="pf-me"/);
     expect(stage).not.toMatch(/Kiko|Nivel/);
-    for (const word of ['Kiko', 'Nivel 1']) expect(words).toContain(word);
+    for (const word of ['Kiko', '<small>Nivel</small> <b class="x">1</b>']) expect(words).toContain(word);
   });
 
   it('opens «Tienda» from the coins and «Ajustes» from the gear, over the house', () => {
     const html = renderProfile(migrate({ sessions: [] }), new Set(), now);
-    const room = html.slice(0, html.indexOf('class="pf-id"'));
-    expect(room).toMatch(/data-action="open" data-view="shop" aria-label="Tienda. Tienes \d+ monedas"/);
+    const room = html.slice(0, html.indexOf('class="pf-id blk"'));
+    expect(room).toMatch(/class="pill pf-coins" data-action="open" data-view="shop" aria-label="Tienda. Tienes \d+ monedas"/);
     expect(room).toContain('data-view="settings"');
   });
 
-  it('has a way in to the clothes, the house, the pet and the shop', () => {
-    const doors = renderProfile(migrate({ sessions: [] }), new Set(), now).match(/<ul class="pf-doors"[\s\S]*?<\/ul>/)?.[0] ?? '';
-    expect([...doors.matchAll(/<\/span>([^<]+)<\/button>/g)].map((m) => m[1])).toEqual(['Ropa', 'Casa', 'Mascota', 'Tienda']);
-    for (const part of ['ropa', 'casa', 'mascota']) expect(doors).toContain(`data-character="${part}"`);
-    expect(doors).toContain('data-view="shop"');
+  it('opens the editor from the Minimi itself, and has who it is in a block', () => {
+    const html = renderProfile(migrate({ sessions: [], character: DEFAULT_CHARACTER, characterName: 'Kiko' }), new Set(), now);
+    expect(html.match(/data-character/g)).toHaveLength(1);
+    expect(html).toContain('class="pf-me" data-character aria-label="Editar tu Minimi"');
+    expect(html).toContain('class="pf-id blk"');
+    expect(html.match(/data-view="shop"/g)).toHaveLength(1);
   });
 
   it('leaves the totals to «Progreso» and the week to «Entreno»', () => {
@@ -62,6 +63,8 @@ describe('Profile', () => {
     const html = renderMedals(data, new Set());
     expect(html).toContain('1 de 26');
     expect(html.match(/data-medal="/g)).toHaveLength(26);
+    expect(html.match(/<div class="md-grid blk">/g)).toHaveLength(html.match(/class="md-group"/g)!.length);
+    expect(renderProfile(data, new Set(), now)).toContain('class="trophies-card blk"');
     expect(html.match(/md-new/g)).toHaveLength(1);
     expect(renderMedals(data, new Set(['entrenos-1']))).not.toContain('md-new');
   });

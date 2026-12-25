@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { escapeHtml } from '../shared/html';
 import { activeRoutine, migrate, type GymData, type Session } from './data';
-import { renderByDay, renderConsistency, renderGeneral, renderTotals } from './progress';
+import { renderByDay, renderConsistency, renderGeneral, renderMonth, renderTotals } from './progress';
 
 // Local times; 10 Dec 2026 is a Thursday.
 const at = (m: number, d: number, h = 10): string => new Date(2026, m - 1, d, h).toISOString();
@@ -32,6 +32,47 @@ describe('the totals', () => {
   });
 });
 
+describe('the month', () => {
+  const data = gym([at(10, 30), 'push'], [at(12, 1), 'push'], [at(12, 9, 9), 'push'], [at(12, 9, 19), 'quads'], [at(12, 31, 23), 'push']);
+  data.sessions.reverse();
+  const cell = (html: string, day: number): string => html.match(new RegExp(`<li[^>]*><span aria-hidden="true">${day}</span>[\\s\\S]*?</li>`))?.[0] ?? '';
+  const color = (id: string): string => activeRoutine(data).days.find((day) => day.id === id)!.color;
+
+  it('paints each trained day in the colour of its workout, the last one if there were two', () => {
+    const html = renderMonth(data, 0, now);
+    expect(words(html)).toMatch(/^Diciembre 4 entrenos/);
+    expect(html.match(/is-done/g)).toHaveLength(3);
+    expect(cell(html, 1)).toContain(color('push'));
+    expect(cell(html, 9)).toContain(color('quads'));
+    expect(cell(html, 10)).toContain('is-today');
+    expect(cell(html, 2)).not.toMatch(/is-done|style/);
+  });
+  it('starts on the weekday the month starts on, with all its days', () => {
+    // 1 Dec 2026 is a Tuesday; 1 Nov 2026, a Sunday.
+    expect(renderMonth(data, 0, now)).toContain('--from:2');
+    expect(renderMonth(data, 0, now).match(/<li/g)!.length).toBeGreaterThanOrEqual(31);
+    expect(renderMonth(data, -1, now)).toContain('--from:7');
+    expect(cell(renderMonth(data, -1, now), 30)).not.toBe('');
+    expect(cell(renderMonth(data, -1, now), 31)).toBe('');
+  });
+  it('goes back to the month of the first workout and no further than this one', () => {
+    const steps = (html: string): boolean[] => [...html.matchAll(/data-action="month"[^>]*>/g)].map(([tag]) => !/ disabled/.test(tag));
+    expect(steps(renderMonth(data, 0, now))).toEqual([true, false]);
+    expect(steps(renderMonth(data, -1, now))).toEqual([true, true]);
+    expect(steps(renderMonth(data, -2, now))).toEqual([false, true]);
+    expect(steps(renderMonth(gym(), 0, now))).toEqual([false, false]);
+  });
+  it('names the year only when it is another one', () => {
+    expect(words(renderMonth(data, -11, now))).toMatch(/^Enero Sin entrenos/);
+    expect(words(renderMonth(data, -12, now))).toMatch(/^Diciembre de 2025/);
+  });
+  it('says which workout each colour is', () => {
+    const names = words(renderMonth(data, 0, now).split('month-key')[1]);
+    for (const id of ['push', 'quads']) expect(names).toContain(activeRoutine(data).days.find((day) => day.id === id)!.name);
+    expect(renderMonth(data, -1, now)).not.toContain('month-key');
+  });
+});
+
 describe('the chart by weeks', () => {
   const data = gym([at(12, 1), 'push', 3600], [at(12, 7), 'push', 4000], [at(12, 9), 'quads', 3980]);
   it('says how this week goes against the goal, and the time', () => {
@@ -55,7 +96,11 @@ describe('«General»', () => {
   it('no longer has the card of the week, which is in «Entreno»', () => {
     const html = renderGeneral(gym([at(12, 9), 'push', 3600]), 'count', undefined, now);
     expect(html).not.toContain('wn-days');
-    expect(html.indexOf('pr-totals')).toBeLessThan(html.indexOf('consistency'));
+    expect(html.indexOf('pr-totals')).toBeLessThan(html.indexOf('month-days'));
+    expect(html.indexOf('month-days')).toBeLessThan(html.indexOf('consistency'));
+    // The totals and each section are a block of their own.
+    expect(html).toContain('<ul class="pr-totals blk"');
+    expect(html.match(/<section class="[^"]*"/g)?.every((tag) => /\bblk\b/.test(tag))).toBe(true);
     expect(html).toContain('Récords recientes');
   });
   it('has nothing to count before the first workout', () => {
@@ -80,6 +125,8 @@ describe('«Por entreno»', () => {
   });
   it('has a row per exercise, with its picture, that unfolds what it did before', () => {
     const html = renderByDay(data, day, new Set([exercise.exerciseId]), (id) => `[${id}]`);
+    expect(html).toContain('<section class="pr blk pr-volume">');
+    expect(html).toContain('<div class="exp-list blk">');
     expect(html).toContain(`data-figure="${exercise.exerciseId}">[${exercise.exerciseId}]`);
     expect(html).toMatch(/data-action="toggle-exercise"[^>]*aria-expanded="true"/);
     for (const fact of ['Inicio', 'Último', 'Récord']) expect(html).toContain(`<dt>${fact}</dt>`);

@@ -34,6 +34,8 @@ export interface ExerciseView {
 
 const NONE = '–';
 export const noteLabel = (text: string | undefined): string => (text ? 'Editar nota' : 'Añadir nota');
+// The same on its own button, which has no text and says whose it is.
+export const noteButtonLabel = (text: string | undefined, name: string): string => `${noteLabel(text)} ${text ? 'de' : 'a'} ${name}`;
 const minutes = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 // What a set shows: its own figures and, where it has none, last time's.
@@ -42,7 +44,8 @@ export const figuresOf = ({ sets, previous, cleared }: Pick<ExerciseView, 'sets'
   return shownSet(sets[index], last && cleared.has(index) ? { ...last, weight: '' } : last);
 };
 
-// Up to five fit; with more it slides (main.ts keeps the open one in sight).
+// Up to five fit; with more it slides (main.ts keeps the open one in sight). It ends with the way to add another one,
+// right where it will appear.
 export function stripHtml(rows: readonly TodayRow[], entries: Record<string, SetLog[]>, open: string | undefined, nameOf: (id: string) => string, pictureOf: (id: string) => string): string {
   return rows.map(({ exercise: { exerciseId: id }, skipped }) => {
     const sets = entries[id] ?? [];
@@ -50,7 +53,7 @@ export function stripHtml(rows: readonly TodayRow[], entries: Record<string, Set
     const finished = !skipped && sets.length > 0 && done === sets.length;
     return `<button type="button" class="wk-fig${finished ? ' is-done' : ''}${skipped ? ' is-skipped' : ''}" data-open="${escapeHtml(id)}"${id === open ? ' aria-current="step"' : ''}
       aria-label="${escapeHtml(nameOf(id))}, ${skipped ? 'hoy no' : `${done} de ${sets.length} series`}"><span class="hm-pic" data-figure="${escapeHtml(id)}">${pictureOf(id)}</span><i>${icon('check')}</i></button>`;
-  }).join('');
+  }).join('') + `<button type="button" class="wk-fig wk-add" data-action="today-add" aria-label="Añadir ejercicio, solo hoy" aria-haspopup="dialog">${icon('plus')}</button>`;
 }
 
 const sideOf = (set: SetLog): string => (set.side === 'R' ? 'derecha' : 'izquierda');
@@ -132,36 +135,43 @@ function noteHtml(text: string | undefined, id: string, name: string): string {
       <textarea class="ex-note" data-note="${escapeHtml(id)}" rows="2" maxlength="${MAX_NOTE_LENGTH}" placeholder="Algo para recordar la próxima vez…" aria-label="${label}" hidden>${escapeHtml(text ?? '')}</textarea>`;
 }
 
-// At the foot, what is only for this workout: the ⋯ menu and, on the right, today's sets with − and +.
-function toolsHtml(view: ExerciseView): string {
-  const { row, name, sets, note, lastNote } = view;
+// Under the sets, what is only for this workout: the ⋯ menu, or just the note once there is nothing left to swap or skip.
+function menuHtml(view: ExerciseView, isOver: boolean): string {
+  const { row, name, note } = view;
   const id = row.exercise.exerciseId;
-  const exId = escapeHtml(id);
-  const perSet = isSided(sets) ? 2 : 1;
-  const count = sets.length / perSet;
   const today = 'solo hoy';
   const items: MenuItem[] = [
     { action: 'note-open', icon: 'note', label: noteLabel(note) },
-    ...(row.stopped || sets.every((set) => set.done) ? [] : [
-      { action: 'today-swap', icon: 'swap', label: 'Cambiar', hint: today },
-      { action: 'today-skip', icon: 'skip', label: 'Saltar', hint: today, disabled: !view.canSkip },
-    ] satisfies MenuItem[]),
-    { action: 'today-add', icon: 'plus', label: 'Añadir otro', hint: today },
+    { action: 'today-swap', icon: 'swap', label: 'Cambiar', hint: today },
+    { action: 'today-skip', icon: 'skip', label: 'Saltar', hint: today, disabled: !view.canSkip },
   ];
+  return isOver
+    ? `<button type="button" class="ic" data-action="note-open" aria-label="${escapeHtml(noteButtonLabel(note, name))}">${icon('note')}</button>`
+    : moreMenuHtml({ key: 'ex-id', id, name, items, buttonClass: 'ic' });
+}
+
+// How many sets today, with − and +, at the foot of their block.
+function countHtml({ sets, row, name, changedToday }: ExerciseView): string {
+  const exId = escapeHtml(row.exercise.exerciseId);
+  const perSet = isSided(sets) ? 2 : 1;
+  const count = sets.length / perSet;
   const step = (action: string, disabled: boolean, label: string, by: 'minus' | 'plus'): string =>
     `<button type="button" class="ic" data-action="${action}" data-ex-id="${exId}"${disabled ? ' disabled' : ''} aria-label="${label} ${escapeHtml(name)}, solo hoy">${icon(by)}</button>`;
   return `
-      <div class="wk-tools">
-        ${moreMenuHtml({ key: 'ex-id', id, name, items, buttonClass: 'ic' })}
-        ${row.stopped ? '' : `<div class="wk-count" role="group" aria-label="Series de hoy"><span>${count} ${count === 1 ? 'serie' : 'series'}${view.changedToday ? ' hoy' : ''}</span>
-          ${step('set-remove', !canRemoveSet(sets, perSet), 'Quitar la última serie de', 'minus')}${step('set-add', count >= MAX_SETS_PER_EXERCISE, 'Añadir una serie a', 'plus')}</div>`}
-      </div>
-      ${noteHtml(note, id, name)}
-      ${lastNote ? `<p class="ex-last-note">${icon('note')}<span><b>${escapeHtml(lastNote.date)}:</b> ${escapeHtml(lastNote.text)}</span></p>` : ''}`;
+        <div class="wk-count" role="group" aria-label="Series de hoy"><span>${count} ${count === 1 ? 'serie' : 'series'}${changedToday ? ' hoy' : ''}</span>
+          ${step('set-remove', !canRemoveSet(sets, perSet), 'Quitar la última serie de', 'minus')}${step('set-add', count >= MAX_SETS_PER_EXERCISE, 'Añadir una serie a', 'plus')}</div>`;
 }
 
+// What is worth knowing today, each in its own label under the name.
+const tagsHtml = ({ tags }: ExerciseView): string => (tags.length
+  ? `<div class="wk-tags">${tags.map(({ kind, text }) => `<span class="wk-chip is-${kind}">${escapeHtml(text)}</span>`).join('')}</div>` : '');
+
+// The goal and the rest, one over the other at the right of the name.
+const goalHtml = ({ row: { exercise } }: ExerciseView): string => `<div class="wk-goal"><span class="wk-chip">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
+          <span class="wk-chip"><span class="sr-only">Descanso, </span>${minutes(exercise.restSeconds)} min</span></div>`;
+
 export function exerciseHtml(view: ExerciseView): string {
-  const { row, name, sets, next, sheetId } = view;
+  const { row, name, sets, next, sheetId, note, lastNote } = view;
   const { exercise, skipped, stopped } = row;
   const id = escapeHtml(exercise.exerciseId);
   const over = stopped || sets.every((set) => set.done);
@@ -169,15 +179,18 @@ export function exerciseHtml(view: ExerciseView): string {
   const goOn = next ? `<button type="button" class="go" data-open="${escapeHtml(next.id)}">Siguiente: ${escapeHtml(next.name)}</button>`
     : '<button type="button" class="go" data-action="finish">Terminar entreno</button>';
   const help = sheetId ? `<button type="button" class="wk-help" data-action="bank-info" data-bank="${escapeHtml(sheetId)}" aria-label="Ficha técnica de ${escapeHtml(name)}" aria-haspopup="dialog"><i>${icon('help')}</i></button>` : '';
-  const tags = view.tags.map(({ kind, text }) => `<span class="wk-tag is-${kind}">${escapeHtml(text)}</span>`).join('');
   return `
       <div class="wk-head">
         <div class="wk-title">
           <h2 id="wk-name" tabindex="-1">${escapeHtml(name)}${help}</h2>
-          ${skipped ? '<p>Hoy no lo haces</p>' : `${exercise.notes ? `<p>${escapeHtml(exercise.notes)}</p>` : ''}${tags ? `<p class="wk-tags">${tags}</p>` : ''}`}
+          ${skipped ? '<p>Hoy no lo haces</p>' : `${exercise.notes ? `<p>${escapeHtml(exercise.notes)}</p>` : ''}${tagsHtml(view)}`}
         </div>
-        ${skipped ? '' : `<div class="wk-goal"><b>${exercise.sets} × ${escapeHtml(exercise.reps)}</b><span aria-label="Descanso, ${minutes(exercise.restSeconds)} min">${minutes(exercise.restSeconds)} min</span></div>`}
+        ${skipped ? '' : goalHtml(view)}
       </div>
-      ${skipped ? '' : `${setsHtml(view)}${toolsHtml(view)}`}
+      ${skipped ? '' : `<div class="blk wk-block">${setsHtml(view)}${stopped ? '' : countHtml(view)}
+      </div>
+      <div class="wk-tools">${menuHtml(view, over)}</div>
+      ${noteHtml(note, exercise.exerciseId, name)}
+      ${lastNote ? `<p class="ex-last-note">${icon('note')}<span><b>${escapeHtml(lastNote.date)}:</b> ${escapeHtml(lastNote.text)}</span></p>` : ''}`}
       ${over ? `<div class="wk-next">${stopped ? resume : ''}${goOn}</div>` : ''}`;
 }

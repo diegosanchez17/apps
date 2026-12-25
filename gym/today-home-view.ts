@@ -109,7 +109,7 @@ export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date
   const state = homeState(data, now);
   const others = otherDays(data, state);
   const isUnderWay = (state.kind === 'going' || state.kind === 'next') && progressOf(data, state.day, now).done > 0;
-  const week = state.kind === 'blank' ? '' : `<ol class="hm-week" aria-label="Esta semana">${weekDots(data, now.getTime())}</ol>`;
+  const week = state.kind === 'blank' ? '' : `<ol class="hm-week blk" aria-label="Esta semana">${weekDots(data, now.getTime())}</ol>`;
   const block = state.kind === 'blank' ? blankBlock() : state.kind === 'empty' ? emptyBlock()
     : state.kind === 'done' ? doneBlock(data, state.session) : dayBlock(data, bank, state, now);
   return `
@@ -117,6 +117,6 @@ export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date
       ${week}
       <div class="hm-seat${state.kind === 'done' ? ' is-over' : ''}">${state.kind === 'done' ? '' : perchHtml(data, now.getTime(), isUnderWay)}${block}</div>
       ${state.kind === 'blank' ? bankEntryHtml(bank?.list.length) : ''}
-      ${others.length ? `<h2 class="hm-title">${state.kind === 'done' ? 'Lo siguiente' : 'O elige otro'}</h2><ul class="hm-list">${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
+      ${others.length ? `<h2 class="hm-title">${state.kind === 'done' ? 'Lo siguiente' : 'O elige otro'}</h2><ul class="hm-list blk">${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
     </div>`;
 }

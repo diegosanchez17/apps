@@ -104,7 +104,7 @@ function accountSection(account: AccountInfo): string {
   return `
       <section class="st-section" aria-labelledby="st-account">
         <h2 class="st-title" id="st-account">Cuenta</h2>
-        <ul class="hm-list">
+        <ul class="hm-list blk">
           <li><div class="li"><b class="li-main">${escapeHtml(account.name)}</b>
             <span class="li-end sync-state ${synced ? 'is-synced' : 'is-pending'}" data-sync-state>${synced ? 'Guardado en la nube' : 'Pendiente de subir'}</span></div></li>
           <li><button type="button" class="li" data-action="change-password"><b class="li-main">Cambiar contraseña</b>${icon('chevron')}</button></li>
@@ -122,7 +122,7 @@ export function renderSettings(data: GymData, account: AccountInfo): string {
     <div class="settings">
       <section class="st-section" aria-labelledby="st-look">
         <h2 class="st-title" id="st-look">Apariencia</h2>
-        <ul class="hm-list">
+        <ul class="hm-list blk">
           <li><label class="li"><b class="li-main">Tema</b>${select('theme', 'Tema', themes, current.theme)}</label></li>
           <li><label class="li"><b class="li-main">Celebración</b>${select('celebration', 'Celebración', bought(data, 'celebration', 'fireworks', 'Fuegos artificiales'), current.celebration)}</label></li>
         </ul>

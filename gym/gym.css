@@ -98,7 +98,7 @@ body:has(> #app > .top) { height: 100dvh; min-height: 0; padding-bottom: 0; over
 #app:has(> .top) { height: 100%; display: flex; flex-direction: column; }
 #app > .top { flex: none; }
 #app > .container {
-  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: none; scrollbar-gutter: stable;
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: none;
   /* Full width so the scroll indicator sits at the screen's edge; the column stays 560px wide inside. */
   width: 100%; max-width: none; padding-inline: max(16px, calc((100% - 528px) / 2));
   /* Just enough room for the last card to clear the tab bar (and the workout footer above it). */
@@ -185,40 +185,17 @@ html:has(#app[inert]) { overflow: hidden; }
 .pf-me:has(.in-bed, .hm-pace) .pf-shadow { display: none; }
 /* Up and down the room. */
 .pf-me .hm-pace { --roam: 54px; justify-items: center; width: 130px; height: 176px; animation-duration: 9s; }
-/* Under it, in the colour of the room: the level in its ring, the name, the rank and this week. */
+/* Under it, in the colour of the room: the level, the name, the rank and this week. */
 .pf-id {
   display: flex; align-items: center; gap: 14px; padding: 14px 16px;
   background: linear-gradient(var(--shade), var(--shade)), #0c1018; box-shadow: inset 0 1px 0 rgb(255 255 255 / .14);
 }
-.pf-num { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 88px; height: 88px; }
-.pf-num b {
-  font-family: var(--display); font-size: min(42px, calc(84px / var(--digits))); font-weight: 900; line-height: .95; letter-spacing: -.05em;
-  font-variant-numeric: tabular-nums;
-}
-.pf-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pf-ring path { fill: none; stroke-width: 8; stroke-linecap: round; }
-.pf-ring-track { stroke: rgb(255 255 255 / .2); }
-.pf-ring-fill { stroke: var(--brand-on); stroke-dasharray: var(--done) 2; animation: pf-ring 900ms var(--ease-out) 300ms backwards; }
 @property --done { syntax: "<number>"; inherits: true; initial-value: 0; }
-@keyframes pf-ring { from { --done: 0; } }
-@media (prefers-reduced-motion: reduce) { .pf-ring-fill { animation: none; } }
 .pf-who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
 .pf-name {
   --room: 250px; max-width: 100%; overflow-wrap: anywhere; font-family: var(--display); font-size: clamp(16px, calc(var(--room) / var(--len)), 28px);
   font-weight: 900; font-stretch: 125%; line-height: 1.05; letter-spacing: -.02em;
 }
-.pf-rank { display: flex; align-items: center; align-self: stretch; }
-/* Its phrase is written here, off the house. The row keeps its height. */
-.pf-rank .pf-say { width: 34px; height: 34px; margin: -6px 0 -6px auto; background: rgb(255 255 255 / .16); color: inherit; }
-.pf-rank .pf-say::after { inset: -5px; }
-.pf-rank .pf-say .icon { width: 22px; height: 22px; }
-@media (hover: hover) { .pf-rank .pf-say:hover { background: rgb(255 255 255 / .24); } }
-.pf-rank span {
-  padding: 3px 9px; border-radius: 999px; background: var(--brand-on); color: var(--brand);
-  font-family: var(--display); font-size: 12px; font-weight: 900; line-height: 1.2; white-space: nowrap;
-}
-/* The words «Nivel 2» stay only for screen readers (the ring is hidden from them). */
-.pf-rank b { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pf-call {
   position: relative; padding: 6px 12px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .16); color: inherit;
   font-size: 13px; font-weight: 700;
@@ -240,8 +217,6 @@ html:has(#app[inert]) { overflow: hidden; }
 .pf-guy .sip-straw { animation: sp-straw 1438ms 700ms both; }
 @media (max-width: 350px) {
   .pf-id { gap: 12px; padding-inline: 12px; }
-  .pf-num { width: 76px; height: 76px; }
-  .pf-num b { font-size: min(35px, calc(70px / var(--digits))); }
   .pf-name { --room: 190px; }
 }
 @keyframes pf-rise { from { transform: translateY(30px); opacity: 0; } }

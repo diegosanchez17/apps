@@ -37,7 +37,7 @@
 /* ---------- The screen ---------- */
 
 /* Under the title and the tab bar, edge to edge: nothing scrolls. */
-#app > .container:has(> .plaza-slot) { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
+#app > .container:has(> .plaza-slot) { padding: 0; overflow: hidden; }
 #app > .container.enter:has(> .plaza-slot) { animation: none; }
 #app:has(.plaza-slot) { position: relative; }
 #app:has(.plaza-slot) > .top { --text: #1c1a1b; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: transparent; color: var(--text); }
@@ -218,7 +218,7 @@
 
 /* ---------- The way in, first in «Amigos» ---------- */
 
-#app > .container:has(> .fr-plaza) { padding-inline: 0; scrollbar-gutter: auto; }
+#app > .container:has(> .fr-plaza) { padding-inline: 0; }
 #app > .container:has(> .fr-plaza) > :not(.fr-plaza) { margin-inline: max(16px, calc((100% - 528px) / 2)); }
 /* From side to side and as tall as it can be with the first friend still in sight. */
 .plaza-card {

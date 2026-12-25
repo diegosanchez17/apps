@@ -49,6 +49,21 @@ describe('The exercise under way', () => {
     expect(text(html)).toContain('2:30 min');
   });
 
+  it('has its goal, its rest and what is worth knowing in labels, and its menu under the sets', () => {
+    const head = (extra: Partial<ExerciseView> = {}): string => exerciseHtml(view({ tags: [{ kind: 'today', text: 'Solo hoy' }], ...extra })).split('class="blk')[0];
+    expect(head().match(/class="wk-chip[ "]/g)).toHaveLength(3);
+    expect(text(head())).toContain('Remo en T Solo hoy 3 × 8-10 Descanso, 2:30 min');
+    expect(head()).not.toContain('data-more');
+    const html = exerciseHtml(view());
+    expect(html.indexOf('data-more')).toBeGreaterThan(html.indexOf('data-action="set-add"'));
+  });
+
+  it('keeps the sets together in one block, with how many there are at its foot', () => {
+    const block = exerciseHtml(view()).split('class="blk')[1];
+    expect(count(exerciseHtml(view()), 'class="blk')).toBe(1);
+    expect(block.indexOf('data-action="set-add"')).toBeGreaterThan(block.lastIndexOf('class="wk-set'));
+  });
+
   it('alternating sides says which one each line is, and which one the button ticks', () => {
     const sets = [set('30', '10', true, 'L'), set('', '', false, 'R'), set('', '', false, 'L'), set('', '', false, 'R')];
     const html = exerciseHtml(view({ sets, previous: undefined }));
@@ -84,6 +99,7 @@ describe('An exercise with nothing left to do', () => {
     expect(html).toContain('data-action="today-resume"');
     expect(html).toContain('Siguiente: Jalón');
     expect(html).not.toContain('data-more');
+    expect(html).not.toMatch(/class="(blk|wk-chip)/);
   });
 
   it('left halfway, keeps what was done and offers to take it up again', () => {
@@ -92,6 +108,14 @@ describe('An exercise with nothing left to do', () => {
     expect(html).toContain('data-action="today-resume"');
     expect(html).not.toContain('today-skip');
     expect(html).not.toContain('Terminar entreno');
+  });
+
+  it('has only the note left at the foot: its own button, not a menu of one', () => {
+    const foot = (note?: string): string => exerciseHtml(view({ sets, note }));
+    expect(foot()).not.toContain('data-more');
+    expect(foot()).toMatch(/class="ic" data-action="note-open" aria-label="Añadir nota a Remo en T"/);
+    expect(foot('Floja')).toContain('aria-label="Editar nota de Remo en T"');
+    expect(exerciseHtml(view())).toContain('data-more');
   });
 });
 
@@ -108,5 +132,11 @@ describe('The strip of exercises', () => {
   it('says the name and how many sets, escaped', () => {
     expect(html).toContain('aria-label="&#60;b&#62;, 1 de 2 series"');
     expect(html).toContain('aria-label="&#60;c&#62;, hoy no"');
+  });
+  it('ends with the way to add another one, which is no longer in each exercise', () => {
+    expect(count(html, 'data-action="today-add"')).toBe(1);
+    expect(html.lastIndexOf('data-open')).toBeLessThan(html.indexOf('data-action="today-add"'));
+    expect(html).toContain('aria-label="Añadir ejercicio, solo hoy"');
+    expect(exerciseHtml(view())).not.toContain('today-add');
   });
 });

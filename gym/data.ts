@@ -6,6 +6,7 @@ import { GAME_IDS, type GameId } from './games/state';
 import { fixCharacter, fixName, type Character } from './character';
 import { fixHome, type HomeId } from './homes';
 import { fixPet, type PetId } from './pets';
+import { fixOutfits, type Outfit } from './outfits';
 import { fixStatus } from './status';
 import { MAX_COINS, SHOP_IDS } from './shop';
 import { isSideNote, isUnilateral, syncRows, type SideOrder } from './sides';
@@ -105,6 +106,8 @@ export interface GymData {
   home?: HomeId;
   // Its pet; read it with petOf (pets.ts), for the same reason.
   pet?: PetId;
+  // The outfits saved for it (outfits.ts).
+  outfits?: Outfit[];
   // What it says (status.ts).
   status?: string;
 }
@@ -150,6 +153,7 @@ interface RawData {
   characterName?: unknown;
   home?: unknown;
   pet?: unknown;
+  outfits?: unknown;
   status?: unknown;
 }
 
@@ -298,10 +302,11 @@ export function migrate(input: unknown): GymData {
   const characterName = fixName(raw.characterName);
   const home = fixHome(raw.home);
   const pet = fixPet(raw.pet);
+  const outfits = fixOutfits(raw.outfits);
   const status = fixStatus(raw.status);
   const blocks = fixBlocks(raw.blocks);
   return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(blocks && { blocks }), ...(character && { character }),
-    ...(characterName && { characterName }), ...(home && { home }), ...(pet && { pet }), ...(status && { status }) };
+    ...(characterName && { characterName }), ...(home && { home }), ...(pet && { pet }), ...(outfits.length > 0 && { outfits }), ...(status && { status }) };
 }
 
 // ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----

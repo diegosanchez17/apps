@@ -43,7 +43,8 @@ describe('renderSettings: layout', () => {
     expect(html).not.toContain('data-action="wipe"');
   });
 
-  it('is a list of lines, each with what is chosen at its end', () => {
+  it('is a list of lines, each with what is chosen at its end, in one block per section', () => {
+    expect(html.match(/<ul class="hm-list blk">/g)).toHaveLength(2);
     expect(html.match(/class="li"/g)).toHaveLength(4);
     expect(html).not.toContain('class="pref"');
   });

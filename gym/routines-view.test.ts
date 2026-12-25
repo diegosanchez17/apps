@@ -56,7 +56,7 @@ describe('the list of routines', () => {
   // Each list ends with what is added to it: a day goes into this routine, a routine beside the others.
   it('adds a day at the end of the days, and a routine at the end of the routines', () => {
     const html = list(gym());
-    const [days, others] = [...html.matchAll(/<ul class="hm-list".*?<\/ul>/g)].map(([ul]) => ul);
+    const [days, others] = [...html.matchAll(/<ul class="hm-list blk".*?<\/ul>/g)].map(([ul]) => ul);
     expect(days).toMatch(/data-action="rt-open-day".*data-action="rt-add-day" aria-haspopup="dialog".*Añadir día/);
     expect(days).not.toContain('Nueva rutina');
     expect(others).toMatch(/Activar Verano.*data-action="rt-new" aria-haspopup="dialog".*Nueva rutina/);

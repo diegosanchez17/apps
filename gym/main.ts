@@ -20,7 +20,8 @@ import { minimiOf, ownedItems } from './held';
 import { homeOf, ownedHomes, type HomeId } from './homes';
 import { ownedPets, petOf, type PetId } from './pets';
 import { openStatusSheet } from './status-sheet';
-import { medalSheet, navAvatar, renderMedals, renderProfile, sayLabel, saysButton } from './profile';
+import { fixOutfits, outfitOf, wear, wornIndex, type Outfit } from './outfits';
+import { medalSheet, navAvatar, renderMedals, renderOutfits, renderProfile, sayLabel, saysButton } from './profile';
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
 import { renderFriendLists, renderFriends, requestsButton } from './friends-view';
@@ -34,19 +35,19 @@ import { parentOf, titleOf, type View } from './screens';
 import { goingDay } from './today-home';
 import { renderHome } from './today-home-view';
 import { stepReps, stepWeight } from './set-steps';
-import { canRemoveSet, exerciseHtml, figuresOf, noteLabel, stripHtml, type ExerciseView } from './workout-view';
+import { canRemoveSet, exerciseHtml, figuresOf, noteButtonLabel, noteLabel, stripHtml, type ExerciseView } from './workout-view';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
 import { enableBuddies, restBuddyHtml } from './buddy';
-import { DEFAULT_CHARACTER } from './character';
+import { DEFAULT_CHARACTER, type Character } from './character';
 import { liveAtHome, pleasePet, settleSays } from './home-life';
 import { openEarnSheet, openItemSheet, renderShop, yours } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import {
-  findRecords, formatRestLabel, isAssisted, thisWeek, weeklyGoal, formatSet as formatRecord, historyItems, historyWeeks, renderByDay, renderConsistency, renderGeneral, sessionDay, showChartTip, type WeekMetric,
+  findRecords, formatRestLabel, isAssisted, thisWeek, weeklyGoal, formatSet as formatRecord, historyItems, historyWeeks, renderByDay, renderConsistency, renderGeneral, renderMonth, sessionDay, showChartTip, type WeekMetric,
 } from './progress';
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
@@ -161,6 +162,7 @@ tabbar.addEventListener('click', (event) => {
   if (next === 'friends') void refreshFriends();
   leaveRoutine(() => {
     view = next;
+    isEditingOutfits = false;
     // Back in Entreno: the workout in progress or picked today, else the question again («Por entreno» may have moved the day).
     if (view === 'workout') resetDay();
     resetRoutines(routinesState);
@@ -201,6 +203,61 @@ function editCharacter(part = ''): void {
       (app.querySelector<HTMLElement>(`[data-character="${part}"]`) ?? app.querySelector<HTMLElement>('[data-character]'))?.focus({ preventScroll: true });
     },
   });
+}
+
+// The outfits of «Minimi» (outfits.ts).
+let isEditingOutfits = false;
+
+function setOutfits(outfits: Outfit[]): void {
+  if (outfits.length) data.outfits = outfits;
+  else { delete data.outfits; isEditingOutfits = false; }
+  persist();
+}
+
+// Only their block is redrawn, so the Minimi goes on with what it was doing. The focus stays on what was touched, or near it.
+function drawOutfits(...focus: string[]): void {
+  const block = app.querySelector('.outfits');
+  if (!block) return;
+  block.outerHTML = renderOutfits(data, isEditingOutfits);
+  focus.map((selector) => app.querySelector<HTMLElement>(`.outfits ${selector}`)).find(Boolean)?.focus({ preventScroll: true });
+}
+
+function dress(character: Character): void {
+  data.character = character;
+  persist();
+  syncSplash(minimiOf(data));
+  if (view === 'profile') render();
+}
+
+function putOnOutfit(index: number): void {
+  const { character, outfits = [] } = data;
+  if (!character || !outfits[index] || index === wornIndex(outfits, character)) return;
+  const isSaved = wornIndex(outfits, character) >= 0;
+  dress(wear(character, outfits[index]));
+  app.querySelector<HTMLElement>(`.outfits [data-i="${index}"]`)?.focus({ preventScroll: true });
+  // What it wore was nowhere else: a way back to it.
+  if (!isSaved) showToast('Conjunto puesto', 'Lo que llevaba no estaba guardado', { icon: icon('check'), action: { label: 'Deshacer', onClick: () => dress(wear(data.character ?? character, outfitOf(character))) } });
+}
+
+function saveOutfit(): void {
+  const { character, outfits = [] } = data;
+  if (!character) return;
+  if (wornIndex(outfits, character) >= 0) {
+    showToast('Ese ya lo tienes', 'Cámbiale la ropa y guárdalo', { icon: icon('check'), action: { label: 'Cambiar', onClick: () => editCharacter('ropa') } });
+    return;
+  }
+  setOutfits([...outfits, outfitOf(character)]);
+  drawOutfits(`[data-i="${outfits.length}"]`);
+}
+
+function deleteOutfit(index: number): void {
+  const before = data.outfits ?? [];
+  setOutfits(before.filter((_, i) => i !== index));
+  drawOutfits(`[data-i="${Math.min(index, before.length - 2)}"]`, '.of-add');
+  showToast('Conjunto borrado', '', { icon: icon('trash'), action: { label: 'Deshacer', onClick: () => {
+    setOutfits(fixOutfits([...(data.outfits ?? []).slice(0, index), before[index], ...(data.outfits ?? []).slice(index)]));
+    drawOutfits();
+  } } });
 }
 
 function editStatus(): void {
@@ -591,9 +648,11 @@ function progressTabs(): string {
 
 // Progreso remembers, while the app is open, which weekly chart is shown and which exercises are unfolded.
 let chartMetric: WeekMetric = 'count';
+// The month on the calendar, counted back from this one.
+let monthBack = 0;
 const openExercises = new Set<string>();
 
-const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric, bankIfLoaded())}</div>`;
+const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric, bankIfLoaded(), Date.now(), monthBack)}</div>`;
 const renderDays = (): string => `<div class="history stats-day">${renderByDay(data, currentDay(), openExercises, (id) => exercisePicture(data.exercises[id], bankIfLoaded()))}</div>`;
 
 // Sessions whose exercises are unfolded in «Historial». Kept across re-renders, forgotten on reload.
@@ -668,7 +727,7 @@ function renderHistory(): string {
     return `
       <section class="week" aria-labelledby="week-${week.start}">
         <header class="week-head"><h2 id="week-${week.start}">${escapeHtml(week.label)}</h2><span>${totals.join(', ')}</span></header>
-        <div class="week-list">${week.sessions.map((session) => renderSessionRow(session, records.get(session.id), index++)).join('')}</div>
+        <div class="week-list blk">${week.sessions.map((session) => renderSessionRow(session, records.get(session.id), index++)).join('')}</div>
       </section>`;
   }).join('');
 
@@ -804,7 +863,7 @@ function render(animateEntry = false): void {
     workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
     routines: () => renderRoutines(routinesState, routinesContext().data),
     shop: () => renderShop(data, family),
-    profile: () => renderProfile(data, new Set(medalsSeen.load())),
+    profile: () => renderProfile(data, new Set(medalsSeen.load()), Date.now(), isEditingOutfits),
     settings: () => renderSettings(data, accountInfo()),
     medals: () => renderMedals(data, new Set(medalsSeen.load())),
     friends: () => renderFriends(friendsState(), plazaEntry()),
@@ -1476,8 +1535,10 @@ function redrawExercises(exerciseId: string, action: string): void {
   refreshBottom();
   const box = app.querySelector<HTMLElement>('.wk-ex');
   if (action === 'today-add') {
-    box?.querySelector<HTMLElement>('[data-more]')?.focus({ preventScroll: true });
-    showInStrip(app.querySelector<HTMLElement>('.wk-strip')?.lastElementChild as HTMLElement | null, 'smooth');
+    // The new one and, behind it, the + that was used.
+    const add = app.querySelector<HTMLElement>('.wk-add');
+    add?.focus({ preventScroll: true });
+    showInStrip(add, 'smooth');
     return;
   }
   const tool = box?.querySelector<HTMLButtonElement>(`[data-action="${action}"][data-ex-id="${CSS.escape(exerciseId)}"]`);
@@ -1485,12 +1546,13 @@ function redrawExercises(exerciseId: string, action: string): void {
 }
 
 // The note's field opens in place of its text, and folds back when it loses focus.
-function noteParts(inside: Element): { field?: HTMLTextAreaElement; view?: HTMLElement; label?: HTMLElement } {
+function noteParts(inside: Element): { field?: HTMLTextAreaElement; view?: HTMLElement; label?: HTMLElement; button?: HTMLElement } {
   const box = inside.closest('.wk-ex');
   return {
     field: box?.querySelector<HTMLTextAreaElement>('.ex-note') ?? undefined,
     view: box?.querySelector<HTMLElement>('.note-view') ?? undefined,
     label: box?.querySelector<HTMLElement>('.more-menu [data-action="note-open"] span') ?? undefined,
+    button: box?.querySelector<HTMLElement>('.ic[data-action="note-open"]') ?? undefined,
   };
 }
 
@@ -1504,7 +1566,7 @@ function openNote(button: HTMLElement): void {
 }
 
 function closeNote(field: HTMLTextAreaElement): void {
-  const { view, label } = noteParts(field);
+  const { view, label, button } = noteParts(field);
   const text = field.value.trim();
   field.hidden = true;
   if (view) {
@@ -1513,6 +1575,7 @@ function closeNote(field: HTMLTextAreaElement): void {
     view.setAttribute('aria-label', `${field.getAttribute('aria-label')}: ${text}. Editar`);
   }
   if (label) label.textContent = noteLabel(text);
+  button?.setAttribute('aria-label', noteButtonLabel(text, exerciseName(data, field.dataset.note!)));
 }
 
 app.addEventListener('focusout', (event) => {
@@ -1687,6 +1750,22 @@ app.addEventListener('click', async (event) => {
     app.querySelector('main')?.classList.remove('enter');
     target.closest('.consistency')!.outerHTML = renderConsistency(data, chartMetric);
     app.querySelector<HTMLElement>(`.consistency [data-metric="${chartMetric}"]`)?.focus();
+  } else if (target.dataset.action === 'outfit') {
+    putOnOutfit(Number(target.dataset.i));
+  } else if (target.dataset.action === 'outfit-save') {
+    saveOutfit();
+  } else if (target.dataset.action === 'outfit-delete') {
+    deleteOutfit(Number(target.dataset.i));
+  } else if (target.dataset.action === 'outfit-edit') {
+    isEditingOutfits = !isEditingOutfits;
+    drawOutfits('[data-action="outfit-edit"]');
+  } else if (target.dataset.action === 'month') {
+    const { by } = target.dataset;
+    monthBack += Number(by);
+    app.querySelector('main')?.classList.remove('enter');
+    target.closest('.month')!.outerHTML = renderMonth(data, monthBack);
+    // At either end the button just pressed is off: the focus goes to the other one.
+    (app.querySelector<HTMLElement>(`.month [data-by="${by}"]:not(:disabled)`) ?? app.querySelector<HTMLElement>('.month [data-by]:not(:disabled)'))?.focus();
   } else if (target.dataset.action === 'edit-session') {
     openSessionEditor(sessionEditorContext(), target.dataset.id);
   } else if (target.dataset.action === 'add-session') {

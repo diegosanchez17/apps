@@ -243,8 +243,8 @@ export function thisWeek(data: GymData, now: number): { days: WeekDay[]; count: 
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const today = (new Date(now).getDay() + 6) % 7;
   const days = Array.from({ length: 7 }, (_, index): WeekDay => {
-    const first = sessions.find((session) => (new Date(session.date).getDay() + 6) % 7 === index);
-    return { ...(first && { color: sessionDay(data, first).color }), isToday: index === today, isFuture: index > today };
+    const last = sessions.filter((session) => (new Date(session.date).getDay() + 6) % 7 === index).at(-1);
+    return { ...(last && { color: sessionDay(data, last).color }), isToday: index === today, isFuture: index > today };
   });
   const lengths = sessions.flatMap((session) => session.durationSeconds ?? []);
   return {
@@ -390,10 +390,61 @@ export function renderTotals(data: GymData, now: number): string {
   const streak = weekStreak(data.sessions, now);
   const total = (value: string, label: string): string => `<li><b class="x">${value}</b> <span>${label}</span></li>`;
   return `
-    <ul class="pr-totals" aria-label="En total">
+    <ul class="pr-totals blk" aria-label="En total">
       ${total(String(workouts), workouts === 1 ? 'entreno' : 'entrenos')}${total(`${hours} h`, 'entrenadas')}${total(`${streak} sem`, streak === 1 ? 'seguida' : 'seguidas')}
     </ul>
     ${bestStreak > streak ? `<p class="pr-note">Mejor racha: ${plural(bestStreak, 'semana', 'semanas')}</p>` : ''}`;
+}
+
+const MONTH = new Intl.DateTimeFormat('es-ES', { month: 'long' });
+
+// The first month there is to look at, counted back from this one: 0 or less.
+function firstMonth(sessions: Session[], today: Date): number {
+  return sessions.reduce((back, { date }) => {
+    const at = new Date(date);
+    return Math.min(back, (at.getFullYear() - today.getFullYear()) * 12 + at.getMonth() - today.getMonth());
+  }, 0);
+}
+
+// A month as a calendar, each trained day in the colour of its workout like the week in «Entreno», and under it whose
+// colour each one is. `back`: 0 is this month, -1 the one before.
+export function renderMonth(data: GymData, back = 0, now = Date.now()): string {
+  const today = new Date(now);
+  const start = new Date(today.getFullYear(), today.getMonth() + back, 1);
+  const length = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+  const byDay = new Map<number, { name: string; color: string }[]>();
+  const sessions = data.sessions
+    .filter(({ date }) => { const at = new Date(date); return at.getFullYear() === start.getFullYear() && at.getMonth() === start.getMonth(); })
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  for (const session of sessions) {
+    const day = new Date(session.date).getDate();
+    byDay.set(day, [...(byDay.get(day) ?? []), sessionDay(data, session)]);
+  }
+  const first = (start.getDay() + 6) % 7;
+  const days = Array.from({ length }, (_, i) => {
+    const workouts = byDay.get(i + 1);
+    const isToday = back === 0 && i + 1 === today.getDate();
+    const color = workouts?.at(-1)!.color;
+    const label = `${WEEK_DAYS[(first + i) % 7]}${isToday ? ' (hoy)' : ''}${workouts ? `: ${workouts.map(({ name }) => escapeHtml(name)).join(' y ')}` : ''}`;
+    return `<li class="${[color && 'is-done', isToday && 'is-today'].filter(Boolean).join(' ')}"${color ? ` style="${escapeHtml(paintStyle(color))}"` : ''}><span aria-hidden="true">${i + 1}</span><span class="sr-only">${i + 1}, ${label}</span></li>`;
+  }).join('');
+  const key = new Map(sessions.map((session) => { const day = sessionDay(data, session); return [`${day.color} ${day.name}`, day]; }));
+  const name = MONTH.format(start);
+  const step = (by: number, label: string, isOver: boolean): string =>
+    `<button type="button" class="ic" data-action="month" data-by="${by}" aria-label="${label}"${isOver ? ' disabled' : ''}>${icon(by < 0 ? 'back' : 'chevron')}</button>`;
+  return `
+    <section class="pr blk month" aria-labelledby="pr-month">
+      <div class="month-head">
+        <div aria-live="polite">
+          <h2 id="pr-month">${name[0].toUpperCase()}${name.slice(1)}${start.getFullYear() === today.getFullYear() ? '' : ` de ${start.getFullYear()}`}</h2>
+          <p class="pr-now">${sessions.length ? plural(sessions.length, 'entreno', 'entrenos') : 'Sin entrenos'}</p>
+        </div>
+        ${step(-1, 'Mes anterior', back <= firstMonth(data.sessions, today))}${step(1, 'Mes siguiente', back >= 0)}
+      </div>
+      <div class="month-week" aria-hidden="true">${WEEK_INITIALS.map((initial) => `<span>${initial}</span>`).join('')}</div>
+      <ol class="month-days" style="--from:${first + 1}">${days}</ol>
+      ${key.size ? `<ul class="month-key">${[...key.values()].map((day) => `<li><i style="background:${escapeHtml(day.color)}"></i>${escapeHtml(day.name)}</li>`).join('')}</ul>` : ''}
+    </section>`;
 }
 
 // Workouts or time trained per week, with a switch between the two.
@@ -443,7 +494,7 @@ export function renderConsistency(data: GymData, metric: WeekMetric, now = Date.
     `<button type="button" class="metric-btn" data-action="chart-metric" data-metric="${value}" aria-pressed="${metric === value}">${text}</button>`;
 
   return `
-    <section class="pr consistency" aria-labelledby="pr-weeks">
+    <section class="pr blk consistency" aria-labelledby="pr-weeks">
       <div class="pr-head">
         <h2 id="pr-weeks">Por semana</h2>
         <div class="metric-seg" role="group" aria-label="Qué mostrar">${segment('count', 'Entrenos')}${segment('seconds', 'Tiempo')}</div>
@@ -475,7 +526,7 @@ function renderRecords(data: GymData): string {
         </li>`).join('')}</ul>`
     : '<p class="pr-note">Aún no has batido ningún récord. Cuentan a partir del segundo entreno de cada ejercicio.</p>';
   return `
-    <section class="pr records" aria-labelledby="pr-records">
+    <section class="pr blk records" aria-labelledby="pr-records">
       <div class="pr-head"><h2 id="pr-records">Récords recientes</h2></div>
       ${list}
     </section>`;
@@ -492,7 +543,7 @@ function renderVolume(data: GymData, day: RoutineDay): string {
   const last = points.at(-1)!.value;
   const change = points.length > 1 ? renderDelta(points[0].value, last, VOLUME) : '';
   return `
-    <section class="pr pr-volume">
+    <section class="pr blk pr-volume">
       <h2><span class="pr-head"><b class="x">${VOLUME.format(last)} kg</b> ${change}</span> <span class="pr-what">movidos en el último ${escapeHtml(day.name)}</span></h2>
       ${points.length > 1 ? renderLineChart(`Volumen de ${day.name}`, points, VOLUME) : ''}
       <p class="pr-note">Peso × repeticiones de todas las series.${length ? ` <span class="pr-length">${length}.</span>` : ''}</p>
@@ -549,12 +600,12 @@ function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<st
   }
   const pending = withoutData.length ? `<p class="pr-note">Sin datos todavía: ${withoutData.join(', ')}.</p>` : '';
   return `${renderVolume(data, day)}<section class="pr" aria-labelledby="pr-exercises"><div class="pr-head"><h2 id="pr-exercises">Ejercicios</h2></div>
-      <div class="exp-list">${withData.join('')}</div>${pending}</section>`;
+      <div class="exp-list blk">${withData.join('')}</div>${pending}</section>`;
 }
 
 // «General»: what covers every workout.
-export const renderGeneral = (data: GymData, metric: WeekMetric, bank?: BankIndex, now = Date.now()): string => (data.sessions.length
-  ? renderTotals(data, now) + renderConsistency(data, metric, now) + renderMuscleVolume(data, bank, now) + renderRecords(data)
+export const renderGeneral = (data: GymData, metric: WeekMetric, bank?: BankIndex, now = Date.now(), month = 0): string => (data.sessions.length
+  ? renderTotals(data, now) + renderMonth(data, month, now) + renderConsistency(data, metric, now) + renderMuscleVolume(data, bank, now) + renderRecords(data)
   : `<section class="hm-block"><h2 class="x">Aquí verás tu progreso</h2>
       <p class="hm-detail">En cuanto guardes tu primer entreno: cuántos llevas, tus semanas y tus récords.</p></section>`);
 

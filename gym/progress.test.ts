@@ -15,7 +15,8 @@ describe('Resumen numbers', () => {
   it('thisWeek marks trained days with their colour, today and the days to come', () => {
     const data = withSessions(s('old', at(12, 6), 'push', 999), s('a', at(12, 7), 'push', 3600), s('b', at(12, 10), 'quads', 2400), s('c', at(12, 10, 19), 'glutes'));
     const week = thisWeek(data, now);
-    expect(week.days.map((day) => day.color)).toEqual(['#84cc16', undefined, undefined, '#10b981', undefined, undefined, undefined]);
+    // With two workouts in a day, the last one gives the colour.
+    expect(week.days.map((day) => day.color)).toEqual(['#84cc16', undefined, undefined, sessionDay(data, data.sessions[3]).color, undefined, undefined, undefined]);
     expect(week.days.map((day) => day.isToday)).toEqual([false, false, false, true, false, false, false]);
     expect(week.days.map((day) => day.isFuture)).toEqual([false, false, false, false, true, true, true]);
     expect(week.count).toBe(3);

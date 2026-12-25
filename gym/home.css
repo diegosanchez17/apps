@@ -2,8 +2,8 @@
    x = 400 of the 640 of the drawing. */
 .home { position: absolute; bottom: 0; width: 640px; height: 290px; pointer-events: none; }
 
-/* In «Minimi», the Minimi in the middle and the furniture around it, whole; the stage is drawn larger (.pf-stage). */
-.pf-stage > .home { left: 50%; transform: translateX(-62.5%); }
+/* In «Minimi», the Minimi in the middle and the furniture around it: the two ends of the house stay out (ui.css). */
+.pf-stage > .home { left: 50%; margin-left: -400px; }
 
 .fr-stage > .home { left: 50%; margin-left: -400px; }
 

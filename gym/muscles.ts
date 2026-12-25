@@ -131,7 +131,7 @@ export function renderMuscleVolume(data: GymData, bank: BankIndex | undefined, n
   if (muscles.length === 0) return '';
   const pending = rows.filter((row) => row.sets === 0);
   return `
-    <section class="pr muscle-volume" aria-labelledby="mv-title">
+    <section class="pr blk muscle-volume" aria-labelledby="mv-title">
       <div class="pr-head"><h2 id="mv-title">Series por músculo</h2><span>últimos 7 días</span></div>
       <p class="pr-note">La franja marca ${TARGET.low}–${TARGET.high} series por semana, lo habitual para ganar músculo. Las de músculos secundarios cuentan media.${planned.size ? ' La raya es lo que prevé tu rutina.' : ''}</p>
       ${renderGroups(rows.filter((row) => row.sets > 0), 'mv')}

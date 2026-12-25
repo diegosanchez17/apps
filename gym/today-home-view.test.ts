@@ -31,6 +31,7 @@ describe('The home of «Entreno»', () => {
     expect(block(html)).toContain('5 ejercicios');
     expect(block(html)).toContain('Empezar');
     expect(html).toContain('O elige otro');
+    expect(html).toContain('<ul class="hm-list blk">');
     expect(list(html)).toContain('Ayer');
     expect(list(html)).toContain('Aún sin entrenar');
     expect(list(html)).not.toContain('data-pick-day="Dos"');
