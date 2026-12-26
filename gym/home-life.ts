@@ -137,7 +137,7 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
     let right: number | undefined;
     for (const thing of stage.querySelectorAll('.pf-games, .pf-clothes')) {
       const spot = thing.getBoundingClientRect();
-      const gap = thing.matches('.pf-games:not(.is-arcade)') ? 0 : 24;
+      const gap = thing.matches('.pf-games:not(.is-fixed)') ? 0 : 24;
       if (at(spot.left) < 0) left = Math.max(left ?? -Infinity, at(spot.right) + gap);
       else right = Math.min(right ?? Infinity, at(spot.left) - gap);
     }

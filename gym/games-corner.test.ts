@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { migrate } from './data';
 import { gamesCorner, updateCorner } from './games-corner';
 import { BLOCK_SIZE, GAME_IDS } from './games/state';
+import { HOME_CLOTHES } from './home-clothes';
 import { strollTo } from './home-life';
+import { HOMES } from './homes';
 import { profileHead } from './profile';
 import { brokenPaths } from './svg-paths.testing';
 
@@ -18,9 +20,23 @@ describe('the console in the house', () => {
     expect(gamesCorner('habitacion', played(0), true)).toContain('is-dim');
   });
 
-  it('is the arcade machine where there is one', () => {
-    expect(gamesCorner('gamer', played(0))).toMatch(/is-arcade[^>]*aria-label="Recreativa\./);
-    for (const home of ['gamer', 'patio'] as const) expect(brokenPaths(gamesCorner(home, played(0)))).toEqual([]);
+  it('is part of the room where the clothes leave no floor for the TV, inside what shows of it', () => {
+    expect(gamesCorner('gamer', played(0))).toMatch(/aria-label="Recreativa\.[^>]*is-fixed/);
+    for (const home of ['gamer', 'castillo', 'submarino', 'patio'] as const) {
+      const html = gamesCorner(home, played(0));
+      expect(brokenPaths(html)).toEqual([]);
+      const [left, , width, height] = [...html.matchAll(/(?:left|top|width|height):([\d.-]+)px/g)].map((match) => Number(match[1]));
+      if (home === 'patio') continue;
+      expect(left + width).toBeLessThanOrEqual(375);
+      expect(Math.min(width, height) * (320 / 375)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('is on the other side from the clothes in every house', () => {
+    for (const { id } of HOMES) {
+      const clothesLeft = HOME_CLOTHES[id].box[0] < 400;
+      expect(/is-fixed/.test(gamesCorner(id, played(0))), id).toBe(clothesLeft);
+    }
   });
 
   it('stands only in your own house, over the Minimi so that it can always be touched', () => {

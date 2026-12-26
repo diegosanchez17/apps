@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER } from './character';
 import { migrate } from './data';
+import { homeSvg } from './home-art';
 import { HOME_CLOTHES } from './home-clothes';
 import { HOMES } from './homes';
 import { fixOutfits, MAX_OUTFITS, outfitOf, wear, wornIndex, type Outfit } from './outfits';
@@ -62,6 +63,8 @@ describe('the outfits in the editor', () => {
 describe('the clothes at home', () => {
   it.each(HOMES.map(({ id }) => id))('hang in %s, where they can be touched', (home) => {
     expect(brokenPaths(HOME_CLOTHES[home].art)).toEqual([]);
+    // Something of it stirs: it is how it is found out.
+    expect(homeSvg(home)).toMatch(/class="hm-(sway|float)"/);
     const [x, y, w, h] = HOME_CLOTHES[home].box;
     // Inside what shows of the room, and big enough for a finger in the narrowest phone (320 of the 375 drawn).
     expect(x).toBeGreaterThanOrEqual(212.5);

@@ -1,7 +1,7 @@
 // The rooms that are free (homes.ts), with the rules of home-art.ts: 640 x 290 from y = -40, the floor at 204 and the
 // Minimi at x = 400. A phone shows from 221 to 579 and from 14 down: what matters is inside, and the rest is a bonus.
 
-import { air, beam, boards, books, contact, disc, dumbbell, gleam, glow, kettle, leaf, line, oval, p, r, range, rug, shade, slabs, solid } from './home-bits';
+import { air, beam, boards, books, contact, disc, dumbbell, gleam, glow, kettle, leaf, line, oval, p, r, range, rug, shade, slabs, solid, swayFrom } from './home-bits';
 
 // Everyone's first home: a window with curtains, a bed with its quilt and what has been won so far.
 export const habitacion = (uid: string): string => {
@@ -117,10 +117,10 @@ export const vestuario = (uid: string): string => {
     <g class="hm-side">${shade('M229 32h64v70h-64Z', 0.14)}${solid(225, 26, 66, 74, '#f39355', 8)}${r(231, 32, 54, 62, '#c5e6ee', 5)}${p('M236 94l28-62h13l-28 62Z', '#e9f7fa')}${p('M256 94l28-62h1v20l-19 42Z', '#e9f7fa', 'opacity=".6"')}${line('M260 138v-14q0-9 11-9', '#b4bdc8', 5)}${line('M259 136v-12', '#eef2f6', 1.5)}${p('M222 140h72q-2 30-30 30h-12q-28 0-30-30Z', '#fffdf6')}${shade('M276 140h18q-2 30-30 30h-6q18-8 18-30Z', 0.09)}${solid(218, 135, 80, 8, '#ffffff', 4)}${p('M249 170h20l4 34h-28Z', '#ece5d5')}${contact(259, 22)}${solid(280, 124, 9, 12, '#f27fae', 2)}${line('M284 124v-4h-4', '#f27fae', 2)}${r(228, 126, 14, 10, '#8ed36f', 3)}</g>
     <!-- lockers -->
     ${contact(398, 108)}${solid(302, 28, 194, 170, '#26427a', 4)}${r(302, 196, 194, 8, '#1f3560')}${[0, 1, 2, 3].map((i) => locker(306 + i * 37.5, i)).join('')}
-    ${r(456, 34, 36, 162, '#16264a', 2)}${line('M459 48h30', '#c3cad3', 2.5)}${p('M464 50h18l3 58h-24Z', '#e5484d')}${shade('M476 50h6l3 58h-8Z')}${line('M473 50v56', '#c0353a', 2)}${r(456, 158, 36, 4, '#3b63ac')}${p('M460 158v-6q6 1 8-4l12 6q6 1 6 4Z', '#fffdf6')}${line('M460 157h26', '#f39355', 2)}${solid(460, 174, 28, 20, '#f2c14b', 3)}${p('M492 34l18 9v158l-18-5Z', '#5583cc')}${gleam('M492 34l5 2.5v161l-5-1.5Z', 0.3)}${p('M498 50l9 4v24l-9-3Z', '#f5efe0')}${p('M502.5 71c-3.5-3-3.5-7-1-6 1 0 1 1 1 1s1-1 2 0c1.5 1 1 4-2 5Z', '#e5484d')}
+    ${r(456, 34, 36, 162, '#16264a', 2)}${line('M459 48h30', '#c3cad3', 2.5)}${swayFrom(473, 48, p('M464 50h18l3 58h-24Z', '#e5484d') + shade('M476 50h6l3 58h-8Z') + line('M473 50v56', '#c0353a', 2))}${r(456, 158, 36, 4, '#3b63ac')}${p('M460 158v-6q6 1 8-4l12 6q6 1 6 4Z', '#fffdf6')}${line('M460 157h26', '#f39355', 2)}${solid(460, 174, 28, 20, '#f2c14b', 3)}${p('M492 34l18 9v158l-18-5Z', '#5583cc')}${gleam('M492 34l5 2.5v161l-5-1.5Z', 0.3)}${p('M498 50l9 4v24l-9-3Z', '#f5efe0')}${p('M502.5 71c-3.5-3-3.5-7-1-6 1 0 1 1 1 1s1-1 2 0c1.5 1 1 4-2 5Z', '#e5484d')}
     <!-- clock and towels -->
     ${disc(546, 46, 17, '#2b2d33')}${disc(546, 46, 13.5, '#fffdf6')}${line('M546 46v-8M546 46l6 4', '#2b2d33', 2.2)}${disc(546, 46, 1.8, '#e5484d')}
-    ${solid(516, 80, 62, 6, '#b57a47', 3)}${p('M520 86h22v48q-5 3-11 0t-11 0Z', '#fffdf6')}${shade('M536 86h6v48q-3 2-6 0Z', 0.08)}${r(520, 118, 22, 5, '#f39355')}${r(520, 110, 22, 3, '#f39355')}${p('M548 90q11-8 22 0l7 40-8 2-2-12v24h-16v-24l-2 12-8-2Z', '#f2c14b')}${shade('M563 88q4 0 7 2l7 40-8 2-2-12v24h-6Z', 0.12)}${p('M553 88q6 8 12 0l-2 12h-8Z', '#d9a22e')}
+    ${solid(516, 80, 62, 6, '#b57a47', 3)}${swayFrom(531, 84, p('M520 86h22v48q-5 3-11 0t-11 0Z', '#fffdf6') + shade('M536 86h6v48q-3 2-6 0Z', 0.08) + r(520, 118, 22, 5, '#f39355') + r(520, 110, 22, 3, '#f39355'))}${swayFrom(559, 85, p('M548 90q11-8 22 0l7 40-8 2-2-12v24h-16v-24l-2 12-8-2Z', '#f2c14b') + shade('M563 88q4 0 7 2l7 40-8 2-2-12v24h-6Z', 0.12) + p('M553 88q6 8 12 0l-2 12h-8Z', '#d9a22e'))}
     <!-- bench with the bag -->
     ${contact(540, 46)}${line('M508 206v-26M572 206v-26', '#59616e', 6)}${solid(498, 172, 84, 10, '#cd935d', 3)}${line('M528 152q14-20 28 0', '#a92f33', 4)}${solid(510, 150, 64, 23, '#e5484d', 10)}${r(521, 150, 6, 23, '#a92f33')}${r(557, 150, 6, 23, '#a92f33')}${r(532, 156, 20, 9, '#fffdf6', 2)}${p('M522 206v-7q7 1 9-5l13 7q6 1 6 5Z', '#fffdf6')}${line('M522 205h28', '#e5484d', 2.5)}
     <!-- water, for wide screens -->

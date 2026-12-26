@@ -59,5 +59,10 @@ export const books = (x: number, y: number, ...spines: readonly (readonly [w: nu
   let at = x;
   return spines.map(([w, h, fill]) => { const art = r(at, y - h, w, h, fill, 1) + r(at + 1.4, y - h + 3, w - 2.8, 2, '#fff', 0.5, 'opacity=".5"') + r(at + w - 1.6, y - h, 1.6, h, '#0b1020', 0.5, 'opacity=".16"'); at += w + 0.8; return art; }).join('');
 };
+// Stirs now and then from where it hangs, one thing after another (home.css): the clothes, so that a touch is tried on them.
+let turn = 0;
+export const sway = (art: string): string => `<g class="hm-sway" style="animation-delay:${2400 + (turn++ % 4) * 160}ms">${art}</g>`;
+// The same for what is drawn in the pixels of its room, hanging from (x, y).
+export const swayFrom = (x: number, y: number, art: string): string => `<g transform="translate(${x} ${y})">${sway(`<g transform="translate(${-x} ${-y})">${art}</g>`)}</g>`;
 // A cone of light under its lamp.
 export const glow = (x: number, y: number, w: number, h: number, color = '#ffe6a0', opacity = 0.16): string => `<g class="hm-glow">${p(`M${x - w * 0.3} ${y}h${n(w * 0.6)}l${n(w * 0.5)} ${h}h${-w * 1.6}Z`, color, `opacity="${opacity}"`)}</g>`;
