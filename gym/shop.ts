@@ -2,7 +2,7 @@
 // Coins live on each saved session and purchases in `data.shop`, so both travel with a backup.
 
 import { DAY_COLORS, type GymData, type Session } from './data';
-import { GAME_IDS, type GameId } from './games/state';
+import type { GameId } from './games/state';
 
 export type ShopKind = 'palette' | 'celebration' | 'theme' | 'home' | 'pet' | 'item';
 
@@ -88,7 +88,9 @@ export const SHOP_IDS: ReadonlySet<string> = new Set([...SHOP_ITEMS.map((item) =
 
 export const shopItem = (id: string): ShopItem | undefined => SHOP_ITEMS.find((item) => item.id === id);
 
-export const earned = (data: GymData): number => data.sessions.reduce((sum, session) => sum + (session.coins ?? 0), 0);
+// Each workout keeps what it earned; the games of a day pay on their own (daily-games.ts).
+export const earned = (data: GymData): number => data.sessions.reduce((sum, session) => sum + (session.coins ?? 0), 0)
+  + (data.plays ?? []).filter((play) => play.paid).length;
 
 const spent = (data: GymData): number => data.shop.owned.reduce((sum, id) => sum + (shopItem(id)?.price ?? 0), 0);
 
@@ -113,24 +115,20 @@ export function recordGame(draft: Session | undefined, id: GameId): void {
   if (!games.includes(id)) draft.games = [...games, id];
 }
 
-// Every game of the workout's block was passed during it (all of them for an old draft with no block).
-export const blockPassed = (draft: Session): boolean =>
-  (draft.block?.length ? draft.block : GAME_IDS).every((id) => draft.games?.includes(id));
-
-// What a finished workout earns. The games pay, and so does training well: beating a record,
+// What pays. The games of the day, trained or not, and once a day (daily-games.ts); and training, more if it goes well: beating a record,
 // and the workout that reaches the week's goal (only that one, so a sixth workout in a 4-day week does not).
 export type CoinReason = 'workout' | 'block' | 'record' | 'week';
 export const COIN_RULES: readonly { reason: CoinReason; coins: number; label: string }[] = [
   { reason: 'workout', coins: 1, label: 'Por entreno terminado' },
-  { reason: 'block', coins: 1, label: 'Si completas el bloque de juegos' },
+  { reason: 'block', coins: 1, label: 'Al completar los 6 juegos del día, entrenes o no' },
   { reason: 'record', coins: 1, label: 'Si haces algún récord' },
   { reason: 'week', coins: 2, label: 'Al completar la semana' },
 ];
 export const MAX_COINS = COIN_RULES.reduce((sum, rule) => sum + rule.coins, 0);
 
-export function coinsFor(earned: { block: boolean; records: number; weekDone: boolean }): { coins: number; reasons: CoinReason[] } {
+// What a finished workout earns.
+export function coinsFor(earned: { records: number; weekDone: boolean }): { coins: number; reasons: CoinReason[] } {
   const reasons: CoinReason[] = ['workout'];
-  if (earned.block) reasons.push('block');
   if (earned.records > 0) reasons.push('record');
   if (earned.weekDone) reasons.push('week');
   const coins = reasons.reduce((sum, reason) => sum + COIN_RULES.find((rule) => rule.reason === reason)!.coins, 0);

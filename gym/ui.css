@@ -195,6 +195,14 @@ li:last-child > .li { border-bottom: 0; }
 .hm-title, .md-group { margin: 26px 4px 8px; }
 .week h2, .pr h2 { margin: 0; }
 .hm-list { margin: 0; padding: 0; list-style: none; }
+.hm-next {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 14px 16px 14px 18px; border: 0; border-radius: var(--round-card);
+  background: var(--c-from); color: var(--c-on); text-align: left;
+}
+.hm-next b { display: block; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.hm-next small { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; }
+.hm-next .icon { flex: none; width: 18px; height: 18px; }
+.hm-next:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .hm .hm-list .li { gap: 10px; }
 .hm-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; }
 .hm-bank {
@@ -595,11 +603,10 @@ li:last-child > .li { border-bottom: 0; }
 @media (max-width: 359px) { .pf-id.blk { gap: 10px; padding-inline: 12px; } .pf-plate { width: 62px; } }
 
 /* Its outfits, four across: the one it has on, with the edge of what is chosen. */
-.outfits.blk { margin-top: 12px; padding: 14px 16px 16px; }
 .of-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-.of-head h2 { margin: 0; font-family: var(--font); font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: 0; }
+.of-head h3 { margin: 0; }
 .of-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
-.of-item { position: relative; display: grid; place-items: center; width: 100%; height: 112px; padding: 4px 0; border: 0; border-radius: var(--round-icon); background: light-dark(var(--surface-2), var(--sand-3)); color: var(--text); }
+.of-item { position: relative; display: grid; place-items: center; width: 100%; height: 112px; padding: 4px 0; border: 0; border-radius: var(--round-icon); background: light-dark(var(--surface), var(--sand-3)); color: var(--text); }
 .of-item .chr { width: 100%; height: 104px; }
 /* Beside the box while there is none saved. */
 .of-hint { grid-column: span 3; align-self: center; padding-left: 6px; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--muted); text-wrap: balance; }

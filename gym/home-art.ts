@@ -6,6 +6,7 @@
 
 import type { Bedding } from './character-art';
 import { cabana, dojo, loft, playa } from './home-away';
+import { HOME_CLOTHES } from './home-clothes';
 import { disc, line, oval, p, r } from './home-bits';
 import { garaje, habitacion, patio, vestuario } from './home-free';
 import { atico, castillo, gamer, nave, submarino } from './home-odd';
@@ -57,5 +58,5 @@ export const homeThumb = (id: HomeId): string => `<span class="home-thumb">${hom
 
 export function homeSvg(id: HomeId, isNight = false): string {
   const uid = `home${++drawn}`;
-  return `<svg class="home${isNight ? ' is-night' : ''}" data-home="${id}" viewBox="0 -40 640 290" aria-hidden="true">${ROOMS[id].draw(uid)}${isNight ? nightfall(ROOMS[id], `${uid}n`) : ''}</svg>`;
+  return `<svg class="home${isNight ? ' is-night' : ''}" data-home="${id}" viewBox="0 -40 640 290" aria-hidden="true">${ROOMS[id].draw(uid)}${HOME_CLOTHES[id].art}${isNight ? nightfall(ROOMS[id], `${uid}n`) : ''}</svg>`;
 }

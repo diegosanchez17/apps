@@ -1,5 +1,5 @@
-// The «Minimi» view: the person's character at home, its name and level, its outfits and the last medals. Touching the
-// Minimi opens its editor; the coins, which lead to «Tienda», and «Ajustes» stand over the house.
+// The «Minimi» view: the person's character at home, its name and level, and the last medals. Touching the
+// Minimi opens its editor, and the clothes hanging there, those it wears; the coins, which lead to «Tienda», and «Ajustes» stand over the house.
 
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
@@ -8,11 +8,14 @@ import { coinMini } from './coin-art';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import type { GymData } from './data';
+import type { GamesToday } from './daily-games';
+import { gamesCorner } from './games-corner';
 import { homeSvg } from './home-art';
 import { isBedtime, meFrom } from './plaza';
 import { minimiOf } from './held';
-import { MAX_OUTFITS, wear, wornIndex } from './outfits';
-import { homeOf } from './homes';
+import { isTagged, tagHtml } from './home-tags';
+import { HOME_CLOTHES } from './home-clothes';
+import { homeOf, type HomeId } from './homes';
 import { levelFor } from './level';
 import { petSvg } from './pet-art';
 import { petName, petOf } from './pets';
@@ -36,12 +39,26 @@ export function saysButton(data: GymData, now = Date.now()): string {
 
 export const sayLabel = (data: GymData): string => (data.status ? 'Cambiar tu frase' : 'Escribir tu frase');
 
-export function profileHead(data: GymData, now = Date.now()): string {
+export function coinsButton(data: GymData): string {
+  const coins = balance(data);
+  return `<button type="button" class="pill pf-coins" data-action="open" data-view="shop" aria-label="Tienda. Tienes ${coins} ${coins === 1 ? 'moneda' : 'monedas'}">${coinMini()}${coins}</button>`;
+}
+
+// Over the clothes of the room (home-clothes.ts); 212.5 and 40 are where the stage begins in the drawing (home.css).
+function clothesButton(home: HomeId, hasTag: boolean): string {
+  const [x, y, w, h] = HOME_CLOTHES[home].box;
+  // Its label, over them or, up by the buttons of the corners, under; whole, however close to the edge they hang.
+  const middle = x + w / 2 - 212.5;
+  const at = Math.min(339, Math.max(36, middle));
+  const tag = hasTag ? tagHtml('ropa', { x: at - (x - 212.5), tail: middle - at, isUnder: y < 60 }) : '';
+  return `<button type="button" class="pf-clothes" data-character="ropa" style="left:${x - 212.5}px;top:${y + 40}px;width:${w}px;height:${h}px" aria-label="Ropa y conjuntos">${tag}</button>`;
+}
+
+export function profileHead(data: GymData, now = Date.now(), games?: GamesToday): string {
   const name = data.characterName;
   const { level, rank, done, needed } = levelFor(data.sessions.length);
   const left = needed - done;
   const home = homeOf(data);
-  const coins = balance(data);
   // With no workout yet there is nothing to be sad about, only a first day ahead.
   const special = data.sessions.length || isBedtime(now) ? homeFigure(meFrom(data, now), now, home, 'pf-guy') : undefined;
   const figure = special ?? characterSvg(minimiOf(data) ?? DEFAULT_CHARACTER, { view: '58 86 84 168', className: 'pf-guy hm-calm', stature: 0.5 });
@@ -54,9 +71,9 @@ export function profileHead(data: GymData, now = Date.now()): string {
         <span class="pf-shadow" aria-hidden="true"></span>
         ${figure}
       </button>
-      ${petButton(data, now)}${saysButton(data, now)}
+      ${clothesButton(home, isTagged(data, 'ropa'))}${games ? gamesCorner(home, games, isBedtime(now), isTagged(data, 'juegos')) : ''}${petButton(data, now)}${saysButton(data, now)}
     </div>
-      <button type="button" class="pill pf-coins" data-action="open" data-view="shop" aria-label="Tienda. Tienes ${coins} ${coins === 1 ? 'moneda' : 'monedas'}">${coinMini()}${coins}</button>
+      ${coinsButton(data)}
       <button type="button" class="ic pf-gear" data-action="open" data-view="settings" aria-label="Ajustes">${icon('gear')}</button>
     </section>
     <div class="pf-id blk">
@@ -73,30 +90,6 @@ export function profileHead(data: GymData, now = Date.now()): string {
       ${data.character || data.characterName ? `<button type="button" class="ic pf-say" data-action="status" aria-label="${sayLabel(data)}">${icon('say')}</button>` : ''}
     </div>
     ${data.character || data.characterName ? '' : '<button type="button" class="go pf-create" data-character>Crea tu Minimi</button>'}`;
-}
-
-// The outfits: a touch puts one on, the dashed box saves the one it wears. `isEditing`: a touch deletes them instead.
-export function renderOutfits(data: GymData, isEditing = false): string {
-  const { character, outfits = [] } = data;
-  if (!character) return '';
-  const worn = wornIndex(outfits, character);
-  const items = outfits.map((outfit, i) => {
-    const figure = characterSvg(wear(character, outfit), { view: '58 80 84 176', season: false });
-    return `
-        <li>${isEditing
-    ? `<button type="button" class="of-item" data-action="outfit-delete" data-i="${i}" aria-label="Borrar el conjunto ${i + 1}">${figure}<i>${icon('trash')}</i></button>`
-    : `<button type="button" class="of-item" data-action="outfit" data-i="${i}" aria-pressed="${i === worn}" aria-label="Conjunto ${i + 1}">${figure}</button>`}</li>`;
-  }).join('');
-  const add = isEditing || outfits.length >= MAX_OUTFITS ? '' : `
-        <li><button type="button" class="of-item of-add" data-action="outfit-save" aria-label="Guardar lo que lleva como conjunto">${icon('plus')}</button></li>`;
-  return `
-    <section class="outfits blk" aria-labelledby="of-title">
-      <div class="of-head"><h2 id="of-title">Conjuntos</h2>${outfits.length
-    ? `<button type="button" class="ic" data-action="outfit-edit" aria-label="${isEditing ? 'Terminar de borrar' : 'Borrar conjuntos'}">${icon(isEditing ? 'check' : 'trash')}</button>` : ''}</div>
-      <ul class="of-list">${items}${add}${outfits.length ? '' : `
-        <li class="of-hint">Guarda la ropa que lleva puesta y cámbiasela con un toque.</li>`}
-      </ul>
-    </section>`;
 }
 
 const ONE_DECIMAL = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
@@ -133,15 +126,14 @@ export function medalPreview(medals: readonly Medal[]): { recent: Medal[]; next?
 const counter = (earned: number, total: number): string => `
       <div class="trophies-bar" aria-hidden="true"><i style="--done:${earned / total}"></i></div>`;
 
-export function renderProfile(data: GymData, seen: ReadonlySet<string>, now = Date.now(), isEditingOutfits = false): string {
+export function renderProfile(data: GymData, seen: ReadonlySet<string>, now = Date.now(), games?: GamesToday): string {
   const medals = medalsFor(data);
   const earned = medals.filter((medal) => medal.unlocked).length;
   const unseen = medals.some((medal) => medal.unlocked && !seen.has(medal.id));
   const { recent, next } = medalPreview(medals);
   const shown = [...recent, ...(next ? [next] : [])];
   return `
-    ${profileHead(data, now)}
-    ${renderOutfits(data, isEditingOutfits)}
+    ${profileHead(data, now, games)}
     <button type="button" class="trophies-card blk" data-action="open" data-view="medals" aria-label="Logros: ${earned} de ${medals.length}${unseen ? ', hay nuevos' : ''}">
       <span class="trophies-head"><b>Logros</b><span>${earned} de ${medals.length}${icon('chevron')}</span></span>
       <span class="trophies-peek" aria-hidden="true">

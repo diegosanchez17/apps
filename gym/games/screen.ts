@@ -175,10 +175,13 @@ export interface GamesOptions {
   onFinished?: (id: GameId) => void;
   // The celebration bought in «Tienda», asked for on each win.
   style?: () => CelebrationStyle;
-  // Games the open workout already finished: they lock until the next workout. Undefined: no workout, no block.
+  // Games already passed today: they lock. Undefined: no block, all of them to play freely.
   completed?: () => readonly GameId[] | undefined;
-  // The games picked for the open workout's block; the picker shows only these while a workout is open.
+  // The games of the block; only these can be played.
   block?: () => readonly GameId[] | undefined;
+  // Opened outside a rest: with no countdown, nothing hurries.
+  free?: boolean;
+  onClose?: () => void;
 }
 
 export function openGames(restClock: RestClock, options: GamesOptions = {}): void {
@@ -187,6 +190,8 @@ export function openGames(restClock: RestClock, options: GamesOptions = {}): voi
   celebrationStyle = options.style;
   completedNow = options.completed ?? (() => undefined);
   blockNow = options.block ?? (() => undefined);
+  isFree = !!options.free;
+  closed = options.onClose;
   const root = ensureLayer();
   if (isGamesOpen()) return;
   const focused = document.activeElement;
@@ -218,7 +223,8 @@ function hide(): void {
   layer.inert = true;
   document.getElementById('app')!.inert = false;
   document.documentElement.classList.remove('games-open');
-  const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-action="games"]');
+  closed?.();
+  const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-action="games"], .pf-games');
   target?.focus({ preventScroll: true });
   opener = null;
 }
@@ -236,14 +242,16 @@ export function closeGames(): boolean {
 export function refreshGamesHeader(): void {
   if (!layer || !clock) return;
   const left = clock.secondsLeft();
-  const mode = left > 0 ? 'rest' : 'over';
+  // Opened freely, it is only «over» if a rest ended meanwhile.
+  const mode = left > 0 ? 'rest' : isFree && (headMode === '' || headMode === 'free') ? 'free' : 'over';
   const row = layer.querySelector<HTMLElement>('.games-head-row')!;
   const close = `<button type="button" class="g-icon" data-g="close" aria-label="Cerrar juegos">${icon('close')}</button>`;
   if (mode !== headMode) {
     const wasRest = headMode === 'rest';
     headMode = mode;
     layer.classList.toggle('is-over', mode === 'over');
-    row.innerHTML = mode === 'rest'
+    layer.classList.toggle('is-free', mode === 'free');
+    row.innerHTML = mode === 'free' ? close : mode === 'rest'
       ? `${close}
          <div class="games-time"><small>Descanso</small><b class="games-left">${format(left)}</b></div>
          <button type="button" class="btn-ghost" data-g="add">+15 s</button>
@@ -328,7 +336,7 @@ function renderGame(id: GameId): string {
   }
 }
 
-// In a workout's block a finished game is done for that workout: «Otra» becomes a way back to the other games.
+// In the block a finished game is done for the day: «Otra» becomes a way back to the other games.
 function gameHtml(id: GameId): string {
   const html = renderGame(id);
   const game = state[id];
@@ -348,15 +356,15 @@ function renderBody(): void {
   stopArcade();
   if (picking || !state.last) {
     const completed = completedNow();
-    // In a workout, only its block's games; with none open, all of them to play freely.
+    // Only the block's games; with none, all of them to play freely.
     const shown = (completed && blockNow()) || GAME_IDS;
     const count = shown.filter((id) => completed?.includes(id)).length;
     // The block as one step per game, each in its game's colour once done.
     const steps = !completed ? '' : `<span class="games-steps" aria-hidden="true">${shown.map((id) =>
       `<i style="--g:${GAME_LOOK[id].color}" class="${completed.includes(id) ? 'is-on' : ''}"></i>`).join('')}</span>`;
     const block = !completed ? '' : blockDone(shown, completed)
-      ? `<div class="games-block is-done" role="status">${icon('trophy')}<span><b>¡Bloque completado!</b> 2 monedas al terminar el entreno</span>${steps}</div>`
-      : `<div class="games-block"><span><b>Bloque del entreno · ${count}/${shown.length}</b> Los ${shown.length} de hoy, superados, dan 2 monedas</span>${steps}</div>`;
+      ? `<div class="games-block is-done" role="status">${icon('trophy')}<span><b>¡Los ${shown.length} de hoy, completados!</b> Mañana hay otros</span>${steps}</div>`
+      : `<div class="games-block"><span><b>Juegos de hoy · ${count}/${shown.length}</b> Superar los ${shown.length} da 1 moneda, una vez al día</span>${steps}</div>`;
     body.innerHTML = `
       <div class="games-head-row"><h2 class="games-title" id="games-title">Juegos</h2>${MASCOTS}</div>
       ${block}
@@ -366,7 +374,7 @@ function renderBody(): void {
           const done = isLocked(id, completed);
           const locked = done || offToday;
           const saved = hasProgress(state, id);
-          // Today's games first; the rest show too, locked until a workout picks them.
+          // Today's games first; the rest show too, locked until their day comes.
           const chip = offToday ? '<span class="games-chip is-off">Otro día</span>'
             : done ? `<span class="games-chip is-done">${icon('check')} Completado</span>`
             : saved ? '<span class="games-chip">Seguir partida</span>' : '';
@@ -433,10 +441,12 @@ function renderCurrent(): void {
 
 let reportFinished: GamesOptions['onFinished'];
 let celebrationStyle: GamesOptions['style'];
+let isFree = false;
+let closed: GamesOptions['onClose'];
 let completedNow: () => readonly GameId[] | undefined = () => undefined;
 let blockNow: () => readonly GameId[] | undefined = () => undefined;
 
-// Not playable now: already passed in this workout, or not one of today's games.
+// Not playable now: already passed today, or not one of today's games.
 const isClosed = (id: GameId): boolean => {
   const completed = completedNow();
   const block = completed && blockNow();

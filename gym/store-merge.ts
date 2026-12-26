@@ -4,6 +4,7 @@
 import { mergeFields, mergeList, pick, same, type Both } from '../shared/merge';
 import type { SyncedNs } from '../shared/sync';
 import { hasProgress, migrate, sortSessions, type GymData, type Routine, type RoutineDay, type Session, type SetLog } from './data';
+import { mergePlay, type Play } from './daily-games';
 import { isSided } from './sides';
 
 type Draft = Session;
@@ -67,6 +68,8 @@ const mergeGym: Both<GymData> = (base, mine, theirs) => {
   const merged = mergeFields(base, mine, theirs, (key) => {
     if (key === 'exercises') return (from, a, b) => mergeFields(from, a, b, () => mergeFields);
     if (key === 'routines') return (from: Routine[] | undefined, a: Routine[], b: Routine[]) => mergeList(from, a, b, (routine) => routine.id, mergeRoutine);
+    if (key === 'plays') return (from: Play[] | undefined, a: Play[], b: Play[]) => mergeList(from, a, b, (play) => play.day, mergePlay);
+    if (key === 'found') return (from: GymData['found'], a: GymData['found'], b: GymData['found']) => union(from, a ?? [], b ?? []);
     if (key === 'shop') return (from: GymData['shop'] | undefined, a: GymData['shop'], b: GymData['shop']) => ({ owned: union(from?.owned, a.owned, b.owned) });
     return undefined;
   });

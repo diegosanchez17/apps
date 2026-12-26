@@ -13,6 +13,8 @@ import { hidesEyes, opensEyes } from './character-mood';
 import { editorExit } from './editor-exit';
 import { homeSvg, homeThumb } from './home-art';
 import { HOMES, type HomeId } from './homes';
+import { outfitOf, sameOutfit, wear, wornIndex, type Outfit } from './outfits';
+import { outfitsHtml } from './outfits-view';
 import { petSvg } from './pet-art';
 import { PETS, type PetId } from './pets';
 
@@ -29,11 +31,14 @@ export interface CharacterEditorOptions {
   pets: readonly PetId[];
   // Opens with the cursor in the name.
   naming?: boolean;
-  // Opens on its clothes or on its house, or further down, on the pets.
-  tab?: 'ropa' | 'casa';
-  focusPets?: boolean;
+  outfits: readonly Outfit[];
+  // Touching the Minimi, who it is and where it lives; from its clothes at home, what it wears. Without it, everything but
+  // the outfits, to make one from nothing.
+  part?: 'me' | 'clothes';
+  // Without `part`, opens on its clothes.
+  tab?: 'ropa';
   // Called by «Listo» when something changed; undefined, still without a character of their own.
-  onSave(character: Character | undefined, name: string | undefined, home: HomeId, pet: PetId | undefined): void;
+  onSave(character: Character | undefined, name: string | undefined, home: HomeId, pet: PetId | undefined, outfits: readonly Outfit[]): void;
   onClose?(): void;
 }
 
@@ -50,14 +55,17 @@ const TRAIT: Record<Trait, { label: string; view?: string }> = {
   shoes: { label: 'Calzado', view: '74 204 52 52' }, shoesColor: { label: 'Color del calzado' },
 };
 
-const TABS: { id: string; label: string; traits: Trait[] }[] = [
+interface Tab { id: string; label: string; traits: Trait[] }
+const TABS: Tab[] = [
   { id: 'cara', label: 'Cara', traits: ['skin', 'mood', 'eyes', 'eyeColor', 'brows', 'beard', 'freckles'] },
   { id: 'pelo', label: 'Pelo', traits: ['hairColor', 'hair'] },
   { id: 'cuerpo', label: 'Cuerpo', traits: ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk'] },
   { id: 'extras', label: 'Accesorios', traits: ['glasses', 'earrings', 'head', 'headColor', 'item'] },
   { id: 'ropa', label: 'Ropa', traits: ['topColor', 'top', 'bottomColor', 'bottom', 'shoesColor', 'shoes'] },
   { id: 'casa', label: 'Casa', traits: [] },
+  { id: 'conjuntos', label: 'Conjuntos', traits: [] },
 ];
+const CLOTHES = ['ropa', 'extras', 'conjuntos'];
 
 // What would change nothing right now.
 const isIdle = (trait: Trait, c: Character): boolean =>
@@ -77,8 +85,14 @@ let pets: readonly PetId[] = [];
 // Only while choosing what to hold: the rest of the time it would cover the face.
 let isHolding = false;
 // What there was before each change since the editor opened; without a look, the original character.
-let past: { look: Character | undefined; home: HomeId; pet: PetId | undefined }[] = [];
+let past: { look: Character | undefined; home: HomeId; pet: PetId | undefined; outfits: readonly Outfit[] }[] = [];
+let outfits: readonly Outfit[] = [];
+let isDeleting = false;
 let tab = TABS[0];
+// The ones there are this time, in order: from its clothes, those come first.
+let tabs: readonly Tab[] = TABS;
+const tabsFor = (part: CharacterEditorOptions['part']): Tab[] =>
+  (part === 'clothes' ? CLOTHES.map((id) => TABS.find((one) => one.id === id)!) : TABS.filter(({ id }) => (part ? !CLOTHES.includes(id) : id !== 'conjuntos')));
 // What the person asked to see with the zoom button, until they go to another tab; otherwise each part frames itself.
 let zoom: 'face' | 'body' | undefined;
 
@@ -101,7 +115,7 @@ function ensureLayer(): HTMLElement {
     <header class="ce-top">
       <div class="ce-bar">
         <button type="button" class="ce-icon" data-ce="close" aria-label="Salir sin guardar">${icon('close')}</button>
-        <h2 class="sr-only" id="ce-title">Tu Minimi</h2>
+        <h2 id="ce-title"></h2>
         <input class="ce-called" type="text" maxlength="${NAME_LENGTH}" placeholder="Ponle nombre" aria-label="Nombre de tu Minimi"
                autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
         <button type="button" class="ce-done" data-ce="done">Listo</button>
@@ -110,9 +124,7 @@ function ensureLayer(): HTMLElement {
       <button type="button" class="ce-undo" data-ce="undo" aria-label="Deshacer" title="Deshacer">${icon('undo')}</button>
       <button type="button" class="ce-zoom" data-ce="zoom"></button>
     </header>
-    <div class="ce-tabs" role="tablist" aria-label="Partes del Minimi">
-      ${TABS.map(({ id, label }) => `<button type="button" class="ce-tab" role="tab" id="ce-tab-${id}" data-tab="${id}" aria-controls="ce-panel">${label}</button>`).join('')}
-    </div>
+    <div class="ce-tabs" role="tablist" aria-label="Partes del Minimi"></div>
     <div class="ce-panel" id="ce-panel" role="tabpanel"></div>`;
   document.body.appendChild(layer);
   layer.addEventListener('click', onClick);
@@ -174,6 +186,18 @@ function petsHtml(): string {
     ${left ? `<p class="ce-more">Hay ${left} más en la Tienda.</p>` : ''}</section>`;
 }
 
+// In place too, with the focus on what was touched or near it.
+function drawOutfits(): void {
+  const block = $('.outfits');
+  const held = document.activeElement as HTMLElement | null;
+  const had = !!held && block.contains(held);
+  block.outerHTML = outfitsHtml(current, outfits, isDeleting);
+  if (!had) return;
+  const { outfit, ce } = held.dataset;
+  const near = ce === 'outfit-save' ? outfits.length - 1 : Math.min(Number(outfit), outfits.length - 1);
+  (layer!.querySelector<HTMLElement>(ce === 'outfit-edit' ? '[data-ce="outfit-edit"]' : `[data-outfit="${near}"]`) ?? layer!.querySelector<HTMLElement>('.of-add') ?? $('.ce-tab[aria-selected="true"]')).focus({ preventScroll: true });
+}
+
 function renderTab(): void {
   layer!.querySelectorAll<HTMLElement>('.ce-tab').forEach((button) => {
     const isOn = button.dataset.tab === tab.id;
@@ -183,7 +207,7 @@ function renderTab(): void {
   });
   const panel = $('.ce-panel');
   panel.setAttribute('aria-labelledby', `ce-tab-${tab.id}`);
-  panel.innerHTML = tab.id === 'casa' ? homesHtml() + petsHtml() : tab.traits.map(groupHtml).join('');
+  panel.innerHTML = tab.id === 'casa' ? homesHtml() + petsHtml() : tab.id === 'conjuntos' ? outfitsHtml(current, outfits, isDeleting = false) : tab.traits.map(groupHtml).join('');
   panel.scrollTop = 0;
   zoom = undefined;
   frame(tab.traits[0]);
@@ -278,6 +302,7 @@ function refresh(): void {
       button.tabIndex = isOn ? 0 : -1;
     });
   }
+  if (tab.id === 'conjuntos') drawOutfits();
   redrawOptions();
 }
 
@@ -297,7 +322,7 @@ function choose(button: HTMLElement): void {
   change({ ...current, [trait]: button.dataset.id! });
 }
 
-const remember = (): void => void past.push({ look: isOwn ? current : undefined, home, pet });
+const remember = (): void => void past.push({ look: isOwn ? current : undefined, home, pet, outfits });
 
 // Every change made by the person goes through here, so it can be undone.
 function change(next: Character): void {
@@ -320,14 +345,34 @@ function adopt(next: PetId | undefined): void {
   animate($('.ce-pet .pet'), [{ transform: 'translateY(-14%)' }, { transform: 'none' }], { duration: 320 });
 }
 
+function keepOutfits(next: readonly Outfit[]): void {
+  remember();
+  outfits = next;
+  if (!outfits.length) isDeleting = false;
+  refresh();
+}
+
+function touchOutfit(index: number): void {
+  if (isDeleting) keepOutfits(outfits.filter((_, i) => i !== index));
+  else if (index !== wornIndex(outfits, current)) change(wear(current, outfits[index]));
+}
+
 function undo(): void {
   if (!past.length) return;
-  const { look: before, home: from, pet: had } = past.pop()!;
+  const { look: before, home: from, pet: had, outfits: saved } = past.pop()!;
+  if (saved !== outfits) {
+    outfits = saved;
+    if (tab.id !== 'conjuntos') {
+      tab = tabs.find(({ id }) => id === 'conjuntos')!;
+      renderTab();
+    } else refresh();
+    return;
+  }
   if (from !== home || had !== pet) {
     home = from;
     pet = had;
     if (tab.id !== 'casa') {
-      tab = TABS.find(({ id }) => id === 'casa')!;
+      tab = tabs.find(({ id }) => id === 'casa')!;
       renderTab();
     } else refresh();
     return;
@@ -336,11 +381,11 @@ function undo(): void {
   // A single thing changed, in another tab: go there, so it is seen coming back.
   const changed = TRAITS.filter((trait) => after[trait] !== (before ?? DEFAULT_CHARACTER)[trait]);
   apply(before);
-  if (changed.length === 1 && !tab.traits.includes(changed[0])) {
-    tab = TABS.find(({ traits }) => traits.includes(changed[0])) ?? tab;
+  if (changed.length === 1 && tab.id !== 'conjuntos' && !tab.traits.includes(changed[0])) {
+    tab = tabs.find(({ traits }) => traits.includes(changed[0])) ?? tab;
     renderTab();
   }
-  if (changed.length === 1) frame(changed[0]);
+  if (tab.traits.includes(changed[0]) && changed.length === 1) frame(changed[0]);
 }
 
 function onClick(event: MouseEvent): void {
@@ -350,9 +395,13 @@ function onClick(event: MouseEvent): void {
   if (action === 'done') { save(); return; }
   if (action === 'zoom') { toggleZoom(); return; }
   if (action === 'undo') { undo(); return; }
+  if (action === 'outfit-save') { keepOutfits([...outfits, outfitOf(current)]); return; }
+  if (action === 'outfit-edit') { isDeleting = !isDeleting; drawOutfits(); return; }
+  const outfit = target.closest<HTMLElement>('[data-outfit]')?.dataset.outfit;
+  if (outfit) { touchOutfit(Number(outfit)); return; }
   const tabButton = target.closest<HTMLElement>('[data-tab]');
   if (tabButton) {
-    tab = TABS.find(({ id }) => id === tabButton.dataset.tab) ?? tab;
+    tab = tabs.find(({ id }) => id === tabButton.dataset.tab) ?? tab;
     renderTab();
     return;
   }
@@ -389,7 +438,8 @@ function onKeyDown(event: KeyboardEvent): void {
 // ---------- Open and close ----------
 
 const isChanged = (): boolean =>
-  home !== options?.home || pet !== options?.pet || fixName(nameInput().value) !== options?.name || isOwn !== (start !== undefined) || TRAITS.some((trait) => current[trait] !== (start ?? DEFAULT_CHARACTER)[trait]);
+  home !== options?.home || pet !== options?.pet || fixName(nameInput().value) !== options?.name || isOwn !== (start !== undefined)
+  || outfits.length !== options?.outfits.length || outfits.some((outfit, i) => !sameOutfit(outfit, options!.outfits[i])) || TRAITS.some((trait) => current[trait] !== (start ?? DEFAULT_CHARACTER)[trait]);
 
 const exit = editorExit('character', {
   isOpen: isCharacterEditorOpen,
@@ -400,7 +450,7 @@ const exit = editorExit('character', {
 
 function save(): void {
   if (exit.isLeaving()) return;
-  if (isChanged()) options?.onSave(isOwn ? { ...current } : undefined, fixName(nameInput().value), home, pet);
+  if (isChanged()) options?.onSave(isOwn ? { ...current } : undefined, fixName(nameInput().value), home, pet, outfits);
   exit.leave();
 }
 
@@ -416,15 +466,20 @@ export function openCharacterEditor(next: CharacterEditorOptions): void {
   pet = next.pet;
   pets = next.pets;
   holdable = next.items;
+  outfits = next.outfits;
   past = [];
   nameInput().value = next.name ?? '';
-  tab = TABS.find(({ id }) => id === next.tab) ?? TABS[0];
+  tabs = tabsFor(next.part);
+  tab = tabs.find(({ id }) => id === next.tab) ?? tabs[0];
+  $('.ce-tabs').innerHTML = tabs.map(({ id, label }) => `<button type="button" class="ce-tab" role="tab" id="ce-tab-${id}" data-tab="${id}" aria-controls="ce-panel">${label}</button>`).join('');
+  // Its name is part of who it is: over its clothes there is a title instead.
+  $('#ce-title').textContent = next.part === 'clothes' ? 'Ropa' : 'Tu Minimi';
+  root.classList.toggle('is-clothes', next.part === 'clothes');
   document.getElementById('app')!.inert = true;
   document.documentElement.classList.add('ce-open');
   root.inert = false;
   root.classList.add('open');
   renderTab();
-  if (next.focusPets) $('#ce-pets').scrollIntoView({ block: 'start' });
   exit.opened();
   (next.naming ? nameInput() : root).focus({ preventScroll: true });
 }

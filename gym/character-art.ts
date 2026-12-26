@@ -28,6 +28,9 @@ const BUILD: Record<string, { scale: number; arm: number; out: number }> = {
 const widen = (markup: string, scale: number): string =>
   (scale === 1 ? markup : `<g transform="matrix(${scale} 0 0 1 ${(100 * (1 - scale)).toFixed(2)} 0)">${markup}</g>`);
 
+// Of the arm that holds something, from the elbow to the hand.
+const FOREARM = 'M134.6 169.5L114.5 149.5';
+
 // ---------- Everything together ----------
 
 // How far the height moves everything over the hips; the legs make up for it.
@@ -91,11 +94,15 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${extra} />`;
   // A sleeve, darker along the side away from the light: it tells the arm from the body of the same colour behind it.
   const cloth = (d: string, color: string, width: number, extra = ''): string => `${stroke(d, edge(color), width, extra)}<g transform="translate(-.7 -.7)">${stroke(d, color, width - 1.4, extra)}</g>`;
+  // An arm, or a stretch of it, down to the wrist: in its long sleeve, or bare.
+  const stretch = (d: string, onSkin = ''): string => {
+    const rings = sleeve.rings ? `<path d="${d}" fill="none" stroke="${sleeve.rings}" stroke-width="${arm.toFixed(1)}" stroke-linejoin="round" stroke-dasharray="${sleeve.ringDash ?? '4.5 5.5'}" stroke-dashoffset="-5" />` : '';
+    const stripes = sleeve.stripes ? stroke(d, sleeve.stripes, 4.6) + stroke(d, sleeve.color, 1.8) : '';
+    return isLong ? cloth(d, longColor, arm) + rings + stripes : stroke(d, skin, arm - 2.6) + onSkin;
+  };
   // `whole` is the arm; the others, where a sleeve to the elbow and a short one end, and the edge of the short one.
   const limb = (whole: string, elbow: string, short: string, trim: string, onSkin = '', prints: number[][] = []): string => {
-    const rings = sleeve.rings ? `<path d="${whole}" fill="none" stroke="${sleeve.rings}" stroke-width="${arm.toFixed(1)}" stroke-linejoin="round" stroke-dasharray="${sleeve.ringDash ?? '4.5 5.5'}" stroke-dashoffset="-5" />` : '';
-    const stripes = sleeve.stripes ? stroke(whole, sleeve.stripes, 4.6) + stroke(whole, sleeve.color, 1.8) : '';
-    const base = isLong ? cloth(whole, longColor, arm) + rings + stripes : stroke(whole, skin, arm - 2.6) + onSkin;
+    const base = stretch(whole, onSkin);
     if (sleeve.length === 'codo') return base + cloth(elbow, sleeve.color, arm + 2);
     if (sleeve.length === 'corta') return base + (sleeve.trim ? stroke(trim, sleeve.trim, arm + 0.4) : '') + cloth(short, sleeve.color, arm + 0.4) + prints.map(([x, y]) => (sleeve.motif ? `<g transform="translate(${x.toFixed(1)} ${y})">${sleeve.motif}</g>` : '')).join('');
     return base;
@@ -151,10 +158,11 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
       ${brow('M89 111.6l7-2.4M104 109.2l7 2.4', c.brows === 'sin' ? LINE : browTone)}
       <ellipse cx="100" cy="127" rx="3.2" ry="4.2" fill="#5b1d16" />${moustache}
       <path d="M113.6 112.4q-2.6 4.2 0 6q2.6-1.8 0-6Z" fill="#7dd3fc" />${isDarkGlasses(c.glasses) ? `<g transform="translate(0 -12)">${glasses}</g>` : glasses}`,
-    sipArm: isEmpty ? '' : limb('M120 151l8 23-15-23', 'M120 151l6 17.2', 'M120 151l3.6 10.4', 'M120 151l4.3 12.4', marked([[120, 151], [128, 174], [113, 151]]), [[121.8, 156.4]]),
+    // Bent all the way: the elbow out, and the forearm in front of the upper arm and its sleeve, never behind them.
+    sipArm: isEmpty ? '' : `${limb('M120 151L134.6 169.5', 'M120 151l10.4 13.2', 'M120 151l6.4 8.1', 'M120 151l7.6 9.6', '', [[123.2, 155.4]])}
+      ${isLong ? '' : `<g transform="translate(1.1 .3)">${stroke(FOREARM, darker(skin, 0.14), bare)}</g>`}${stretch(FOREARM, marked([[134.6, 169.5], [124.5, 159.5], [114.5, 149.5]]))}${isLong ? `<path d="M121.6 150.7l-4.6 5.4" stroke="${cuff}" stroke-width="5" stroke-linecap="round" />` : ''}`,
     item: itemArt(c.item),
-    sipHand: isEmpty ? '' : `${isLong ? `<path d="M115.5 147.5l3 6" stroke="${cuff}" stroke-width="6" stroke-linecap="round" />` : ''}
-      <circle cx="114" cy="145" r="4.5" fill="${skin}" />`,
+    sipHand: isEmpty ? '' : `<circle cx="114" cy="145" r="4.5" fill="${skin}" />`,
     itemTop: landedArt(c.item),
     thumbSleeve: `<rect x="124" y="240" width="34" height="10" rx="5" fill="${isLong ? longColor : skin}" />${isLong ? `<rect x="152" y="240" width="7" height="10" rx="3" fill="${cuff}" />` : ''}`,
     thumbHand: `<rect x="156.5" y="231" width="21" height="19" rx="8.5" fill="${skin}" />

@@ -32,6 +32,10 @@ function currentBlock(data: GymData, rng: Rng, now: Date): { at: string; games: 
   return drawn;
 }
 
+// The six to play from «Minimi»: the first ones drawn today, so finishing a workout does not change them.
+export const dailyBlock = (data: GymData, rng: Rng, now: Date): GameId[] =>
+  (data.blocks?.find((block) => sameDay(block.at, now) && block.games.length === BLOCK_SIZE) ?? currentBlock(data, rng, now)).games;
+
 // Gives the draft the games it should have now. Returns whether anything changed and has to be saved.
 export function syncBlock(data: GymData, draft: Session, rng: Rng, now: Date): boolean {
   if (keepsBlock(draft, now)) {

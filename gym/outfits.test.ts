@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER } from './character';
 import { migrate } from './data';
-import { fixOutfits, MAX_OUTFITS, outfitOf, wear, wornIndex } from './outfits';
-import { renderProfile } from './profile';
+import { HOME_CLOTHES } from './home-clothes';
+import { HOMES } from './homes';
+import { fixOutfits, MAX_OUTFITS, outfitOf, wear, wornIndex, type Outfit } from './outfits';
+import { outfitsHtml } from './outfits-view';
+import { profileHead } from './profile';
+import { brokenPaths } from './svg-paths.testing';
 
 const street = { ...DEFAULT_CHARACTER, top: 'cuero', bottom: 'rotos', item: 'cafe' };
 const gymWear = { ...DEFAULT_CHARACTER, top: 'tirantes' };
@@ -30,29 +34,43 @@ describe('the outfits', () => {
   });
 });
 
-describe('the outfits in «Minimi»', () => {
-  const html = (outfits: object[], character: object | undefined = street, isEditing = false): string =>
-    renderProfile(migrate({ sessions: [], outfits, ...(character && { character }) }), new Set(), Date.now(), isEditing);
-  const all = ['negro', 'blanco', 'rojo', 'azul'].map((topColor) => ({ ...street, topColor }));
+describe('the outfits in the editor', () => {
+  const all = ['negro', 'blanco', 'rojo', 'azul'].map((topColor) => outfitOf({ ...street, topColor }));
+  const html = (outfits: Outfit[], isDeleting = false): string => outfitsHtml(street, outfits, isDeleting);
 
-  it('wait until there is a Minimi to dress', () => {
-    expect(renderProfile(migrate({ sessions: [] }), new Set())).not.toContain('outfits');
-  });
   it('start with only the way to save what it has on', () => {
-    expect(html([])).toContain('data-action="outfit-save"');
-    expect(html([])).not.toMatch(/data-action="outfit"|outfit-edit/);
+    expect(html([])).toContain('data-ce="outfit-save"');
+    expect(html([])).not.toMatch(/data-outfit|outfit-edit/);
   });
-  it('mark the one it has on', () => {
-    const tags = [...html([gymWear, street]).matchAll(/<button[^>]*data-action="outfit"[^>]*>/g)].map(([tag]) => tag);
-    expect(tags.map((tag) => /aria-pressed="true"/.test(tag))).toEqual([false, true]);
+  it('mark the one it has on, which is not saved again', () => {
+    const saved = html([outfitOf(gymWear), outfitOf(street)]);
+    expect([...saved.matchAll(/aria-pressed="(\w+)"/g)].map(([, on]) => on)).toEqual(['false', 'true']);
+    expect(saved).not.toContain('outfit-save');
+    expect(html([outfitOf(gymWear)])).toContain('outfit-save');
   });
   it('leave no room to save another once there are four', () => {
-    expect(html(all)).not.toContain('outfit-save');
-    expect(html(all.slice(1))).toContain('outfit-save');
+    expect(html(all.map((outfit) => ({ ...outfit, item: 'nada' })))).toContain('Caben 4');
+    expect(html(all.map((outfit) => ({ ...outfit, item: 'nada' })))).not.toContain('outfit-save');
   });
   it('are deleted from their own mode, where nothing is put on or saved', () => {
-    const editing = html([gymWear, street], street, true);
-    expect(editing.match(/data-action="outfit-delete"/g)).toHaveLength(2);
-    expect(editing).not.toMatch(/data-action="outfit"|outfit-save/);
+    const editing = html([outfitOf(gymWear)], true);
+    expect(editing).toContain('aria-label="Borrar el conjunto 1"');
+    expect(editing).not.toMatch(/aria-pressed|outfit-save/);
+  });
+});
+
+describe('the clothes at home', () => {
+  it.each(HOMES.map(({ id }) => id))('hang in %s, where they can be touched', (home) => {
+    expect(brokenPaths(HOME_CLOTHES[home].art)).toEqual([]);
+    const [x, y, w, h] = HOME_CLOTHES[home].box;
+    // Inside what shows of the room, and big enough for a finger in the narrowest phone (320 of the 375 drawn).
+    expect(x).toBeGreaterThanOrEqual(212.5);
+    expect(x + w).toBeLessThanOrEqual(588);
+    expect(y).toBeGreaterThanOrEqual(-40);
+    expect(Math.min(w, h) * (320 / 375)).toBeGreaterThanOrEqual(34);
+    const html = profileHead({ ...migrate({ sessions: [], character: street }), home });
+    expect(html).toContain('data-character="ropa"');
+    // Over the Minimi, which would take the touch.
+    expect(html.indexOf('pf-clothes')).toBeGreaterThan(html.indexOf('pf-me'));
   });
 });

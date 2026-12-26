@@ -12,16 +12,18 @@ import { setupMoreMenus } from './more-menu';
 import { formatSets, isSided, missingField, nextWeight, previousSet, restsAfter, shouldRaiseWeight, type SideOrder } from './sides';
 import { openSessionEditor, type SessionEditorContext } from './session-editor';
 import { closeGames, isGamesOpen, openGames, refreshGamesHeader, type RestClock } from './games/screen';
-import { syncBlock } from './blocks';
+import { dailyBlock, syncBlock } from './blocks';
+import { blockDay, passedIn, playedOn, recordPlay, type GamesToday } from './daily-games';
+import { updateCorner } from './games-corner';
+import { markFound, type Corner } from './home-tags';
 import type { GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
-import { balance, blockPassed, coinsFor, recordGame, shopItem, type ShopItem, type ShopKind } from './shop';
+import { balance, coinsFor, recordGame, shopItem, type ShopItem, type ShopKind } from './shop';
 import { minimiOf, ownedItems } from './held';
 import { homeOf, ownedHomes, type HomeId } from './homes';
 import { ownedPets, petOf, type PetId } from './pets';
 import { openStatusSheet } from './status-sheet';
-import { fixOutfits, outfitOf, wear, wornIndex, type Outfit } from './outfits';
-import { medalSheet, navAvatar, renderMedals, renderOutfits, renderProfile, sayLabel, saysButton } from './profile';
+import { coinsButton, medalSheet, navAvatar, renderMedals, renderProfile, sayLabel, saysButton } from './profile';
 import { medalsFor } from './achievements';
 import { medalSvg } from './medal-art';
 import { renderFriendLists, renderFriends, requestsButton } from './friends-view';
@@ -40,7 +42,7 @@ import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
 import { enableBuddies, restBuddyHtml } from './buddy';
-import { DEFAULT_CHARACTER, type Character } from './character';
+import { DEFAULT_CHARACTER } from './character';
 import { liveAtHome, pleasePet, settleSays } from './home-life';
 import { openEarnSheet, openItemSheet, renderShop, yours } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
@@ -162,7 +164,6 @@ tabbar.addEventListener('click', (event) => {
   if (next === 'friends') void refreshFriends();
   leaveRoutine(() => {
     view = next;
-    isEditingOutfits = false;
     // Back in Entreno: the workout in progress or picked today, else the question again («Por entreno» may have moved the day).
     if (view === 'workout') resetDay();
     resetRoutines(routinesState);
@@ -171,21 +172,31 @@ tabbar.addEventListener('click', (event) => {
   });
 });
 
+// Opened from the house for the first time: its label has done its job.
+function foundCorner(corner: Corner, button: Element | null): void {
+  if (!markFound(data, corner)) return;
+  persist();
+  button?.querySelector('.pf-tag')?.remove();
+}
+
 // Kept with «Listo», also for the opening screen of the next visit.
-// `part`: where it was opened from — the name, the clothes, the house or the pet — and where the focus goes back to.
+// `part`: where it was opened from — the Minimi, its name or the clothes at home — and where the focus goes back to.
 function editCharacter(part = ''): void {
+  if (part === 'ropa') foundCorner('ropa', app.querySelector('.pf-clothes'));
   openCharacterEditor({
     character: minimiOf(data),
     name: data.characterName,
     naming: part === 'name',
-    ...((part === 'ropa' || part === 'casa') && { tab: part }),
-    ...(part === 'mascota' && { tab: 'casa' as const, focusPets: true }),
+    // With none of its own yet, everything is there to make one.
+    ...(data.character && { part: part === 'ropa' ? 'clothes' as const : 'me' as const }),
+    ...(part === 'ropa' && { tab: part }),
+    outfits: data.outfits ?? [],
     home: homeOf(data),
     homes: ownedHomes(data),
     items: ownedItems(data),
     pet: petOf(data),
     pets: ownedPets(data),
-    onSave(character, name, home, pet) {
+    onSave(character, name, home, pet, outfits) {
       if (character) data.character = character;
       else delete data.character;
       if (name) data.characterName = name;
@@ -194,6 +205,8 @@ function editCharacter(part = ''): void {
       if (home !== homeOf(data)) data.home = home;
       if (pet) data.pet = pet;
       else if (petOf(data)) delete data.pet;
+      if (outfits.length) data.outfits = [...outfits];
+      else delete data.outfits;
       persist();
       syncSplash(minimiOf(data));
     },
@@ -203,61 +216,6 @@ function editCharacter(part = ''): void {
       (app.querySelector<HTMLElement>(`[data-character="${part}"]`) ?? app.querySelector<HTMLElement>('[data-character]'))?.focus({ preventScroll: true });
     },
   });
-}
-
-// The outfits of «Minimi» (outfits.ts).
-let isEditingOutfits = false;
-
-function setOutfits(outfits: Outfit[]): void {
-  if (outfits.length) data.outfits = outfits;
-  else { delete data.outfits; isEditingOutfits = false; }
-  persist();
-}
-
-// Only their block is redrawn, so the Minimi goes on with what it was doing. The focus stays on what was touched, or near it.
-function drawOutfits(...focus: string[]): void {
-  const block = app.querySelector('.outfits');
-  if (!block) return;
-  block.outerHTML = renderOutfits(data, isEditingOutfits);
-  focus.map((selector) => app.querySelector<HTMLElement>(`.outfits ${selector}`)).find(Boolean)?.focus({ preventScroll: true });
-}
-
-function dress(character: Character): void {
-  data.character = character;
-  persist();
-  syncSplash(minimiOf(data));
-  if (view === 'profile') render();
-}
-
-function putOnOutfit(index: number): void {
-  const { character, outfits = [] } = data;
-  if (!character || !outfits[index] || index === wornIndex(outfits, character)) return;
-  const isSaved = wornIndex(outfits, character) >= 0;
-  dress(wear(character, outfits[index]));
-  app.querySelector<HTMLElement>(`.outfits [data-i="${index}"]`)?.focus({ preventScroll: true });
-  // What it wore was nowhere else: a way back to it.
-  if (!isSaved) showToast('Conjunto puesto', 'Lo que llevaba no estaba guardado', { icon: icon('check'), action: { label: 'Deshacer', onClick: () => dress(wear(data.character ?? character, outfitOf(character))) } });
-}
-
-function saveOutfit(): void {
-  const { character, outfits = [] } = data;
-  if (!character) return;
-  if (wornIndex(outfits, character) >= 0) {
-    showToast('Ese ya lo tienes', 'Cámbiale la ropa y guárdalo', { icon: icon('check'), action: { label: 'Cambiar', onClick: () => editCharacter('ropa') } });
-    return;
-  }
-  setOutfits([...outfits, outfitOf(character)]);
-  drawOutfits(`[data-i="${outfits.length}"]`);
-}
-
-function deleteOutfit(index: number): void {
-  const before = data.outfits ?? [];
-  setOutfits(before.filter((_, i) => i !== index));
-  drawOutfits(`[data-i="${Math.min(index, before.length - 2)}"]`, '.of-add');
-  showToast('Conjunto borrado', '', { icon: icon('trash'), action: { label: 'Deshacer', onClick: () => {
-    setOutfits(fixOutfits([...(data.outfits ?? []).slice(0, index), before[index], ...(data.outfits ?? []).slice(index)]));
-    drawOutfits();
-  } } });
 }
 
 function editStatus(): void {
@@ -863,7 +821,7 @@ function render(animateEntry = false): void {
     workout: renderWorkout, history: renderHistory, stats: renderStats, days: renderDays,
     routines: () => renderRoutines(routinesState, routinesContext().data),
     shop: () => renderShop(data, family),
-    profile: () => renderProfile(data, new Set(medalsSeen.load()), Date.now(), isEditingOutfits),
+    profile: () => renderProfile(data, new Set(medalsSeen.load()), Date.now(), gamesToday()),
     settings: () => renderSettings(data, accountInfo()),
     medals: () => renderMedals(data, new Set(medalsSeen.load())),
     friends: () => renderFriends(friendsState(), plazaEntry()),
@@ -1237,10 +1195,43 @@ app.addEventListener('pointermove', (event) => {
   if (!document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-step]')) stopHold();
 });
 
-// Rest games this workout already finished, or undefined with no workout open (then nothing locks).
+// The six of the day, drawn and kept the first time they are asked for.
+function gamesToday(now = new Date()): GamesToday {
+  const drawn = data.blocks?.at(-1);
+  const block = dailyBlock(data, createRng(randomSeed()), now);
+  if (data.blocks?.at(-1) !== drawn) persist();
+  return { block, done: playedOn(data, now) };
+}
+
+// The coin of the day, told once the games are out of the way.
+let hasWonGames = false;
+function gamesClosed(): void {
+  const corner = app.querySelector('.pf-games');
+  if (corner) {
+    updateCorner(corner, homeOf(data), gamesToday());
+    app.querySelector('.pf-coins')!.outerHTML = coinsButton(data);
+  }
+  if (hasWonGames) showToast('¡Los 6 juegos de hoy, completados!', '+1 moneda', { icon: coinMini() });
+  hasWonGames = false;
+}
+
+// From «Minimi», with no workout. They count for the day they were opened, also past midnight.
+function openGamesToday(): void {
+  const now = new Date();
+  foundCorner('juegos', app.querySelector('.pf-games'));
+  openGames(restClock, {
+    free: true, style: celebrationStyle, onClose: gamesClosed, block: () => gamesToday(now).block, completed: () => playedOn(data, now),
+    onFinished: (id) => {
+      hasWonGames = recordPlay(data, gamesToday(now).block, [id], now) || hasWonGames;
+      persist();
+    },
+  });
+}
+
+// Rest games already passed, or undefined with no workout open (then nothing locks).
 const gamesDone = (): GameId[] | undefined => {
   const day = currentDay();
-  return day && data.drafts[draftKey(activeRoutine(data).id, day.id)] ? ensureDraft(day).games ?? [] : undefined;
+  return day && data.drafts[draftKey(activeRoutine(data).id, day.id)] ? passedIn(data, ensureDraft(day)) : undefined;
 };
 
 // The 6 games of the open workout's block (see gym/blocks.ts).
@@ -1315,7 +1306,9 @@ function tryItem(id: string): void {
 function countGame(id: GameId): void {
   const day = currentDay();
   if (!day) return;
-  recordGame(data.drafts[draftKey(activeRoutine(data).id, day.id)], id);
+  const draft = data.drafts[draftKey(activeRoutine(data).id, day.id)];
+  recordGame(draft, id);
+  if (draft) hasWonGames = recordPlay(data, draft.block ?? [], [id], blockDay(draft)) || hasWonGames;
   persist();
 }
 
@@ -1345,8 +1338,12 @@ function finishWorkout(early = false): void {
   const records = findRecords(data).filter((record) => record.sessionId === saved.id);
   const goal = weeklyGoal(data);
   const weekDone = weekBefore < goal && thisWeek(data, Date.now()).count >= goal;
-  const { coins, reasons } = coinsFor({ block: blockPassed(draft), records: records.length, weekDone });
+  const { coins, reasons } = coinsFor({ records: records.length, weekDone });
   saved.coins = coins;
+  // Games passed before the day kept them (a workout begun with an older version) pay now.
+  recordPlay(data, draft.block ?? [], draft.games ?? [], blockDay(draft));
+  const passed = passedIn(data, draft);
+  const isBlockDone = !!draft.block?.length && draft.block.every((id) => passed.includes(id));
   delete data.drafts[draftKey(routineId, day.id)];
   chosen = undefined;
   window.clearTimeout(refocusTimer);
@@ -1365,7 +1362,7 @@ function finishWorkout(early = false): void {
   const { level } = levelFor(data.sessions.length);
   const levelUp = level > levelFor(data.sessions.length - 1).level;
   showCheer(levelUp ? { ...cheer, title: `¡Subes al nivel ${level}!` } : cheer, day.color);
-  const title = reasons.includes('week') ? '¡Semana completa!' : reasons.includes('block') ? '¡Entreno y bloque completos!' : early ? 'Entreno guardado a medias' : 'Entreno guardado';
+  const title = reasons.includes('week') ? '¡Semana completa!' : isBlockDone ? '¡Entreno y juegos completos!' : early ? 'Entreno guardado a medias' : 'Entreno guardado';
   showToast(title, `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
 
   if (records.length) {
@@ -1723,7 +1720,9 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'rest-add') {
     addRest();
   } else if (target.dataset.action === 'games') {
-    openGames(restClock, { onFinished: countGame, style: celebrationStyle, completed: gamesDone, block: gamesBlock });
+    openGames(restClock, { onFinished: countGame, style: celebrationStyle, completed: gamesDone, block: gamesBlock, onClose: gamesClosed });
+  } else if (target.dataset.action === 'games-today') {
+    openGamesToday();
   } else if (target.dataset.action === 'rest-skip') {
     stopRest();
   } else if (target.dataset.action === 'delete-session') {
@@ -1750,15 +1749,6 @@ app.addEventListener('click', async (event) => {
     app.querySelector('main')?.classList.remove('enter');
     target.closest('.consistency')!.outerHTML = renderConsistency(data, chartMetric);
     app.querySelector<HTMLElement>(`.consistency [data-metric="${chartMetric}"]`)?.focus();
-  } else if (target.dataset.action === 'outfit') {
-    putOnOutfit(Number(target.dataset.i));
-  } else if (target.dataset.action === 'outfit-save') {
-    saveOutfit();
-  } else if (target.dataset.action === 'outfit-delete') {
-    deleteOutfit(Number(target.dataset.i));
-  } else if (target.dataset.action === 'outfit-edit') {
-    isEditingOutfits = !isEditingOutfits;
-    drawOutfits('[data-action="outfit-edit"]');
   } else if (target.dataset.action === 'month') {
     const { by } = target.dataset;
     monthBack += Number(by);

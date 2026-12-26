@@ -25,6 +25,9 @@ html.ce-open { overflow: hidden; }
   width: 168px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(0 0 0 / .24); color: inherit;
   font: inherit; font-size: 16px; font-weight: 700; text-align: center;
 }
+#ce-title { grid-column: 2; margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0; }
+.ce:not(.is-clothes) #ce-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ce.is-clothes .ce-called { display: none; }
 .ce-called::placeholder { color: inherit; opacity: .8; }
 .ce-called:focus { outline: 2px solid var(--brand-on); outline-offset: 2px; }
 .ce-icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; }

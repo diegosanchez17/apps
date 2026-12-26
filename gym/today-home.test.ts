@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { draftKey, migrate, type GymData, type RoutineDay, type Session } from './data';
-import { goingDay, homeState, otherDays } from './today-home';
+import { goingDay, homeState, otherDays, tomorrowDay } from './today-home';
 
 const NOW = new Date(2026, 11, 24, 19, 0);
 const HOUR = 3_600_000;
@@ -82,5 +82,24 @@ describe('The other days', () => {
 
   it('keep the order of the routine when what was done today is not in it', () => {
     expect(others(gym(undefined, [{ ...session('x', ago(HOUR)), routineId: 'otra' }]))).toEqual(['uno', 'dos', 'tres', 'cuatro']);
+  });
+});
+
+describe('What comes after the one done today', () => {
+  const after = (data: GymData): string | undefined => tomorrowDay(data, NOW)?.id;
+
+  it('is the one that will open «Entreno» tomorrow', () => {
+    const tomorrow = new Date(2026, 11, 25, 9, 0);
+    for (const sessions of [[session('dos', ago(HOUR))], [session('cuatro', ago(HOUR))], [session('uno', ago(30 * HOUR)), { ...session('x', ago(HOUR)), routineId: 'otra' }]]) {
+      const data = gym(undefined, sessions);
+      expect(homeState(data, tomorrow)).toEqual({ kind: 'next', day: tomorrowDay(data, NOW) });
+    }
+    expect(after(gym(undefined, [session('dos', ago(HOUR))]))).toBe('tres');
+    expect(after(gym(undefined, [session('uno', ago(30 * HOUR)), { ...session('x', ago(HOUR)), routineId: 'otra' }]))).toBe('dos');
+  });
+
+  it('skips the days without exercises', () => {
+    expect(after(gym([day('uno'), day('dos', 0), day('tres')], [session('uno', ago(HOUR))]))).toBe('tres');
+    expect(after(gym([day('uno', 0)], [session('uno', ago(HOUR))]))).toBeUndefined();
   });
 });

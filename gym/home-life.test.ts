@@ -51,6 +51,12 @@ describe('life at home', () => {
     }
   });
 
+  it('says it on the left when asked to and there is room, clear of the clothes', () => {
+    expect(saysPlace(0, 375, 141).isLeft).toBe(false);
+    expect(saysPlace(0, 375, 141, true)).toEqual({ left: 8.5, isLeft: true });
+    expect(saysPlace(-60, 375, 141, true).isLeft).toBe(false);
+  });
+
   it('is a sound puppet for every body and outfit, with both arms and no drink', () => {
     const parts: (keyof typeof OPTIONS)[] = ['build', 'height', 'top', 'bottom', 'shoes', 'hair', 'head'].filter((key) => key in OPTIONS) as (keyof typeof OPTIONS)[];
     for (const key of parts) for (const { id } of OPTIONS[key]) {

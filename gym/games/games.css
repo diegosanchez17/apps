@@ -37,7 +37,8 @@ html.games-open { overflow: hidden; }
 .games.is-over .games-head { background: var(--day-from); color: var(--day-on); }
 .games.is-over .games-time b { font-size: 20px; }
 .games.is-over .games-back { background: var(--day-on); color: var(--day-from); }
-.games.is-over .games-bar { background: transparent; }
+:is(.games.is-over, .games.is-free) .games-bar { background: transparent; }
+.games.is-free .games-bar i { display: none; }
 
 .games-body {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none;

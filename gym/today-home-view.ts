@@ -12,7 +12,7 @@ import { coinMini } from './coin-art';
 import { activeRoutine, draftKey, findDay, formatDuration, type GymData, type RoutineDay, type Session } from './data';
 import { dayTimeLabel, findRecords, historyItems, lastTrainedLabel, weekDots } from './progress';
 import { syncToday, todayDay } from './today';
-import { homeState, otherDays, type HomeState } from './today-home';
+import { homeState, otherDays, tomorrowDay, type HomeState } from './today-home';
 
 const FIGURES = 5;
 
@@ -45,17 +45,22 @@ function figures(data: GymData, bank: BankIndex | undefined, exercises: RoutineD
 
 const longestWord = (name: string): number => Math.max(...name.split(/\s+/).map((word) => word.length));
 
+// What a day has: how far it got, or how long it is.
+function detailOf(data: GymData, day: RoutineDay, { exercises, done, total }: { exercises: unknown[]; done: number; total: number }): string {
+  if (done > 0) return `A medias, ${done} de ${total} series`;
+  return [plural(exercises.length, 'ejercicio', 'ejercicios'), dayTimeLabel(data, activeRoutine(data).id, day)].filter(Boolean).join(' · ');
+}
+
 function dayBlock(data: GymData, bank: BankIndex | undefined, state: HomeState & { kind: 'going' | 'next' }, now: Date): string {
   const { day } = state;
-  const { exercises, done, total, finished } = progressOf(data, day, now);
+  const progress = progressOf(data, day, now);
+  const { exercises, finished } = progress;
   // However long ago it was begun: one left half done can also be the one that comes next.
-  const going = done > 0;
-  const time = dayTimeLabel(data, activeRoutine(data).id, day);
-  const detail = going ? `A medias, ${done} de ${total} series` : [plural(exercises.length, 'ejercicio', 'ejercicios'), time].filter(Boolean).join(' · ');
+  const going = progress.done > 0;
   return `
     <section class="hm-block is-day" style="${escapeHtml(paintStyle(day.color))};--word:${longestWord(day.name)}" aria-labelledby="hm-title">
       <h2 class="x" id="hm-title">${escapeHtml(day.name)}</h2>
-      <p class="hm-detail">${detail}</p>
+      <p class="hm-detail">${detailOf(data, day, progress)}</p>
       ${figures(data, bank, exercises, finished)}
       <button type="button" class="go" data-pick-day="${escapeHtml(day.id)}">${icon('play')}${going ? 'Seguir' : 'Empezar'}</button>
     </section>`;
@@ -77,6 +82,13 @@ function doneBlock(data: GymData, session: Session): string {
       ${standingHtml(data, 'hm-stand')}
     </section>`;
 }
+
+// With today's done, the one that comes after it, in its colour: it stands out from the others without asking to start now.
+const nextCard = (data: GymData, day: RoutineDay, now: Date): string => `
+      <h2 class="hm-title">Lo siguiente</h2>
+      <button type="button" class="hm-next" data-pick-day="${escapeHtml(day.id)}" style="${escapeHtml(paintStyle(day.color))}">
+        <span class="li-main"><b>${escapeHtml(day.name)}</b><small>${detailOf(data, day, progressOf(data, day, now))}</small></span>${icon('chevron')}
+      </button>`;
 
 const blankBlock = (): string => `
     <section class="hm-block" aria-labelledby="hm-title">
@@ -107,7 +119,8 @@ function row(data: GymData, day: RoutineDay, now: Date): string {
 
 export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date): string {
   const state = homeState(data, now);
-  const others = otherDays(data, state);
+  const next = state.kind === 'done' ? tomorrowDay(data, now) : undefined;
+  const others = otherDays(data, state).filter((day) => day !== next);
   const isUnderWay = (state.kind === 'going' || state.kind === 'next') && progressOf(data, state.day, now).done > 0;
   const week = state.kind === 'blank' ? '' : `<ol class="hm-week blk" aria-label="Esta semana">${weekDots(data, now.getTime())}</ol>`;
   const block = state.kind === 'blank' ? blankBlock() : state.kind === 'empty' ? emptyBlock()
@@ -117,6 +130,7 @@ export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date
       ${week}
       <div class="hm-seat${state.kind === 'done' ? ' is-over' : ''}">${state.kind === 'done' ? '' : perchHtml(data, now.getTime(), isUnderWay)}${block}</div>
       ${state.kind === 'blank' ? bankEntryHtml(bank?.list.length) : ''}
-      ${others.length ? `<h2 class="hm-title">${state.kind === 'done' ? 'Lo siguiente' : 'O elige otro'}</h2><ul class="hm-list blk">${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
+      ${next ? nextCard(data, next, now) : ''}
+      ${others.length ? `<h2 class="hm-title">O elige otro</h2><ul class="hm-list blk">${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
     </div>`;
 }

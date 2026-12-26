@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { migrate } from './data';
+import { gamesCorner, updateCorner } from './games-corner';
+import { BLOCK_SIZE, GAME_IDS } from './games/state';
+import { strollTo } from './home-life';
+import { profileHead } from './profile';
+import { brokenPaths } from './svg-paths.testing';
+
+const block = GAME_IDS.slice(0, BLOCK_SIZE);
+const played = (count: number) => ({ block, done: block.slice(0, count) });
+
+describe('the console in the house', () => {
+  it('opens the games of the day, and is on while there are any left', () => {
+    const html = gamesCorner('habitacion', played(2));
+    expect(html).toContain('data-action="games-today" aria-label="Consola. Juegos de hoy: 2 de 6"');
+    expect(html).not.toContain('is-off');
+    expect(gamesCorner('habitacion', played(6))).toContain('is-off');
+    expect(gamesCorner('habitacion', played(0), true)).toContain('is-dim');
+  });
+
+  it('is the arcade machine where there is one', () => {
+    expect(gamesCorner('gamer', played(0))).toMatch(/is-arcade[^>]*aria-label="Recreativa\./);
+    for (const home of ['gamer', 'patio'] as const) expect(brokenPaths(gamesCorner(home, played(0)))).toEqual([]);
+  });
+
+  it('stands only in your own house, over the Minimi so that it can always be touched', () => {
+    const data = migrate({ sessions: [] });
+    expect(profileHead(data)).not.toContain('pf-games');
+    const html = profileHead(data, Date.now(), played(0));
+    expect(html.indexOf('pf-games')).toBeGreaterThan(html.indexOf('pf-me'));
+  });
+
+  it('goes off in place', () => {
+    const attributes: Record<string, string> = {};
+    const classes: Record<string, boolean | undefined> = {};
+    updateCorner({ classList: { toggle: (name: string, on?: boolean) => { classes[name] = on; } }, setAttribute: (name: string, value: string) => { attributes[name] = value; } } as unknown as Element, 'habitacion', played(6));
+    expect(classes['is-off']).toBe(true);
+    expect(attributes['aria-label']).toBe('Consola. Juegos de hoy: 6 de 6');
+  });
+
+  it('is not walked behind', () => {
+    let x = 0;
+    for (let i = 0; i < 300; i++) {
+      x = strollTo({ x, depth: 0 }, { reach: 141, pet: 80, left: -83 }).x;
+      expect(x).toBeGreaterThanOrEqual(-83);
+    }
+    for (let i = 0; i < 100; i++) expect(strollTo({ x: 0, depth: 0 }, { reach: 141, right: 72 }).x).toBeLessThanOrEqual(72);
+  });
+});

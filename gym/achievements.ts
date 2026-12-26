@@ -123,9 +123,10 @@ export function medalsFor(data: GymData): Medal[] {
     const played = new Set<GameId>();
     // Won with the games there were on the day, it stays won when new ones come.
     const missing = (date: string): boolean => GAME_IDS.some((id) => !played.has(id) && date >= (GAMES_SINCE[id] ?? ''));
-    for (const session of sessions) {
-      for (const game of session.games ?? []) played.add(game);
-      if (!missing(session.date)) return { have: GAME_IDS.length, at: session.date };
+    const days = (data.plays ?? []).map(({ day, games }) => ({ date: new Date(`${day}T12:00`).toISOString(), games }));
+    for (const { date, games: passed } of [...sessions, ...days].sort((a, b) => (a.date < b.date ? -1 : 1))) {
+      for (const game of passed ?? []) played.add(game);
+      if (!missing(date)) return { have: GAME_IDS.length, at: date };
     }
     return { have: played.size };
   };
@@ -154,7 +155,7 @@ export function medalsFor(data: GymData): Medal[] {
     { id: 'horas-100', group: 'tiempo', tier: 3, glyph: 'clock', title: '100 horas', detail: 'Pasa 100 horas entrenando.', need: 100, unit: 'h', progress: time(100) },
     { id: 'madrugador', group: 'curiosas', tier: 2, glyph: 'sunrise', title: 'Madrugador', detail: 'Empieza un entreno antes de las 8 de la mañana.', need: 1, progress: first((s) => startHour(s) < 8) },
     { id: 'buho', group: 'curiosas', tier: 2, glyph: 'moon', title: 'Búho', detail: 'Empieza un entreno a partir de las 10 de la noche.', need: 1, progress: first((s) => startHour(s) >= 22) },
-    { id: 'juegos', group: 'curiosas', tier: 3, glyph: 'ball', title: 'Todos los juegos', detail: 'Juega a cada uno de los juegos de descanso.', need: GAME_IDS.length, progress: games },
+    { id: 'juegos', group: 'curiosas', tier: 3, glyph: 'ball', title: 'Todos los juegos', detail: 'Supera cada uno de los juegos.', need: GAME_IDS.length, progress: games },
     { id: 'minimi', group: 'minimi', tier: 1, glyph: 'heart', title: 'Tu Minimi', detail: 'Crea tu propio Minimi.', need: 1, progress: flag(!!data.character) },
     { id: 'nombre', group: 'minimi', tier: 1, glyph: 'idcard', title: 'Con nombre', detail: 'Ponle nombre a tu Minimi.', need: 1, progress: flag(!!data.characterName) },
     { id: 'compra', group: 'minimi', tier: 2, glyph: 'coin', title: 'Primera compra', detail: 'Compra algo en la Tienda.', need: 1, progress: flag(data.shop.owned.length > 0) },

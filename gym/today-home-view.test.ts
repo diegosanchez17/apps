@@ -22,6 +22,7 @@ function open(data: GymData, dayId: string, ticked: number, hours: number): void
 }
 const home = (data: GymData): string => renderHome(data, undefined, NOW);
 const block = (html: string): string => html.slice(html.indexOf('class="hm-block'), html.indexOf('</section>', html.indexOf('class="hm-block')));
+const next = (html: string): string => html.slice(html.indexOf('class="hm-next"'), html.indexOf('</button>', html.indexOf('class="hm-next"')));
 const list = (html: string): string => html.slice(html.indexOf('class="hm-list'));
 
 describe('The home of «Entreno»', () => {
@@ -92,9 +93,22 @@ describe('The home of «Entreno»', () => {
     expect(block(html)).toContain('4 series en 1 h 06 min');
     expect(block(html)).toContain('2 monedas más');
     expect(block(html)).not.toContain('data-pick-day');
-    expect(html).toContain('Lo siguiente');
-    expect(list(html).indexOf('data-pick-day="Dos"')).toBeLessThan(list(html).indexOf('data-pick-day="Uno"'));
+    expect(next(html)).toContain('data-pick-day="Dos"');
+    expect(next(html)).toContain('5 ejercicios');
+    expect(html).toContain('O elige otro');
+    expect(list(html)).not.toContain('data-pick-day="Dos"');
+    expect(list(html)).toContain('data-pick-day="Uno"');
     expect(list(html)).toContain('Hoy');
+  });
+
+  it('marks what comes next only once today is done, and leaves out the list when there is nothing else', () => {
+    expect(home(gym([day('Uno'), day('Dos')]))).not.toContain('hm-next');
+    const alone = home(gym([day('Uno')], [session('Uno', 1)]));
+    expect(next(alone)).toContain('data-pick-day="Uno"');
+    expect(alone).not.toContain('O elige otro');
+    const data = gym([day('Uno'), day('Dos')], [session('Uno', 1)]);
+    open(data, 'Dos', 4, 72);
+    expect(next(home(data))).toContain('A medias, 4 de 15 series');
   });
 
   it('shows five figures at most, the last one saying how many more', () => {

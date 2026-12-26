@@ -44,7 +44,7 @@ describe('Profile', () => {
 
   it('opens the editor from the Minimi itself, and has who it is in a block', () => {
     const html = renderProfile(migrate({ sessions: [], character: DEFAULT_CHARACTER, characterName: 'Kiko' }), new Set(), now);
-    expect(html.match(/data-character/g)).toHaveLength(1);
+    expect(html.match(/data-character(?!=)/g)).toHaveLength(1);
     expect(html).toContain('class="pf-me" data-character aria-label="Editar tu Minimi"');
     expect(html).toContain('class="pf-id blk"');
     expect(html.match(/data-view="shop"/g)).toHaveLength(1);

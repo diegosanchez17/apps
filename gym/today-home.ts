@@ -28,14 +28,23 @@ export function goingDay(data: GymData, now: Date): RoutineDay | undefined {
 // The days from `index` on, going round.
 const from = (days: RoutineDay[], index: number): RoutineDay[] => [...days.slice(index), ...days.slice(0, index)];
 
+// The first day with exercises from the one whose turn it is.
+function turnOf(data: GymData, now: Date): RoutineDay | undefined {
+  const { days } = activeRoutine(data);
+  return from(days, Math.max(0, days.findIndex((day) => day.id === nextDayId(data, now)))).find((day) => day.exercises.length > 0);
+}
+
+// With today's done, the one «Entreno» will open with tomorrow.
+export const tomorrowDay = (data: GymData, now: Date): RoutineDay | undefined =>
+  turnOf(data, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+
 export function homeState(data: GymData, now: Date): HomeState {
   if (isBlankStart(data)) return { kind: 'blank' };
-  const { days } = activeRoutine(data);
   const going = goingDay(data, now);
   if (going) return { kind: 'going', day: going };
   const today = latest(data.sessions.filter(({ date }) => new Date(date).toDateString() === now.toDateString()), ({ date }) => date);
   if (today) return { kind: 'done', session: today };
-  const next = from(days, Math.max(0, days.findIndex((day) => day.id === nextDayId(data, now)))).find((day) => day.exercises.length > 0);
+  const next = turnOf(data, now);
   return next ? { kind: 'next', day: next } : { kind: 'empty' };
 }
 

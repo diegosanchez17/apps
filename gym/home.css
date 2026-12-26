@@ -31,6 +31,43 @@
 .sh-preview-lg .hm-pet { bottom: 4px; width: 60px; height: 60px; }
 .pf-pet { padding: 0; border: 0; border-radius: 18px; background: transparent; touch-action: manipulation; }
 .pf-pet .pet { width: 100%; height: 100%; transform-origin: 50% 94%; }
+/* The way into the games (games-corner.ts): the TV on the floor in front of everything, or the machine of «Cuarto gamer».
+   Off, once the six are passed; at night, only its screen gives light. */
+.pf-games { position: absolute; z-index: 1; left: 8px; bottom: 6px; width: 96px; height: 96px; padding: 0; border: 0; border-radius: 16px; background: transparent; touch-action: manipulation; transform-origin: 50% 94%; transition: transform 160ms var(--ease-out); }
+.pf-games.is-arcade { left: 283.5px; bottom: 44px; width: 78px; height: 146px; }
+.pf-games svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pf-games:not(.is-arcade):active { transform: scale(.96); }
+.pf-games:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #0b1020; }
+.tv-on, .tv-off { transition: opacity 200ms var(--ease-out); }
+.tv-light, .is-off .tv-on, .pf-games:not(.is-off) .tv-off { opacity: 0; }
+.is-dim:not(.is-off) .tv-light { opacity: 1; }
+.is-dim .tv-body { filter: brightness(.56) saturate(.9) hue-rotate(-8deg); }
+.tv-foe { animation: tv-foe 1.6s steps(1) infinite; }
+@keyframes tv-foe { 0%, 100% { transform: none; } 25% { transform: translateX(4px); } 50% { transform: translateX(8px); } 75% { transform: translateX(4px); } }
+.is-off .tv-foe { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pf-games :is(.tv-foe, .hm-blink) { animation: none !important; } }
+:root[data-motion="reduce"] .pf-games :is(.tv-foe, .hm-blink) { animation: none !important; }
+/* Over the clothes of the room (home-clothes.ts), which stir now and then: they can be touched. */
+.pf-clothes { position: absolute; padding: 0; border: 0; border-radius: 16px; background: transparent; touch-action: manipulation; }
+.pf-clothes:focus-visible { outline: 3px solid #fff; outline-offset: 0; box-shadow: 0 0 0 5px #0b1020; }
+.pf-stage .hm-sway { animation: hm-sway 7s ease-in-out 2.4s infinite; }
+.pf-stage:has(.pf-clothes:active) .hm-sway { animation: none; transform: rotate(5deg); }
+@keyframes hm-sway { 0%, 24%, 100% { transform: none; } 5% { transform: rotate(5deg); } 11% { transform: rotate(-4deg); } 17% { transform: rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .pf-stage .hm-sway { animation: none !important; } }
+:root[data-motion="reduce"] .pf-stage .hm-sway { animation: none !important; }
+/* What each one is, until it is opened for the first time (home-tags.ts). */
+.pf-tag {
+  position: absolute; bottom: calc(100% + 4px); width: max-content; padding: calc(4px / var(--zoom, 1)) calc(9px / var(--zoom, 1)); border-radius: calc(11px / var(--zoom, 1)); translate: -50% 0;
+  background: #fffdf8; color: #1c2230; font-family: var(--font); font-size: calc(12px / var(--zoom, 1)); font-weight: 700; line-height: 1.2; box-shadow: 0 6px 14px -8px rgb(0 0 0 / .6);
+  animation: pf-tag 4.5s ease-in-out 1.4s infinite;
+}
+.pf-tag::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px) - 6px); bottom: -5px; width: 12px; height: 6px; background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pf-tag.is-under { top: calc(100% + 4px); bottom: auto; }
+.pf-tag.is-under::after { top: -5px; bottom: auto; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+.is-arcade .pf-tag { animation-delay: 2.2s; }
+@keyframes pf-tag { 0%, 16%, 100% { transform: none; } 5% { transform: translateY(-5px); } 9% { transform: none; } 12.5% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .pf-tag { animation: none; } }
+:root[data-motion="reduce"] .pf-tag { animation: none; }
 .hm-heart { position: absolute; z-index: 2; margin-left: -9px; color: #ff5d73; pointer-events: none; }
 .hm-heart .icon { display: block; width: 18px; height: 18px; fill: currentColor; }
 

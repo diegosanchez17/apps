@@ -6,6 +6,8 @@ import { GAME_IDS, type GameId } from './games/state';
 import { fixCharacter, fixName, type Character } from './character';
 import { fixHome, type HomeId } from './homes';
 import { fixPet, type PetId } from './pets';
+import { fixPlays, type Play } from './daily-games';
+import { fixFound, type Corner } from './home-tags';
 import { fixOutfits, type Outfit } from './outfits';
 import { fixStatus } from './status';
 import { MAX_COINS, SHOP_IDS } from './shop';
@@ -98,6 +100,8 @@ export interface GymData {
   shop: { owned: string[] };
   // The last draws of rest games, newest last (see gym/blocks.ts).
   blocks?: { at: string; games: GameId[] }[];
+  // The games passed each day (daily-games.ts).
+  plays?: Play[];
   // Only once the person has made theirs; without it the app shows the original one.
   character?: Character;
   // Apart from it: the original one can have a name too.
@@ -108,6 +112,8 @@ export interface GymData {
   pet?: PetId;
   // The outfits saved for it (outfits.ts).
   outfits?: Outfit[];
+  // What has been opened from inside the house: its label is no longer there (home-tags.ts).
+  found?: Corner[];
   // What it says (status.ts).
   status?: string;
 }
@@ -149,11 +155,13 @@ interface RawData {
   activeRoutineId?: string;
   shop?: unknown;
   blocks?: unknown;
+  plays?: unknown;
   character?: unknown;
   characterName?: unknown;
   home?: unknown;
   pet?: unknown;
   outfits?: unknown;
+  found?: unknown;
   status?: unknown;
 }
 
@@ -303,10 +311,12 @@ export function migrate(input: unknown): GymData {
   const home = fixHome(raw.home);
   const pet = fixPet(raw.pet);
   const outfits = fixOutfits(raw.outfits);
+  const found = fixFound(raw.found);
   const status = fixStatus(raw.status);
   const blocks = fixBlocks(raw.blocks);
-  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(blocks && { blocks }), ...(character && { character }),
-    ...(characterName && { characterName }), ...(home && { home }), ...(pet && { pet }), ...(outfits.length > 0 && { outfits }), ...(status && { status }) };
+  const plays = fixPlays(raw.plays);
+  return { version: 2, sessions, drafts, exercises, routines, activeRoutineId, shop: fixShop(raw.shop), ...(blocks && { blocks }), ...(plays.length > 0 && { plays }), ...(character && { character }),
+    ...(characterName && { characterName }), ...(home && { home }), ...(pet && { pet }), ...(outfits.length > 0 && { outfits }), ...(found.length > 0 && { found }), ...(status && { status }) };
 }
 
 // ---- Routine editing operations. All mutate `data` in place and throw Error on invalid ids/indices. ----

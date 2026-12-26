@@ -31,17 +31,21 @@ const BESIDE = 50; // Between its middle and that of the pet when it strokes it.
 const PACE = { lively: { speed: 54, step: 310, swing: 14 }, calm: { speed: 36, step: 420, swing: 12 } };
 
 export interface Place { x: number; depth: number }
-export interface Room { reach: number; pet?: number }
+// `left` and `right`: how far it goes for what can be touched there, the games and the clothes.
+export interface Room { reach: number; pet?: number; left?: number; right?: number }
 
 const between = (from: number, to: number, random: () => number): number => from + random() * (to - from);
 
+const limits = ({ reach, left = -reach, right = reach }: Room): [number, number] => [Math.max(-reach, left), Math.min(reach, right)];
+
 // Somewhere else to go, from `from`: not behind the pet, and far enough to be worth the walk.
 export function strollTo(from: Place, room: Room, random: () => number = Math.random): Place {
-  const { reach, pet } = room;
-  const spans = (pet === undefined ? [[-reach, reach]] : [[-reach, pet - 58], [pet + 58, reach]]).filter(([a, b]) => b >= a);
+  const { pet } = room;
+  const [low, high] = limits(room);
+  const spans = (pet === undefined ? [[low, high]] : [[low, pet - 58], [pet + 58, high]]).filter(([a, b]) => b >= a);
   let best = from.x;
   for (let i = 0; i < 6; i++) {
-    const [a, b] = spans.length ? spans[Math.floor(random() * spans.length)] : [-reach, reach];
+    const [a, b] = spans.length ? spans[Math.floor(random() * spans.length)] : [low, high];
     const x = between(a, b, random);
     if (Math.abs(x - from.x) > Math.abs(best - from.x)) best = x;
     if (Math.abs(best - from.x) >= 70) break;
@@ -64,10 +68,11 @@ export function dealDoings(options: { holds: boolean; pet: boolean; isLively: bo
 }
 
 // Where the bubble goes for whoever stands at `x` from the middle of a room: beside the head, on the side with room for it.
-export function saysPlace(x: number, width: number, bubble: number, gap = 38): { left: number; isLeft: boolean } {
+// `prefersLeft`: with room on both, on the left, clear of the clothes that hang on the right.
+export function saysPlace(x: number, width: number, bubble: number, prefersLeft = false, gap = 38): { left: number; isLeft: boolean } {
   const middle = width / 2 + x;
   const fits = middle + gap + bubble <= width - 8;
-  const isLeft = !fits && middle - gap - bubble >= 8;
+  const isLeft = (prefersLeft || !fits) && middle - gap - bubble >= 8;
   const left = isLeft ? middle - gap - bubble : middle + gap;
   return { left: Math.max(8, Math.min(width - 8 - bubble, left)), isLeft };
 }
@@ -117,12 +122,26 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
 
   const pet = (): Element | null => stage.querySelector('.hm-pet');
   const says = (): HTMLElement | null => stage.querySelector('.hm-says');
+  const hasClothesRight = (): boolean => {
+    const clothes = stage.querySelector<HTMLElement>('.pf-clothes');
+    return !!clothes && clothes.offsetLeft > stage.clientWidth / 2;
+  };
   const room = (edge = EDGE): Room => {
     const frame = stage.getBoundingClientRect();
     const box = pet()?.getBoundingClientRect();
     // In «Minimi» the stage is drawn to another size: back to its own pixels.
     const zoom = zoomOf(stage);
-    return { reach: Math.min(FAR, Math.max(0, frame.width / zoom / 2 - edge)), pet: box && (box.left + box.width / 2 - frame.left - frame.width / 2) / zoom };
+    const at = (x: number): number => (x - frame.left - frame.width / 2) / zoom;
+    // What can be touched in the house: it stops at the TV, in front of it, and short of what it would hide behind it.
+    let left: number | undefined;
+    let right: number | undefined;
+    for (const thing of stage.querySelectorAll('.pf-games, .pf-clothes')) {
+      const spot = thing.getBoundingClientRect();
+      const gap = thing.matches('.pf-games:not(.is-arcade)') ? 0 : 24;
+      if (at(spot.left) < 0) left = Math.max(left ?? -Infinity, at(spot.right) + gap);
+      else right = Math.min(right ?? Infinity, at(spot.left) - gap);
+    }
+    return { reach: Math.min(FAR, Math.max(0, frame.width / zoom / 2 - edge)), pet: box && at(box.left + box.width / 2), left, right };
   };
   const spot = ({ x, depth }: Place): { translate: string; scale: string } => ({ translate: `${x}px ${(-depth * DEPTH).toFixed(1)}px`, scale: (1 - depth * SHRINK).toFixed(3) });
   const put = (): void => { Object.assign(mover.style, spot(place)); };
@@ -148,7 +167,7 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
   const settle = (x = place.x): void => {
     const bubble = says();
     if (!bubble) return;
-    const { left, isLeft } = saysPlace(x, stage.clientWidth, bubble.offsetWidth);
+    const { left, isLeft } = saysPlace(x, stage.clientWidth, bubble.offsetWidth, hasClothesRight());
     bubble.classList.toggle('is-left', isLeft);
     bubble.style.translate = `${(left - bubble.offsetLeft).toFixed(1)}px`;
   };
@@ -164,7 +183,7 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
     // What it says goes along; if it has to change sides, it comes back when it stops.
     const bubble = says();
     if (bubble) {
-      const next = saysPlace(to.x, stage!.clientWidth, bubble.offsetWidth);
+      const next = saysPlace(to.x, stage!.clientWidth, bubble.offsetWidth, hasClothesRight());
       if (next.isLeft === bubble.classList.contains('is-left')) moves.push(bubble.animate({ translate: `${(next.left - bubble.offsetLeft).toFixed(1)}px` }, timing));
       else bubble.classList.add('is-hushed');
     }
@@ -242,8 +261,8 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
   // A narrower room: nobody is left outside.
   const size = new ResizeObserver(() => {
     if (moves.length) return;
-    const { reach } = room();
-    place = { ...place, x: Math.max(-reach, Math.min(reach, place.x)) };
+    const [low, high] = limits(room());
+    place = { ...place, x: Math.max(low, Math.min(high, place.x)) };
     put();
     settle();
   });

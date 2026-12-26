@@ -112,7 +112,7 @@ export function openEarnSheet(): void {
     <div class="sh-earn-sheet">
       <span class="sh-earn-hero" aria-hidden="true">${coinArt()}</span>
       <h2 id="sheet-title" class="sh-earn-title">Cómo se ganan</h2>
-      <p class="sh-earn-sub">Hasta ${MAX_COINS} monedas por entreno</p>
+      <p class="sh-earn-sub">Hasta ${MAX_COINS} monedas al día</p>
       <ul class="sh-earn">
         ${COIN_RULES.map((rule) => `
           <li>
