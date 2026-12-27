@@ -27,8 +27,9 @@ const AUTO_CLOSE_MS = 7000;
 let open: (() => void) | undefined;
 
 // A big card in the middle of the screen, in the day's colour, under the fireworks. Tap anywhere, «¡Salud!» or
-// Escape closes it; on its own it goes after a few seconds.
-export function showCheer(cheer: Cheer, color: string): void {
+// Escape closes it; on its own it goes after a few seconds. `extra`: a second button, for what can come next; with it the
+// card waits to be closed, so that it does not go just as the button is about to be tapped.
+export function showCheer(cheer: Cheer, color: string, extra?: { label: string; run: () => void }): void {
   open?.();
   const paint = paintFor(color);
   const previousFocus = document.activeElement as HTMLElement | null;
@@ -41,7 +42,8 @@ export function showCheer(cheer: Cheer, color: string): void {
       ${beersArt()}
       <h2 id="cheer-title"></h2>
       <p id="cheer-detail"></p>
-      <button type="button" class="cheer-ok">¡Salud!</button>
+      ${extra ? '<button type="button" class="cheer-ok cheer-extra"></button>' : ''}
+      <button type="button" class="cheer-ok${extra ? ' is-second' : ''}" data-cheer-ok>¡Salud!</button>
     </div>`;
   overlay.querySelector('h2')!.textContent = cheer.title;
   overlay.querySelector('p')!.textContent = cheer.detail;
@@ -57,12 +59,21 @@ export function showCheer(cheer: Cheer, color: string): void {
     else overlay.addEventListener('animationend', done, { once: true });
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   };
-  const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape' || event.key === 'Enter') { event.preventDefault(); close(); } };
-  overlay.addEventListener('click', close);
+  const more = overlay.querySelector<HTMLButtonElement>('.cheer-extra');
+  if (more) more.textContent = extra!.label;
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' && more && document.activeElement === more) return;
+    if (event.key === 'Escape' || event.key === 'Enter') { event.preventDefault(); close(); }
+  };
+  overlay.addEventListener('click', (event) => {
+    if (overlay.classList.contains('leaving')) return;
+    close();
+    if (more && event.target === more) extra!.run();
+  });
   document.addEventListener('keydown', onKey);
-  const timer = window.setTimeout(close, AUTO_CLOSE_MS);
+  const timer = extra ? undefined : window.setTimeout(close, AUTO_CLOSE_MS);
   open = close;
 
   document.body.appendChild(overlay);
-  overlay.querySelector<HTMLButtonElement>('.cheer-ok')!.focus({ preventScroll: true });
+  overlay.querySelector<HTMLButtonElement>('[data-cheer-ok]')!.focus({ preventScroll: true });
 }

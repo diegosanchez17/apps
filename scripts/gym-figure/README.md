@@ -30,5 +30,13 @@ Para revisarlos, `npm run dev` y abre `/scripts/gym-figure/review.html`. Los apr
 | `build.mjs`, `lib.mjs`, `hand.mjs`, `head.mjs` | Del modelo original a la figura: manos, cara, pies, volumen y fibras |
 | `rig.js` | Esqueleto: de la postura al giro de cada articulación |
 | `figure.js`, `gear.js`, `stage.js` | Dibujo: músculos y colores, material, luces y cámara |
+| `clash.js` | Mide si una parte del cuerpo atraviesa otra en una postura |
 | `pieces.js` | Qué piezas del modelo son cada músculo de la app |
 | `record.*` | Grabación con Chrome y ffmpeg |
+
+## Estiramientos
+Sus posturas están en `moves/stretches.js` y se graban igual, por su id (`npm run figure -- abrazo`). Tienen una sola vista: se
+copia `out/<id>.front.mp4` y `.webp` a `gym/stretches/<id>.mp4` y `.webp`. Los que van por lados se graban estirando el
+izquierdo; la app les da la vuelta para el derecho.
+Dónde van manos, codos y pies está en `moves/stretch-holds.json`, en cinco momentos de la entrada. `stretches.test.ts` avisa si algo
+atraviesa el cuerpo más de 2 cm.

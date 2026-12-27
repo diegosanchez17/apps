@@ -49,6 +49,8 @@ export interface Session {
   today?: TodayChanges;
   // Added or edited by hand from «Historial» (a workout logged later), not ticked live.
   edited?: boolean;
+  // Its stretches were done to the end afterwards. They never count in its length.
+  stretched?: true;
 }
 
 export interface ExerciseDef {
@@ -172,7 +174,7 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
   const day = raw.day ?? (routineId === SEED_ROUTINE.id && seedDay(dayId)
     ? { name: seedDay(dayId)!.name, color: seedDay(dayId)!.color }
     : undefined);
-  const { coins, games, block, blockAt, startedAt, lastSetAt, durationSeconds, note, notes, extraSets, today, edited, ...rest } = raw;
+  const { coins, games, block, blockAt, startedAt, lastSetAt, durationSeconds, note, notes, extraSets, today, edited, stretched, ...rest } = raw;
   const fixedNote = fixNote(note);
   const fixedToday = fixToday(today);
   const fixedNotes = fixRecord(notes, fixNote);
@@ -193,6 +195,7 @@ function fixSession(raw: Partial<Session>, routineId: string): Session {
     ...(fixedExtra && { extraSets: fixedExtra }),
     ...(fixedToday && { today: fixedToday }),
     ...(edited === true && { edited }),
+    ...(stretched === true && { stretched }),
   };
 }
 

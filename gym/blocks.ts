@@ -1,4 +1,4 @@
-// Which 6 rest games each workout gets. They are drawn once per calendar day and shared by every workout not
+// Which rest games each workout gets. They are drawn once per calendar day and shared by every workout not
 // started yet, so opening a day's tab early never leaves it with old games. The last draws are remembered
 // (with the data, so a reload keeps them) and the next one starts from the games they left out.
 
@@ -9,6 +9,8 @@ import type { Rng } from './games/random';
 const KEPT_BLOCKS = 3;
 
 const sameDay = (iso: string | undefined, now: Date): boolean => !!iso && new Date(iso).toDateString() === now.toDateString();
+
+const dayStart = (iso: string): number => new Date(iso).setHours(0, 0, 0, 0);
 
 // A started workout keeps its games for the day, and past midnight while sets are still being ticked.
 function keepsBlock(draft: Session, now: Date): boolean {
@@ -24,15 +26,17 @@ function currentBlock(data: GymData, rng: Rng, now: Date): { at: string; games: 
   if (latest && latest.games.length === BLOCK_SIZE && sameDay(latest.at, now)
     && !(lastSession && Date.parse(lastSession.date) > Date.parse(latest.at))) return latest;
   // Data from before draws were remembered: the last workouts tell what was played.
+  // Newest day first and, within a day, its first draw: those are the day's games, while the draw after a workout is
+  // often never played. With 22 games they cannot all be avoided, so that one is the first to come back.
   const recent = data.blocks?.length
-    ? data.blocks.map((block) => block.games)
-    : data.sessions.slice(-KEPT_BLOCKS).map((session) => session.block ?? []);
-  const drawn = { at: now.toISOString(), games: pickBlock(rng, recent.reverse()) };
+    ? [...data.blocks].sort((a, b) => dayStart(b.at) - dayStart(a.at)).map((block) => block.games)
+    : data.sessions.slice(-KEPT_BLOCKS).map((session) => session.block ?? []).reverse();
+  const drawn = { at: now.toISOString(), games: pickBlock(rng, recent) };
   data.blocks = [...(data.blocks ?? []), drawn].slice(-KEPT_BLOCKS);
   return drawn;
 }
 
-// The six to play from «Minimi»: the first ones drawn today, so finishing a workout does not change them.
+// The ones to play from «Minimi»: the first ones drawn today, so finishing a workout does not change them.
 export const dailyBlock = (data: GymData, rng: Rng, now: Date): GameId[] =>
   (data.blocks?.find((block) => sameDay(block.at, now) && block.games.length === BLOCK_SIZE) ?? currentBlock(data, rng, now)).games;
 

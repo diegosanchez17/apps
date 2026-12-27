@@ -16,7 +16,7 @@ import { dailyBlock, syncBlock } from './blocks';
 import { blockDay, passedIn, playedOn, recordPlay, type GamesToday } from './daily-games';
 import { updateCorner } from './games-corner';
 import { markFound, type Corner } from './home-tags';
-import type { GameId } from './games/state';
+import { BLOCK_SIZE, type GameId } from './games/state';
 import { createRng, randomSeed } from './games/random';
 import { balance, coinsFor, recordGame, shopItem, type ShopItem, type ShopKind } from './shop';
 import { minimiOf, ownedItems } from './held';
@@ -37,6 +37,7 @@ import { parentOf, titleOf, type View } from './screens';
 import { goingDay } from './today-home';
 import { renderHome } from './today-home-view';
 import { stepReps, stepWeight } from './set-steps';
+import { fitName } from './fit-name';
 import { canRemoveSet, exerciseHtml, figuresOf, noteButtonLabel, noteLabel, stripHtml, type ExerciseView } from './workout-view';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
@@ -53,6 +54,9 @@ import {
 } from './progress';
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
+import { closeStretches, isStretching, openStretches } from './stretch-screen';
+import { minutesLabel } from './stretch-view';
+import { stretchesOf } from './stretches';
 import { createStore, createSyncedStore, keepStorage, onStoreChange } from '../shared/storage';
 import { registerServiceWorker } from '../shared/pwa';
 import { accountInfo, loadAccount, openPasswordSheet, signOut } from './account';
@@ -249,7 +253,9 @@ document.addEventListener('keydown', (event) => {
   if (document.querySelector('dialog[open]')) return;
   // One layer per press, topmost first: rest games, character editor, then bottom sheet.
   // An open ⋯ menu keeps the key for itself (more-menu.ts).
-  if (isGamesOpen()) {
+  if (isStretching()) {
+    closeStretches();
+  } else if (isGamesOpen()) {
     closeGames();
   } else if (isCharacterEditorOpen()) {
     closeCharacterEditor();
@@ -510,6 +516,7 @@ function drawExercise(): void {
   const before = box.querySelector<HTMLElement>('.wk-cur')?.dataset.set;
   box.classList.remove('is-advancing');
   box.innerHTML = exerciseHtml(exerciseView(day, open));
+  fitName(app);
   drawStrip(day, open);
   updateProgress();
   const current = box.querySelector<HTMLElement>('.wk-cur');
@@ -633,7 +640,7 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
       <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets)).replace(' · Der ', '<br>Der ')}</span>
       ${note ? `<p class="session-ex-note">${escapeHtml(note)}</p>` : ''}</li>`;
   }).join('');
-  const meta = [plural(series, 'serie', 'series'), ...(records?.size ? [plural(records.size, 'marca', 'marcas')] : [])].join(', ');
+  const meta = [plural(series, 'serie', 'series'), ...(records?.size ? [plural(records.size, 'marca', 'marcas')] : []), ...(session.stretched ? ['estirado'] : [])].join(', ');
   // Tapping the row unfolds its exercises, with «Editar» and «Borrar» under them.
   return `
       <section class="session${open ? ' is-expanded' : ''}" style="${escapeHtml(paintStyle(day.color))}">
@@ -784,7 +791,7 @@ function updateProgress(): void {
 // screen is drawn, which is right away unless something is open on top or being written. Until then nothing can be
 // lost: every save joins both (createSyncedStore).
 let isBehind = false;
-const isBusy = (): boolean => isGamesOpen() || isCharacterEditorOpen() || isSheetOpen() || isEditingRoutine()
+const isBusy = (): boolean => isGamesOpen() || isStretching() || isCharacterEditorOpen() || isSheetOpen() || isEditingRoutine()
   || !!document.querySelector('dialog[open]') || !!app.querySelector('input:focus, textarea:focus, select:focus');
 
 function catchUp(): void {
@@ -849,6 +856,7 @@ function render(animateEntry = false): void {
       <div class="bar" id="bar-fill"></div>
       <div class="bottom-inner" id="bottom-inner"></div>
     </footer>`}`;
+  fitName(app);
   const main = app.querySelector('main.container');
   if (main) main.scrollTop = scrolled;
   markScrolled();
@@ -1195,7 +1203,7 @@ app.addEventListener('pointermove', (event) => {
   if (!document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-step]')) stopHold();
 });
 
-// The six of the day, drawn and kept the first time they are asked for.
+// The games of the day, drawn and kept the first time they are asked for.
 function gamesToday(now = new Date()): GamesToday {
   const drawn = data.blocks?.at(-1);
   const block = dailyBlock(data, createRng(randomSeed()), now);
@@ -1211,7 +1219,7 @@ function gamesClosed(): void {
     updateCorner(corner, homeOf(data), gamesToday());
     app.querySelector('.pf-coins')!.outerHTML = coinsButton(data);
   }
-  if (hasWonGames) showToast('¡Los 6 juegos de hoy, completados!', '+1 moneda', { icon: coinMini() });
+  if (hasWonGames) showToast(`¡Los ${BLOCK_SIZE} juegos de hoy, completados!`, '+1 moneda', { icon: coinMini() });
   hasWonGames = false;
 }
 
@@ -1234,7 +1242,7 @@ const gamesDone = (): GameId[] | undefined => {
   return day && data.drafts[draftKey(activeRoutine(data).id, day.id)] ? passedIn(data, ensureDraft(day)) : undefined;
 };
 
-// The 6 games of the open workout's block (see gym/blocks.ts).
+// The games of the open workout's block (see gym/blocks.ts).
 const gamesBlock = (): GameId[] | undefined => {
   const day = currentDay();
   return day && data.drafts[draftKey(activeRoutine(data).id, day.id)] ? ensureDraft(day).block : undefined;
@@ -1314,6 +1322,25 @@ function countGame(id: GameId): void {
 
 // `early`: finishing a workout with sets still to do. Those rows are saved blank (rows keep their place,
 // so one-sided pairs stay whole), and weights typed but never ticked do not count.
+// The stretches of a workout just saved or done earlier today; to the end, it stays marked in «Historial».
+function stretchAfter(id: string): void {
+  const session = data.sessions.find((item) => item.id === id);
+  if (!session) return;
+  const { color } = sessionDay(data, session);
+  openStretches({
+    list: stretchesOf(data, bankIfLoaded(), session), color, onClose: catchUp,
+    onDone: () => {
+      // Looked up again: another phone may have changed the data meanwhile.
+      const done = data.sessions.find((item) => item.id === id);
+      if (!done) return;
+      done.stretched = true;
+      persist();
+      render();
+      showToast('Estirado', 'Queda apuntado en el Historial', { color });
+    },
+  });
+}
+
 function finishWorkout(early = false): void {
   const day = dayNow();
   if (!day) return;
@@ -1361,7 +1388,9 @@ function finishWorkout(early = false): void {
   // Going up a level takes the title of the card: a toast would stay hidden behind it.
   const { level } = levelFor(data.sessions.length);
   const levelUp = level > levelFor(data.sessions.length - 1).level;
-  showCheer(levelUp ? { ...cheer, title: `¡Subes al nivel ${level}!` } : cheer, day.color);
+  const stretches = stretchesOf(data, bankIfLoaded(), saved);
+  showCheer(levelUp ? { ...cheer, title: `¡Subes al nivel ${level}!` } : cheer, day.color,
+    stretches.length ? { label: `Estirar · ${minutesLabel(stretches)}`, run: () => stretchAfter(saved.id) } : undefined);
   const title = reasons.includes('week') ? '¡Semana completa!' : isBlockDone ? '¡Entreno y juegos completos!' : early ? 'Entreno guardado a medias' : 'Entreno guardado';
   showToast(title, `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
 
@@ -1721,6 +1750,8 @@ app.addEventListener('click', async (event) => {
     addRest();
   } else if (target.dataset.action === 'games') {
     openGames(restClock, { onFinished: countGame, style: celebrationStyle, completed: gamesDone, block: gamesBlock, onClose: gamesClosed });
+  } else if (target.dataset.action === 'stretch') {
+    stretchAfter(target.dataset.id!);
   } else if (target.dataset.action === 'games-today') {
     openGamesToday();
   } else if (target.dataset.action === 'rest-skip') {
@@ -1811,6 +1842,8 @@ void loadBank().then((bank) => {
   if (adoptBankNames(data, bank)) { persist(); render(); return; }
   // «General» was drawn without the muscles of each exercise: now it can count sets per muscle.
   if (view === 'stats' && !isSheetOpen()) { render(); return; }
+  // «Entreno» was drawn without the way into the stretches of the workout done today.
+  if (view === 'workout' && app.querySelector('.hm-block.is-over') && !isBusy()) { render(); return; }
   // «Entreno» was drawn without its figures.
   for (const figure of document.querySelectorAll<HTMLElement>('[data-figure]')) figure.innerHTML = exercisePicture(data.exercises[figure.dataset.figure!], bank);
   // The way into the bank, without how many it has.
@@ -1828,6 +1861,9 @@ startCardSync(() => data);
 void refreshFriends();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void refreshFriends(); });
 window.addEventListener('online', () => void refreshFriends());
+// The name of the exercise is measured: again when the width changes or its typeface arrives.
+window.addEventListener('resize', () => fitName(app));
+document.fonts.addEventListener('loadingdone', () => fitName(app));
 // With workouts saved, ask the browser not to clear them (Safari does after 7 days without a visit).
 if (data.sessions.length) void keepStorage();
 

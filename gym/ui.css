@@ -146,7 +146,7 @@ li:last-child > .li { border-bottom: 0; }
 
 /* The block, with room over it for whoever sits on its edge: the seat of the drawing is 90 px under its top. */
 .hm-seat { display: grid; grid-template-columns: minmax(0, 1fr); }
-.hm-seat.is-over { padding-top: 22px; }
+.hm-seat.is-over { padding-top: 46px; }
 .hm-perch { position: relative; z-index: 1; grid-area: 1 / 1; place-self: end; margin: 8px 20px -56px 0; width: 92px; height: 146px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .hm-perch .chr { display: block; width: 100%; height: 100%; overflow: visible; }
 .hm-perch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 16px; }
@@ -180,15 +180,26 @@ li:last-child > .li { border-bottom: 0; }
 .hm-fig i .icon { width: 13px; height: 13px; }
 .hm-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(255 255 255 / .82); color: #1c1a1b; font-size: 17px; font-weight: 700; }
 
-/* Done for today: what it left, beside the one who did it. */
-.hm-block.is-over { position: relative; min-height: 206px; overflow: hidden; }
-.hm-sum { max-width: calc(100% - 128px); }
-.hm-block.is-over h2 { font-size: 26px; }
-.hm-won { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-weight: 700; }
-.hm-detail + .hm-won { margin-top: 14px; }
-.hm-won svg { width: 20px; height: 20px; flex: none; }
-.hm-stand { position: absolute; right: 26px; bottom: -4px; width: 86px; height: 200px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
-.hm-stand .chr { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Done for today: the block of the day with what it left, and the one who did it standing on the figures, head over the edge. */
+.hm-block.is-over { --aside: 104px; container-type: inline-size; background: var(--c-from); color: var(--c-on); }
+.hm-sum { position: relative; min-height: 132px; padding-right: var(--aside); }
+.hm-block.is-over h2 { font-size: clamp(17px, calc((100cqi - var(--aside)) / (var(--word) * .78)), 26px); }
+.hm-block.is-over .hm-detail { color: inherit; font-size: 15px; font-weight: 700; }
+.hm-won { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.hm-won li {
+  display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px 4px 8px; border-radius: 99px;
+  background: color-mix(in srgb, var(--c-on) 15%, transparent); font-size: 14px; font-weight: 700;
+}
+.hm-won svg { width: 18px; height: 18px; flex: none; }
+/* Here the tick is the news: what was trained shows whole, and what was left out steps back. */
+.hm-block.is-over .hm-fig .hm-pic { opacity: .4; }
+.hm-block.is-over .hm-fig.is-done .hm-pic { opacity: 1; }
+/* Dark on the day's colour, like the button that starts it. */
+.hm-block.is-over .go { background: #1c1a1b; color: #fff; }
+.hm-stand { position: absolute; right: 4px; bottom: -21px; width: 86px; height: 200px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+/* With fewer than five figures there is nothing under the feet but the block: a shadow for the floor. */
+.hm-block.is-over:not(:has(.hm-fig:nth-child(5))) .hm-stand::before { content: ""; position: absolute; inset: auto 2px 0; height: 12px; border-radius: 50%; background: rgb(0 0 0 / .22); }
+.hm-stand .chr { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* The name of a block, over it: quieter than what is inside. */
 .hm-title, .md-group, .week h2, .pr:not(.blk) h2 { font-family: var(--font); font-size: 15px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none; color: var(--muted); }
@@ -217,6 +228,9 @@ li:last-child > .li { border-bottom: 0; }
   .month-days li { width: 32px; height: 32px; }
   .hm-block h2 { font-size: 26px; }
   .hm-figs { gap: 6px; }
+  .hm-block.is-over { --aside: 90px; }
+  .hm-won li { gap: 5px; padding: 4px 9px 4px 7px; font-size: 13px; }
+  .hm-won svg { width: 16px; height: 16px; }
 }
 
 /* ---------- Training ---------- */
@@ -255,23 +269,21 @@ li:last-child > .li { border-bottom: 0; }
 .wk-bar { height: 8px; margin-top: 14px; border-radius: 9px; background: var(--sand); overflow: hidden; }
 .wk-bar i { display: block; height: 100%; border-radius: inherit; background: var(--day-from); transform: translateX(calc(var(--pct) - 100%)); transition: transform 400ms var(--ease-out); }
 
-.wk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 18px 0 14px; }
-.wk-title { min-width: 0; }
-.wk-title h2 { margin: 0; font-family: var(--font); font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: 0; overflow-wrap: anywhere; }
-.wk-title h2:focus { outline: none; }
-.wk-title h2:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
-.wk-title p { margin: 4px 0 0; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.wk-head { margin: 18px 0 14px; }
+/* On one line: fit-name.ts writes a long one a little smaller. */
+.wk-head h2 { margin: 0; font-family: var(--font); font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: 0; overflow-wrap: anywhere; }
+.wk-head h2:focus { outline: none; }
+.wk-head h2:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
+.wk-head p { margin: 4px 0 0; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--muted); text-wrap: balance; }
 .wk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.wk-goal { display: grid; flex: none; justify-items: stretch; gap: 6px; max-width: 45%; text-align: center; }
 .wk-chip {
   min-width: 0; padding: 7px 12px; border-radius: 16px; background: var(--surface);
   font-size: 14px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
-.wk-goal .wk-chip + .wk-chip { color: var(--muted); font-weight: 600; }
 .wk-chip.is-raise { background: color-mix(in srgb, var(--ok) 14%, var(--bg)); color: color-mix(in srgb, var(--ok) 60%, var(--text)); }
-.wk-chip.is-guide { color: var(--muted); font-weight: 600; }
-/* The circle is small; what is touched is not. */
-.wk-help { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; margin: 0 0 0 8px; padding: 0; border: 0; background: none; color: var(--muted); vertical-align: -5px; }
+:is(.wk-chip.is-rest, .wk-chip.is-guide) { color: var(--muted); font-weight: 600; }
+/* The circle is small; what is touched is not. Its middle is that of the capitals, at any size of the name. */
+.wk-help { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; margin: 0 0 0 8px; padding: 0; border: 0; background: none; color: var(--muted); top: -.08em; vertical-align: middle; }
 .wk-help::before { content: ""; position: absolute; inset: -9px; }
 .wk-help i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); }
 .wk-help .icon { width: 15px; height: 15px; }

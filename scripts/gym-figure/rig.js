@@ -132,10 +132,16 @@ export function createRig(meta) {
       const [up, ahead] = foot.ball ? BALL : [0, TOES];
       const lift = new Vector3(0, J.ankle.y - up, -ahead).applyQuaternion(raised).add(new Vector3(0, up + (foot.y ?? 0), ahead));
       const ankle = new Vector3(foot.x, lift.y, foot.z + lift.z).applyMatrix4(room.clone().invert());
-      const pole = new Vector3(Math.sin(foot.knees * DEG), 0, Math.cos(foot.knees * DEG)).applyQuaternion(back);
+      const pole = (foot.pole ? vec(foot.pole) : new Vector3(Math.sin(foot.knees * DEG), 0, Math.cos(foot.knees * DEG))).applyQuaternion(back);
       const { bend, qMid, qFirst } = reach(J.hip, J.knee, J.ankle, X, ankle, pole, 4);
       const sole = back.clone().multiply(turn(Y, foot.toes)).multiply(raised);
       joints = [qFirst.clone().multiply(qMid).invert().multiply(sole), qMid, qFirst, new Quaternion()];
+      Object.assign(told, { knee: bend, hip: angle(qFirst) });
+    } else if (leg?.at) {
+      // The ankle at a point of the room and the knee towards `pole`; the foot goes along with the shin.
+      const ankle = vec(leg.at).applyMatrix4(room.clone().invert());
+      const { bend, qMid, qFirst } = reach(J.hip, J.knee, J.ankle, X, ankle, vec(leg.pole).applyQuaternion(tilt.clone().invert()), 2);
+      joints = [turn(X, leg.ankle ?? 0), qMid, qFirst, new Quaternion()];
       Object.assign(told, { knee: bend, hip: angle(qFirst) });
     } else if (leg) {
       const { hip = 0, knee = 0, ankle = 0, out = 0, roll = 0 } = leg;
@@ -160,18 +166,19 @@ export function createRig(meta) {
     // each one written as if it were the left. Angles in degrees, distances in metres.
     // `body` puts the hips at a point of the room, lying or hanging (pitch −90: face up), instead of `move` and `tilt`.
     // Arms: free angles, a `bar` fixed to the body or a bar in the room (`world`); its `pole` is where the elbow points.
-    // Legs: `foot` on the floor or free angles (`leg`; its `toe` bends the toes up and its `roll` turns the thigh about
+    // Legs: `foot` on the floor (`pole`: where the knee points, in the room, when `knees` is not enough), the ankle at a
+    // point of the room (`leg.at`, with its `pole` and the bend of its `ankle`) or free angles (`leg`; its `toe` bends the toes up and its `roll` turns the thigh about
     // itself, bringing the foot across).
     // To the left, when positive: `body.roll` lays the body on that side and `body.turn` faces it that way; `bend` and
-    // `twist` do the same from the waist up, and `look` only with the head.
-    pose({ body = null, move: shift = [0, 0, 0], tilt = 0, spine = 0, bend = 0, twist = 0, neck = 0, look = 0, arm = {}, foot = null, leg = null, bulge = 0, thigh = 0, girdle = [0, 0, 0], breath = 0, heat = 0 }) {
+    // `twist` do the same from the waist up, and `headBend` and `look` only with the head.
+    pose({ body = null, move: shift = [0, 0, 0], tilt = 0, spine = 0, bend = 0, twist = 0, neck = 0, look = 0, headBend = 0, arm = {}, foot = null, leg = null, bulge = 0, thigh = 0, girdle = [0, 0, 0], breath = 0, heat = 0 }) {
       if (body) { shift = vec(body.at).sub(pelvis).toArray(); tilt = body.pitch; }
       const qTilt = turn(Y, body?.turn ?? 0).multiply(turn(X, tilt)).multiply(turn(Z, -(body?.roll ?? 0)));
       const qSpine = turn(X, spine).multiply(turn(Z, -bend)).multiply(turn(Y, twist));
       root.makeTranslation(...shift).multiply(turnAbout(pelvis, qTilt));
       chest.copy(turnAbout(J.spine, qSpine));
       axisAngle(qSpine, trunk[0]);
-      axisAngle(turn(X, neck).multiply(turn(Y, look)), trunk[1]);
+      axisAngle(turn(X, neck).multiply(turn(Z, -headBend)).multiply(turn(Y, look)), trunk[1]);
       Object.assign(shape, { breath, heat });
       Object.assign(info, { trunk: tilt + spine, bend, twist });
       info.right = {};

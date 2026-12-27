@@ -162,13 +162,10 @@ function countHtml({ sets, row, name, changedToday }: ExerciseView): string {
           ${step('set-remove', !canRemoveSet(sets, perSet), 'Quitar la última serie de', 'minus')}${step('set-add', count >= MAX_SETS_PER_EXERCISE, 'Añadir una serie a', 'plus')}</div>`;
 }
 
-// What is worth knowing today, each in its own label under the name.
-const tagsHtml = ({ tags }: ExerciseView): string => (tags.length
-  ? `<div class="wk-tags">${tags.map(({ kind, text }) => `<span class="wk-chip is-${kind}">${escapeHtml(text)}</span>`).join('')}</div>` : '');
-
-// The goal and the rest, one over the other at the right of the name.
-const goalHtml = ({ row: { exercise } }: ExerciseView): string => `<div class="wk-goal"><span class="wk-chip">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
-          <span class="wk-chip"><span class="sr-only">Descanso, </span>${minutes(exercise.restSeconds)} min</span></div>`;
+// Under the name, which has the whole width: the goal, the rest and what is worth knowing today, each in its own label.
+const tagsHtml = ({ row: { exercise }, tags }: ExerciseView): string => `<div class="wk-tags"><span class="wk-chip">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
+          <span class="wk-chip is-rest"><span class="sr-only">Descanso, </span>${minutes(exercise.restSeconds)} min</span>
+          ${tags.map(({ kind, text }) => `<span class="wk-chip is-${kind}">${escapeHtml(text)}</span>`).join('')}</div>`;
 
 export function exerciseHtml(view: ExerciseView): string {
   const { row, name, sets, next, sheetId, note, lastNote } = view;
@@ -181,11 +178,8 @@ export function exerciseHtml(view: ExerciseView): string {
   const help = sheetId ? `<button type="button" class="wk-help" data-action="bank-info" data-bank="${escapeHtml(sheetId)}" aria-label="Ficha técnica de ${escapeHtml(name)}" aria-haspopup="dialog"><i>${icon('help')}</i></button>` : '';
   return `
       <div class="wk-head">
-        <div class="wk-title">
-          <h2 id="wk-name" tabindex="-1">${escapeHtml(name)}${help}</h2>
-          ${skipped ? '<p>Hoy no lo haces</p>' : `${exercise.notes ? `<p>${escapeHtml(exercise.notes)}</p>` : ''}${tagsHtml(view)}`}
-        </div>
-        ${skipped ? '' : goalHtml(view)}
+        <h2 id="wk-name" tabindex="-1">${escapeHtml(name)}${help}</h2>
+        ${skipped ? '<p>Hoy no lo haces</p>' : `${exercise.notes ? `<p>${escapeHtml(exercise.notes)}</p>` : ''}${tagsHtml(view)}`}
       </div>
       ${skipped ? '' : `<div class="blk wk-block">${setsHtml(view)}${stopped ? '' : countHtml(view)}
       </div>

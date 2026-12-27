@@ -1,0 +1,65 @@
+/* The guided stretching session: over the app and its sheets, under the toasts (50), like the rest games. */
+.st {
+  position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); color: var(--text); animation: st-in 420ms var(--ease-ios) both;
+}
+.st:focus { outline: none; }
+.st.is-leaving { animation: st-out 260ms var(--ease-ios) both; }
+@keyframes st-in { from { transform: translateY(100%); } }
+/* Its own name: the same one backwards would not start again. */
+@keyframes st-out { to { transform: translateY(100%); } }
+
+.st-head { flex: none; padding: env(safe-area-inset-top) 0 10px; }
+.st-row { display: flex; align-items: center; gap: 8px; max-width: 560px; min-height: 56px; margin: 0 auto; padding: 0 16px 0 6px; }
+.st-row b { flex: 1; font-size: 17px; }
+.st-row span { color: var(--muted); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.st-bar { display: flex; gap: 5px; max-width: 560px; margin: 0 auto; padding: 0 16px; }
+.st-bar span { flex: 1; height: 5px; overflow: hidden; border-radius: 99px; background: var(--hairline); }
+.st-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c-from); transform: scaleX(0); transform-origin: left; transition: transform 200ms linear; }
+
+.st-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding: 4px 16px 16px; }
+.st-body > * { max-width: 528px; margin-inline: auto; }
+/* White in dark too: the figures are recorded on white, as on the technique sheets. */
+.st-stage {
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: clamp(190px, 42dvh, 420px); overflow: hidden;
+  border-radius: var(--round-card); background: #fff; border: 1px solid var(--border);
+}
+.st-stage > * { grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.st-stage.is-right > * { transform: scaleX(-1); }
+.st-stage video { transition: opacity 200ms var(--ease-out); }
+.st-stage video.is-coming { opacity: 0; }
+.st-text h2 { margin: 18px 0 10px; font-size: 22px; line-height: 1.15; text-wrap: balance; }
+.st-steps { margin: 0; padding-left: 22px; font-size: 16px; line-height: 1.4; }
+.st-steps li + li { margin-top: 6px; }
+.st-steps li::marker { color: var(--muted); font-weight: 700; }
+.st-mistake { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.st-mistake b { color: var(--text); }
+
+.st-foot { flex: none; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline); }
+.st-foot > div { max-width: 528px; margin-inline: auto; }
+.st-clock { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.st-clock > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.st-clock b { font-size: 19px; }
+.st-clock small { color: var(--muted); font-size: 15px; font-weight: 600; }
+.st-clock strong { font-size: 46px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--muted); transition: color 200ms var(--ease-out); }
+.st.is-hold .st-clock strong { color: var(--text); }
+.st-acts { display: flex; gap: 8px; margin-top: 12px; }
+.st-acts .go { flex: 1; min-width: 0; min-height: 52px; padding-inline: 8px; font-size: 16px; }
+.st-acts .ic { width: 52px; height: 52px; }
+.st-acts .ic:disabled { opacity: .35; }
+
+/* Small phones: less figure, so that the steps are seen without scrolling. */
+@media (max-height: 640px) { .st-stage { height: 30dvh; min-height: 150px; } .st-text h2 { margin-top: 12px; font-size: 19px; } }
+
+/* Short screens lying down: the figure beside the text. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .st-body { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .st-body > * { width: 100%; margin: 0; }
+  .st-stage { height: 46dvh; min-height: 0; }
+  .st-text h2 { margin-top: 0; }
+  .st-foot { display: flex; align-items: center; gap: 16px; padding-block: 8px; }
+  .st-foot > div { flex: 1; margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) { .st, .st-bar i { animation: none; transition: none; } }
+:root[data-motion="reduce"] :is(.st, .st-bar i) { animation: none; transition: none; }

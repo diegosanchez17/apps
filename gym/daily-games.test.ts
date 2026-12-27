@@ -16,7 +16,7 @@ const draftOf = (data: GymData, id: string, now: Date): Session => {
 };
 
 describe('the games of the day', () => {
-  it('are the same six in «Minimi» and in the workout, and what was passed counts in both', () => {
+  it('are the same in «Minimi» and in the workout, and what was passed counts in both', () => {
     const data = migrate({ sessions: [] });
     const block = dailyBlock(data, createRng(1), at(1, 9));
     expect(block).toHaveLength(BLOCK_SIZE);
@@ -41,7 +41,7 @@ describe('the games of the day', () => {
   it('pay one coin a day, with no workout, once', () => {
     const data = migrate({ sessions: [] });
     const block = dailyBlock(data, createRng(1), at(1));
-    expect(block.map((id) => recordPlay(data, block, [id], at(1)))).toEqual([false, false, false, false, false, true]);
+    expect(block.map((id) => recordPlay(data, block, [id], at(1)))).toEqual(block.map((_, index) => index === BLOCK_SIZE - 1));
     expect(balance(data)).toBe(1);
     const other = GAME_IDS.filter((id) => !block.includes(id)).slice(0, BLOCK_SIZE);
     expect(recordPlay(data, other, other, at(1, 22))).toBe(false);

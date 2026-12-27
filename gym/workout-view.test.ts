@@ -52,7 +52,7 @@ describe('The exercise under way', () => {
   it('has its goal, its rest and what is worth knowing in labels, and its menu under the sets', () => {
     const head = (extra: Partial<ExerciseView> = {}): string => exerciseHtml(view({ tags: [{ kind: 'today', text: 'Solo hoy' }], ...extra })).split('class="blk')[0];
     expect(head().match(/class="wk-chip[ "]/g)).toHaveLength(3);
-    expect(text(head())).toContain('Remo en T Solo hoy 3 × 8-10 Descanso, 2:30 min');
+    expect(text(head())).toContain('Remo en T 3 × 8-10 Descanso, 2:30 min Solo hoy');
     expect(head()).not.toContain('data-more');
     const html = exerciseHtml(view());
     expect(html.indexOf('data-more')).toBeGreaterThan(html.indexOf('data-action="set-add"'));

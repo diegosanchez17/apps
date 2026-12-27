@@ -14,9 +14,9 @@ const played = (count: number) => ({ block, done: block.slice(0, count) });
 describe('the console in the house', () => {
   it('opens the games of the day, and is on while there are any left', () => {
     const html = gamesCorner('habitacion', played(2));
-    expect(html).toContain('data-action="games-today" aria-label="Consola. Juegos de hoy: 2 de 6"');
+    expect(html).toContain('data-action="games-today" aria-label="Consola. Juegos de hoy: 2 de 8"');
     expect(html).not.toContain('is-off');
-    expect(gamesCorner('habitacion', played(6))).toContain('is-off');
+    expect(gamesCorner('habitacion', played(BLOCK_SIZE))).toContain('is-off');
     expect(gamesCorner('habitacion', played(0), true)).toContain('is-dim');
   });
 
@@ -49,9 +49,9 @@ describe('the console in the house', () => {
   it('goes off in place', () => {
     const attributes: Record<string, string> = {};
     const classes: Record<string, boolean | undefined> = {};
-    updateCorner({ classList: { toggle: (name: string, on?: boolean) => { classes[name] = on; } }, setAttribute: (name: string, value: string) => { attributes[name] = value; } } as unknown as Element, 'habitacion', played(6));
+    updateCorner({ classList: { toggle: (name: string, on?: boolean) => { classes[name] = on; } }, setAttribute: (name: string, value: string) => { attributes[name] = value; } } as unknown as Element, 'habitacion', played(BLOCK_SIZE));
     expect(classes['is-off']).toBe(true);
-    expect(attributes['aria-label']).toBe('Consola. Juegos de hoy: 6 de 6');
+    expect(attributes['aria-label']).toBe('Consola. Juegos de hoy: 8 de 8');
   });
 
   it('is not walked behind', () => {

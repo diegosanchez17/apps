@@ -9,8 +9,10 @@ import type { BankIndex } from './bank';
 import { exercisePicture } from './bank-rows';
 import { perchHtml, standingHtml } from './buddy';
 import { coinMini } from './coin-art';
-import { activeRoutine, draftKey, findDay, formatDuration, type GymData, type RoutineDay, type Session } from './data';
+import { activeRoutine, draftKey, FALLBACK_COLOR, findDay, formatDuration, type GymData, type RoutineDay, type Session } from './data';
 import { dayTimeLabel, findRecords, historyItems, lastTrainedLabel, weekDots } from './progress';
+import { minutesLabel } from './stretch-view';
+import { stretchesOf } from './stretches';
 import { syncToday, todayDay } from './today';
 import { homeState, otherDays, tomorrowDay, type HomeState } from './today-home';
 
@@ -33,7 +35,7 @@ function progressOf(data: GymData, day: RoutineDay, now: Date): { exercises: Rou
 }
 
 // Up to five figures: with more exercises, the fifth says how many are left out.
-function figures(data: GymData, bank: BankIndex | undefined, exercises: RoutineDay['exercises'], finished: ReadonlySet<string>): string {
+function figures(data: GymData, bank: BankIndex | undefined, exercises: readonly { exerciseId: string }[], finished: ReadonlySet<string>): string {
   const extra = exercises.length > FIGURES ? exercises.length - FIGURES : 0;
   return `<div class="hm-figs" aria-hidden="true">${exercises.slice(0, FIGURES).map(({ exerciseId }, i) => {
     const done = finished.has(exerciseId);
@@ -66,20 +68,34 @@ function dayBlock(data: GymData, bank: BankIndex | undefined, state: HomeState &
     </section>`;
 }
 
-function doneBlock(data: GymData, session: Session): string {
+// The same block it was before training, in its colour and with its figures, now with what it left: the ones trained are
+// ticked, and the Minimi stands on them.
+function doneBlock(data: GymData, bank: BankIndex | undefined, session: Session): string {
   const day = session.day ?? findDay(data, session.routineId, session.dayId);
-  const sets = historyItems(data, session).reduce((count, item) => count + item.sets.filter((set) => set.done || set.reps).length, 0);
+  const setsBy = new Map(historyItems(data, session).map((item) => [item.id, item.sets.filter((set) => set.done || set.reps).length]));
+  const sets = [...setsBy.values()].reduce((sum, count) => sum + count, 0);
+  const trained = new Set([...setsBy].filter(([, count]) => count > 0).map(([id]) => id));
+  // The ones left out too, in the order of the day.
+  const order = findDay(data, session.routineId, session.dayId)?.exercises.map((exercise) => exercise.exerciseId).filter((id) => id in session.entries) ?? [];
+  const items = [...new Set([...order, ...Object.keys(session.entries)])].map((exerciseId) => ({ exerciseId }));
   const records = findRecords(data).filter((record) => record.sessionId === session.id).length;
-  const { durationSeconds, coins } = session;
+  const { durationSeconds, coins, stretched } = session;
+  const list = stretched ? [] : stretchesOf(data, bank, session);
+  const won = [
+    ...(coins ? [`${coinMini()}${plural(coins, 'moneda', 'monedas')} más`] : []),
+    ...(records ? [`${icon('trophy')}${plural(records, 'marca nueva', 'marcas nuevas')}`] : []),
+    ...(stretched ? [`${icon('check')}Estirado`] : []),
+  ];
   return `
-    <section class="hm-block is-over" aria-labelledby="hm-title">
+    <section class="hm-block is-over" style="${escapeHtml(paintStyle(day?.color ?? FALLBACK_COLOR))};--word:${longestWord(`${day?.name ?? 'Entreno'},`)}" aria-labelledby="hm-title">
       <div class="hm-sum">
         <h2 class="x" id="hm-title">${escapeHtml(day?.name ?? 'Entreno')}, hecho</h2>
         <p class="hm-detail">${plural(sets, 'serie', 'series')}${durationSeconds !== undefined ? ` en ${formatDuration(durationSeconds)}` : ''}</p>
-        ${records ? `<p class="hm-won">${plural(records, 'marca nueva', 'marcas nuevas')}</p>` : ''}
-        ${coins ? `<p class="hm-won">${coinMini()}${plural(coins, 'moneda', 'monedas')} más</p>` : ''}
+        ${won.length ? `<ul class="hm-won">${won.map((text) => `<li>${text}</li>`).join('')}</ul>` : ''}
+        ${standingHtml(data, 'hm-stand')}
       </div>
-      ${standingHtml(data, 'hm-stand')}
+      ${items.length ? figures(data, bank, items, trained) : ''}
+      ${list.length ? `<button type="button" class="go" data-action="stretch" data-id="${escapeHtml(session.id)}">Estirar · ${minutesLabel(list)}</button>` : ''}
     </section>`;
 }
 
@@ -124,7 +140,7 @@ export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date
   const isUnderWay = (state.kind === 'going' || state.kind === 'next') && progressOf(data, state.day, now).done > 0;
   const week = state.kind === 'blank' ? '' : `<ol class="hm-week blk" aria-label="Esta semana">${weekDots(data, now.getTime())}</ol>`;
   const block = state.kind === 'blank' ? blankBlock() : state.kind === 'empty' ? emptyBlock()
-    : state.kind === 'done' ? doneBlock(data, state.session) : dayBlock(data, bank, state, now);
+    : state.kind === 'done' ? doneBlock(data, bank, state.session) : dayBlock(data, bank, state, now);
   return `
     <div class="hm">
       ${week}

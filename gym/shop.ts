@@ -2,7 +2,7 @@
 // Coins live on each saved session and purchases in `data.shop`, so both travel with a backup.
 
 import { DAY_COLORS, type GymData, type Session } from './data';
-import type { GameId } from './games/state';
+import { BLOCK_SIZE, type GameId } from './games/state';
 
 export type ShopKind = 'palette' | 'celebration' | 'theme' | 'home' | 'pet' | 'item';
 
@@ -120,7 +120,7 @@ export function recordGame(draft: Session | undefined, id: GameId): void {
 export type CoinReason = 'workout' | 'block' | 'record' | 'week';
 export const COIN_RULES: readonly { reason: CoinReason; coins: number; label: string }[] = [
   { reason: 'workout', coins: 1, label: 'Por entreno terminado' },
-  { reason: 'block', coins: 1, label: 'Al completar los 6 juegos del día, entrenes o no' },
+  { reason: 'block', coins: 1, label: `Al completar los ${BLOCK_SIZE} juegos del día, entrenes o no` },
   { reason: 'record', coins: 1, label: 'Si haces algún récord' },
   { reason: 'week', coins: 2, label: 'Al completar la semana' },
 ];

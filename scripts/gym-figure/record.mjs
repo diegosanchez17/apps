@@ -12,7 +12,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createServer } from 'vite';
-import { MOVES } from './moves/index.js';
+import { MOVES as EXERCISES } from './moves/index.js';
+import { STRETCH_MOVES } from './moves/stretches.js';
+
+const MOVES = { ...EXERCISES, ...STRETCH_MOVES };
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const OUT = join(HERE, 'out');

@@ -4,7 +4,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import bank from '../../gym/bank-data.json';
 import { figureMuscles } from '../../gym/figure-muscles.ts';
 import { loadFigure } from './figure.js';
+import { STRETCHES } from '../../gym/stretches.ts';
 import { MOVES } from './moves/index.js';
+import { STRETCH_MOVES } from './moves/stretches.js';
 
 // Soft stain where the body meets the floor.
 function contactShadow() {
@@ -78,7 +80,7 @@ export async function createStage(canvas, size) {
   return {
     fig,
     show(id, view) {
-      move = MOVES[id];
+      move = MOVES[id] ?? STRETCH_MOVES[id];
       shot = move.views[view];
       held = gear[id] ??= move.gear(fig);
       for (const [other, thing] of Object.entries(gear)) thing.show(other === id);
@@ -86,7 +88,7 @@ export async function createStage(canvas, size) {
       const [width, depth, z] = move.ground ?? [.8, .5, .04];
       contact.scale.set(width, depth, 1);
       contact.position.set(0, .001, z);
-      fig.paint(figureMuscles(bank.find((exercise) => exercise.id === id).focus), move.only);
+      fig.paint(figureMuscles([...bank, ...STRETCHES].find((known) => known.id === id).focus), move.only);
       return move;
     },
     draw(t) {

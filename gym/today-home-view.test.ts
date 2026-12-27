@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import bankData from './bank-data.json';
+import { makeBankIndex, type BankExercise } from './bank';
 import { draftKey, migrate, type GymData, type RoutineDay, type Session } from './data';
 import { renderHome } from './today-home-view';
 
@@ -83,6 +85,27 @@ describe('The home of «Entreno»', () => {
     const html = home(data);
     expect(block(html)).toContain('data-pick-day="Uno"');
     expect(list(html)).toContain('A medias, 3 de 15 series');
+  });
+
+  it('leads to the stretches of what was done today, until they are done', () => {
+    const bank = makeBankIndex(bankData as BankExercise[]);
+    const data = gym([day('Uno'), day('Dos')], [session('Uno', 1)]);
+    const shown = (): string => block(renderHome(data, bank, NOW));
+    // Its own exercises, which the bank does not know, have none.
+    expect(shown()).not.toContain('data-action="stretch"');
+    data.exercises['Uno-0'] = { id: 'Uno-0', name: (bankData as BankExercise[])[0].name };
+    expect(shown()).toContain('data-action="stretch" data-id="Uno1"');
+    expect(home(data)).not.toContain('data-action="stretch"');
+    data.sessions[0].stretched = true;
+    expect(shown()).not.toContain('data-action="stretch"');
+    expect(shown()).toContain('Estirado');
+  });
+
+  it('ticks what was trained today and shows what was left out without a tick', () => {
+    const set = { weight: '40', reps: '8', done: true };
+    const html = block(home(gym([day('Uno')], [session('Uno', 1, { entries: { 'Uno-1': [{ weight: '', reps: '', done: false }], 'Uno-0': [set] } })])));
+    expect([...html.matchAll(/class="hm-fig( is-done)?"><span class="hm-pic" data-figure="([^"]+)"/g)].map(([, done, id]) => [id, !!done])).toEqual([['Uno-0', true], ['Uno-1', false]]);
+    expect(html).toContain('1 serie');
   });
 
   it('sums up what was done today and puts it last, to be done again', () => {

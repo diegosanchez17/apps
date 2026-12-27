@@ -12,7 +12,7 @@ export interface Play {
   paid?: true;
 }
 
-// The six of the day and the ones already passed.
+// The games of the day and the ones already passed.
 export interface GamesToday { block: readonly GameId[]; done: readonly GameId[] }
 
 export const dayKey = (at: Date): string =>

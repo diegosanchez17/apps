@@ -288,7 +288,7 @@ html.games-open { overflow: hidden; }
 .games-block b { display: block; font-size: 14px; color: var(--text); }
 .games-block.is-done { background: color-mix(in srgb, var(--gold, #d4a017) 18%, var(--surface)); }
 .games-block .icon { flex: none; width: 22px; height: 22px; color: var(--gold, #d4a017); }
-.games-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; flex-basis: 100%; }
+.games-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; flex-basis: 100%; }
 .games-steps i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); transition: background 300ms; }
 .games-steps i.is-on { background: var(--g); }
 /* A finished game stays visible but quiet: faded picture, gold tick. */

@@ -266,11 +266,11 @@ export function saveGames(state: GamesState): void {
   gamesStore.save(state);
 }
 
-// ---- The block: 6 rest games picked for each workout, each to pass once ----
+// ---- The block: the rest games picked for each workout, each to pass once ----
 
-export const BLOCK_SIZE = 6;
+export const BLOCK_SIZE = 8;
 
-// Six at random from the games the `recent` blocks (newest first) left out; if those run short, the ones
+// BLOCK_SIZE at random from the games the `recent` blocks (newest first) left out; if those run short, the ones
 // played longest ago come back first. In the picker's order.
 export function pickBlock(rng: Rng, recent: readonly (readonly GameId[])[] = []): GameId[] {
   const age = (id: GameId): number => {

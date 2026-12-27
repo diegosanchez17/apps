@@ -408,5 +408,13 @@ describe('workout extras', () => {
     expect(session.notes).toEqual({ bench: 'Hombro raro' });
     expect(session.extraSets).toEqual({ bench: 1 });
     expect(session.edited).toBe(true);
+    expect(session).not.toHaveProperty('stretched');
+  });
+
+  it('keeps the mark of the stretches, and only a true one', () => {
+    const saved = (stretched: unknown): unknown => migrate({ version: 2, routines: migrate({ sessions: [] }).routines, activeRoutineId: 'rutina-03',
+      sessions: [{ id: 'a', date: '2026-12-01T10:00:00.000Z', routineId: 'rutina-03', dayId: 'push', entries: {}, stretched }] }).sessions[0].stretched;
+    expect(saved(true)).toBe(true);
+    expect(saved('yes')).toBeUndefined();
   });
 });

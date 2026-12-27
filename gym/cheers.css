@@ -49,6 +49,7 @@
   font: inherit; font-family: var(--display); font-weight: 850; font-stretch: 118%; font-size: 18px;
   transition: transform 120ms var(--ease-out, ease-out);
 }
+.cheer-ok.is-second { margin-top: 10px; background: color-mix(in srgb, var(--cheer-on) 16%, transparent); color: var(--cheer-on); }
 .cheer-ok:active { transform: scale(.97); }
 .cheer-ok:focus-visible { outline: 3px solid var(--cheer-on); outline-offset: 3px; }
 
