@@ -65,6 +65,7 @@ export const isRoutineChanged = (state: RoutinesState): boolean => state.screen 
 let archivedOpen = false;
 let tabsScroll = 0;
 let sortables: Sortable[] = [];
+const HOLD_MS = 150;
 // The exercise open for quick editing in the list (one at a time); dropped when the day changes.
 let openRow: { dayId: string; exerciseId: string } | undefined;
 
@@ -235,13 +236,15 @@ function renderEdit(data: GymData, state: EditState): string {
       </div>`;
   }
 
+  // The dots of the exercise rows: the days are dragged into another order by them too. One alone has nowhere to go.
+  const grip = routine.days.length > 1 ? `<span class="day-grip" aria-hidden="true">${icon('grip')}</span>` : '';
   const tabs = routine.days.map((d) => {
     const active = d.id === day.id;
     const label = escapeHtml(d.shortName || d.name);
     return `
       <button class="day-tab ${active ? 'active' : ''}" style="${tabStyle(d.color, active)}" data-action="rt-day" data-day-id="${escapeHtml(d.id)}"
               ${active ? `aria-current="true" aria-label="Editar día ${escapeHtml(d.name)}"` : `aria-label="${escapeHtml(d.name)}"`}>
-        <strong>${label}</strong>
+        ${grip}<strong>${label}</strong>
       </button>`;
   }).join('');
 
@@ -366,12 +369,12 @@ export function mountRoutines(root: HTMLElement | null, ctx: RoutinesContext): v
     tabsScroll = tabs.scrollLeft;
     tabs.addEventListener('scroll', () => { tabsScroll = tabs.scrollLeft; }, { passive: true });
 
-    sortables.push(Sortable.create(tabs, {
+    const days = Sortable.create(tabs, {
       draggable: '[data-day-id]',
       direction: 'horizontal',
       animation: 180,
-      // A short hold on touch starts the drag, so a swipe still scrolls the strip.
-      delay: 150,
+      // A short hold on the name starts the drag on touch, so a swipe still scrolls the strip. By the dots it starts at once.
+      delay: HOLD_MS,
       delayOnTouchOnly: true,
       fallbackTolerance: 4,
       ghostClass: 'drag-ghost',
@@ -386,7 +389,11 @@ export function mountRoutines(root: HTMLElement | null, ctx: RoutinesContext): v
         // Re-render once Sortable has finished its own cleanup.
         queueMicrotask(() => saveEdit(ctx));
       },
-    }));
+    });
+    sortables.push(days);
+    tabs.addEventListener('pointerdown', (event) => {
+      days.option('delay', (event.target as Element).closest('.day-grip') ? 0 : HOLD_MS);
+    }, { capture: true });
   }
 
   const list = root.querySelector<HTMLElement>('.rt-exercises');

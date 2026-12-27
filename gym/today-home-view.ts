@@ -99,12 +99,12 @@ function doneBlock(data: GymData, bank: BankIndex | undefined, session: Session)
     </section>`;
 }
 
-// With today's done, the one that comes after it, in its colour: it stands out from the others without asking to start now.
-const nextCard = (data: GymData, day: RoutineDay, now: Date): string => `
-      <h2 class="hm-title">Lo siguiente</h2>
-      <button type="button" class="hm-next" data-pick-day="${escapeHtml(day.id)}" style="${escapeHtml(paintStyle(day.color))}">
-        <span class="li-main"><b>${escapeHtml(day.name)}</b><small>${detailOf(data, day, progressOf(data, day, now))}</small></span>${icon('chevron')}
-      </button>`;
+// With today's done, the one that comes after it opens the list, in its colour: it stands out from the others without
+// asking to start now.
+const nextRow = (data: GymData, day: RoutineDay, now: Date): string => `
+      <li class="hm-next" style="${escapeHtml(paintStyle(day.color))}"><button type="button" class="li" data-pick-day="${escapeHtml(day.id)}">
+        <span class="li-main"><b>${escapeHtml(day.name)}</b><small>Siguiente · ${detailOf(data, day, progressOf(data, day, now))}</small></span>${icon('chevron')}
+      </button></li>`;
 
 const blankBlock = (): string => `
     <section class="hm-block" aria-labelledby="hm-title">
@@ -146,7 +146,6 @@ export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date
       ${week}
       <div class="hm-seat${state.kind === 'done' ? ' is-over' : ''}">${state.kind === 'done' ? '' : perchHtml(data, now.getTime(), isUnderWay)}${block}</div>
       ${state.kind === 'blank' ? bankEntryHtml(bank?.list.length) : ''}
-      ${next ? nextCard(data, next, now) : ''}
-      ${others.length ? `<h2 class="hm-title">O elige otro</h2><ul class="hm-list blk">${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
+      ${next || others.length ? `<h2 class="hm-title">${next ? 'Tus entrenos' : 'O elige otro'}</h2><ul class="hm-list blk">${next ? nextRow(data, next, now) : ''}${others.map((day) => row(data, day, now)).join('')}</ul>` : ''}
     </div>`;
 }

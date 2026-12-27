@@ -26,6 +26,7 @@ const home = (data: GymData): string => renderHome(data, undefined, NOW);
 const block = (html: string): string => html.slice(html.indexOf('class="hm-block'), html.indexOf('</section>', html.indexOf('class="hm-block')));
 const next = (html: string): string => html.slice(html.indexOf('class="hm-next"'), html.indexOf('</button>', html.indexOf('class="hm-next"')));
 const list = (html: string): string => html.slice(html.indexOf('class="hm-list'));
+const listed = (html: string): string[] => [...list(html).matchAll(/data-pick-day="([^"]+)"/g)].map(([, id]) => id);
 
 describe('The home of «Entreno»', () => {
   it('starts the workout that comes next, and lists the others', () => {
@@ -117,18 +118,18 @@ describe('The home of «Entreno»', () => {
     expect(block(html)).toContain('2 monedas más');
     expect(block(html)).not.toContain('data-pick-day');
     expect(next(html)).toContain('data-pick-day="Dos"');
-    expect(next(html)).toContain('5 ejercicios');
-    expect(html).toContain('O elige otro');
-    expect(list(html)).not.toContain('data-pick-day="Dos"');
-    expect(list(html)).toContain('data-pick-day="Uno"');
+    expect(next(html)).toContain('Siguiente · 5 ejercicios');
+    expect(html).not.toContain('O elige otro');
+    expect(html.match(/class="hm-list/g)).toHaveLength(1);
+    expect(listed(html)).toEqual(['Dos', 'Uno']);
     expect(list(html)).toContain('Hoy');
   });
 
-  it('marks what comes next only once today is done, and leaves out the list when there is nothing else', () => {
+  it('marks what comes next only once today is done, also when it is the only one', () => {
     expect(home(gym([day('Uno'), day('Dos')]))).not.toContain('hm-next');
     const alone = home(gym([day('Uno')], [session('Uno', 1)]));
     expect(next(alone)).toContain('data-pick-day="Uno"');
-    expect(alone).not.toContain('O elige otro');
+    expect(listed(alone)).toEqual(['Uno']);
     const data = gym([day('Uno'), day('Dos')], [session('Uno', 1)]);
     open(data, 'Dos', 4, 72);
     expect(next(home(data))).toContain('A medias, 4 de 15 series');

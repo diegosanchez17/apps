@@ -84,7 +84,7 @@ Arriba, el título y el botón con el nombre de la rutina activa. Debajo, los si
 1. **Sin rutina** (`menu-lados-primera-vez.webp`): «Crea tu primera rutina», con «Que me la haga la app» y «La hago yo», y el banco debajo. Sin semana ni botón de rutina.
 2. **Rutina sin ejercicios:** «Esta rutina aún no tiene ejercicios» y «Editar rutina».
 3. **A medias** (`a-medias-saltado-logros.webp`): el entreno en curso, «A medias, 6 de 16 series» y «Seguir». Está en curso si su última serie marcada es de hace menos de 12 horas. Si hay varios, el más reciente.
-4. **Ya has entrenado hoy** (`amigos-tienda-hecho.webp`): nombre, series, duración, marcas nuevas y monedas del último entreno de hoy. Debajo, «Lo siguiente»: una tarjeta del color del día que tocará mañana, con sus ejercicios y su tiempo, sin botón de empezar. Y «O elige otro» con el resto, que termina con el que acabas de hacer: dice «hoy» y se puede repetir.
+4. **Ya has entrenado hoy** (`amigos-tienda-hecho.webp`): nombre, series, duración, marcas nuevas y monedas del último entreno de hoy. Debajo, «Tus entrenos», una sola lista: la abre el día que tocará mañana, pintado de su color, con «Siguiente», sus ejercicios y su tiempo, sin botón de empezar. Sigue el resto, que termina con el que acabas de hacer: dice «hoy» y se puede repetir.
 5. **Lo normal** (`noche.webp`): el día que va detrás del último entrenado (`nextDayId`), con ejercicios, tiempo aproximado, figuras y «Empezar».
 
 Debajo, «O elige otro» con el resto de días y cuándo fue la última vez, o «A medias, 3 de 15 series» si tiene algo marcado, sea de cuando sea. Tocar uno lo abre. Un día sin ejercicios dice «Sin ejercicios todavía». Con un solo día y sin nada más que elegir, no sale la lista.

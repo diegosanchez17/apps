@@ -206,14 +206,14 @@ li:last-child > .li { border-bottom: 0; }
 .hm-title, .md-group { margin: 26px 4px 8px; }
 .week h2, .pr h2 { margin: 0; }
 .hm-list { margin: 0; padding: 0; list-style: none; }
-.hm-next {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 14px 16px 14px 18px; border: 0; border-radius: var(--round-card);
-  background: var(--c-from); color: var(--c-on); text-align: left;
-}
-.hm-next b { display: block; font-size: 18px; font-weight: 700; line-height: 1.2; }
-.hm-next small { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; }
-.hm-next .icon { flex: none; width: 18px; height: 18px; }
-.hm-next:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* The one that comes next opens the list, painted from edge to edge. */
+.hm-list .hm-next { margin: 0 -16px; padding: 0 16px; border-radius: var(--round-card) var(--round-card) 0 0; background: var(--c-from); color: var(--c-on); }
+.hm-list .hm-next:last-child { border-radius: var(--round-card); }
+.hm-list .hm-next .li { min-height: 76px; border: 0; color: inherit; }
+.hm-next b { display: block; font-size: 18px; line-height: 1.2; }
+.hm-next small { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; color: inherit; }
+.hm-list .hm-next .li > .icon:last-child { color: inherit; }
+.hm-list .hm-next .li:focus-visible { outline-color: currentColor; outline-offset: -4px; }
 .hm .hm-list .li { gap: 10px; }
 .hm-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; }
 .hm-bank {
@@ -430,6 +430,10 @@ li:last-child > .li { border-bottom: 0; }
 .rt-days .day-tab strong { font-family: var(--font); font-size: 15px; font-weight: 700; letter-spacing: 0; color: var(--text); }
 .rt-days .day-tab.active strong { color: var(--day-on); }
 .rt-days .rt-add-day { min-width: 44px; padding: 0 12px; color: var(--text); }
+.rt-days .day-tab:has(.day-grip) { gap: 0; padding-left: 0; }
+.day-grip { display: grid; flex: none; align-self: stretch; place-items: center; width: 32px; color: var(--muted); touch-action: none; }
+.day-tab.active .day-grip { color: var(--day-on); }
+.rt-days .day-grip .icon { width: 18px; height: 18px; stroke-width: 3; opacity: 1; }
 .rt-days .day-tab:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .rt-day { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 8px; }
 .rt-day h2 { margin: 0; font-family: var(--font); font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: 0; overflow-wrap: anywhere; }

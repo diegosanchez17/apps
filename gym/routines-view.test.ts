@@ -143,6 +143,13 @@ describe('the editor', () => {
     expect(html).toContain(escapeHtml('Espalda y <bíceps>'));
   });
 
+  it('shows by what each day is dragged into another order, unless it is the only one', () => {
+    const data = gym();
+    expect(editor(data).match(/class="day-grip"/g)).toHaveLength(2);
+    data.routines[0].days.pop();
+    expect(editor(data)).not.toContain('day-grip');
+  });
+
   it('says the sets, reps and rest of each exercise under its name', () => {
     const data = gym();
     const { days: [day], id } = data.routines[0];
