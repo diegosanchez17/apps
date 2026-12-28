@@ -40,3 +40,7 @@ copia `out/<id>.front.mp4` y `.webp` a `gym/stretches/<id>.mp4` y `.webp`. Los q
 izquierdo; la app les da la vuelta para el derecho.
 Dónde van manos, codos y pies está en `moves/stretch-holds.json`, en cinco momentos de la entrada. `stretches.test.ts` avisa si algo
 atraviesa el cuerpo más de 2 cm.
+
+## Calentamiento
+En `moves/warmups.js`, igual que los estiramientos pero en movimiento continuo: el vídeo da la vuelta sin parar. Se copian a
+`gym/warmups/`, y `warmups.test.ts` comprueba manos, choques y suelo en ocho momentos de la vuelta.

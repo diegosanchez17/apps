@@ -22,18 +22,19 @@ describe('The stretching screen', () => {
     expect(phaseText(run)).toBe('Colócate');
     tick(run, READY_MS);
     expect(phaseText(run)).toBe('Aguanta');
+    expect(phaseText({ ...run, turns: [{ stretch: { ...single, moving: true }, index: 0 }], at: 0 })).toBe('Muévete');
     run.paused = true;
     expect(phaseText(run)).toBe('En pausa');
   });
 
   it('fills the step of a posture with its two sides', () => {
     const run = startRun([both, single], 0);
-    expect(barOf(run, HOLD_MS)).toEqual([0, 0]);
+    expect(barOf(run)).toEqual([0, 0]);
     tick(run, READY_MS);
     tick(run, READY_MS + HOLD_MS / 2);
-    expect(barOf(run, HOLD_MS)).toEqual([0.25, 0]);
+    expect(barOf(run)).toEqual([0.25, 0]);
     tick(run, READY_MS + HOLD_MS);
-    expect(barOf(run, HOLD_MS)).toEqual([0.5, 0]);
+    expect(barOf(run)).toEqual([0.5, 0]);
   });
 
   it('shows the steps and what to avoid', () => {

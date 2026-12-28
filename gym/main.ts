@@ -56,6 +56,7 @@ import {
 import { showToast } from '../shared/toast';
 import { pickCheer, showCheer } from './cheers';
 import { closeStretches, isStretching, openStretches } from './stretch-screen';
+import { warmupFor, warmupNow } from './warmups';
 import { minutesLabel } from './stretch-view';
 import { stretchesOf } from './stretches';
 import { createStore, createSyncedStore, keepStorage, onStoreChange } from '../shared/storage';
@@ -597,6 +598,14 @@ const finishTopHtml = (): string => {
             aria-label="${finishLabel(complete)}"${complete || canFinishEarly() ? '' : ' hidden'}>Terminar</button>`;
 };
 
+// «Calentar» in that same corner until the first tick, on any day: also on one that is not the next of the routine.
+const canWarm = (): boolean => {
+  const day = currentDay();
+  return !!day && warmupNow(data, day, bankIfLoaded()).length > 0;
+};
+const warmTopHtml = (day: RoutineDay): string =>
+  `<button type="button" class="pill top-warm" data-action="warm" data-id="${escapeHtml(day.id)}"${canWarm() ? '' : ' hidden'}>Calentar</button>`;
+
 async function finishEarly(): Promise<void> {
   const { done, total } = dayProgress();
   const answer = await askChoice({
@@ -749,7 +758,7 @@ const workoutDay = (): RoutineDay | undefined => (view === 'workout' && !picking
 
 // The right of the top bar: what can be done from here.
 function topActions(day: RoutineDay | undefined): string {
-  if (day) return finishTopHtml();
+  if (day) return warmTopHtml(day) + finishTopHtml();
   if (isEditingRoutine()) return '<button class="btn rt-save" data-action="rt-save">Listo</button>';
   if (view === 'workout' && !isBlankStart(data)) {
     const name = escapeHtml(activeRoutine(data).name);
@@ -775,6 +784,8 @@ function updateProgress(): void {
   const bar = app.querySelector<HTMLElement>('.wk-bar');
   bar?.style.setProperty('--pct', `${total ? (done / total) * 100 : 0}%`);
   bar?.setAttribute('aria-valuenow', String(done));
+  const warm = app.querySelector<HTMLButtonElement>('.top-warm');
+  if (warm) warm.hidden = !canWarm();
   const finish = app.querySelector<HTMLButtonElement>('.top-finish');
   if (finish) {
     const complete = isDayComplete();
@@ -1324,6 +1335,22 @@ function countGame(id: GameId): void {
   persist();
 }
 
+// The warm-up of a day, before its workout. It leaves no trace, so it can be done again.
+function warmBefore(dayId: string): void {
+  const routineId = activeRoutine(data).id;
+  const day = findDay(data, routineId, dayId);
+  const bank = bankIfLoaded();
+  if (!day || !bank) return;
+  openStretches({
+    title: 'Calentar', list: warmupFor(day, data, bank), color: day.color, onClose: catchUp,
+    next: { text: `A por ${escapeHtml(day.name)}.`, label: 'Empezar entreno', run: () => {
+      // Opened from the day itself, it is already there.
+      if (workoutDay()?.id === dayId) app.querySelector<HTMLElement>('#wk-name')?.focus({ preventScroll: true });
+      else if (findDay(data, routineId, dayId)) pickDay(dayId);
+    } },
+  });
+}
+
 // `early`: finishing a workout with sets still to do. Those rows are saved blank (rows keep their place,
 // so one-sided pairs stay whole), and weights typed but never ticked do not count.
 // The stretches of a workout just saved or done earlier today; to the end, it stays marked in «Historial».
@@ -1754,6 +1781,8 @@ app.addEventListener('click', async (event) => {
     addRest();
   } else if (target.dataset.action === 'games') {
     openGames(restClock, { onFinished: countGame, style: celebrationStyle, completed: gamesDone, block: gamesBlock, onClose: gamesClosed });
+  } else if (target.dataset.action === 'warm') {
+    warmBefore(target.dataset.id!);
   } else if (target.dataset.action === 'stretch') {
     stretchAfter(target.dataset.id!);
   } else if (target.dataset.action === 'games-today') {
@@ -1846,8 +1875,8 @@ void loadBank().then((bank) => {
   if (adoptBankNames(data, bank)) { persist(); render(); return; }
   // «General» was drawn without the muscles of each exercise: now it can count sets per muscle.
   if (view === 'stats' && !isSheetOpen()) { render(); return; }
-  // «Entreno» was drawn without the way into the stretches of the workout done today.
-  if (view === 'workout' && app.querySelector('.hm-block.is-over') && !isBusy()) { render(); return; }
+  // «Entreno» was drawn without its figures, nor the way into the warm-up or the stretches.
+  if (view === 'workout' && app.querySelector('.hm-block:is(.is-over, .is-day)') && !isBusy()) { render(); return; }
   // «Entreno» was drawn without its figures.
   for (const figure of document.querySelectorAll<HTMLElement>('[data-figure]')) figure.innerHTML = exercisePicture(data.exercises[figure.dataset.figure!], bank);
   // The way into the bank, without how many it has.

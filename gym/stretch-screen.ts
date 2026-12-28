@@ -1,4 +1,5 @@
-// The guided stretching session, over the whole screen: one posture at a time with its figure and its countdown. It goes
+// The guided session, over the whole screen, to stretch after a workout or to warm up before it (warmups.ts): one
+// posture at a time with its figure and its countdown. It goes
 // on by itself, so the phone can stay on the floor. When each thing happens is decided in stretch-run.ts.
 import './stretch.css';
 import { paintStyle } from '../shared/color';
@@ -6,25 +7,28 @@ import { icon } from '../shared/icons';
 import { prefersReducedMotion } from '../shared/motion';
 import { createLoader, type Loader } from './move-player';
 import { restFinished } from './settings';
-import { goBack, HOLD_MS, isStretched, setPaused, skip, startRun, tick, type Run, type RunEvent } from './stretch-run';
+import { goBack, isStretched, setPaused, skip, startRun, tick, type Run, type RunEvent } from './stretch-run';
 import { barOf, clockText, phaseText, sideText, spokenTurn, stretchText } from './stretch-view';
 import type { Stretch } from './stretches';
 import { pushLayerEntry } from './swipe-nav';
 
-const FILES = import.meta.glob<string>('./stretches/*.{mp4,webp}', { eager: true, query: '?url', import: 'default' });
-const fileOf = (id: string, type: 'mp4' | 'webp'): string | undefined => FILES[`./stretches/${id}.${type}`];
+const FILES = import.meta.glob<string>('./{stretches,warmups}/*.{mp4,webp}', { eager: true, query: '?url', import: 'default' });
+const fileOf = (id: string, type: 'mp4' | 'webp'): string | undefined => FILES[`./stretches/${id}.${type}`] ?? FILES[`./warmups/${id}.${type}`];
 
 const TICK_MS = 200;
 
 export interface StretchOptions {
+  title?: string;
   list: readonly Stretch[];
   color: string;
   // Held to the end, not left halfway nor all skipped.
-  onDone: () => void;
+  onDone?: () => void;
+  // What comes after it: with this, the session ends on a screen with its button instead of closing.
+  next?: { text: string; label: string; run: () => void };
   onClose?: () => void;
 }
 
-interface Session { layer: HTMLElement; run: Run; options: StretchOptions; loader: Loader; timer: number; opener: HTMLElement | null; shown?: string; closing?: boolean }
+interface Session { layer: HTMLElement; run: Run; options: StretchOptions; loader: Loader; timer: number; opener: HTMLElement | null; shown?: string; closing?: boolean; goesOn?: boolean }
 let session: Session | undefined;
 
 export const isStretching = (): boolean => !!session;
@@ -80,12 +84,13 @@ function draw(): void {
   setText(part('phase'), phaseText(run));
   setText(part('time'), clockText(run.left));
   setText(part('spoken'), spokenTurn(turn));
-  layer.querySelectorAll<HTMLElement>('.st-bar i').forEach((step, index) => { step.style.transform = `scaleX(${barOf(run, HOLD_MS)[index]})`; });
+  const filled = barOf(run);
+  layer.querySelectorAll<HTMLElement>('.st-bar i').forEach((step, index) => { step.style.transform = `scaleX(${filled[index]})`; });
   part<HTMLButtonElement>('back').disabled = run.at === 0;
   const pause = part('pause');
   if (pause.dataset.paused !== String(run.paused)) {
     pause.dataset.paused = String(run.paused);
-    pause.innerHTML = run.paused ? `${icon('play')}Seguir` : `${icon('pause')}Pausa`;
+    pause.setAttribute('aria-label', run.paused ? 'Seguir' : 'Pausa');
     const video = part('stage').querySelector('video');
     if (run.paused) video?.pause(); else void video?.play().catch(() => {});
   }
@@ -94,8 +99,21 @@ function draw(): void {
 function after(event: RunEvent | undefined): void {
   if (!session) return;
   if (event !== 'done') { draw(); return; }
-  if (isStretched(session.run)) session.options.onDone();
-  closeStretches();
+  if (isStretched(session.run)) session.options.onDone?.();
+  if (session.options.next) showEnd(session.options.next); else closeStretches();
+}
+
+function showEnd({ text, label }: NonNullable<StretchOptions['next']>): void {
+  const { layer, timer, loader } = session!;
+  window.clearInterval(timer);
+  layer.classList.add('is-end');
+  setText(part('count'), '');
+  layer.querySelectorAll<HTMLElement>('.st-bar i').forEach((step) => { step.style.transform = 'none'; });
+  layer.querySelector('video')?.pause();
+  loader.release();
+  layer.querySelector('.st-body')!.innerHTML = `<div class="st-end"><i>${icon('check')}</i><h2 class="x">Listo</h2><p>${text}</p></div>`;
+  layer.querySelector('.st-foot')!.innerHTML = `<div class="st-acts"><button type="button" class="go" data-st="next">${icon('play')}${label}</button></div>`;
+  layer.querySelector<HTMLElement>('[data-st="next"]')!.focus({ preventScroll: true });
 }
 
 function onClick(event: MouseEvent): void {
@@ -104,6 +122,7 @@ function onClick(event: MouseEvent): void {
   const { run } = session;
   const action = (event.target as Element).closest<HTMLElement>('button[data-st]')?.dataset.st;
   if (action === 'close') closeStretches();
+  else if (action === 'next') { session.goesOn = true; closeStretches(); }
   else if (action === 'pause') { setPaused(run, !run.paused, Date.now()); draw(); }
   else if (action === 'back' || action === 'skip') {
     run.now = Date.now();
@@ -118,14 +137,15 @@ export function openStretches(options: StretchOptions): void {
   layer.className = 'st';
   layer.setAttribute('role', 'dialog');
   layer.setAttribute('aria-modal', 'true');
-  layer.setAttribute('aria-label', 'Estirar');
+  const title = options.title ?? 'Estirar';
+  layer.setAttribute('aria-label', title);
   layer.tabIndex = -1;
   layer.style.cssText = paintStyle(options.color);
   layer.innerHTML = `
     <header class="st-head">
       <div class="st-row">
-        <button type="button" class="g-icon" data-st="close" aria-label="Cerrar estiramientos">${icon('close')}</button>
-        <b>Estirar</b><span data-st="count"></span>
+        <button type="button" class="g-icon" data-st="close" aria-label="Cerrar">${icon('close')}</button>
+        <b>${title}</b><span data-st="count"></span>
       </div>
       <div class="st-bar" aria-hidden="true">${options.list.map(() => '<span><i></i></span>').join('')}</div>
     </header>
@@ -137,9 +157,9 @@ export function openStretches(options: StretchOptions): void {
       <p class="sr-only" data-st="spoken" aria-live="polite"></p>
       <div class="st-clock"><span><b data-st="side"></b><small data-st="phase"></small></span><strong class="x" data-st="time" role="timer"></strong></div>
       <div class="st-acts">
-        <button type="button" class="ic" data-st="back" aria-label="Anterior">${icon('back')}</button>
-        <button type="button" class="go is-soft" data-st="pause"></button>
-        <button type="button" class="go is-soft" data-st="skip">Saltar${icon('skip')}</button>
+        <button type="button" class="st-turn" data-st="back" aria-label="Anterior">${icon('skip')}</button>
+        <button type="button" class="st-play" data-st="pause">${icon('pause')}${icon('play')}</button>
+        <button type="button" class="st-turn" data-st="skip" aria-label="Saltar">${icon('skip')}</button>
       </div>
     </footer>`;
   layer.addEventListener('click', onClick);
@@ -162,7 +182,7 @@ export function openStretches(options: StretchOptions): void {
 
 function hide(): void {
   if (!session) return;
-  const { layer, loader, timer, opener, options } = session;
+  const { layer, loader, timer, opener, options, goesOn } = session;
   session = undefined;
   window.clearInterval(timer);
   document.getElementById('app')!.inert = false;
@@ -176,7 +196,9 @@ function hide(): void {
     layer.addEventListener('animationend', (event) => { if (event.target === layer) remove(); });
   }
   options.onClose?.();
-  const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-action="stretch"]');
+  // Once everyone else has heard of the step back in history: what comes next may add its own.
+  if (goesOn) { window.setTimeout(() => options.next?.run(), 0); return; }
+  const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-action="stretch"], .hm-block .go');
   target?.focus({ preventScroll: true });
 }
 

@@ -14,8 +14,9 @@ import { promisify } from 'node:util';
 import { createServer } from 'vite';
 import { MOVES as EXERCISES } from './moves/index.js';
 import { STRETCH_MOVES } from './moves/stretches.js';
+import { WARMUP_MOVES } from './moves/warmups.js';
 
-const MOVES = { ...EXERCISES, ...STRETCH_MOVES };
+const MOVES = { ...EXERCISES, ...STRETCH_MOVES, ...WARMUP_MOVES };
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const OUT = join(HERE, 'out');

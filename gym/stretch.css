@@ -43,13 +43,28 @@
 .st-clock small { color: var(--muted); font-size: 15px; font-weight: 600; }
 .st-clock strong { font-size: 46px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--muted); transition: color 200ms var(--ease-out); }
 .st.is-hold .st-clock strong { color: var(--text); }
-.st-acts { display: flex; gap: 8px; margin-top: 12px; }
-.st-acts .go { flex: 1; min-width: 0; min-height: 52px; padding-inline: 8px; font-size: 16px; }
-.st-acts .ic { width: 52px; height: 52px; }
-.st-acts .ic:disabled { opacity: .35; }
+/* Like a music player: known at a glance with the phone on the floor, and the one used most is the big one. */
+.st-acts { display: flex; align-items: center; justify-content: center; gap: 28px; margin-top: 10px; }
+.st-acts .go { flex: 1; min-width: 0; min-height: 52px; }
+.st-acts :is(.st-play, .st-turn) {
+  display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.st-acts :is(.st-play, .st-turn):active:not(:disabled) { transform: scale(.94); }
+.st-acts :is(.st-play, .st-turn):focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.st-play { width: 68px; height: 68px; background: var(--c-from); color: var(--c-on); }
+.st-play .icon { grid-area: 1 / 1; width: 32px; height: 32px; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+.st-play .icon:first-child { stroke-width: 4; }
+.st-play .icon:last-child { fill: currentColor; }
+.st-play:not([data-paused="true"]) .icon:last-child, .st-play[data-paused="true"] .icon:first-child { opacity: 0; transform: scale(.8); }
+.st-turn { width: 56px; height: 56px; background: none; color: var(--text); }
+.st-turn .icon { width: 30px; height: 30px; fill: currentColor; }
+.st-turn[data-st="back"] .icon { transform: scaleX(-1); }
+.st-turn:disabled { opacity: .25; cursor: default; }
+@media (hover: hover) { .st-turn:hover:not(:disabled) { background: var(--surface); } }
 
 /* Small phones: less figure, so that the steps are seen without scrolling. */
-@media (max-height: 640px) { .st-stage { height: 30dvh; min-height: 150px; } .st-text h2 { margin-top: 12px; font-size: 19px; } }
+@media (max-height: 640px) { .st-stage { height: 30dvh; min-height: 150px; } .st-text h2 { margin-top: 12px; font-size: 19px; } .st-play { width: 60px; height: 60px; } .st-acts { margin-top: 6px; } }
 
 /* Short screens lying down: the figure beside the text. */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -59,7 +74,15 @@
   .st-text h2 { margin-top: 0; }
   .st-foot { display: flex; align-items: center; gap: 16px; padding-block: 8px; }
   .st-foot > div { flex: 1; margin: 0; }
+  .st-play { width: 56px; height: 56px; }
 }
 
-@media (prefers-reduced-motion: reduce) { .st, .st-bar i { animation: none; transition: none; } }
-:root[data-motion="reduce"] :is(.st, .st-bar i) { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .st, .st-bar i, .st-acts :is(.st-play, .st-turn), .st-play .icon { animation: none; transition: none; } }
+:root[data-motion="reduce"] :is(.st, .st-bar i, .st-acts :is(.st-play, .st-turn), .st-play .icon) { animation: none; transition: none; }
+
+/* The end of a warm-up: what comes next, with the only button there is. */
+.st-end { display: grid; justify-items: center; align-content: center; min-height: 100%; text-align: center; }
+.st-end i { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--c-from); color: var(--c-on); }
+.st-end i .icon { width: 36px; height: 36px; }
+.st-end h2 { margin: 18px 0 6px; font-size: 30px; line-height: 1.1; }
+.st-end p { margin: 0; color: var(--muted); font-size: 17px; font-weight: 600; line-height: 1.35; text-wrap: balance; }

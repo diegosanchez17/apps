@@ -166,3 +166,27 @@ describe('The home of «Entreno»', () => {
     expect(html).not.toContain('<b>Dos</b>');
   });
 });
+
+describe('The warm-up on the home of «Entreno»', () => {
+  const bank = makeBankIndex(bankData as BankExercise[]);
+  const push = (): GymData => {
+    const data = gym([{ ...day('Empuje', 1), exercises: [{ exerciseId: 'press', sets: 3, reps: '8', restSeconds: 90 }] }]);
+    data.exercises.press = { id: 'press', name: 'Press banca', bankId: (bankData as BankExercise[]).find(({ primary }) => primary.includes('Pecho'))!.id };
+    return data;
+  };
+  const html = (data: GymData, known: typeof bank | undefined): string => block(renderHome(data, known, NOW));
+
+  it('is offered after the button that starts, with how long it takes', () => {
+    const shown = html(push(), bank);
+    expect(shown).toMatch(/data-action="warm" data-id="Empuje">Calentar · \d min/);
+    expect(shown.indexOf('data-pick-day')).toBeLessThan(shown.indexOf('data-action="warm"'));
+  });
+
+  it('is not with a set done, without the bank, or when it knows none of the exercises', () => {
+    const data = push();
+    open(data, 'Empuje', 1, 1);
+    expect(html(data, bank)).not.toContain('Calentar');
+    expect(html(push(), undefined)).not.toContain('Calentar');
+    expect(html(gym([day('Uno')]), bank)).not.toContain('Calentar');
+  });
+});

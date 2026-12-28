@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { goBack, HOLD_MS, isStretched, lengthOf, READY_MS, setPaused, skip, startRun, tick, turnsOf } from './stretch-run';
 import { STRETCHES } from './stretches';
+import { WARMUPS } from './warmups';
 
 const both = STRETCHES.find(({ perSide }) => perSide)!, single = STRETCHES.find(({ perSide }) => !perSide)!;
 
@@ -63,5 +64,15 @@ describe('A stretching session', () => {
     const run = startRun([single], 10_000);
     tick(run, 5000);
     expect(run.left).toBe(READY_MS);
+  });
+});
+
+describe('A warm-up', () => {
+  it('gives less time to each side, and the whole time to the rest', () => {
+    const sided = WARMUPS.find(({ perSide }) => perSide)!, whole = WARMUPS.find(({ perSide }) => !perSide)!;
+    expect(lengthOf([sided, whole])).toBe(2 * 25 + 35);
+    const run = startRun([sided], 0);
+    tick(run, READY_MS);
+    expect(run.left).toBe(20_000);
   });
 });

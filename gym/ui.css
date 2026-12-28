@@ -171,6 +171,8 @@ li:last-child > .li { border-bottom: 0; }
 .hm-block.is-day .hm-detail { font-weight: 700; font-size: 14px; color: inherit; }
 /* Always the dark button on the day's colour, whatever the theme: it is the colour that decides, not the page. */
 .hm-block.is-day .go { background: #1c1a1b; color: #fff; }
+/* Before starting, for whoever wants it: there, without competing with «Empezar». */
+.hm-block.is-day .go.is-quiet { margin-top: 8px; background: color-mix(in srgb, var(--c-on) 15%, transparent); color: inherit; }
 .hm-figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
 .hm-fig { position: relative; aspect-ratio: 1; border-radius: var(--round-icon); background: #fff; overflow: hidden; color: #6f6468; }
 .hm-pic, .hm-pic > * { display: grid; place-items: center; width: 100%; height: 100%; }
@@ -342,8 +344,9 @@ li:last-child > .li { border-bottom: 0; }
 /* About to go on by itself: its button would only flash. */
 .wk-ex.is-advancing .wk-next { visibility: hidden; }
 
-.top-finish { flex: none; min-height: 44px; border: 0; background: var(--surface); font-size: 15px; font-weight: 700; }
+:is(.top-finish, .top-warm) { flex: none; min-height: 44px; border: 0; background: var(--surface); font-size: 15px; font-weight: 700; }
 .top-finish::before { content: none; }
+.top-warm[hidden] { display: none; }
 .top-finish.is-ready { background: var(--day-from); color: var(--day-on); box-shadow: none; }
 
 /* ---------- Rest ---------- */

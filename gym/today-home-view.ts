@@ -14,6 +14,7 @@ import { dayTimeLabel, findRecords, historyItems, lastTrainedLabel, weekDots } f
 import { minutesLabel } from './stretch-view';
 import { stretchesOf } from './stretches';
 import { syncToday, todayDay } from './today';
+import { warmupNow } from './warmups';
 import { homeState, otherDays, tomorrowDay, type HomeState } from './today-home';
 
 const FIGURES = 5;
@@ -59,12 +60,14 @@ function dayBlock(data: GymData, bank: BankIndex | undefined, state: HomeState &
   const { exercises, finished } = progress;
   // However long ago it was begun: one left half done can also be the one that comes next.
   const going = progress.done > 0;
+  const warmup = warmupNow(data, day, bank);
   return `
     <section class="hm-block is-day" style="${escapeHtml(paintStyle(day.color))};--word:${longestWord(day.name)}" aria-labelledby="hm-title">
       <h2 class="x" id="hm-title">${escapeHtml(day.name)}</h2>
       <p class="hm-detail">${detailOf(data, day, progress)}</p>
       ${figures(data, bank, exercises, finished)}
       <button type="button" class="go" data-pick-day="${escapeHtml(day.id)}">${icon('play')}${going ? 'Seguir' : 'Empezar'}</button>
+      ${warmup.length ? `<button type="button" class="go is-quiet" data-action="warm" data-id="${escapeHtml(day.id)}">Calentar · ${minutesLabel(warmup)}</button>` : ''}
     </section>`;
 }
 

@@ -13,6 +13,8 @@ export interface Stretch {
   // Held once per side.
   perSide: boolean;
   floor: boolean;
+  // Done moving all the time (warmups.ts), not held still.
+  moving?: true;
 }
 
 export const STRETCHES: readonly Stretch[] = [
@@ -109,7 +111,7 @@ export const STRETCHES: readonly Stretch[] = [
     mistake: 'Levantar la cadera del suelo.',
   },
   {
-    id: 'figura-4', name: 'Figura 4, tumbado', focus: ['Glúteo mayor', 'Glúteo medio'], perSide: true, floor: true,
+    id: 'figura-4', name: 'Glúteo tumbado, pierna cruzada', focus: ['Glúteo mayor', 'Glúteo medio'], perSide: true, floor: true,
     steps: ['Boca arriba, cruza el tobillo sobre la rodilla contraria.', 'Agarra por detrás el muslo de la pierna de abajo.', 'Tira de él hacia el pecho, con la cabeza relajada.'],
     mistake: 'Empujar la rodilla cruzada con fuerza.',
   },
@@ -145,16 +147,21 @@ export const BY_MUSCLE: Readonly<Record<string, readonly string[]>> = {
   Abdomen: ['cobra'],
 };
 
-const ENOUGH = 5, MOST = 6;
-// Read from the routine, not from what was done today, so a day always brings the same ones: one per main muscle, the
-// most worked first, and second ones of those when they are few. Empty when the bank knows none of its exercises.
-export function stretchesFor(day: Pick<RoutineDay, 'exercises'>, data: Pick<GymData, 'exercises'>, bank: BankIndex): Stretch[] {
+// The main muscles of a day, the most worked first.
+export function musclesOf(day: Pick<RoutineDay, 'exercises'>, data: Pick<GymData, 'exercises'>, bank: BankIndex): string[] {
   const sets = new Map<string, number>();
   for (const { exerciseId, sets: count } of day.exercises) {
     const def = data.exercises[exerciseId];
     for (const muscle of (def && bankSheetFor(def, bank))?.primary ?? []) sets.set(muscle, (sets.get(muscle) ?? 0) + count);
   }
-  const muscles = [...sets].sort(([, a], [, b]) => b - a).map(([muscle]) => BY_MUSCLE[muscle] ?? []);
+  return [...sets].sort(([, a], [, b]) => b - a).map(([muscle]) => muscle);
+}
+
+const ENOUGH = 5, MOST = 6;
+// Read from the routine, not from what was done today, so a day always brings the same ones: one per main muscle, the
+// most worked first, and second ones of those when they are few. Empty when the bank knows none of its exercises.
+export function stretchesFor(day: Pick<RoutineDay, 'exercises'>, data: Pick<GymData, 'exercises'>, bank: BankIndex): Stretch[] {
+  const muscles = musclesOf(day, data, bank).map((muscle) => BY_MUSCLE[muscle] ?? []);
   const picked = new Set(muscles.flatMap(([first]) => first ?? []).slice(0, MOST));
   for (const [, second] of muscles) if (second && picked.size < ENOUGH) picked.add(second);
   // In the order of the list: standing first, so nobody gets down on the floor twice.
