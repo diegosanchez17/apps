@@ -7,9 +7,10 @@ import type { Character } from './character';
 import { characterSvg, rigSvg, WALK_VIEW } from './character-art';
 import { isHolding } from './character-items';
 import { createClock } from './plaza-clock';
+import { poseRig } from './rig';
 
 // What it can be doing (`data-act`, home.css) and for how long, in whole turns of its movement.
-const DOINGS = { wave: 2280, curl: 5200, squat: 6800, rope: 5120, stretch: 6800, dance: 6000, look: 2600, cheer: 1680, pet: 3150, sip: 2700 };
+export const DOINGS = { wave: 2280, curl: 5200, squat: 6800, rope: 5120, stretch: 6800, dance: 6000, look: 2600, cheer: 1680, pet: 3150, sip: 2700 };
 export type Doing = keyof typeof DOINGS;
 
 export interface LifeOptions {
@@ -20,7 +21,6 @@ export interface LifeOptions {
 }
 
 const WAIT_MS = 2400; // It comes up and takes its sip first (gym.css).
-const BLEND_MS = 260;
 const FADE_MS = 160;
 const EDGE = 46; // From its middle to the edge of the room; more with the bar on its back, the rope or its arms in the air.
 const WIDER: Partial<Record<Doing, number>> = { squat: 84, rope: 66, stretch: 60, dance: 66 };
@@ -115,7 +115,6 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
   const { signal } = off;
   const clock = createClock();
   const pace = PACE[isLively ? 'lively' : 'calm'];
-  const joints = [...rig.querySelectorAll<SVGGElement>('[class^="rg-"]')];
   let place: Place = { x: 0, depth: 0 };
   let moves: Animation[] = [];
   let paused = false;
@@ -146,13 +145,7 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
   const spot = ({ x, depth }: Place): { translate: string; scale: string } => ({ translate: `${x}px ${(-depth * DEPTH).toFixed(1)}px`, scale: (1 - depth * SHRINK).toFixed(3) });
   const put = (): void => { Object.assign(mover.style, spot(place)); };
 
-  // From however it is to the next thing it does, without a jump: every joint blends from where it was caught.
-  const act = (name: string): void => {
-    if (rig.dataset.act === name) return;
-    const caught = joints.map((joint) => getComputedStyle(joint).transform);
-    rig.dataset.act = name;
-    joints.forEach((joint, i) => joint.animate([{ transform: caught[i], offset: 0 }], { duration: BLEND_MS, easing: 'ease-out' }));
-  };
+  const act = (name: string): void => poseRig(rig, name);
 
   // Its drink is in the drawing of the calm pose: one fades over the other, in the same place.
   const swap = async (toCalm: boolean): Promise<void> => {

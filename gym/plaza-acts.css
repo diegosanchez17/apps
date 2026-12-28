@@ -1,0 +1,88 @@
+/* What they do together in the plaza (plaza-acts.ts), with the puppet of home.css over the feet of the walking figure. Only
+   while a scene lasts: the rest of the time they are the light drawing. `is-lefty` uses the arm on the left as it is seen. */
+
+.pz .rg-shade { display: none; }
+.pz .rg-notes { color: #b93232; }
+.pz[data-sky="noche"] .rg-notes { color: #fff; }
+
+/* Hands up to meet halfway: a moment back, and there. */
+.pz [data-act="five"]:not(.is-lefty) .rg-r .rg-arm, .pz [data-act="five"].is-lefty .rg-l .rg-arm { animation: pa-five 1.3s both; }
+.pz [data-act="five"] .rg-body { animation: pa-lean 1.3s both; }
+.pz [data-act="five"].is-lefty .rg-body { --to: -1; }
+@keyframes pa-five { 0% { transform: rotate(150deg); animation-timing-function: cubic-bezier(.5, 0, .9, .5); } 32% { transform: rotate(118deg); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 46% { transform: rotate(124deg); } 100% { transform: rotate(120deg); } }
+@keyframes pa-lean { 0% { transform: rotate(calc(var(--to, 1) * -4deg)); } 32% { transform: rotate(calc(var(--to, 1) * 5deg)); } 100% { transform: rotate(calc(var(--to, 1) * 2deg)); } }
+
+/* Talking, with a hand that explains; listening, with the head towards the other. */
+.pz [data-act="talk"]:not(.is-lefty) .rg-r .rg-arm, .pz [data-act="talk"].is-lefty .rg-l .rg-arm { transform: rotate(16deg); }
+.pz [data-act="talk"]:not(.is-lefty) .rg-r .rg-elbow, .pz [data-act="talk"].is-lefty .rg-l .rg-elbow { animation: pa-tell 620ms ease-in-out infinite alternate; }
+.pz [data-act="talk"] .rg-head { animation: pa-chatter 310ms ease-in-out infinite alternate; }
+@keyframes pa-tell { from { transform: rotate(58deg); } to { transform: rotate(98deg); } }
+@keyframes pa-chatter { from { transform: none; } to { transform: translateY(-1.6px) rotate(2deg); } }
+.pz [data-act="listen"] .rg-head { --tilt: 6deg; animation: pa-nod 900ms ease-in-out infinite alternate; }
+.pz [data-act="listen"].is-lefty .rg-head { --tilt: -6deg; }
+@keyframes pa-nod { from { transform: rotate(var(--tilt)); } to { transform: translateY(2px) rotate(var(--tilt)); } }
+
+.pz [data-act="laugh"] .rg-body { transform-origin: 0 0; animation: pa-laugh 260ms ease-in-out infinite alternate; }
+.pz [data-act="laugh"] .rg-head { animation: rg-nod 520ms ease-in-out infinite alternate; }
+.pz [data-act="laugh"] .rg-arm { transform: rotate(14deg); }
+@keyframes pa-laugh { from { transform: none; } to { transform: translateY(2.4px) scale(1.012, .985); } }
+
+/* For the photo: heads together and an arm up on the outside; then both. */
+.pz :is([data-act="pose"], [data-act="cheese"]) .rg-body { transform: rotate(-4deg); }
+.pz :is([data-act="pose"], [data-act="cheese"]).is-lefty .rg-body { transform: rotate(4deg); }
+.pz [data-act="pose"] .rg-head { transform: rotate(-6deg); }
+.pz [data-act="pose"].is-lefty .rg-head { transform: rotate(6deg); }
+.pz [data-act="pose"]:not(.is-lefty) .rg-r .rg-arm, .pz [data-act="pose"].is-lefty .rg-l .rg-arm { transform: rotate(140deg); }
+.pz [data-act="cheese"]:not(.is-lefty) .rg-r .rg-arm, .pz [data-act="cheese"].is-lefty .rg-l .rg-arm { transform: rotate(48deg); }
+.pz [data-act="cheese"]:not(.is-lefty) .rg-r .rg-elbow, .pz [data-act="cheese"].is-lefty .rg-l .rg-elbow { transform: rotate(-118deg); }
+
+/* An arm around the shoulders, from behind, and some pats. */
+.pz [data-act="hug"]:not(.is-lefty) .rg-r .rg-arm, .pz [data-act="hug"].is-lefty .rg-l .rg-arm { animation: pa-pat 700ms ease-in-out infinite alternate; }
+.pz [data-act="hug"] .rg-body { transform: rotate(2deg); }
+.pz [data-act="hug"].is-lefty .rg-body { transform: rotate(-2deg); }
+.pz [data-act="hug"] .rg-head { transform: rotate(4deg); }
+.pz [data-act="hug"].is-lefty .rg-head { transform: rotate(-4deg); }
+@keyframes pa-pat { from { transform: rotate(80deg); } to { transform: rotate(87deg); } }
+.pz [data-act="hugged"] .rg-body { transform: rotate(2deg); }
+.pz [data-act="hugged"].is-lefty .rg-body { transform: rotate(-2deg); }
+.pz [data-act="hugged"] .rg-head { transform: rotate(5deg); }
+.pz [data-act="hugged"].is-lefty .rg-head { transform: rotate(-5deg); }
+
+/* Squats all at once, with the fists at the chest and nothing on the back. */
+.pz [data-act="dip"] .rg-arm { transform: rotate(16deg); }
+.pz [data-act="dip"] .rg-fore { transform: scaleY(-.8); }
+.pz [data-act="dip"] .rg-hand { transform: translateY(-33px); }
+.pz [data-act="dip"] .rg-leg-l { transform: rotate(9deg); }
+.pz [data-act="dip"] .rg-leg-r { transform: rotate(-9deg); }
+.pz [data-act="dip"] .rg-thigh { animation: rg-bend 1.7s ease-in-out infinite; }
+.pz [data-act="dip"] .rg-body { animation: rg-sink 1.7s ease-in-out infinite; }
+
+/* ---------- What comes out of it ---------- */
+
+/* In the units of the figure, over its head. */
+.pz-talk { position: absolute; left: -26px; top: -226px; width: 52px; height: 56px; transform-origin: 50% 94%; animation: pa-pop 260ms cubic-bezier(.2, 1.3, .4, 1) both; }
+.pz-talk svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 3px rgb(20 30 50 / .22)); }
+@keyframes pa-pop { from { transform: scale(.4); opacity: 0; } 60% { opacity: 1; } }
+
+.pz-shown { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 990; pointer-events: none; }
+.pz-shown svg { position: absolute; overflow: visible; }
+.pz-shown.is-clap svg { left: -26px; top: -26px; width: 52px; height: 52px; animation: pa-clap 460ms cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes pa-clap { from { transform: scale(.3); } 45% { opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+.pz-shown.is-flash svg { left: -110px; top: -110px; width: 220px; height: 220px; animation: pa-flash 520ms ease-out both; }
+@keyframes pa-flash { 0% { transform: scale(.2) rotate(-12deg); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.3) rotate(8deg); opacity: 0; } }
+.pz-shown.is-heart svg { left: -20px; top: -20px; width: 40px; height: 40px; animation: pa-heart 1.5s cubic-bezier(.2, .7, .4, 1) both; }
+@keyframes pa-heart { from { transform: translateY(16px) scale(.3); opacity: 0; } 22% { transform: none; opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-34px); opacity: 0; } }
+
+/* ---------- Pets ---------- */
+
+/* From the point they stand on. Still, but for when they play: ten tails at once would be painted again on every frame. */
+.pz-pet { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+.pz-pet > span { position: absolute; left: -25px; top: -47px; width: 50px; height: 50px; transform-origin: 50% 94%; }
+.pz-pet .pet { width: 100%; height: 100%; }
+.pz-pet:not(.is-playing) .pet * { animation: none; }
+.pz-pet.is-playing .pet { transform-origin: 50% 94%; animation: pa-play 620ms infinite; }
+.pz-pet.is-late .pet { animation-delay: -310ms; }
+@keyframes pa-play {
+  0%, 100% { transform: none; } 16% { transform: scale(1.08, .88); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  50% { transform: translateY(-26%) scale(.96, 1.05) rotate(5deg); animation-timing-function: cubic-bezier(.5, 0, 1, .5); } 82% { transform: scale(1.05, .93); }
+}

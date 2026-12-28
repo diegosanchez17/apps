@@ -66,10 +66,13 @@ export function grassFor(people: Person[], now: number, before: ReadonlySet<stri
 export const apart = (a: Point, b: Point): number => Math.max(Math.abs(a.x - b.x) / 50, Math.abs(a.y - b.y) / 135);
 // Where the feet of who sits on a wall are.
 const SHINS = 30;
+export const seatedOn = (spots: readonly Spot[]): Point[] => spots.filter((spot) => WALLS.includes(spot)).map(({ x, y }) => ({ x, y: y + SHINS }));
+// How far under its spot the ground is, for whoever sits or hangs.
+export const floorOf = (spot?: Spot): number => (spot ? BOX[spot.pose].below * spot.scale : 0);
 
 // Somewhere to walk to: of a few tries, the first where nobody is covered or, with the square full, the clearest.
 export function walkTarget(taken: readonly Point[], random: () => number, spots: readonly Spot[] = [], ground = WALK_AREA): Point {
-  const others = [...taken, ...spots.filter((spot) => WALLS.includes(spot)).map(({ x, y }) => ({ x, y: y + SHINS }))];
+  const others = [...taken, ...seatedOn(spots)];
   let best: Point = { x: 0, y: 0 };
   let room = -1;
   for (let i = 0; i < 80 && room < 1; i++) {

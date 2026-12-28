@@ -5,11 +5,18 @@ import './plaza.css';
 import { animate, prefersReducedMotion } from '../shared/motion';
 import type { FriendsState } from './friends-view';
 import { keepIds, labelOf, lineOf, moodOf, statusOf, peopleOf, skyAt, type Person } from './plaza';
+import { playScene, SHOWN, topicSvg, type Actor } from './plaza-acts';
 import { createClock, type Clock } from './plaza-clock';
+import { besideOf, GAP, meetingAt, pickScene, routeTo, type Scene } from './plaza-meet';
+import { followOn, petSpot } from './plaza-pets';
 import { poseOf, setOff, stepOn, type Pace, type Stride } from './plaza-steps';
-import { bubbleHtml, figureArt, figureHtml, fitScene, FLOWER, GRASS, grassFor, headroom, plazaNote, PLAZA_NAME, scaleAt, spotsFor, walkTarget, WALK_AREA, type Ground, type Point, type Spot } from './plaza-view';
+import { bubbleHtml, figureArt, figureHtml, fitScene, floorOf, FLOWER, GRASS, grassFor, headroom, plazaNote, PLAZA_NAME, scaleAt, seatedOn, spotsFor, walkTarget, WALK_AREA, type Ground, type Point, type Spot } from './plaza-view';
 import { frontAir, parkAir, SCENE, sceneSvg, skyAir } from './plaza-scene';
 import { isChristmas } from './character';
+import { rigSvg } from './character-art';
+import { DOINGS } from './home-life';
+import { petSvg } from './pet-art';
+import { caughtPose, poseRig } from './rig';
 
 export interface PlazaContext {
   me(): Person;
@@ -26,10 +33,19 @@ interface Guy {
   el: HTMLElement;
   place: Point;
   walk?: Walk;
+  // What it is taking part in, to call it off.
+  scene?: AbortController;
+  // Until when it is in better spirits, sad as it was.
+  cheered: number;
+  pet?: Pet;
   off: AbortController;
 }
 
-interface Walk { from: Point; to: Point; length: number; pace: Pace; lean: number; stride: Stride; sorted: number; limbs: HTMLElement[]; end(): void }
+// `to`: where it is wanted when it is not just beside its owner.
+interface Pet { el: HTMLElement; place: Point; side: 1 | -1; to?: Point; hop: number }
+
+// `goal`: where it is going in the end, past the next turn.
+interface Walk { from: Point; to: Point; goal: Point; length: number; pace: Pace; lean: number; stride: Stride; sorted: number; limbs: HTMLElement[]; end(isThere: boolean): void }
 
 export const plazaSlot = '<div class="plaza-slot"></div>';
 
@@ -37,6 +53,11 @@ const TOUCH_FACES = ['guino', 'lengua', 'enamorada', 'picara', 'beso'];
 const BUBBLE_MS = 6000;
 const HOP_MS = 560; // plaza.css: pz-hop
 const SIGH_MS = 2200; // plaza.css: pz-sigh
+const CHEERED_MS = 40_000;
+const FIRST_SCENE_MS = 2200;
+const SCENE_GAP_MS = [6000, 10_000] as const;
+const MAX_SCENES = 2;
+const MAX_ALONE = 2;
 const between = (from: number, to: number): number => from + Math.random() * (to - from);
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
@@ -56,6 +77,8 @@ let leaving = new AbortController();
 let paused = false;
 let ticking = 0;
 let lastFrame = 0;
+let scenes = 0;
+let alone = 0;
 
 const people = (): HTMLElement => root!.querySelector('.pz-people')!;
 const part = (guy: Guy, name: string): HTMLElement => guy.el.querySelector(`.pz-${name}`)!;
@@ -72,6 +95,7 @@ function put(guy: Guy): void {
   guy.el.style.setProperty('--s', depth(guy, guy.place).toFixed(4));
   part(guy, 'fig').style.transform = sized(guy, guy.place);
   if (!isHeld(guy)) sort(guy);
+  if (guy.pet) putPet(guy.pet);
 }
 
 // Who is nearer goes in front; resting ones by where their seat meets the ground, or the bar's posts.
@@ -99,64 +123,265 @@ function layout(): void {
 
 const act = (guy: Guy, name: string): void => { part(guy, 'fig').dataset.act = name; };
 const isHeld = (guy: Guy): boolean => bubble?.guy === guy;
-// Until what it says is over.
+const isBusy = (guy: Guy): boolean => isHeld(guy) || !!guy.scene;
+// Until what it says, or what it does with the others, is over.
 async function released(guy: Guy): Promise<void> {
-  while (isHeld(guy) && !guy.off.signal.aborted) await clock.wait(200, guy.off.signal);
+  while ((isBusy(guy) || guy.walk) && !guy.off.signal.aborted) await clock.wait(200, guy.off.signal);
 }
 
 // How each one goes about: units per second, how long a step takes and how far the legs swing.
 const PACE: Record<'lively' | 'calm' | 'sad', Pace> = { lively: { speed: 46, step: 300, swing: 15 }, calm: { speed: 28, step: 430, swing: 15 }, sad: { speed: 13, step: 720, swing: 9 } };
 
+const isSadNow = (guy: Guy): boolean => moodOf(guy.person, Date.now()) === 'sad' && !guy.cheered;
+
 async function live(guy: Guy, first: number): Promise<void> {
   const { signal } = guy.off;
-  const mood = moodOf(guy.person, Date.now());
-  const isLively = mood === 'today';
-  const isSad = mood === 'sad';
+  const isLively = moodOf(guy.person, Date.now()) === 'today';
   await clock.wait(first, signal);
   while (!signal.aborted) {
     await released(guy);
     if (signal.aborted) return;
-    await walk(guy, PACE[isLively ? 'lively' : isSad ? 'sad' : 'calm']);
+    if (guy.cheered && guy.cheered < Date.now()) { guy.cheered = 0; redraw(guy); }
+    const isSad = isSadNow(guy);
+    await goTo(guy, walkTarget(placesTaken([guy]), Math.random, [], guy.ground), PACE[isLively ? 'lively' : isSad ? 'sad' : 'calm']);
     if (signal.aborted) return;
-    if (isLively && !isHeld(guy)) {
-      act(guy, 'cheer');
-      await clock.wait(HOP_MS * 3, signal);
-      if (!isHeld(guy)) act(guy, 'idle');
-    }
-    if (isSad && !isHeld(guy)) {
-      act(guy, 'sigh');
-      await clock.wait(SIGH_MS, signal);
-      if (!isHeld(guy)) act(guy, 'idle');
-    }
+    if (isBusy(guy)) continue;
+    if (isLively) await gesture(guy, 'cheer', HOP_MS * 3);
+    if (isSad) await gesture(guy, 'sigh', SIGH_MS);
+    if (!isSad && Math.random() < 0.4) await onItsOwn(guy);
     await clock.wait(isLively ? between(900, 1800) : between(900, 4200), signal);
   }
 }
 
+async function gesture(guy: Guy, name: string, ms: number): Promise<void> {
+  act(guy, name);
+  await clock.wait(ms, guy.off.signal);
+  if (!isBusy(guy)) act(guy, 'idle');
+}
+
 const limbsOf = (guy: Guy): HTMLElement[] => ['leg-l', 'leg-r', 'body'].map((name) => guy.el.querySelector<HTMLElement>(`.walk-${name}`)!);
 
-function walk(guy: Guy, pace: Pace): Promise<void> {
-  const others = [...guys.values()].filter((one) => one !== guy && !one.spot).map((one) => one.walk?.to ?? one.place);
+// Where there is or is going to be somebody, but for `but`.
+const placesTaken = (but: readonly Guy[]): Point[] => [
+  ...[...guys.values()].filter((one) => !but.includes(one) && !one.spot).map((one) => one.walk?.goal ?? one.place), ...seatedOn([...spots.values()]),
+];
+
+// All the way there, around the walls. Whoever is called somewhere else on the way goes there without stopping.
+async function goTo(guy: Guy, goal: Point, pace: Pace): Promise<void> {
+  for (const to of routeTo(guy.place, goal)) {
+    if (!await walk(guy, to, goal, pace)) return;
+  }
+}
+
+// Resolves to whether it got there.
+function walk(guy: Guy, to: Point, goal: Point, pace: Pace): Promise<boolean> {
   const from = guy.place;
-  const to = walkTarget(others, Math.random, [...spots.values()], guy.ground);
+  const stride: Stride = guy.walk ? { ...guy.walk.stride, gone: 0 } : setOff();
+  guy.walk?.end(false);
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  if (guy.pet && Math.abs(to.x - from.x) > 12) guy.pet.side = to.x > from.x ? -1 : 1;
+  if (guy.off.signal.aborted) return Promise.resolve(false);
   act(guy, 'walk');
   return new Promise((resolve) => {
-    const end = (): void => {
-      guy.off.signal.removeEventListener('abort', end);
+    const callOff = (): void => end(false);
+    const end = (isThere: boolean): void => {
+      guy.off.signal.removeEventListener('abort', callOff);
       guy.walk = undefined;
-      resolve();
+      resolve(isThere);
     };
-    guy.off.signal.addEventListener('abort', end);
-    guy.walk = {
-      from, to, pace, end, length: Math.hypot(to.x - from.x, to.y - from.y), lean: Math.max(-3, Math.min(3, (to.x - from.x) / 30)), stride: setOff(), sorted: 0,
-      limbs: limbsOf(guy),
-    };
+    guy.off.signal.addEventListener('abort', callOff);
+    guy.walk = { from, to, goal, pace, end, length, lean: Math.max(-3, Math.min(3, (to.x - from.x) / 30)), stride, sorted: 0, limbs: limbsOf(guy) };
     keepTicking();
   });
 }
 
+// ---------- Together ----------
+
+const petOf = (guy: Guy): boolean => !!guy.pet;
+const rigOf = (guy: Guy): SVGSVGElement | null => guy.el.querySelector<SVGSVGElement>('.rig');
+
+// While a scene lasts it is a puppet, which can lift its arms. Another face is another drawing, in the same pose.
+function puppet(guy: Guy, name: string, { face, side = 'r' }: { face?: string; side?: 'l' | 'r' } = {}): void {
+  let rig = rigOf(guy);
+  let caught: string[] | undefined;
+  const mood = face ?? rig?.dataset.face ?? 'sonrisa';
+  if (!rig || rig.dataset.face !== mood) {
+    caught = rig ? caughtPose(rig) : undefined;
+    part(guy, 'jump').innerHTML = rigSvg({ ...guy.person.character, mood });
+    rig = rigOf(guy)!;
+    rig.dataset.face = mood;
+    act(guy, 'scene');
+  }
+  rig.classList.toggle('is-lefty', side === 'l');
+  poseRig(rig, name, caught);
+}
+
+function say(guy: Guy, what?: Parameters<typeof topicSvg>[0]): void {
+  guy.el.querySelector('.pz-talk')?.remove();
+  if (what) part(guy, 'fig').insertAdjacentHTML('beforeend', `<span class="pz-talk">${topicSvg(what)}</span>`);
+}
+
+// Back to the light drawing, wherever its legs were.
+function redraw(guy: Guy): void {
+  say(guy);
+  if (isHeld(guy) || guy.spot) return;
+  part(guy, 'jump').innerHTML = standing(guy);
+  redrawn(guy);
+  act(guy, guy.walk ? 'walk' : 'idle');
+}
+
+// `run` has them all until it ends or something calls it off: a touch, somebody who leaves.
+async function together(crew: Guy[], run: (signal: AbortSignal) => Promise<void>): Promise<void> {
+  const off = new AbortController();
+  const { signal } = off;
+  for (const guy of crew) {
+    guy.scene = off;
+    guy.off.signal.addEventListener('abort', () => off.abort(), { signal });
+  }
+  await run(signal);
+  if (!signal.aborted) {
+    for (const guy of crew) { const rig = rigOf(guy); if (rig) poseRig(rig, 'idle'); }
+    await clock.wait(280, signal);
+  }
+  for (const guy of crew) {
+    if (guy.scene !== off) continue;
+    guy.scene = undefined;
+    if (guy.pet) { guy.pet.to = undefined; guy.pet.el.classList.remove('is-playing', 'is-late'); }
+    if (!guy.off.signal.aborted) redraw(guy);
+  }
+  off.abort();
+  keepTicking();
+}
+
+// Something for itself where it is.
+async function onItsOwn(guy: Guy): Promise<void> {
+  // Called away or touched meanwhile, it is not free any more.
+  if (alone >= MAX_ALONE || isBusy(guy) || guy.walk) return;
+  const doings = ['rope', 'stretch', 'curl', 'look', 'dance', ...(guy.pet?.side === 1 && guy.pet.place.x > guy.place.x ? ['pet', 'pet'] : [])] as (keyof typeof DOINGS)[];
+  const doing = pick(doings);
+  alone++;
+  await together([guy], async (signal) => {
+    puppet(guy, doing);
+    if (doing === 'pet') { guy.pet!.el.classList.add('is-playing'); show('heart', guy.pet!.place, 40); }
+    await clock.wait(DOINGS[doing], signal);
+  });
+  alone--;
+}
+
+// For a moment, `up` units over a point.
+function show(what: keyof typeof SHOWN, at: Point, up: number): void {
+  if (!root) return;
+  const el = document.createElement('span');
+  el.className = `pz-shown is-${what}`;
+  el.innerHTML = SHOWN[what];
+  const s = scaleAt(at.y);
+  el.style.transform = `${moved({ x: at.x, y: at.y - up * s })} scale(${(s * fit.k).toFixed(4)})`;
+  el.addEventListener('animationend', () => el.remove());
+  people().append(el);
+}
+
+const HEIGHT = { clap: 150, flash: 120, heart: 180 } as const;
+
+// Whoever is sad waits where it was going to take its next step.
+function haltOf({ place, walk: on }: Guy): Point {
+  if (!on) return place;
+  const left = on.length - on.stride.gone;
+  const step = Math.min(1, 5 / Math.max(left, 0.01));
+  return { x: place.x + (on.to.x - place.x) * step, y: place.y + (on.to.y - place.y) * step };
+}
+
+// Everybody to their places and the scene begins. Returns whether there was room for it.
+function begin({ kind, ids: cast }: Scene): boolean {
+  const crew = cast.map((id) => guys.get(id)!);
+  const taken = placesTaken(crew);
+  let goals: Point[] | undefined;
+  if (kind === 'comfort') {
+    const halt = haltOf(crew[0]);
+    const beside = besideOf(halt, taken);
+    // A little further back, so the arm goes behind.
+    goals = beside && [halt, { x: beside.x, y: beside.y - 1 }];
+  } else goals = meetingAt(crew.map((guy) => guy.place), GAP[kind], taken);
+  if (!goals) return false;
+  const places = goals;
+  const middle: Point = { x: places.reduce((sum, { x }) => sum + x, 0) / places.length, y: places[0].y };
+  scenes++;
+  void together(crew, async (signal) => {
+    const called = new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+    const actors = crew.map((guy, i): Actor => ({
+      x: places[i].x,
+      hasPet: petOf(guy),
+      arrive: async () => {
+        await Promise.race([goTo(guy, places[i], isSadNow(guy) ? PACE.sad : PACE.lively), called]);
+        if (guy.pet && !signal.aborted) { guy.pet.side = places[i].x < middle.x ? -1 : 1; keepTicking(); }
+      },
+      act: (name, options) => puppet(guy, name, options),
+      say: (what) => say(guy, what),
+      cheerUp: () => { guy.cheered = Date.now() + CHEERED_MS; },
+    }));
+    await playScene(kind, actors, {
+      signal,
+      wait: (ms) => clock.wait(ms, signal),
+      show: (what) => show(what, middle, HEIGHT[what]),
+      playPets: () => {
+        crew.filter(petOf).slice(0, 2).forEach(({ pet }, i) => {
+          pet!.to = { x: middle.x + (i ? 17 : -17), y: middle.y + 3 };
+          pet!.el.classList.add('is-playing');
+          pet!.el.classList.toggle('is-late', !!i);
+        });
+        keepTicking();
+      },
+    });
+  }).finally(() => { scenes--; });
+  return true;
+}
+
+// Every few seconds something happens between those who are only walking.
+async function direct(signal: AbortSignal): Promise<void> {
+  let last: Scene | undefined;
+  await clock.wait(FIRST_SCENE_MS, signal);
+  while (!signal.aborted) {
+    let isOn = scenes >= MAX_SCENES;
+    if (!isOn) {
+      const cast = [...guys.values()].filter((guy) => !guy.spot && !isBusy(guy)).map((guy) => ({ id: guy.person.id, isSad: moodOf(guy.person, Date.now()) === 'sad', isCheered: !!guy.cheered }));
+      const scene = pickScene(cast, last);
+      // With one going on, only two more: the puppets are heavier to draw.
+      if (scene && scenes) scene.ids = scene.ids.slice(0, 2);
+      isOn = !!scene && begin(scene);
+      if (isOn) last = scene;
+    }
+    await clock.wait(isOn ? between(...SCENE_GAP_MS) : 1200, signal);
+  }
+}
+
+// ---------- Pets ----------
+
+function putPet({ el, place, hop }: Pet): void {
+  el.style.transform = `${moved(place)} scale(${(scaleAt(place.y) * fit.k).toFixed(4)})`;
+  (el.firstElementChild as HTMLElement).style.transform = hop ? `translateY(${(-5 * Math.abs(Math.sin(hop))).toFixed(2)}px) rotate(${(4 * Math.sin(hop)).toFixed(2)}deg)` : '';
+  const order = String(Math.round(place.y) + 1);
+  if (el.style.zIndex !== order) el.style.zIndex = order;
+}
+
+const petGoal = (guy: Guy, pet: Pet): Point => pet.to ?? petSpot(guy.place, pet.side, floorOf(guy.spot));
+const isPetOff = (guy: Guy): boolean => { if (!guy.pet) return false; const { x, y } = petGoal(guy, guy.pet); return !!guy.pet.hop || guy.pet.place.x !== x || guy.pet.place.y !== y; };
+
+function petOn(guy: Guy, pet: Pet, ms: number): void {
+  const next = followOn(pet.place, petGoal(guy, pet), ms);
+  const isStill = next === pet.place;
+  // Whatever little jump it is in, it ends it.
+  const hop = pet.hop + Math.min(ms, 50) / 75;
+  pet.hop = isStill && Math.floor(hop / Math.PI) > Math.floor(pet.hop / Math.PI) ? 0 : isStill && !pet.hop ? 0 : hop;
+  pet.place = next;
+  putPet(pet);
+}
+
+// ---------- Frame by frame ----------
+
+const isMoving = (): boolean => [...guys.values()].some((guy) => guy.walk || isPetOff(guy));
+
 // One frame for everybody, only while somebody walks and the plaza is in sight.
 function keepTicking(): void {
-  if (ticking || paused || ![...guys.values()].some((guy) => guy.walk)) return;
+  if (ticking || paused || !isMoving()) return;
   lastFrame = performance.now();
   ticking = requestAnimationFrame(tick);
 }
@@ -170,8 +395,11 @@ function tick(now: number): void {
   const ms = Math.max(0, now - lastFrame);
   lastFrame = now;
   ticking = 0;
-  for (const guy of guys.values()) if (guy.walk) onward(guy, guy.walk, ms);
-  if (!paused && [...guys.values()].some((guy) => guy.walk)) ticking = requestAnimationFrame(tick);
+  for (const guy of guys.values()) {
+    if (guy.walk) onward(guy, guy.walk, ms);
+    if (guy.pet && isPetOff(guy)) petOn(guy, guy.pet, ms);
+  }
+  if (!paused && isMoving()) ticking = requestAnimationFrame(tick);
 }
 
 function onward(guy: Guy, walk: Walk, ms: number): void {
@@ -190,7 +418,7 @@ function onward(guy: Guy, walk: Walk, ms: number): void {
   if (!isThere) return;
   put(guy);
   if (!isHeld(guy)) act(guy, 'idle');
-  walk.end();
+  walk.end(true);
 }
 
 function pose({ stride, pace, lean, limbs: [left, right, body] }: Walk): void {
@@ -229,6 +457,8 @@ function placeBubble(): void {
 // `byHand`: touched with a finger or the mouse; from the keyboard or a screen reader it stays until closed.
 function openBubble(guy: Guy, byHand: boolean): void {
   closeBubble();
+  guy.scene?.abort();
+  say(guy);
   const now = Date.now();
   const el = document.createElement('div');
   el.className = 'pz-say';
@@ -257,7 +487,7 @@ function closeBubble(): void {
   window.setTimeout(() => el.remove(), 180);
   root!.querySelector('.pz-live')!.textContent = '';
   if (guy.off.signal.aborted) return;
-  part(guy, 'jump').innerHTML = guy.spot ? figureArt(guy.person, Date.now(), guy.spot) : standing(guy.person);
+  part(guy, 'jump').innerHTML = guy.spot ? figureArt(guy.person, Date.now(), guy.spot) : standing(guy);
   redrawn(guy);
   act(guy, guy.walk ? 'walk' : 'idle');
   sort(guy);
@@ -281,18 +511,29 @@ function onClick(event: MouseEvent): void {
 // ---------- Coming and going ----------
 
 // Whoever trained today has both drawings ready, so lifting the arms never waits for one.
-const standing = (person: Person): string => (moodOf(person, Date.now()) === 'today' && !prefersReducedMotion()
+const standing = ({ person, cheered }: Pick<Guy, 'person' | 'cheered'>): string => (moodOf(person, Date.now()) === 'today' && !prefersReducedMotion()
   ? `<span class="pz-down">${figureArt(person, Date.now())}</span><span class="pz-up">${figureArt(person, Date.now(), undefined, { armsUp: true })}</span>`
-  : figureArt(person, Date.now()));
+  : figureArt(person, Date.now(), undefined, cheered ? { face: 'sonrisa' } : {}));
+
+function arrivePet(person: Person, owner: Point, spot: Spot | undefined, before: Pet | undefined): Pet | undefined {
+  const id = person.card?.character?.pet;
+  if (!id) return undefined;
+  const el = document.createElement('span');
+  el.className = 'pz-pet';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<span>${petSvg(id)}</span>`;
+  people().append(el);
+  const side = before?.side ?? (Math.random() < 0.5 ? -1 : 1);
+  return { el, side, hop: 0, place: petSpot(owner, side, floorOf(spot)) };
+}
 
 function arrive(person: Person, key: string, spot: Spot | undefined, ground: Ground, before: Guy | undefined): Guy {
   const holder = document.createElement('div');
   holder.innerHTML = figureHtml(person, Date.now(), spot);
   const el = holder.firstElementChild as HTMLElement;
-  const walkers = [...guys.values()].filter((one) => !one.spot).map((one) => one.walk?.to ?? one.place);
-  const place = spot ?? (before && !before.spot && before.ground === ground ? before.place : walkTarget(walkers, Math.random, [...spots.values()], ground));
-  const guy: Guy = { person, key, spot, ground, el, place, off: new AbortController() };
-  if (!spot) part(guy, 'jump').innerHTML = standing(person);
+  const place = spot ?? (before && !before.spot && before.ground === ground ? before.place : walkTarget(placesTaken([]), Math.random, [], ground));
+  const guy: Guy = { person, key, spot, ground, el, place, cheered: 0, pet: arrivePet(person, place, spot, before?.pet), off: new AbortController() };
+  if (!spot) part(guy, 'jump').innerHTML = standing(guy);
   act(guy, 'idle');
   put(guy);
   return guy;
@@ -302,6 +543,7 @@ function send(guy: Guy): void {
   if (isHeld(guy)) closeBubble();
   guy.off.abort();
   guy.el.remove();
+  guy.pet?.el.remove();
 }
 
 // The list, the day or my own training changed: only who is different is drawn again.
@@ -384,6 +626,7 @@ export function enterPlaza(given: PlazaContext): void {
   const minute = window.setInterval(() => { if (!paused) updatePlaza(); }, 30_000);
   signal.addEventListener('abort', () => { watchApp.disconnect(); watchSize.disconnect(); window.clearInterval(minute); });
   updatePlaza();
+  if (!prefersReducedMotion()) void direct(signal);
 }
 
 // After each redraw of the app: back into its slot, as it was.
