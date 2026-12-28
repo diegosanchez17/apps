@@ -45,6 +45,7 @@ import { syncSplash } from './character-splash';
 import { enableBuddies, restBuddyHtml } from './buddy';
 import { DEFAULT_CHARACTER } from './character';
 import { liveAtHome, pleasePet, settleSays } from './home-life';
+import { fitHome } from './home-zoom';
 import { openEarnSheet, openItemSheet, renderShop, yours } from './shop-view';
 import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
@@ -241,8 +242,11 @@ function editStatus(): void {
 
 // By day the Minimi goes about its house while «Perfil» is on screen.
 let stillAtHome = (): void => {};
+let unfitHome = (): void => {};
 function mountHome(): void {
   stillAtHome();
+  unfitHome();
+  unfitHome = fitHome(app);
   stillAtHome = view !== 'profile' ? () => {}
     : liveAtHome(app.querySelector<HTMLElement>('.pf-stage'), minimiOf(data) ?? DEFAULT_CHARACTER, { isLively: moodOf(meFrom(data, Date.now()), Date.now()) === 'today', stature: 0.5 });
 }

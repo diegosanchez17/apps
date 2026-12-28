@@ -574,11 +574,8 @@ li:last-child > .li { border-bottom: 0; }
 .top.is-bare .top-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pf-room { position: relative; aspect-ratio: 375 / 290; min-height: 0; margin: 0 -16px; overflow: hidden; overflow: clip; container-type: inline-size; }
 /* Only the room cuts it, and `clip` cannot be scrolled: focusing something at its edge would shift the whole house.
-   Everything in it keeps the pixels it was drawn in, and grows or shrinks as one with the width there is. */
+   Everything in it keeps the pixels it was drawn in, and grows or shrinks as one with the width there is: home-zoom.ts sets --zoom. */
 .pf-stage { --zoom: 1; width: 375px; height: 290px; overflow: visible; transform: scale(var(--zoom)); transform-origin: 0 0; }
-/* The width there is over the drawn one, as a plain number. Without calc() Safari 16 makes it 0 and the house is gone, and
-   without the `1 *` the build takes the calc() out. If a browser gets it wrong all the same, the size of the narrowest phone. */
-@supports (scale: tan(atan2(1cqw, 1px))) { .pf-stage { --zoom: calc(1 * max(.85, tan(atan2(100cqw, 375px)))); } }
 @media (min-width: 562px) { .pf-room { margin-top: 12px; border-radius: var(--round-block); } }
 /* What it says is still read at its size, under the buttons and beside its head. */
 .pf-stage .hm-says {
