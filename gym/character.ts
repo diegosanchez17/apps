@@ -62,6 +62,7 @@ export const OPTIONS = {
   ],
   freckles: [{ id: 'no', label: 'Sin pecas' }, { id: 'si', label: 'Con pecas' }, { id: 'nariz', label: 'En la nariz' }, { id: 'muchas', label: 'Muchas' }],
   build: [{ id: 'delgada', label: 'Delgada' }, { id: 'media', label: 'Media' }, { id: 'ancha', label: 'Ancha' }, { id: 'musculosa', label: 'Musculosa' }, { id: 'grande', label: 'Grande' }],
+  figure: [{ id: 'recta', label: 'Recta' }, { id: 'femenina', label: 'Femenina' }, { id: 'masculina', label: 'Masculina' }],
   height: [{ id: 'baja', label: 'Baja' }, { id: 'media', label: 'Media' }, { id: 'alta', label: 'Alta' }],
   armInk: [
     { id: 'nada', label: 'Sin tatuaje' }, { id: 'alambre', label: 'Alambre' }, { id: 'tribal', label: 'Tribal' }, { id: 'corazon', label: 'Corazón' },
@@ -153,6 +154,11 @@ export const OPTIONS = {
     { id: 'tirantes', label: 'Tirantes' }, { id: 'top', label: 'Top' },
     { id: 'oversize', label: 'Camiseta ancha' }, { id: 'compresion', label: 'De compresión' },
     { id: 'corta', label: 'Sudadera corta' }, { id: 'asimetrico', label: 'Top de un hombro' },
+    { id: 'vestido-flores', label: 'Vestido de flores' }, { id: 'vestido-padel', label: 'Vestido de pádel' }, { id: 'vestido-fiesta', label: 'Vestido de fiesta' },
+    { id: 'vestido-largo', label: 'Vestido largo' }, { id: 'pichi', label: 'Pichi vaquero' },
+    { id: 'entallada', label: 'Chaqueta entallada' }, { id: 'cruzado', label: 'Top de ballet' }, { id: 'camisola', label: 'Camisola de encaje' },
+    { id: 'halter', label: 'Top halter' }, { id: 'corse', label: 'Top corsé' }, { id: 'volantes', label: 'Hombros al aire' },
+    { id: 'nudo', label: 'Camiseta con nudo' }, { id: 'blusa', label: 'Blusa con lazo' }, { id: 'rebeca', label: 'Rebeca de flores' }, { id: 'pelito', label: 'Chaqueta de pelito' },
     { id: 'culturista', label: 'De culturista' }, { id: 'cortavientos', label: 'Cortavientos' }, { id: 'acolchada', label: 'Plumífero' },
     { id: 'chandal', label: 'Chándal de rayas' }, { id: 'terciopelo', label: 'Chándal de terciopelo' },
     { id: 'baby', label: 'Camiseta mariposa' }, { id: 'superpuesta', label: 'Doble manga' },
@@ -170,8 +176,11 @@ export const OPTIONS = {
     { id: 'boxeo', label: 'De boxeo' }, { id: 'banador', label: 'Bañador de flores' }, { id: 'camuflaje', label: 'De camuflaje' }, { id: 'rotos', label: 'Vaquero roto' },
     { id: 'campana', label: 'De campana' }, { id: 'baggy', label: 'Vaquero ancho' },
     { id: 'pantalon-chandal', label: 'Chándal de rayas' }, { id: 'piratas', label: 'Piratas' }, { id: 'vaquera', label: 'Minifalda vaquera' },
-    { id: 'plisada', label: 'Falda plisada' }, { id: 'rectos', label: 'Vaquero con vuelta' },
-    { id: 'larga', label: 'Falda larga' }, { id: 'pinzas', label: 'De traje' }, { id: 'pijama', label: 'De pijama' }, { id: 'karate', label: 'De kimono' },
+    { id: 'plisada', label: 'Falda plisada' }, { id: 'volantes', label: 'Falda de volantes' }, { id: 'tul', label: 'Falda de tul' },
+    { id: 'padel', label: 'Falda de pádel' }, { id: 'satinada', label: 'Falda satinada' }, { id: 'larga', label: 'Falda larga' },
+    { id: 'cruzadas', label: 'Mallas de talle alto' }, { id: 'calentadores', label: 'Con calentadores' }, { id: 'vaquero-corto', label: 'Vaquero corto' },
+    { id: 'palazzo', label: 'Pantalón palazzo' }, { id: 'rectos', label: 'Vaquero con vuelta' },
+    { id: 'pinzas', label: 'De traje' }, { id: 'pijama', label: 'De pijama' }, { id: 'karate', label: 'De kimono' },
   ],
   bottomColor: CLOTHES,
   shoes: [
@@ -180,6 +189,8 @@ export const OPTIONS = {
     { id: 'altas', label: 'De baloncesto' }, { id: 'halterofilia', label: 'De halterofilia' }, { id: 'militares', label: 'Botas militares' },
     { id: 'agua', label: 'Botas de agua' }, { id: 'zapatos', label: 'Zapatos de vestir' }, { id: 'zuecos', label: 'Zuecos de goma' },
     { id: 'patines', label: 'Patines' }, { id: 'conejo', label: 'De conejito' },
+    { id: 'bailarinas', label: 'Bailarinas' }, { id: 'merceditas', label: 'Merceditas' }, { id: 'tacones', label: 'Tacones' },
+    { id: 'alpargatas', label: 'Alpargatas de cuña' }, { id: 'botas-altas', label: 'Botas altas' },
   ],
   shoesColor: CLOTHES,
 } as const satisfies Record<string, readonly Option[]>;
@@ -191,7 +202,7 @@ export const TRAITS = Object.keys(OPTIONS) as Trait[];
 
 // The character of the opening screen, drawn exactly as it always was.
 export const DEFAULT_CHARACTER: Readonly<Character> = {
-  skin: 'calido', mood: 'sonrisa', eyes: 'felices', eyeColor: 'negros', brows: 'sin', freckles: 'no', build: 'media', height: 'media',
+  skin: 'calido', mood: 'sonrisa', eyes: 'felices', eyeColor: 'negros', brows: 'sin', freckles: 'no', build: 'media', figure: 'recta', height: 'media',
   armInk: 'nada', bodyInk: 'nada', legInk: 'nada', marks: 'nada',
   hair: 'puntas', hairColor: 'castano-oscuro', beard: 'ninguna', glasses: 'ninguna', earrings: 'aros', head: 'nada', headColor: 'granate', item: 'batido',
   top: 'estampada', topColor: 'negro', bottom: 'bolsillos', bottomColor: 'oliva', shoes: 'clasicas', shoesColor: 'negro',
@@ -219,8 +230,18 @@ export function fixCharacter(raw: unknown): Character | undefined {
 // Only on the drawings of the app; the character itself and the editor stay as chosen.
 export const isChristmas = (now: Date): boolean => now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
 export const isKept = (head: string): boolean => head === 'panuelo' || head === 'turbante';
-export const dressForSeason = (character: Character, now = new Date()): Character =>
-  (!isKept(character.head) && isChristmas(now) ? { ...character, head: 'navidad' } : character);
+// In the middle of it, New Year's Eve and New Year's Day: a party hat instead. And the twelve grapes in the hand from
+// the morning of the 31st until that night is over, whatever they hold.
+export const isNewYear = (now: Date): boolean => (now.getMonth() === 11 && now.getDate() === 31) || (now.getMonth() === 0 && now.getDate() === 1);
+const NIGHT = { from: 21, to: 7 } as const;
+export const isGrapeTime = (now: Date): boolean => isNewYear(now) && (now.getMonth() === 11 || now.getHours() < NIGHT.to);
+// The night itself, that of the fireworks over the plaza: the same hours as its night sky (plaza.ts).
+export const isNewYearsNight = (now: Date): boolean => isGrapeTime(now) && (now.getMonth() === 0 || now.getHours() >= NIGHT.from);
+export function dressForSeason(character: Character, now = new Date()): Character {
+  const head = isKept(character.head) || !isChristmas(now) ? character.head : isNewYear(now) ? 'nochevieja' : 'navidad';
+  const item = isGrapeTime(now) ? 'uvas' : character.item;
+  return head === character.head && item === character.item ? character : { ...character, head, item };
+}
 
 export const NAME_LENGTH = 12;
 export const fixName = (raw: unknown): string | undefined =>

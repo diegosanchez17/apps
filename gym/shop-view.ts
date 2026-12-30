@@ -5,7 +5,7 @@
 import { coinArt, coinMini } from './coin-art';
 import { escapeHtml } from '../shared/html';
 import { icon, type IconName } from '../shared/icons';
-import { sample, type CelebrationStyle } from './celebrate';
+import { sample, type ForSale } from './celebrate-sample';
 import { DEFAULT_CHARACTER } from './character';
 import { characterSvg } from './character-art';
 import { itemSvg } from './character-items';
@@ -63,7 +63,7 @@ function preview(item: ShopItem): string {
         <i class="sh-phone-bar"></i><i class="sh-phone-hero"></i><i></i><i></i><i class="sh-phone-short"></i></span>`;
     }
     case 'celebration':
-      return `<img class="sh-sample" src="${sample(item.id as CelebrationStyle)}" alt="" width="88" height="56">`;
+      return `<img class="sh-sample" src="${sample(item.id as ForSale)}" alt="" width="142" height="96">`;
     case 'home':
       return homeThumb(item.id as HomeId);
     case 'pet':
@@ -129,7 +129,7 @@ function largePreview(data: GymData, item: ShopItem): string {
   if (item.kind !== 'home' && item.kind !== 'pet' && item.kind !== 'item') return preview(item);
   const minimi = minimiOf(data) ?? DEFAULT_CHARACTER;
   // Closer, from the waist up: the object is what is being bought.
-  if (item.kind === 'item') return homeThumb(homeOf(data)) + characterSvg({ ...minimi, item: item.id }, { view: '46 76 108 94', className: 'sh-holder' });
+  if (item.kind === 'item') return homeThumb(homeOf(data)) + characterSvg({ ...minimi, item: item.id }, { view: '46 76 108 94', className: 'sh-holder', season: 'hat' });
   const tenant = characterSvg(minimi, { view: '40 82 120 174', className: 'sh-tenant', shake: false });
   return item.kind === 'home' ? preview(item) + tenant : homeThumb(homeOf(data)) + tenant + petSvg(item.id as PetId, 'hm-pet');
 }

@@ -209,8 +209,30 @@ const wait = (seconds: number, lasts: number): string => `animation-delay:${n(-s
 
 const CLOUD = '<path d="M14 44a13 13 0 0 1 2-26 20 20 0 0 1 36-9 16 16 0 0 1 26 9 13 13 0 0 1 6 26Z" fill="var(--pz-cloud)" /><path d="M14 44a13 13 0 0 1-9-20q8 12 26 10 22 8 36-2 16 4 26-6a13 13 0 0 1-9 18Z" fill="var(--pz-cloud-2)" />';
 
-// The sky, behind everything.
-export function skyAir(): string {
+// Fireworks of New Year's Eve: where each one opens, how wide, its two colours and its turn. Behind the city and the trees.
+const BOOMS = [
+  [92, 128, 62, '#ffd25c', '#fff3c4', 0, 5.2], [292, 112, 70, '#ff6f7d', '#ffd1c9', 1.7, 6.1], [196, 168, 50, '#62dcc0', '#dcfff4', 3.1, 4.7],
+  [340, 186, 44, '#ffd25c', '#fff3c4', 4.1, 5.7], [40, 196, 46, '#7db4ff', '#e2efff', 2.4, 6.6], [212, 70, 58, '#ff9ed2', '#ffe3f3', 4.9, 7.3],
+] as const;
+// Open, around (r, r): sparks that thin out towards the middle, and a shorter ring between them.
+function boom(r: number, color: string, light: string): string {
+  const ring = (count: number, from: number, to: number, turn: number, stroke: string, width: number): string => range(count).map((i) => {
+    const angle = ((i + turn) / count) * Math.PI * 2;
+    const on = (at: number): string => `${n(r + Math.cos(angle) * r * at)} ${n(r + Math.sin(angle) * r * at)}`;
+    return `<path d="M${on(from)}L${on(to)}" stroke="${stroke}" stroke-width="${width}" /><path d="M${on(to)}h.01" stroke="${light}" stroke-width="${width * 1.7}" />`;
+  }).join('');
+  return `<g fill="none" stroke-linecap="round">${ring(16, 0.42, 0.94, 0, color, 1.9)}${ring(10, 0.2, 0.56, 0.5, light, 1.3)}</g>`;
+}
+// Still, for the way in (plaza-view.ts). `view` is that of its scene.
+export const boomsSvg = (view: string): string => `<svg class="pz-booms" viewBox="${view}" aria-hidden="true">${BOOMS.slice(0, 5).map(([x, y, r, color, light]) =>
+  `<g transform="translate(${x - r * 0.7} ${y + 26 - r * 0.7}) scale(.7)">${boom(r, color, light)}</g>`).join('')}</svg>`;
+// Each one goes up as a spark and opens where it stops: two layers in step.
+const fireworks = (): string => BOOMS.map(([x, y, r, color, light, turn, lasts]) => `
+    ${piece('pz-rocket', [x - 1.5, y, 3, 22], `<path d="M1.5 1.5V20" stroke="${light}" stroke-width="2" stroke-linecap="round" />`, wait(turn, lasts))}
+    ${piece('pz-boom', [x - r, y - r, r * 2, r * 2], boom(r, color, light), wait(turn, lasts))}`).join('');
+
+// The sky, behind everything. `isParty`: with the fireworks, which plaza.css only lets off that night.
+export function skyAir(isParty = false): string {
   const random = seeded(86);
   const stars = range(70).map((i) => `<circle cx="${n(random() * 1100)}" cy="${n(random() * 420)}" r="${n(0.7 + random() * 1.1)}" ${i % 3 ? 'opacity=".6"' : ''} />`).join('');
   return air('is-sky', `
@@ -221,7 +243,7 @@ export function skyAir(): string {
     ${piece('pz-cloud', [20, 72, 98, 48], CLOUD, wait(20, 90))}${piece('pz-cloud', [210, 112, 74, 36], `<g transform="scale(.75)">${CLOUD}</g>`, wait(70, 120))}${piece('pz-cloud', [-260, 40, 98, 48], CLOUD, wait(45, 100))}${piece('pz-cloud', [560, 70, 98, 48], CLOUD, wait(10, 110))}
     ${piece('pz-balloon', [84, 60, 46, 72], `<path d="M23 1C9 1 1 11 1 23c0 13 12 20 15 29h14c3-9 15-16 15-29C45 11 37 1 23 1Z" fill="var(--pz-inlay)" /><path d="M23 1c-7 0-11 10-11 22 0 13 5 20 7 29h8c2-9 7-16 7-29C34 11 30 1 23 1Z" fill="#fff3df" /><path d="M23 1c-3 0-4 10-4 22 0 13 1 20 2 29h4c1-9 2-16 2-29C27 11 26 1 23 1Z" fill="var(--pz-inlay)" />
       <path d="M17 52l2 9M29 52l-2 9" stroke="#6d4b3f" stroke-width="1" /><rect x="17.500" y="60" width="11" height="9" rx="2.500" fill="#a86d3c" />`)}
-    ${piece('pz-birds', [40, 136, 60, 24], '<path d="M2 10q6-7 10 0 5-7 10 0M26 18q5-6 8 0 4-6 8 0M40 6q4-5 7 0 4-5 7 0" fill="none" stroke="var(--pz-bird)" stroke-width="1.800" stroke-linecap="round" />')}`);
+    ${piece('pz-birds', [40, 136, 60, 24], '<path d="M2 10q6-7 10 0 5-7 10 0M26 18q5-6 8 0 4-6 8 0M40 6q4-5 7 0 4-5 7 0" fill="none" stroke="var(--pz-bird)" stroke-width="1.800" stroke-linecap="round" />')}${isParty ? fireworks() : ''}`);
 }
 
 // Between the park and the people: the water.

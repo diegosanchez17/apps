@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseDef, RoutineDay, RoutineExercise, Session, SetLog } from './data';
-import { addToday, canSkip, fixToday, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday } from './today';
+import { addToday, canSkip, fixToday, restToday, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday } from './today';
 
 const NOW = new Date(2026, 11, 22, 18);
 const TOMORROW = new Date(2026, 11, 23, 9);
@@ -282,6 +282,18 @@ describe('syncToday', () => {
     const once = structuredClone(draft);
     sync();
     expect(draft).toEqual(once);
+  });
+});
+
+describe('restToday', () => {
+  it('changes the rest of one that is only there today and leaves those of the routine to it', () => {
+    const { day, draft, sync } = setup();
+    swapToday(draft, day, 'bench', 'press', NOW);
+    sync();
+    expect(restToday(draft, 'press', 180)).toBe(true);
+    expect(todayDay(day, draft).exercises.find((e) => e.exerciseId === 'press')!.restSeconds).toBe(180);
+    expect(restToday(draft, 'fly', 180)).toBe(false);
+    expect(day.exercises.map((e) => e.restSeconds)).toEqual([120, 120, 120]);
   });
 });
 

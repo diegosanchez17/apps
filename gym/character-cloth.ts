@@ -44,6 +44,12 @@ export const gleam = (color: string, d: string, width = 1.7): string => (isLight
 export const star = (x: number, y: number, size: number, color: string): string =>
   `<path transform="translate(${x} ${y}) scale(${size})" d="M0-5L1.5-1.6L5-1.3L2.3 1L3.2 4.6L0 2.6L-3.2 4.6L-2.3 1L-5-1.3L-1.5-1.6Z" fill="${color}" />`;
 
+export const neck = (skin: string): string => `<rect x="95" y="130" width="10" height="13" rx="3" fill="${skin}" />`;
+
+// A ribbon tied around 0,0, about 14 wide.
+export const bow = (x: number, y: number, size: number, color: string): string =>
+  `<g transform="translate(${x} ${y}) scale(${size})">${line('M-.8.8L-3.2 7M.8.8L3.2 6.4', darker(color, 0.1), 1.9)}${fill('M0 0Q-3-4-6.6-3.4Q-7.8 0-6.6 3.4Q-3 3.8 0 0ZM0 0Q3-4 6.6-3.4Q7.8 0 6.6 3.4Q3 3.8 0 0Z', color)}${line('M-1.8-.2L-4.8-.8M1.8-.2L4.8-.8', edge(color), 0.9)}<rect x="-1.5" y="-1.8" width="3" height="3.6" rx="1.2" fill="${darker(color, 0.18)}" /></g>`;
+
 // Two colours of flowers and one of leaves, for the prints.
 export const tropical = (color: string): [string, string, string] =>
   (isLight(color) ? ['#ee6a7c', '#f0a04b', '#58a58a'] : ['#fff6e6', '#ffb3a7', isDark(color) ? '#3f9a6e' : darker(color, 0.32)]);

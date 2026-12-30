@@ -39,7 +39,7 @@ export function paintBank(element: HTMLElement, color = BANK_COLOR): void {
 
 // A «Qué trabaja» line standing for each muscle group, to draw its silhouette on the group cards.
 export const GROUP_FOCUS: Record<string, string> = {
-  Pecho: 'Pectoral mayor', Espalda: 'Dorsal ancho', Hombro: 'Deltoides lateral', Trapecio: 'Trapecio: superior, medio e inferior',
+  Pecho: 'Pectoral mayor', Espalda: 'Dorsal ancho', Hombro: 'Deltoides anterior y deltoides lateral', Trapecio: 'Trapecio: superior, medio e inferior',
   Bíceps: 'Bíceps', Tríceps: 'Tríceps', Antebrazo: 'Flexores de la muñeca', Abdomen: 'Recto abdominal', Lumbar: 'Erectores espinales',
   Cuádriceps: 'Cuádriceps', Femoral: 'Isquiotibiales', Glúteo: 'Glúteo mayor', 'Aductores y abductores': 'Aductores', Gemelo: 'Gemelos',
 };

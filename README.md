@@ -24,7 +24,8 @@ npm test
 - Supabase keeps 30 days of earlier versions, to give back a lost workout by hand (`supabase/versions.sql`, steps in `supabase/README.md`).
 - One-time setup (project, auth settings, SQL, GitHub variables): [`supabase/README.md`](supabase/README.md). Locally, `.env.local` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - No emails yet: a forgotten password is changed by hand in Supabase → Authentication → Users.
-- The exercise sheets show an animated figure instead of photos: the videos in `gym/moves/`, recorded by `npm run figure` (`scripts/gym-figure/README.md`). The figure derives from [Écorché](https://github.com/Charleeh/ecorche), BodyParts3D and Z-Anatomy, so those videos are CC BY-SA 4.0 (`gym/moves/LICENSE.md`).
+- The picture of a workout or a month (`gym/share-image.ts`) and the spreadsheet with every set (`gym/workouts-csv.ts`) are made on the phone and handed to its share sheet; the app uploads neither.
+- The exercise sheets show an animated figure instead of photos: the videos in `gym/moves/`, recorded by `npm run figure` (`scripts/gym-figure/README.md`). The figure derives from [Écorché](https://github.com/Charleeh/ecorche), BodyParts3D and Z-Anatomy, so those videos are CC BY-SA 4.0 (`gym/moves/LICENSE.md`), and so is the body of the muscle maps, taken from the same figure by `npm run figure:body` (`gym/body/LICENSE.md`).
 
 ## Mis Viajes
 

@@ -283,6 +283,12 @@ li:last-child > .li { border-bottom: 0; }
   font-size: 14px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
 .wk-chip.is-raise { background: color-mix(in srgb, var(--ok) 14%, var(--bg)); color: color-mix(in srgb, var(--ok) 60%, var(--text)); }
+/* These two open something, so they are touched like buttons: taller than they look. */
+button.wk-chip { position: relative; display: inline-flex; align-items: center; gap: 4px; border: 0; }
+button.wk-chip::before { content: ""; position: absolute; inset: -6px 0; }
+button.wk-chip .icon { width: 13px; height: 13px; }
+button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.wk-chip.is-stall { background: color-mix(in srgb, var(--warn) 14%, var(--bg)); color: color-mix(in srgb, var(--warn) 60%, var(--text)); }
 :is(.wk-chip.is-rest, .wk-chip.is-guide) { color: var(--muted); font-weight: 600; }
 /* The circle is small; what is touched is not. Its middle is that of the capitals, at any size of the name. */
 .wk-help { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; margin: 0 0 0 8px; padding: 0; border: 0; background: none; color: var(--muted); top: -.08em; vertical-align: middle; }
@@ -498,6 +504,26 @@ li:last-child > .li { border-bottom: 0; }
 .month-key li { min-width: 0; overflow-wrap: anywhere; }
 .month-key i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
 
+/* «Tu mes» (summary-view.ts): what it added up to, beside the month before. */
+.month-more { min-height: 48px; margin-top: 14px; font-size: 16px; }
+.ms { display: grid; padding-bottom: 8px; }
+.ms-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.ms-figs > div { min-width: 0; padding: 14px 12px; border-radius: var(--round-card); background: var(--surface-2); }
+.ms-figs dt { font-size: 14px; font-weight: 500; color: var(--muted); }
+.ms-figs dd { margin: 2px 0 0; }
+.ms-figs b { display: block; font-size: clamp(15px, 5vw, 20px); line-height: 1.3; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.ms-figs small { display: flex; align-items: center; gap: 3px; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ms-figs .is-up { color: color-mix(in srgb, var(--ok) 60%, var(--text)); }
+.ms-figs small .icon { flex: none; width: 13px; height: 13px; }
+.ms h3 { margin: 24px 0 0; font-family: var(--font); font-size: 17px; font-weight: 700; }
+.ms-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 600; }
+.ms-key i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--zone); }
+.ms-key .is-low { --zone: var(--warn); }
+.ms-key .is-ok { --zone: var(--ok); }
+.ms-key .is-high { --zone: var(--over); }
+.ms-key + .pr-note { text-align: center; }
+.ms .go { margin-top: 24px; }
+
 /* Every week in grey, this one in ink; its number stands inside the bar. */
 .metric-seg { background: var(--surface); }
 .pr .metric-seg { background: var(--surface-2); }
@@ -510,6 +536,11 @@ li:last-child > .li { border-bottom: 0; }
 .chart .week-value.is-now { fill: var(--bg); }
 .chart .dot { stroke: var(--bg); }
 
+/* The body in the colours of the groups under it. */
+.muscle-body.is-zones { height: 196px; margin: 16px auto 0; }
+.is-zones .is-low { fill: var(--warn); }
+.is-zones .is-ok { fill: var(--ok); }
+.is-zones .is-high { fill: var(--over); }
 .mv-groups { margin-top: 16px; }
 .mv-group-title { font-size: 14px; }
 .mv-row, .mv-pending summary { font-size: 14px; }
@@ -656,6 +687,7 @@ li:last-child > .li { border-bottom: 0; }
 .settings .li { min-height: 56px; cursor: pointer; }
 .settings label.li { padding-block: 0; }
 .settings div.li { cursor: default; }
+.settings .li small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 500; line-height: 1.35; }
 /* The choice is plain text at the end of its line; the whole line opens it. */
 .settings .select { min-width: 0; max-width: 62%; }
 .settings .select select { width: 100%; min-height: 54px; padding: 0 24px 0 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 500; text-align: right; text-align-last: right; text-overflow: ellipsis; }
@@ -719,6 +751,8 @@ li:last-child > .li { border-bottom: 0; }
 .fr-plus { background: var(--text); color: var(--bg); }
 
 /* ---------- Sheets and the exercise bank ---------- */
+
+.rest-choices .ex-chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 
 .sheet-panel { border-radius: var(--round-block); }
 .sheet-head h2 { font-stretch: 125%; font-size: 20px; letter-spacing: -.01em; line-height: 1.15; }

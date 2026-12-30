@@ -4,7 +4,7 @@
 import { mix } from '../shared/color';
 import { colorOf, type Character } from './character';
 import { fill, line, lightness } from './character-cloth';
-import { isCropped, sleeveOf } from './character-clothes';
+import { isCropped, isDress, showsLegs, sleeveOf } from './character-clothes';
 import { BELLY, BODY_INK, INK, inked, MOTIF, put, SLEEVE, STAR } from './character-ink';
 
 // ---------- Tattoos ----------
@@ -106,7 +106,8 @@ const bodyMarks = (c: Character, skin: string): string => {
 };
 
 // Over the top, whose neckline carries the skin of the neck; a hood or a collar leaves no room for it.
-const OPEN_NECKS = ['camiseta', 'tirantes', 'top', 'oversize', 'asimetrico', 'baby', 'bandana', 'baloncesto', 'vaquera', 'culturista', 'futbol', 'tiedye', 'hawaiana', 'cuadros', 'karategi'];
+const OPEN_NECKS = ['camiseta', 'tirantes', 'top', 'oversize', 'asimetrico', 'baby', 'bandana', 'baloncesto', 'vaquera', 'culturista', 'futbol', 'tiedye', 'hawaiana', 'cuadros', 'karategi',
+  'vestido-flores', 'vestido-padel', 'vestido-fiesta', 'vestido-largo', 'pichi', 'cruzado', 'camisola', 'corse', 'volantes', 'nudo', 'blusa', 'rebeca', 'pelito'];
 export const neckTattoo = (c: Character): string => (c.bodyInk === 'cuello' && OPEN_NECKS.includes(c.top)
   ? inked(colorOf(c, 'skin'), put(96.9, 139.9, 0.24, fill(STAR, INK)) + put(98.3, 142.3, 0.3, fill(STAR, INK)) + put(100.9, 144.1, 0.36, fill(STAR, INK)) + put(103.7, 144, 0.22, fill(STAR, INK))) : '');
 
@@ -119,7 +120,7 @@ const ONE_LEG = ['lunares', 'nacimiento'];
 
 // On the left leg, `y` being the middle of what is seen of it; marks go on both.
 export function legSkin(c: Character, skin: string): string {
-  const y = c.bottom === 'ciclista' ? 224.4 : c.shoes === 'peludas' ? 218.6 : 221.4;
+  const y = c.bottom === 'ciclista' && !isDress(c.top) ? 224.4 : c.shoes === 'peludas' ? 218.6 : 221.4;
   const tone = toneOf(c, skin);
   const marks = {
     vitiligo: fill(`M84.6 ${y - 4}Q88.6 ${y - 5.4} 89.6 ${y - 1.6}Q91.4 ${y + 1.4} 88.4 ${y + 3}Q86 ${y + 3.4} 85.2 ${y + 1}Z`, tone),
@@ -136,7 +137,7 @@ export function legSkin(c: Character, skin: string): string {
 
 const isBare = (c: Character): boolean => sleeveOf(c.top, '#000000').length === 'nada';
 const isArmSeen = (c: Character): boolean => { const { length, under } = sleeveOf(c.top, '#000000'); return length !== 'larga' && !under; };
-const isLegSeen = (c: Character): boolean => ['corto', 'vaquera', 'plisada', 'ciclista', 'boxeo', 'banador'].includes(c.bottom);
+const isLegSeen = (c: Character): boolean => showsLegs(c.top, c.bottom);
 
 export function isSkinHidden(trait: string, c: Character): boolean {
   if (trait === 'armInk') return c.armInk !== 'nada' && !isArmSeen(c);
@@ -150,5 +151,5 @@ export function isSkinHidden(trait: string, c: Character): boolean {
 export const undressed = (trait: string, c: Character): Character => {
   const some = { armInk: 'rosa', legInk: 'rosa', bodyInk: 'pecho' }[trait];
   if (!isSkinHidden(trait, some && c[trait as 'armInk'] === 'nada' ? { ...c, [trait]: some } : c)) return c;
-  return trait === 'legInk' ? { ...c, bottom: 'corto' } : { ...c, top: trait === 'bodyInk' ? 'top' : 'tirantes' };
+  return trait === 'legInk' ? { ...c, bottom: 'corto', ...(isDress(c.top) && { top: 'tirantes' }) } : { ...c, top: trait === 'bodyInk' ? 'top' : 'tirantes' };
 };

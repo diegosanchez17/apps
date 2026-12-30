@@ -833,10 +833,10 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 14px 16px 12px 14px;
   border-radius: 24px; background: var(--surface);
 }
-.muscle-body { --mm-muscle: color-mix(in srgb, var(--text) 26%, var(--surface)); display: block; width: auto; height: 212px; }
+.muscle-body { display: block; width: auto; height: 212px; }
 .rm-body .muscle-body { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.muscle-body .mm-muscle { transition: fill 200ms var(--ease-out), opacity 200ms var(--ease-out); }
-.muscle-body .mm-muscle.is-off { opacity: .28; }
+.muscle-body .mm-muscle { transition: fill 200ms var(--ease-out); }
+.muscle-body .mm-muscle.is-off { fill: color-mix(in srgb, var(--surface) 42%, transparent); }
 .rm-body .mm-muscle.is-main { fill: var(--g); }
 .rm-chosen { min-width: 0; }
 .rm-chosen p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); text-wrap: balance; }
@@ -882,10 +882,9 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 }
 .rm-card h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 850; font-stretch: 120%; font-size: clamp(18px, 5.4vw, 23px); line-height: 1.08; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
 .rm-card p { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; text-wrap: balance; }
-.rm-card .muscle-body { --mm-muscle: color-mix(in srgb, var(--day-on) 24%, var(--day-from)); height: 104px; grid-row: span 2; }
-.rm-card .mm-body { fill: color-mix(in srgb, var(--day-on) 14%, var(--day-from)); }
-.rm-card .mm-muscle { stroke: var(--day-from); }
-.rm-card .mm-muscle.is-main { fill: var(--day-on); }
+.rm-card .muscle-body { --mm-body: color-mix(in srgb, #fff 68%, var(--day-from)); height: 104px; grid-row: span 2; }
+/* Pale on the colour of the day, and its muscles in the same colour, deep: both keep the light of the figure. */
+.rm-card .mm-muscle.is-main { fill: color-mix(in srgb, #000 42%, var(--day-from)); }
 .rm-card .rm-steps { justify-content: flex-start; gap: 10px; }
 .rm-card .ex-step { width: 44px; height: 44px; background: color-mix(in srgb, var(--day-on) 16%, transparent); color: inherit; }
 .rm-card .ex-step:focus-visible { outline-color: var(--day-on); }
@@ -928,11 +927,11 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .bb-row:active { background: var(--surface); transform: scale(.99); }
 .bb-row:focus-visible { outline: 2px solid var(--day-ink); outline-offset: -2px; }
 .bb-thumb { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--surface); overflow: hidden; }
-.muscle-thumb { width: 44px; height: 44px; }
-.muscle-thumb .mm-muscle { stroke-width: 1; }
+/* A piece of the body, fading out where it is cut. */
+.muscle-thumb { width: 44px; height: 44px; mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent); }
 .bb-thumb[style*="--g"] { background: color-mix(in srgb, var(--g) 10%, var(--surface)); }
 .bb-thumb[style*="--g"] .mm-muscle.is-main { fill: var(--g); }
-.bb-thumb[style*="--g"] .mm-muscle.is-secondary { fill: color-mix(in srgb, var(--g) 50%, var(--mm-muscle)); }
+.bb-thumb[style*="--g"] .mm-muscle.is-secondary { fill: color-mix(in srgb, var(--g) 50%, var(--mm-body)); }
 .bb-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .bb-text b { font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .bb-text small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -959,7 +958,7 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .bb-photo[style*="--g"].is-map, .bb-tile-photo[style*="--g"].is-map { background: color-mix(in srgb, var(--g) 10%, var(--surface)); }
 :is(.bb-photo, .bb-tile-photo, .bb-group-art)[style*="--g"] .mm-muscle.is-main,
 .bb-group[style*="--g"] .mm-muscle.is-main { fill: var(--g); }
-:is(.bb-photo, .bb-tile-photo)[style*="--g"] .mm-muscle.is-secondary { fill: color-mix(in srgb, var(--g) 50%, var(--mm-muscle)); }
+:is(.bb-photo, .bb-tile-photo)[style*="--g"] .mm-muscle.is-secondary { fill: color-mix(in srgb, var(--g) 50%, var(--mm-body)); }
 :is(.bb-row, .ex-option) mark { background: none; color: var(--day-ink); font-weight: 800; }
 .bb-carousel {
   display: flex; gap: 10px; margin: 0 -16px; padding: 0 16px 4px; list-style: none; overflow-x: auto;
@@ -1458,13 +1457,26 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .bank-muscle.is-main { background: var(--day-soft); color: var(--day-ink); }
 .bank-equipment { background: var(--surface-2); color: var(--muted); font-weight: 700; }
 
-/* Muscle map: the body in a quiet tone, the main muscle in the day's colour, the secondary ones half as strong. */
+/* Muscle map: the body in the grey of the 3D figure, the main muscle in the day's colour, the secondary ones half as
+   strong. Flat colours: the light of the figure goes over them, in a picture of its own. */
 .muscle-map { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto 14px; }
-.muscle-map, .muscle-thumb { --mm-muscle: color-mix(in srgb, var(--text) 24%, var(--surface)); }
-.mm-body { fill: color-mix(in srgb, var(--text) 11%, var(--surface)); }
-.mm-muscle { fill: var(--mm-muscle); stroke: var(--surface); stroke-width: .7; stroke-linejoin: round; }
-.mm-muscle.is-secondary { fill: color-mix(in srgb, var(--day) 55%, var(--mm-muscle)); }
+.muscle-map, .muscle-thumb, .muscle-body { --mm-body: #a3abb4; }
+.mm-body { fill: var(--mm-body); }
+.mm-light { pointer-events: none; }
+.mm-muscle { fill: transparent; }
+.mm-muscle.is-secondary { fill: color-mix(in srgb, var(--day) 55%, var(--mm-body)); }
 .mm-muscle.is-main { fill: var(--day); }
+
+/* «Tus últimas veces»: the date and what was done, one under the other, and the record at the foot. */
+.past { margin: 0; padding: 0 14px; border-radius: 14px; background: var(--surface-2); list-style: none; font-size: 15px; line-height: 1.35; }
+.past li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; }
+.past li + li { border-top: 1px solid var(--hairline); }
+.past span { flex: none; color: var(--muted); }
+.past b { min-width: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.past .is-best :is(span, b) { color: var(--text); font-weight: 800; }
+.past small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
+.past .icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -.15em; }
+.past-only .bank-title { margin-top: 0; }
 
 /* «Qué trabaja»: one row per muscle; the main one stands out in the day's tint. */
 .bank-focus { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
@@ -1565,7 +1577,13 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
   #app > .bottom.is-hidden { transition: opacity 160ms var(--ease-out), transform 160ms step-end, visibility 160ms step-end; }
 }
 
-/* Fireworks when a workout is saved: over everything, never in the way of a tap. */
+/* The end of a rest (rest-flash.ts): the edges in the colour of the day and a veil of it over the rest. */
+.rest-flash {
+  position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--day) 42%, transparent); box-shadow: inset 0 0 90px 34px var(--day);
+}
+
+/* Fireworks, as when buying them in «Tienda»: over everything, never in the way of a tap. */
 .celebrate { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 60; pointer-events: none; }
 
 /* ---------- Tienda ---------- */
@@ -1648,7 +1666,7 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
   position: absolute; left: 50%; bottom: 10px; translate: -50% 0; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
   border-radius: 999px; background: color-mix(in srgb, var(--bg) 70%, transparent); font-size: 12px; font-weight: 700; white-space: nowrap;
 }
-.sh-sample { display: block; width: 88px; height: 56px; }
+.sh-sample { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* The item's sheet. */
 .sh-sheet { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 4px; text-align: center; }
@@ -1659,7 +1677,6 @@ body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-ar
 .sh-tenant { position: absolute; left: 50%; bottom: 9px; height: 162px; translate: -50% 0; }
 .sh-holder { position: absolute; left: 50%; bottom: 0; height: 184px; translate: -50% 0; }
 .sh-kind-palette .sh-preview-lg .sh-days { gap: 10px; padding: 20px; }
-.sh-kind-celebration .sh-preview-lg .sh-sample { width: 176px; height: 112px; }
 .sh-sheet-kind { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .sh-sheet-title { margin: 2px 0 4px; font-family: var(--display); font-size: 26px; font-weight: 900; font-stretch: 118%; line-height: 1.1; }
 .sh-sheet-note { margin: 0 0 16px; font-size: 14px; color: var(--muted); }

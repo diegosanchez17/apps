@@ -169,6 +169,13 @@ export function swapToday(draft: Session, day: RoutineDay, from: string, to: str
   tidy(draft);
 }
 
+// An exercise that is only there today keeps its own rest; those of the routine are changed in it.
+export function restToday(draft: Session, id: string, restSeconds: number): boolean {
+  const own = draft.today?.extra?.find((item) => item.exercise.exerciseId === id);
+  if (own) own.exercise.restSeconds = restSeconds;
+  return !!own;
+}
+
 export function addToday(draft: Session, day: RoutineDay, ids: readonly string[], now: Date): void {
   for (const id of ids) {
     if (isStopped(draft, id)) { resumeToday(draft, id); continue; }

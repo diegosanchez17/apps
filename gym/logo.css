@@ -1,0 +1,8 @@
+/* The logo (logo.ts): Space Grotesk bold, lowercase. Two red touches: the «m» leans 15° forward, as if pushing a weight,
+   and the «o» is a plate seen face on. All in em, so it is the same at any size. */
+.logo {
+  display: inline-flex; align-items: baseline; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 700; line-height: 1;
+  letter-spacing: -0.03em; color: var(--text); --logo-red: #cd3b3b;
+}
+.logo .lg-m { display: inline-block; rotate: 15deg; transform-origin: 50% 100%; margin-inline: -0.05em 0.11em; color: var(--logo-red); }
+.logo .lg-plate { width: 1ex; height: 1ex; margin-inline: 0.03em; border: 0.13em solid var(--logo-red); border-radius: 50%; }

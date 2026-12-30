@@ -4,7 +4,8 @@
 
 import { mix } from '../shared/color';
 import { colorOf, DEFAULT_CHARACTER, dressForSeason, isKept, ODD_EYE, type Character } from './character';
-import { BLACK_HOODIE, bodyArt, edge, lowerParts, sleeveOf, topArt } from './character-clothes';
+import { BLACK_HOODIE, bodyArt, easeOf, edge, lowerParts, sleeveOf, topArt } from './character-clothes';
+import { armsOf, fitTo } from './character-figure';
 import { isHolding, isTasty, itemArt, landedArt } from './character-items';
 import { beardArt, browColor, browsArt, browWidth, earsArt, eyesArt, frecklesArt, headArt, isDeep, lashesArt, LINE, moustacheArt, shutEyes, shutLine } from './character-face';
 import { moodOf, opensEyes, opensMouth } from './character-mood';
@@ -43,8 +44,8 @@ export function pieces(c: Character, lift = liftOf(c)): Pieces {
   return stored;
 }
 
-// An arm hanging, in what bends on its own (rigSvg): `x` is the shoulder, and the elbow is 4 further out and 23 lower.
-interface ArmParts { x: number; tattooed: string; plain: string; cuff: string; hand: string; joint: string }
+// An arm hanging, in what bends on its own (rigSvg): `x` is the shoulder, and the elbow, at `bend`, is 23 lower.
+interface ArmParts { x: number; bend: number; tattooed: string; plain: string; cuff: string; hand: string; joint: string }
 // The left arm of `armsUp`, by its points and its drawings.
 interface RaisedArm { points: Limb; tattooed: string; plain: string; hand: string; joint: string }
 
@@ -58,7 +59,13 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   const iris = colorOf(c, 'eyeColor');
   const irises = [iris, c.eyeColor === 'dispares' ? ODD_EYE : iris] as const;
   const topColor = c.top === 'estampada' ? BLACK_HOODIE : colorOf(c, 'topColor');
-  const { scale, arm, out } = BUILD[c.build] ?? BUILD.media;
+  const build = BUILD[c.build] ?? BUILD.media;
+  const { scale } = build;
+  // The figure thickens or thins the arms of the build, and brings the shoulders out or in.
+  const shape = armsOf(c.figure);
+  const arm = Math.min(16, build.arm * shape.arm);
+  const out = build.out + shape.out;
+  const fit = (markup: string, ease = 0): string => fitTo(c.figure, markup, ease);
 
   // Head: a scarf covers hair, ears and earrings; a cap or a hat, everything above its edge.
   const hair = hairArt(c.hair, H, L, skin);
@@ -103,29 +110,36 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   // `whole` is the arm; the others, where a sleeve to the elbow and a short one end, and the edge of the short one.
   const limb = (whole: string, elbow: string, short: string, trim: string, onSkin = '', prints: number[][] = []): string => {
     const base = stretch(whole, onSkin);
+    // One round dash, a little under the shoulder.
+    if (sleeve.frill) return base + cloth(short, sleeve.frill, arm + 3.4, ' stroke-dasharray=".1 99" stroke-dashoffset="92.1"');
     if (sleeve.length === 'codo') return base + cloth(elbow, sleeve.color, arm + 2);
-    if (sleeve.length === 'corta') return base + (sleeve.trim ? stroke(trim, sleeve.trim, arm + 0.4) : '') + cloth(short, sleeve.color, arm + 0.4) + prints.map(([x, y]) => (sleeve.motif ? `<g transform="translate(${x.toFixed(1)} ${y})">${sleeve.motif}</g>` : '')).join('');
+    if (sleeve.length === 'corta') return base + (sleeve.trim ? stroke(trim, sleeve.trim, arm + 0.4) : '') + cloth(short, sleeve.color, arm + (sleeve.puff ?? 0.4)) + prints.map(([x, y]) => (sleeve.motif ? `<g transform="translate(${x.toFixed(1)} ${y})">${sleeve.motif}</g>` : '')).join('');
     return base;
   };
   const left = 80 - out;
   const right = 120 + out;
+  // Where the elbow hangs, and the hand under it; and part of the way there.
+  const bend = left - shape.elbow;
+  const go = (share: number): string => String(Number((-shape.elbow * share).toFixed(2)));
+  // The shoulder of the arm that holds something: whatever the build, it moves only with the figure.
+  const holds = 120 + shape.out;
 
   const cheek = tasty ? ' class="sip-cheek"' : '';
   const isEmpty = !isHolding(c.item);
   // Marks are on both arms; the tattoo, only on the left one.
   const bare = arm - 2.6;
   const marked = (way: Limb): string => limbMarks(c, way, skin, bare);
-  const down: Limb = [[left, 151], [left - 4, 174], [left - 4, 187]];
+  const down: Limb = [[left, 151], [bend, 174], [bend, 187]];
   const up: Limb = [[left, 151], [left - 14, 131], [left - 17, 113]];
   const upRight: Limb = up.map(([x, y]) => [200 - x, y] as const);
-  const sleeved = (tattoo: string): string => limb(`M${left} 151l-4 23 0 13`, `M${left} 151l-3.2 18`, `M${left} 151l-2 10`, `M${left} 151l-2.4 12.2`, marked(down) + tattoo, [[left - 1.2, 156.4]]);
-  const downCuff = isLong ? `<rect x="${(left - 4 - (arm - 1) / 2).toFixed(1)}" y="185" width="${(arm - 1).toFixed(1)}" height="5" rx="2.5" fill="${cuff}" />` : '';
-  const downHand = `<circle cx="${left - 4}" cy="193" r="4.5" fill="${skin}" />`;
+  const sleeved = (tattoo: string): string => limb(`M${left} 151l${go(1)} 23 0 13`, `M${left} 151l${go(0.8)} 18`, `M${left} 151l${go(0.5)} 10`, `M${left} 151l${go(0.6)} 12.2`, marked(down) + tattoo, [[left - 1.2, 156.4]]);
+  const downCuff = isLong ? `<rect x="${(bend - (arm - 1) / 2).toFixed(1)}" y="185" width="${(arm - 1).toFixed(1)}" height="5" rx="2.5" fill="${cuff}" />` : '';
+  const downHand = `<circle cx="${bend}" cy="193" r="4.5" fill="${skin}" />`;
   const hanging = (tattoo: string): string => `${sleeved(tattoo)}
       ${downCuff}
       ${downHand}`;
 
-  const lower = lowerParts({ top: c.top, bottom: c.bottom, bottomColor: colorOf(c, 'bottomColor'), shoes: c.shoes, shoesColor: colorOf(c, 'shoesColor') }, skin, scale, (markup) => widen(markup, scale), { body: bodySkin(c, skin), leg: legSkin(c, skin) }, lift);
+  const lower = lowerParts({ top: c.top, topColor, bottom: c.bottom, bottomColor: colorOf(c, 'bottomColor'), shoes: c.shoes, shoesColor: colorOf(c, 'shoesColor') }, skin, scale, fit, (markup) => widen(markup, scale), { body: bodySkin(c, skin), leg: legSkin(c, skin) }, lift);
   const legs = lower.under + lower.garment + lower.over;
   const elbow = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="${((isLong ? arm : bare) / 2).toFixed(2)}" fill="${isLong ? longColor : skin}" />`;
   const raised = (tattoo: string): string => limb(`M${left} 151l-14-20-3-18`, `M${left} 151l-11.6-16.6`, `M${left} 151l-7-10`, `M${left} 151l-8.3-11.9`, marked(up) + tattoo, [[left - 3.6, 145.4]]);
@@ -133,7 +147,7 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
   return {
     back: isCapped && hair.capBack ? hair.capBack : shown(hair.back),
     legs,
-    torso: widen(topArt(c.top, topColor, skin) + neckTattoo(c), scale),
+    torso: widen(fit(topArt(c.top, topColor, skin) + neckTattoo(c), easeOf(c.top)), scale),
     armCalm: hanging(armTattoo(c, down, bare)) + (isEmpty ? `<g transform="matrix(-1 0 0 1 200 0)">${hanging('')}</g>` : ''),
     armsUp: `${limb(`M${left} 151l-14-20-3-18M${right} 151l14-20 3-18`, `M${left} 151l-11.6-16.6M${right} 151l11.6-16.6`, `M${left} 151l-7-10M${right} 151l7-10`, `M${left} 151l-8.3-11.9M${right} 151l8.3-11.9`, marked(up) + marked(upRight) + armTattoo(c, up, bare), [[left - 3.6, 145.4], [right + 3.6, 145.4]])}
       ${isLong ? `<path d="M${left - 19.5} 112.5l7.5-1.5M${right + 12} 111l7.5 1.5" stroke="${cuff}" stroke-width="5" stroke-linecap="round" />` : ''}
@@ -159,7 +173,7 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
       <ellipse cx="100" cy="127" rx="3.2" ry="4.2" fill="#5b1d16" />${moustache}
       <path d="M113.6 112.4q-2.6 4.2 0 6q2.6-1.8 0-6Z" fill="#7dd3fc" />${isDarkGlasses(c.glasses) ? `<g transform="translate(0 -12)">${glasses}</g>` : glasses}`,
     // Bent all the way: the elbow out, and the forearm in front of the upper arm and its sleeve, never behind them.
-    sipArm: isEmpty ? '' : `${limb('M120 151L134.6 169.5', 'M120 151l10.4 13.2', 'M120 151l6.4 8.1', 'M120 151l7.6 9.6', '', [[123.2, 155.4]])}
+    sipArm: isEmpty ? '' : `${limb(`M${holds} 151L134.6 169.5`, `M${holds} 151l10.4 13.2`, `M${holds} 151l6.4 8.1`, `M${holds} 151l7.6 9.6`, '', [[holds + 3.2, 155.4]])}
       ${isLong ? '' : `<g transform="translate(1.1 .3)">${stroke(FOREARM, darker(skin, 0.14), bare)}</g>`}${stretch(FOREARM, marked([[134.6, 169.5], [124.5, 159.5], [114.5, 149.5]]))}${isLong ? `<path d="M121.6 150.7l-4.6 5.4" stroke="${cuff}" stroke-width="5" stroke-linecap="round" />` : ''}`,
     item: itemArt(c.item),
     sipHand: isEmpty ? '' : `<circle cx="114" cy="145" r="4.5" fill="${skin}" />`,
@@ -172,12 +186,12 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
       <rect x="96.8" y="66" width="6.4" height="15" rx="3.2" fill="#fff" />
       <circle cx="100" cy="87" r="3.3" fill="#fff" /></g>`,
     // The skin of the body alone (only under tops without sleeves), for poses that squash the legs layer it lives in.
-    bodyBare: widen(bodyArt(c.top, skin, bodySkin(c, skin)), scale),
+    bodyBare: widen(fit(bodyArt(c.top, skin, bodySkin(c, skin))), scale),
     // What moves with each leg when walking, and the skirt that does not (none: the garment moves with the legs).
     limbs: lower.isSkirt ? lower.under + lower.over : legs,
     skirt: lower.isSkirt ? lower.garment : '',
     arm: {
-      x: left, tattooed: sleeved(armTattoo(c, down, bare)), plain: sleeved(''), cuff: downCuff, hand: downHand, joint: elbow(left - 4, 174),
+      x: left, bend, tattooed: sleeved(armTattoo(c, down, bare)), plain: sleeved(''), cuff: downCuff, hand: downHand, joint: elbow(bend, 174),
     },
     raised: {
       points: up, tattooed: raised(armTattoo(c, up, bare)), plain: raised(''), joint: elbow(left - 14, 131),
@@ -190,10 +204,12 @@ function parts(c: Character, lift: number): Pieces & { bodyBare: string; limbs: 
 const unprinted = (torso: string): string => torso.replace(/<image [^>]*>/, '');
 
 // The calm pose, whole. `view` is the viewBox; `shake: false` takes away what they hold and hangs both arms, so nothing covers the face; `print: false` skips the bitmap of the hoodie where it would not be seen; `stature` is how much of the height shows, none by default: a close-up frames everyone alike.
-// `season: false` (the editor) draws exactly what was chosen, without the hat of the season.
-export function characterSvg(character: Character, options: { view?: string; className?: string; print?: boolean; shake?: boolean; stature?: number; season?: boolean } = {}): string {
+// `season: false` (the editor) draws exactly what was chosen, without the hat of the season; `'hat'`, with it but without
+// the grapes of New Year's Eve, where what it holds matters.
+export function characterSvg(character: Character, options: { view?: string; className?: string; print?: boolean; shake?: boolean; stature?: number; season?: boolean | 'hat' } = {}): string {
   const { view = '40 82 120 174', className = '', print = true, shake = true, stature = 0, season = true } = options;
-  const dressed = season ? dressForSeason(character) : character;
+  const seasonal = season ? dressForSeason(character) : character;
+  const dressed = season === 'hat' ? { ...seasonal, item: character.item } : seasonal;
   const look = shake ? dressed : { ...dressed, item: 'nada' };
   const lift = liftOf(look) * stature;
   const p = pieces(look, lift);
@@ -242,8 +258,9 @@ export function poseSvg(character: Character, pose: Pose, view: string, options:
     const clip = (name: string, x: number, y: number, w: number, h: number): string =>
       `<clipPath id="${id}${name}"><rect x="${x}" y="${y}" width="${w}" height="${h}" /></clipPath>`;
     const shin = (side: string): string => `<g class="shin shin-${side}"><g transform="translate(0 ${-rise})"><g clip-path="url(#${id}${side})">${p.legs}</g></g></g>`;
-    // The chest and shoulders keep their height: only what is under the hip sits down.
-    body = `<defs>${clip('h', 0, 0, 200, hip)}${clip('u', 0, 0, 200, knee)}${clip('l', 0, knee - 0.5, 100, 99)}${clip('r', 100, knee - 0.5, 100, 99)}</defs>
+    // The chest and shoulders keep their height: only what is under the hip sits down, and squashed shoulders would stick
+    // out beside a narrow waist.
+    body = `<defs>${clip('h', 0, 0, 200, hip)}${clip('u', 0, hip - 4, 200, knee - hip + 4)}${clip('l', 0, knee - 0.5, 100, 99)}${clip('r', 100, knee - 0.5, 100, 99)}</defs>
       ${head(p.back)}<g clip-path="url(#${id}h)">${p.bodyBare}</g>${shin('l')}${shin('r')}
       <g transform="translate(0 ${hip}) scale(1 ${squash}) translate(0 ${-hip})"><g clip-path="url(#${id}u)">${p.legs}</g></g>
       ${p.torso}${p.armCalm}${top}`;
@@ -307,8 +324,9 @@ const NOTE = '<path d="M0 0V-13L9-15.5V-3" fill="none" stroke="currentColor" str
 
 // The figure as a puppet: hips, knees, shoulders, elbows and neck each turn on their own point, and home.css moves them
 // for whatever it is doing (`data-act`). Standing still it is the figure of the walk. What it uses comes along unseen.
-// `stature` is how much of the height shows, as in the calm pose.
-export function rigSvg(character: Character, className = '', stature = 0): string {
+// `stature` is how much of the height shows, as in the calm pose. `held`: something of its own for the hand on the right,
+// drawn upright around where it is gripped; `rg-held` keeps it so, turned as much as the arm but the other way.
+export function rigSvg(character: Character, className = '', stature = 0, held = ''): string {
   const look = { ...dressForSeason(character), item: 'nada' };
   const lift = liftOf(look) * stature;
   const p = parts(look, lift);
@@ -323,9 +341,9 @@ export function rigSvg(character: Character, className = '', stature = 0): strin
   const limbs = `<use href="#${id}" />`;
   const leg = (side: 'l' | 'r', x: number, at: number): string => joint(at, 190 + lift, `rg-leg rg-leg-${side}`,
     cut(x, knee - 0.4, 290, limbs) + joint(at, knee, 'rg-thigh', cut(x, 194 + lift, knee, limbs)));
-  const { x, cuff, hand, joint: elbow } = p.arm;
-  const arm = (whole: string): string => joint(x, 151, 'rg-arm', `${elbow}${cut(0, 0, 174, whole)}${joint(x - 4, 174, 'rg-elbow',
-    `${joint(x - 4, 174, 'rg-fore', cut(0, 174, 290, whole) + cuff)}<g class="rg-hand"><g class="rg-bell" transform="translate(${x - 4} 193)">${BELL}</g>${hand}</g>`)}`);
+  const { x, bend, cuff, hand, joint: elbow } = p.arm;
+  const arm = (whole: string, inHand = ''): string => joint(x, 151, 'rg-arm', `${elbow}${cut(0, 0, 174, whole)}${joint(bend, 174, 'rg-elbow',
+    `${joint(bend, 174, 'rg-fore', cut(0, 174, 290, whole) + cuff)}<g class="rg-hand"><g class="rg-bell" transform="translate(${bend} 193)">${BELL}</g>${inHand && joint(bend, 193, 'rg-held', `<g transform="translate(${bend} 193)">${inHand}</g>`)}${hand}</g>`)}`);
   const head = (markup: string): string => joint(100, 138, 'rg-head', `<g transform="translate(0 4)">${markup}</g>`);
   const raise = (markup: string): string => (lift ? `<g transform="translate(0 ${lift})">${markup}</g>` : markup);
   const rope = (side: string): string => joint(100, 180, `rg-rope rg-rope-${side}`, '<path d="M51 180C38 283 162 283 149 180" fill="none" stroke="#f5c542" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke" />');
@@ -333,7 +351,7 @@ export function rigSvg(character: Character, className = '', stature = 0): strin
     <ellipse class="rg-shade" cx="100" cy="253" rx="40" ry="6" fill="#000" opacity=".26" />
     ${joint(100, 254, 'rg-all', `${rope('back')}${leg('l', 0, 89)}${leg('r', 100, 111)}
       ${joint(100, hip, 'rg-body', `${raise(`<g class="rg-bar">${BAR}</g>${head(p.back)}`)}${cut(0, 0, hip, limbs, 200)}${p.skirt}
-        ${raise(`${p.torso}<g class="rg-l">${arm(p.arm.tattooed)}</g><g transform="matrix(-1 0 0 1 200 0)"><g class="rg-r">${arm(p.arm.plain)}</g></g>${head(p.head + p.faceCalm)}`)}`)}
+        ${raise(`${p.torso}<g class="rg-l">${arm(p.arm.tattooed)}</g><g transform="matrix(-1 0 0 1 200 0)"><g class="rg-r">${arm(p.arm.plain, held)}</g></g>${head(p.head + p.faceCalm)}`)}`)}
       ${rope('front')}`)}
     <g class="rg-notes"><g transform="translate(58 98)"><g class="rg-note">${NOTE}</g></g><g transform="translate(142 88)"><g class="rg-note">${NOTE}</g></g></g>
   </svg>`;

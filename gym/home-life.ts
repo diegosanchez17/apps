@@ -3,7 +3,7 @@
 
 import { animate, EASE_OUT, prefersReducedMotion } from '../shared/motion';
 import { icon } from '../shared/icons';
-import type { Character } from './character';
+import { dressForSeason, type Character } from './character';
 import { characterSvg, rigSvg, WALK_VIEW } from './character-art';
 import { isHolding } from './character-items';
 import { createClock } from './plaza-clock';
@@ -227,7 +227,7 @@ export function liveAtHome(stage: HTMLElement | null | undefined, character: Cha
     while (!signal.aborted) {
       await clock.wait(between(500, 1400, Math.random), signal);
       if (signal.aborted) return;
-      if (!deck.length) deck = dealDoings({ holds: isHolding(character.item), pet: !!pet(), isLively }, last);
+      if (!deck.length) deck = dealDoings({ holds: isHolding(dressForSeason(character).item), pet: !!pet(), isLively }, last);
       last = deck.shift()!;
       // To its pet it goes straight.
       if (last !== 'pet') {
@@ -281,7 +281,7 @@ function settleIn(stage: HTMLElement, character: Character, stature: number): { 
     if (!still.length) return undefined;
     mover = document.createElement('span');
     mover.className = 'hm-live';
-    mover.innerHTML = isHolding(character.item) ? characterSvg(character, { view: WALK_VIEW.join(' '), className: 'hm-calm is-away' }) : '';
+    mover.innerHTML = isHolding(dressForSeason(character).item) ? characterSvg(character, { view: WALK_VIEW.join(' '), className: 'hm-calm is-away' }) : '';
     still[0].before(mover);
     still.forEach((drawing) => drawing.remove());
   }

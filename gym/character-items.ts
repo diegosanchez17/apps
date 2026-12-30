@@ -39,6 +39,10 @@ const twinkle = (x: number, y: number, size: number, color: string): string =>
   `<path transform="translate(${x} ${y}) scale(${size})" d="M0-5Q.6-.6 5 0Q.6.6 0 5Q-.6.6-5 0Q-.6-.6 0-5Z" fill="${color}" />`;
 const STAR = 'M0-5L1.5-1.6L5-1.3L2.3 1L3.2 4.6L0 2.6L-3.2 4.6L-2.3 1L-5-1.3L-1.5-1.6Z';
 
+// A grape at 0,0, lit from the left.
+const grape = (x: number, y: number, r = 2.9): string =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="#9ccc3f" /><path d="M${x + r * 0.2} ${y - r * 0.98}A${r} ${r} 0 0 1 ${x + r * 0.2} ${y + r * 0.98}A${(r * 1.5).toFixed(2)} ${(r * 1.5).toFixed(2)} 0 0 0 ${x + r * 0.2} ${y - r * 0.98}Z" fill="#6f9f22" /><circle cx="${x - r * 0.36}" cy="${y - r * 0.36}" r="${(r * 0.26).toFixed(2)}" fill="#f4ffd0" />`;
+
 const COFFEE = '#8a5630';
 const TEA = '#c39ce2';
 const PINK = '#f472b6';
@@ -232,6 +236,17 @@ const ITEMS: Record<string, Item> = {
     art: `<circle cx="111.4" cy="133" r="11.4" fill="#f0832f" />${dim('M116 122.6A11.4 11.4 0 0 1 107.6 143.7Q120.6 140 116 122.6Z', 0.14)}
         <path d="M100.4 130.2Q111 134 122.4 130M108.6 122Q113.4 133 109.2 144.2M102.6 125.6Q108.4 133.4 104.4 142M118 123.8Q114 132.4 119.8 140.6" fill="none" stroke="#7d3513" stroke-width="1.1" stroke-linecap="round" />${gleam('M103.6 129.4Q104.6 126 107.2 124.4', 1.7, 0.6)}`,
     landed: (standing) => `<g class="ld-plop">${standing}</g>`,
+  },
+  // Not in the list: the season puts them there on New Year's Eve (see dressForSeason). Twelve, in a glass.
+  uvas: {
+    isTasty: true, foot: [110.8, 152.6],
+    art: `<path d="M109.6 142H112V150.4H109.6Z" fill="#cfe6f5" /><path d="M104.6 152.6Q104.8 150.2 110.8 149.8Q116.8 150.2 117 152.6Z" fill="#e3f2fb" />${dim('M112.6 149.9Q116.8 150.3 117 152.6H114Q114 151 112.6 149.9Z')}
+        <path d="M101.6 130.4H120Q120.2 142.8 110.8 143.4Q101.4 142.8 101.6 130.4Z" fill="#d9eefa" />
+        ${[[107.2, 139.4], [112.6, 139.8], [116.4, 136], [104.6, 135], [110.4, 135.2], [103.8, 130.4], [108.6, 130.8], [113.4, 131], [117.8, 130.6], [106.4, 126.2], [111.2, 126.4], [115.6, 126.4]].map(([x, y]) => grape(x, y)).join('')}
+        <path d="M101.6 130.4H120Q120.2 142.8 110.8 143.4Q101.4 142.8 101.6 130.4Z" fill="#dff3ff" fill-opacity=".32" /><path d="M101.6 130.4H120" stroke="#fff" stroke-opacity=".8" stroke-width=".9" stroke-linecap="round" />${gleam('M103.6 133.4Q104 138 106.6 140.4', 1.2, 0.8)}
+        <path d="M111 123.6Q111.2 121 113.4 119.8" fill="none" stroke="#7a5a35" stroke-width="1.3" stroke-linecap="round" /><path d="M112 121.6Q113.6 117.4 118.4 118.6Q117.4 122.8 112 121.6Z" fill="#4f9a45" />`,
+    // A few jump out and roll away.
+    landed: (standing) => `<g class="ld-slow">${standing}${[[112, 260, 7], [88, 340, -6], [115, 460, 3], [85, 560, -9]].map(([x, delay, dx]) => falling(x, 84, dx, delay, grape(0, 0))).join('')}</g>`,
   },
   palomitas: {
     isTasty: true, foot: [110.8, 152.4],

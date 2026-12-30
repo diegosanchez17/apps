@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { makeBankIndex, type BankExercise } from './bank';
 import { migrate, type Session } from './data';
-import { groupByZone, muscleVolume, plannedVolume, renderMuscleVolume } from './muscles';
+import { regionsOfMuscles } from './muscle-map';
+import bankData from './bank-data.json';
+import { groupByZone, muscleVolume, plannedVolume, renderMuscleVolume, zoneBody } from './muscles';
 
 const bank = makeBankIndex([
   { id: 'B1', name: 'Press banca', group: 'Pecho', primary: ['Pecho'], secondary: ['Tríceps', 'Hombros'], focus: [], equipment: 'Barra', steps: [] },
@@ -25,6 +27,20 @@ describe('muscleVolume', () => {
     const volume = muscleVolume(data, bank, now);
     expect(volume.muscles).toEqual([{ name: 'Pecho', sets: 7 }, { name: 'Hombros', sets: 3.5 }, { name: 'Tríceps', sets: 3.5 }]);
     expect(volume.unknown).toBe(2);
+  });
+});
+
+describe('the body of the week', () => {
+  it('paints each muscle in the colour of its group in the list', () => {
+    const html = zoneBody([{ name: 'Pecho', sets: 12 }, { name: 'Gemelos', sets: 3 }, { name: 'Dorsales', sets: 24 }]);
+    expect(html).toContain('mm-muscle is-ok');
+    expect(html).toContain('mm-muscle is-low');
+    expect(html).toContain('mm-muscle is-high');
+    expect(zoneBody([])).not.toContain('mm-muscle');
+  });
+  it('knows where every muscle of the bank is', () => {
+    const names = new Set((bankData as BankExercise[]).flatMap(({ primary, secondary }) => [...primary, ...secondary]));
+    for (const name of names) expect(regionsOfMuscles(new Map([[name, 'ok']])).size, name).toBeGreaterThan(0);
   });
 });
 

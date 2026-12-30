@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from './card';
 import { DEFAULT_CHARACTER } from './character';
 import type { FriendsState } from './friends-view';
 import type { Person } from './plaza';
 import { apart, bubbleHtml, figureArt, figureHtml, fitScene, GRASS, grassFor, plazaCard, plazaNote, spotsFor, walkTarget, WALK_AREA } from './plaza-view';
-import { frontAir, SCENE, SQUARE } from './plaza-scene';
+import { frontAir, SCENE, skyAir, SQUARE } from './plaza-scene';
 
 const now = new Date(2026, 11, 22, 12).getTime();
 const person = (id: string, ago: number | null, over: Partial<Person> = {}): Person => {
@@ -133,6 +133,17 @@ it('shows the sky on a wide window instead of zooming in, and still fills a phon
 });
 
 describe('what is drawn', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('has fireworks at New Year, and in the way in only that night', () => {
+    expect(skyAir(true)).toContain('pz-boom');
+    expect(skyAir()).not.toContain('pz-boom');
+    vi.setSystemTime(new Date(2026, 11, 31, 22));
+    expect(plazaCard([DEFAULT_CHARACTER], 'noche')).toContain('pz-booms');
+    vi.setSystemTime(new Date(2026, 11, 31, 12));
+    expect(plazaCard([DEFAULT_CHARACTER], 'dia')).not.toContain('pz-booms');
+  });
+
   it('snows only at Christmas', () => {
     expect(frontAir(true)).toContain('pz-snow');
     expect(frontAir(false)).not.toContain('pz-snow');

@@ -107,3 +107,12 @@ it('it is time for bed from ten to seven', () => {
   const at = (hour: number, minute: number): boolean => isBedtime(new Date(2026, 11, 22, hour, minute).getTime());
   expect([at(21, 59), at(22, 0), at(3, 0), at(6, 59), at(7, 0), at(12, 0)]).toEqual([false, true, true, true, false, false]);
 });
+
+it('stays up until three on New Year’s Eve', () => {
+  const at = (date: Date): boolean => isBedtime(date.getTime());
+  expect(at(new Date(2026, 11, 31, 0, 30))).toBe(true);
+  expect(at(new Date(2026, 11, 31, 23, 59))).toBe(false);
+  expect(at(new Date(2027, 0, 1, 2, 59))).toBe(false);
+  expect(at(new Date(2027, 0, 1, 3))).toBe(true);
+  expect(at(new Date(2027, 0, 1, 22))).toBe(true);
+});

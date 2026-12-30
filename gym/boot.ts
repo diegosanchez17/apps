@@ -10,6 +10,7 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { isConfigured, pullAll, startSync, supabase } from './cloud';
 import { prepareUser, startDecision } from './prepare';
 import { renderAuthScreen } from './auth-screen';
+import { logoHtml } from './logo';
 import { entryState } from './entry';
 import { blockEdgeSwipe } from './swipe-nav';
 
@@ -59,7 +60,7 @@ function clearSplash(): void {
 
 async function start(): Promise<void> {
   if (!isConfigured()) {
-    root.innerHTML = '<main class="auth"><h1 class="auth-title">Gimchop</h1><p class="auth-lead">Falta configurar la cuenta (supabase/README.md).</p></main>';
+    root.innerHTML = `<main class="auth"><h1 class="auth-logo">${logoHtml()}</h1><p class="auth-lead">Falta configurar la cuenta (supabase/README.md).</p></main>`;
     clearSplash();
     return;
   }

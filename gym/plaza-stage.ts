@@ -12,7 +12,7 @@ import { followOn, petSpot } from './plaza-pets';
 import { poseOf, setOff, stepOn, type Pace, type Stride } from './plaza-steps';
 import { bubbleHtml, figureArt, figureHtml, fitScene, floorOf, FLOWER, GRASS, grassFor, headroom, plazaNote, PLAZA_NAME, scaleAt, seatedOn, spotsFor, walkTarget, WALK_AREA, type Ground, type Point, type Spot } from './plaza-view';
 import { frontAir, parkAir, SCENE, sceneSvg, skyAir } from './plaza-scene';
-import { isChristmas } from './character';
+import { isChristmas, isNewYear, isNewYearsNight } from './character';
 import { rigSvg } from './character-art';
 import { DOINGS } from './home-life';
 import { petSvg } from './pet-art';
@@ -582,6 +582,7 @@ export function updatePlaza(): void {
   for (const [id, guy] of guys) if (!next.has(id)) send(guy);
   guys = next;
   root.dataset.sky = skyAt(now);
+  root.toggleAttribute('data-party', isNewYearsNight(new Date(now)));
   const note = root.querySelector<HTMLElement>('.pz-note')!;
   const words = plazaNote(state);
   if (note.dataset.words !== words) { note.dataset.words = words; note.innerHTML = words; }
@@ -612,7 +613,7 @@ export function enterPlaza(given: PlazaContext): void {
   root.setAttribute('aria-label', PLAZA_NAME);
   const snows = isChristmas(new Date());
   root.toggleAttribute('data-snow', snows);
-  root.innerHTML = `<div class="pz-world">${skyAir()}${sceneSvg()}${parkAir()}<div class="pz-people"></div>${frontAir(snows)}</div><div class="pz-note"></div><p class="pz-live sr-only" role="status"></p>`;
+  root.innerHTML = `<div class="pz-world">${skyAir(isNewYear(new Date()))}${sceneSvg()}${parkAir()}<div class="pz-people"></div>${frontAir(snows)}</div><div class="pz-note"></div><p class="pz-live sr-only" role="status"></p>`;
   root.addEventListener('click', onClick, { signal });
   root.addEventListener('focusin', (event) => { focused = event.target as Element; }, { signal });
   root.addEventListener('focusout', () => { focused = null; }, { signal });

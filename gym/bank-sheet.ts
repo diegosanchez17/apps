@@ -34,10 +34,10 @@ function focusList(focus: string[], hasFigure: boolean): string {
 const spare = (html: string, hasFigure: boolean): string => (hasFigure ? `<template data-move-fallback>${html}</template>` : html);
 
 // Everything under the sheet header. `action` is optional markup placed after the technique (an «Añadir» button).
-// `move` is its recorded figure, when it has one (null: none).
+// `past` is what the person did with it the last times (past-sets.ts). `move` is its recorded figure, when it has one (null: none).
 export function bankInfoBody(
   exercise: BankExercise,
-  { action = '', move = moveFor(exercise.id) ?? null }: { action?: string; move?: Move | null } = {},
+  { action = '', past = '', move = moveFor(exercise.id) ?? null }: { action?: string; past?: string; move?: Move | null } = {},
 ): string {
   const name = escapeHtml(exercise.name);
   const [start, end] = bankImages(exercise);
@@ -57,7 +57,7 @@ export function bankInfoBody(
     <ul class="bank-muscles" aria-label="Grupo y material">
       <li class="bank-muscle is-main">${escapeHtml(exercise.group)}</li>
       ${exercise.equipment === 'Otro' ? '' : `<li class="bank-equipment">${escapeHtml(exercise.equipment)}</li>`}
-    </ul>
+    </ul>${past}
     ${focusList(exercise.focus, !!move)}
     <h3 class="bank-title">Técnica</h3>
     <ol class="bank-steps">${exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
@@ -111,14 +111,15 @@ export function watchBankPhotos(body: HTMLElement): void {
   }, PHASE_MS);
 }
 
-export function openBankSheet(exercise: BankExercise): void {
+// From the workout, with what the person did the last times. An exercise of their own has no sheet: only that is shown.
+export function openBankSheet(exercise: BankExercise | undefined, { name = '', past = '' }: { name?: string; past?: string } = {}): void {
   openSheet(`
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
-      <div class="ex-titles"><h2 id="sheet-title">${escapeHtml(exercise.name)}</h2></div>
+      <div class="ex-titles"><h2 id="sheet-title">${escapeHtml(exercise?.name ?? name)}</h2></div>
       <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     </div>
-    ${bankInfoBody(exercise)}`, {
+    ${exercise ? bankInfoBody(exercise, { past }) : `<div class="past-only">${past}</div>`}`, {
     initialFocus: (body) => body.querySelector<HTMLElement>('[data-sheet-close]'),
     setup(body) {
       body.classList.add('is-info');

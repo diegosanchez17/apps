@@ -2,11 +2,11 @@
 // username.ts). Without emails (see supabase/README.md), a new account goes straight in and a forgotten password
 // is changed by hand by whoever runs the Supabase project.
 
-import '@fontsource/space-grotesk/latin-700.css';
 import './auth.css';
 import { icon } from '../shared/icons';
 import { characterSvg } from './character-art';
 import { lastCharacter } from './last-character';
+import { logoHtml } from './logo';
 import { authError, supabase } from './cloud';
 import { isValidUsername, normalizeUsername, usernameToEmail } from './username';
 
@@ -36,9 +36,9 @@ export function renderAuthScreen(root: HTMLElement, onDone: (userId: string) => 
   root.innerHTML = `
     <main class="auth" data-mode="signin">
       <div class="auth-hero" aria-hidden="true">
-        <div class="auth-guy">${characterSvg({ ...lastCharacter(), item: 'nada' }, { view: '40 82 120 174', print: false })}</div>
+        <div class="auth-guy">${characterSvg({ ...lastCharacter(), item: 'nada' }, { view: '40 82 120 174', print: false, season: 'hat' })}</div>
       </div>
-      <p class="auth-logo" aria-label="Gimchop"><span aria-hidden="true">g&#x131;</span><span class="lg-m" aria-hidden="true">m</span><span aria-hidden="true">ch</span><span class="lg-plate" aria-hidden="true"></span><span aria-hidden="true">p</span></p>
+      <p class="auth-logo">${logoHtml()}</p>
       <!-- No visible greeting: the name and the button say it all. The heading stays for screen readers. -->
       <h1 class="sr-only" aria-live="polite">${COPY.signin.title}</h1>
       <form class="auth-form" novalidate>

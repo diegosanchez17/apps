@@ -1,6 +1,6 @@
 // The shoes, drawn as the left one; the right one is its mirror.
 
-import { BLACK_HOODIE, contrast, darker, dot, edge, fill, gleam, GOLD, isDark, isLight, laces, lighter, line, METAL, star } from './character-cloth';
+import { BLACK_HOODIE, bow, contrast, darker, dot, edge, fill, gleam, GOLD, isDark, isLight, laces, lighter, line, METAL, star } from './character-cloth';
 
 export interface Shoe {
   isBoot?: boolean;
@@ -18,6 +18,13 @@ const bootSole = (color: string): string => `<rect x="77.4" y="244.8" width="21.
 const militaryFoot = (c: string): string => `${fill('M83.4 235.6H96.8L97.8 246H78Q77.8 239.6 83.4 237.4Z', c)}${gleam(c, 'M80.4 243Q81 240.6 83.4 239.8')}
       ${bootSole(isDark(c) ? '#0e0f12' : '#26221f')}${line('M78.8 245.4h18.6', GOLD, 0.9, 'stroke-dasharray="1.2 1"')}${line('M80 248.6v1.4M83.6 248.6v1.4M87.2 248.6v1.4M90.8 248.6v1.4M94.4 248.6v1.4', '#6b625a', 0.9)}`;
 const rainFoot = (c: string): string => `${fill('M83.6 235H96.8L97.8 246H78.2Q77.6 238.6 83.6 237Z', c)}${gleam(c, 'M80.6 243Q80.8 240 83.6 239', 2)}${bootSole(isDark(c) ? lighter(c, 0.24) : darker(c, 0.34))}${line('M79 247.4h18', edge(c), 0.8)}`;
+
+// A bare foot, flat on the ground or up on a heel.
+const flatFoot = (skin: string): string => fill('M85.2 226H93.8Q93.8 234 95.6 238.4L97 246H79.4Q79.6 241.6 83.4 239Q85.2 235 85.2 226Z', skin);
+const raisedFoot = (skin: string): string => fill('M85.2 226H93.8Q93.8 232 96 235.6L96.4 240Q91 246.6 84 248H79.4Q79.6 243.6 83.4 240Q85.2 235 85.2 226Z', skin);
+const tallShaft = 'M83 214.4Q89.8 212.4 97 214.4L96.4 230Q97 236 97.4 240H83.6Q84.6 234 83.4 230Z';
+const heeledFoot = (c: string): string => `${fill('M83.8 234.6H96.6Q98.2 238 97.8 243.4L92.6 244.6Q87.6 247 79 247.6Q77.2 242.6 83.8 239.4Z', c)}${gleam(c, 'M81 244.4Q81.6 242 84.4 240.8', 1.5)}
+      ${fill('M92.4 242.8L98 241.6L97.4 250.2H93Z', isDark(c) ? '#0e0f12' : darker(c, 0.4))}${fill('M77.8 246.6Q86.6 247 92.6 243.6L92.8 245.6Q87 249.6 78.4 250.2Q77.4 248.4 77.8 246.6Z', isDark(c) ? '#0e0f12' : darker(c, 0.4))}`;
 
 export const SHOES: Record<string, Shoe> = {
   clasicas: {
@@ -98,5 +105,31 @@ export const SHOES: Record<string, Shoe> = {
     // Of four wheels, two of them seen, and a stop at the toe.
     art: (c) => `${fill('M83 225.4Q89.6 223.6 96.6 225.4L97.6 242.6H78.8Q78.4 237.4 83.4 236Z', c)}${line('M83.4 227.2Q89.6 225.4 96.4 227.2', accent(c), 1.5)}${line('M85.6 229.6h5.6M85.6 232.2h5.6M85.4 234.8h5.6M84.8 237.4h5.4', laces(c), 1.1)}${line('M92.4 240.6Q95.4 238 96 234', accent(c), 1.5)}
       <rect x="79" y="241.8" width="18.8" height="2.6" rx="1" fill="#8b93a1" /><rect x="77" y="242.4" width="3" height="4" rx="1.2" fill="#e2689c" />${[83.4, 93.4].map((x) => `${dot(x, 247, 3.3, isLight(c) || isDark(c) ? '#f0a63a' : accent(c))}${dot(x, 247, 1.2, '#6d7480')}`).join('')}`,
+  },
+  bailarinas: {
+    isBare: true,
+    art: (c, skin) => `${flatFoot(skin)}${fill('M78 248Q77 241.6 82 240.4Q85.4 245.4 90.6 244.4Q95 243 95.8 237.6Q98.6 241.6 98 248Z', c)}${line('M82 240.6Q85.4 245.4 90.6 244.4Q95 243 95.8 237.8', edge(c), 0.9)}${gleam(c, 'M80 245.6Q80 243.4 81.4 242.6', 1.3)}
+      ${bow(83, 243, 0.52, isDark(c) ? lighter(c, 0.22) : darker(c, 0.2))}<rect x="77.8" y="247.4" width="20.4" height="2.8" rx="1.4" fill="${isDark(c) ? '#0d0e11' : '#8d6a4a'}" />`,
+  },
+  merceditas: {
+    // Over a sock with a lace edge.
+    art: (c) => `${line('M86 229.6Q89.6 231.4 93.2 229.6', '#fff', 3)}${line('M85 231Q89.6 233.2 94.2 231', '#cfd6e0', 0.8, 'stroke-dasharray="1.2 1.4"')}${fill('M77.8 246.4Q77 239.6 83 238.6Q86 243.4 91 242.6Q94.4 241.8 95.6 236.4Q98.6 240.6 98.2 246.4Z', c)}
+      ${line('M84.6 237.4Q90.4 240.4 95.8 236.8', c, 2.4)}${dot(93.4, 238.4, 1, METAL)}${line('M83 238.8Q86 243.4 91 242.6Q94.4 241.8 95.6 236.8', edge(c), 0.8)}${gleam(c, 'M80 243.6Q80 241.4 81.8 240.6', 1.5)}
+      <rect x="77.4" y="245.4" width="21.2" height="5" rx="1.8" fill="${isDark(c) ? lighter(c, 0.1) : darker(c, 0.36)}" />${line('M79.4 247.6h17.2', isDark(c) ? '#0d0e11' : darker(c, 0.5), 0.8)}`,
+  },
+  tacones: {
+    isBare: true,
+    art: (c, skin) => `${raisedFoot(skin)}${fill('M77.4 249.4Q77.4 244.6 81.6 243.6Q86.4 245.2 90.4 241.6Q94 238 95.6 233.8Q98.8 236.6 98.4 241.6L97.4 250.2H95L94.4 243.6Q90.6 247.8 85.6 250.2H78.6Q77.4 250.2 77.4 249.4Z', c)}
+      ${line('M81.6 243.8Q86.4 245.2 90.4 241.6Q94 238 95.6 234.2', edge(c), 0.9)}${line('M79 250H85.6Q90.6 247.6 94.2 243.4', isLight(c) || isDark(c) ? '#b3323f' : darker(c, 0.4), 1)}${gleam(c, 'M79.4 247.4Q79.8 245.8 81.6 245.2', 1.3)}`,
+  },
+  alpargatas: {
+    isBare: true,
+    // A wedge of rope, with ribbons tied up the ankle.
+    art: (c, skin) => `${raisedFoot(skin)}${line('M84.4 236.6L94.4 229.8M94.8 235.6L85 229M85 226.6L94 224.6', c, 1.5)}${bow(91.6, 226, 0.42, c)}${fill('M77.8 246.4Q77.4 241 82.4 239.6Q87.6 243.2 90 239.6L93.4 238.4Q94.4 235.6 95.8 234Q98.6 237 98.4 241.4Q90 247 77.8 246.4Z', c)}${line('M82.4 239.8Q87.6 243.2 90 239.8M93.6 238.2Q94.4 235.6 95.8 234.2', edge(c), 0.8)}
+      ${fill('M77.4 245.4Q90 246.6 98.8 239.6V250.2H79Q77.4 250.2 77.4 248.6Z', '#d8b27a')}${line('M78 247.6Q90 248.6 98.4 243M85 249.8Q93 249.2 98.4 246.4', '#a97f48', 0.9, 'stroke-dasharray="1.6 1.1"')}`,
+  },
+  'botas-altas': {
+    isBoot: true, foot: heeledFoot,
+    art: (c) => `${fill(tallShaft, c)}${heeledFoot(c)}${line('M83.2 216.4Q89.8 214.4 96.8 216.4', edge(c), 0.9)}${line('M93 217V236', isDark(c) ? METAL : edge(c), 0.9)}${dot(93, 218, 1.1, METAL)}${line('M84.6 233.4q3 1.6 5.4.4M85 236.6q3 1.4 5.4 0', edge(c), 0.9)}${gleam(c, 'M86.4 219Q86.8 226 86.2 231.6', 2)}`,
   },
 };

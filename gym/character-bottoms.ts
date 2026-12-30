@@ -1,6 +1,6 @@
 // What the characters wear from the waist down, shoes apart.
 
-import { bloom, both, contrast, CREAM, darker, dashes, dot, edge, fill, gleam, isDark, isLight, lighter, line, shade, star, STITCH, tropical } from './character-cloth';
+import { bloom, both, bow, contrast, CREAM, darker, dashes, dot, edge, fill, gleam, isDark, isLight, lighter, line, shade, star, STITCH, tropical } from './character-cloth';
 import { mix } from '../shared/color';
 
 export interface Bottom {
@@ -8,6 +8,8 @@ export interface Bottom {
   legs?: 'bajo' | 'todo';
   // Long and wide: it falls over the shoes, boots included.
   isLong?: boolean;
+  // Down over the shaft of the boots, which go on being seen under the hem.
+  isMidi?: boolean;
   // One piece over both legs: it goes with the hips when the legs move on their own.
   isSkirt?: boolean;
   art(color: string, skin: string): string;
@@ -97,6 +99,35 @@ export const BOTTOMS: Record<string, Bottom> = {
       ${fill('M107.6 206.4Q112 204.8 116.4 206.2L116.6 210Q112 211.4 107.8 210.2Z', skin)}${line('M107.4 208.2Q112 207.6 116.6 208M82.6 215.4l-1.6-.8M95 215l1.4-.8M82.6 221.8l-1.4 1M107.4 206.4l-1.2-.6M116.6 210.2l1.2.8', '#f1f3f7', 0.8)}
       ${fill('M106.6 224.4Q110.4 223.2 114 224.2L114 226.8Q110 227.8 106.8 226.8Z', lighter(c, 0.55))}`,
   },
+  cruzadas: {
+    // High in the waist, where two bands cross, and with a pocket at the side.
+    art: (c) => `${fill('M80.4 188H119.6L120.4 199L115.6 232.5H105.4L100 209L94.6 232.5H84.4L79.6 199Z', c)}${shade(c, 'M100 209L94.6 232H91.6Q95 218 94 200Z')}${shade(c, 'M120.2 197L115.6 232H112.6Q116 214 115.6 197Z')}
+      ${fill('M80.4 187.6H88L120 197.4L120.4 202.4Q100 200 80.4 187.6Z', deep(c, 0.12))}${fill('M119.6 187.6H112L80 197.4L79.6 202.4Q100 200 119.6 187.6Z', deep(c, 0.2))}${line('M112 187.8L80 197.6M119.4 187.8Q100 200 79.8 202.4M88 187.8L99 191.4', edge(c), 0.9)}
+      ${both(`${line('M84.6 204.6Q89.4 208 88.6 216.6L83 218.4', edge(c), 1)}${line('M90 219Q89.4 226 90.2 231.4', edge(c), 0.8, 'opacity=".7"')}`)}${line('M85.4 230.6h8.4M106.2 230.6h8.4', edge(c), 1.4)}${gleam(c, 'M91.6 205Q93 212 92 220M106.4 212Q107.4 217 107.2 223', 1.8)}`,
+  },
+  padel: {
+    legs: 'todo', isSkirt: true,
+    // A sports skirt, open at the side over its shorts.
+    art: (c) => {
+      const ink = contrast(c);
+      return `${both(fill('M82 206H98.8L97.8 218.6H80.6Z', isDark(c) ? lighter(c, 0.14) : darker(c, 0.26)))}${both(line('M81.4 217H97.6', ink, 0.8, 'opacity=".7"'))}${fill('M80.4 192H119.6L125.4 211Q118.6 214.4 112.4 213.8L109.6 203L108.4 214.2Q91 215.6 74.6 211Z', c)}
+      ${shade(c, 'M115.4 195H120.4L125.2 211Q121.6 212.8 117.6 213.6Q118.6 203 115.4 195Z')}${line('M109.6 203L108.2 213.8M109.6 203L112.4 213.4', edge(c), 1)}${line('M88 197L83.6 212.8M97 197L95.6 214.2', edge(c), 0.9, 'opacity=".8"')}
+      ${line('M75.4 208.2Q92 212.6 108.6 211.4M111.8 211.2Q118.6 211 124.6 208.2', ink, 1.3)}<rect x="80" y="190.4" width="40" height="5.6" rx="1.6" fill="${ink}" />${line('M85 193.2h5M110 193.2h5', c, 1.1)}${gleam(c, 'M83 199Q80.6 204 79.6 208', 1.8)}`;
+    },
+  },
+  satinada: {
+    legs: 'bajo', isSkirt: true, isMidi: true,
+    art: (c, skin) => `${fill('M80.4 192H119.6Q123.6 206 122.2 220L121 233.6Q100 236.4 79 233.6L77.8 220Q76.4 206 80.4 192Z', c)}${shade(c, 'M115.8 194H119.4Q123.4 206 122 220L120.8 233.4Q118 234 115.4 234.2Q119 212 115.8 194Z')}
+      ${fill('M110.6 234.8L107.4 214.6Q103.4 224 102.6 235.2Z', darker(skin, 0.1))}${fill('M109.4 234.8L107.2 218Q104.6 226 104 235.2Z', skin)}${line('M107.4 214.4Q103.4 224 102.6 234.8M107.4 214.4L110.6 234.4', edge(c), 1)}
+      ${gleam(c, 'M86.4 198Q80.8 210 82 226M92.4 203Q88.4 214 89.2 228', 2.6)}${gleam(c, 'M99 199Q95.6 208 95.6 218', 1.6)}${line('M84 199Q92 203.6 100 202.4M112.6 200Q106.4 207 98.6 208.4', edge(c), 0.9, 'opacity=".65"')}${line('M79.6 231.6Q92 233.6 101.8 233.4M111 233.2Q116 232.8 120.6 231.8', edge(c), 0.8)}${waistband(deep(c, 0.1))}`,
+  },
+  palazzo: {
+    isLong: true,
+    // Gathered over a sash tied in front.
+    art: (c) => `${fill('M80 190H120L122.4 203L128.4 243.4H102.4L100 212L97.6 243.4H71.6L77.6 203Z', c)}${drape(c, 128.4, 102.4, 243.4, false)}
+      ${both(`${line('M87 200Q84.4 222 81.6 242M93.6 200Q92.4 222 90.6 242.4', edge(c), 1)}${line('M83 200Q80 220 76.6 241', edge(c), 0.8, 'opacity=".7"')}`)}${line('M84 189.8v3M88.6 189.8v3M93.2 189.8v3M97.8 189.8v3M102.4 189.8v3M107 189.8v3M111.6 189.8v3M116.2 189.8v3', edge(c), 0.9)}
+      <rect x="79.4" y="193.2" width="41.2" height="5" rx="1.6" fill="${isDark(c) ? lighter(c, 0.16) : darker(c, 0.22)}" />${bow(100, 196, 1, isDark(c) ? lighter(c, 0.22) : darker(c, 0.28))}`,
+  },
 
   // --- 2000s ---
   campana: {
@@ -125,8 +156,49 @@ export const BOTTOMS: Record<string, Bottom> = {
     legs: 'todo', isSkirt: true, art: (c) => `${fill('M80 193H120L123.4 214.6Q100 217.4 76.6 214.6Z', c)}${worn(c)}${shade(c, 'M115.6 195H119.8L123 214.4Q119.4 215 116.4 215.3Q117.6 204 115.6 195Z')}
       ${denim(c)}${line('M77 214.8Q100 217.6 123 214.8', isLight(c) ? '#fff' : lighter(c, 0.62), 2, 'stroke-dasharray=".2 2.5"')}${dashes('M77.6 211.4Q100 214 122.4 211.4')}`,
   },
+  'vaquero-corto': {
+    legs: 'todo',
+    // Cut by hand: the threads hang from the hem.
+    art: (c) => `${both(line('M79.6 211.6v3.2M82 212v3.6M84.4 212.2v2.8M86.8 212.4v3.8M89.2 212.4v3M91.6 212.4v3.6M94 212.4v2.8M96.4 212.2v3.4', isLight(c) ? '#fff' : lighter(c, 0.62), 1))}
+      ${fill('M80.2 191H119.8L122.4 212Q112 214 101.6 212.4L100 206L98.4 212.4Q88 214 77.6 212Z', c)}${shade(c, 'M100 206L98.4 212.4L94 213Q95.6 206 95 200Z')}${shade(c, 'M119.4 196L122.2 212L117.6 212.8Q117.6 204 115.4 196Z')}
+      ${isLight(c) ? '' : both(`<ellipse cx="88" cy="205.6" rx="5" ry="3.4" fill="${lighter(c, 0.4)}" opacity=".34" />`)}${denim(c)}`,
+  },
+  calentadores: {
+    // As in the aerobics of the eighties.
+    art: (c) => {
+      const wool = contrast(c);
+      return `${fill('M80 192H120L120.4 200L115.6 232.5H105.4L100 209L94.6 232.5H84.4L79.6 200Z', c)}${shade(c, 'M100 209L95.8 226H92.4Q95 214 94 200Z')}${shade(c, 'M119.4 197L116.4 226H113Q116 212 115.6 197Z')}${gleam(c, 'M91.4 203Q92.6 210 91.6 217M106 212Q107 216 106.8 220', 1.7)}
+      ${both(`${line('M83 197L85.4 217', wool, 1.2, 'opacity=".85"')}${fill('M82.2 220.6Q89.6 217.8 97 220.6L97.6 225L96.6 229L98 233L97.4 238.6Q89.6 241.6 81.6 238.6L81.2 233L82.6 229L81.6 225Z', wool)}
+      ${line('M84.6 221.4V238.4M87.8 220.6V239.6M91 220.6V239.6M94.2 221.4V238.6', edge(wool), 0.9)}${line('M82.8 229Q89.6 231.4 96.4 229M82 222.6Q89.6 220 97.2 222.6', edge(wool), 0.9)}`)}${waistband(deep(c, 0.16))}`;
+    },
+  },
 
   // --- Vintage ---
+  volantes: {
+    legs: 'todo', isSkirt: true,
+    art: (c) => {
+      const tier = (y: number, half: number, color: string): string => {
+        const [l, r] = [100 - half, 100 + half];
+        const step = half / 3;
+        let d = `M${100 - half + 4} ${y - 8.6}H${100 + half - 4}L${r} ${y}`;
+        for (let x = r; x > l + 0.1; x -= step) d += `Q${(x - step / 2).toFixed(1)} ${y + 4} ${(x - step).toFixed(1)} ${y}`;
+        return fill(`${d}Z`, color);
+      };
+      const folds = (y: number, half: number): string => line([-0.62, -0.32, 0, 0.32, 0.62].map((at) => `M${(100 + at * (half - 3)).toFixed(1)} ${y - 6}L${(100 + at * half).toFixed(1)} ${y}`).join(''), edge(c), 0.8, 'opacity=".85"');
+      return `${tier(211.4, 26, isDark(c) ? darker(c, 0.2) : darker(c, 0.12))}${folds(211.4, 26)}${line('M77 204.6Q100 208.4 123 204.6', edge(c), 1.4, 'opacity=".5"')}${tier(204, 24, isDark(c) ? lighter(c, 0.04) : darker(c, 0.05))}${folds(204, 24)}${tier(196.8, 21.6, c)}${folds(196.8, 21.6)}
+      ${shade(c, 'M116.6 192H119.8L125.4 210.8Q122 212.6 118.8 211.4Q120 202 116.6 192Z')}<rect x="80" y="189.4" width="40" height="4" rx="1.4" fill="${deep(c, 0.18)}" />`;
+    },
+  },
+  tul: {
+    legs: 'todo', isSkirt: true,
+    // Three veils, each one shorter, that let the legs be seen.
+    art: (c) => {
+      const veil = isDark(c) ? lighter(c, 0.2) : isLight(c) ? darker(c, 0.05) : lighter(c, 0.2);
+      return `${fill('M81 192H119Q134 205 133.6 219Q127 222.8 121 220Q114 224 107 221Q100 224.4 93 221Q86 224 79 220Q73 222.8 66.4 219Q66 205 81 192Z', veil, 'opacity=".5"')}${fill('M81 192H119Q131 203 130.4 215Q124.6 218.6 118.6 216Q112.4 219.8 106 217Q100 220 94 217Q87.6 219.8 81.4 216Q75.4 218.6 69.6 215Q69 203 81 192Z', veil, 'opacity=".62"')}
+      ${fill('M81 192H119Q127.4 201 126.6 210Q121 213.4 115.6 211Q110 214.6 104.8 212Q100 214.6 95.2 212Q90 214.6 84.4 211Q79 213.4 73.4 210Q72.6 201 81 192Z', c, 'opacity=".9"')}${line('M87.4 195Q79.4 203 77.6 210M93.4 195Q89.4 204 88.4 211.6M100 195V212M106.6 195Q110.6 204 111.6 211.6M112.6 195Q120.6 203 122.4 210', edge(c), 0.9, 'opacity=".7"')}
+      ${gleam(c, 'M83.4 197Q77.4 203 76.6 207', 1.8)}<rect x="80" y="189.8" width="40" height="5" rx="1.6" fill="${isDark(c) ? lighter(c, 0.1) : darker(c, 0.16)}" />${bow(110.6, 192.6, 0.8, isDark(c) ? lighter(c, 0.22) : darker(c, 0.26))}`;
+    },
+  },
   plisada: {
     legs: 'todo', isSkirt: true, art: (c) => `${fill('M80.6 192H119.4L126.4 213L121 215.4L115.6 213.4L110.4 216L105.2 213.8L100 216.4L94.8 213.8L89.6 216L84.4 213.4L79 215.4L73.6 213Z', c)}
       ${shade(c, 'M86 196L79 215.4L84.4 213.4L88.4 196ZM95.4 196L89.6 216L94.8 213.8L97.8 196ZM104.6 196L110.4 216L105.2 213.8L102.2 196ZM114 196L121 215.4L115.6 213.4L111.6 196Z')}

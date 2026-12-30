@@ -5,6 +5,7 @@ import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import { bankForDef, type BankIndex } from './bank';
 import { activeRoutine, type GymData, type Routine, type Session } from './data';
+import { trainedBodySvg } from './muscle-map';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 7;
@@ -40,13 +41,15 @@ function addSets(totals: Map<string, number>, data: GymData, bank: BankIndex, ex
 const sorted = (totals: Map<string, number>): MuscleVolume['muscles'] =>
   [...totals].map(([name, sets]) => ({ name, sets })).sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, 'es'));
 
-export function muscleVolume(data: GymData, bank: BankIndex, now: number): MuscleVolume {
-  const since = now - WINDOW_DAYS * DAY_MS;
+export const muscleVolume = (data: GymData, bank: BankIndex, now: number): MuscleVolume => volumeBetween(data, bank, now - WINDOW_DAYS * DAY_MS, now);
+
+// The sets of every workout after `since` and up to `until`.
+export function volumeBetween(data: GymData, bank: BankIndex, since: number, until: number): MuscleVolume {
   const totals = new Map<string, number>();
   let unknown = 0;
   for (const session of data.sessions) {
     const time = Date.parse(session.date);
-    if (!(time > since && time <= now)) continue;
+    if (!(time > since && time <= until)) continue;
     for (const id of Object.keys(session.entries)) {
       const sets = setsDone(session, id);
       if (sets && !addSets(totals, data, bank, id, sets)) unknown += sets;
@@ -91,7 +94,7 @@ export function groupByZone<T extends { name: string; sets: number }>(rows: T[])
 }
 
 // Bars on a shared scale with the 10–20 band behind them, grouped by zone (`titled`: with its heading). `planned` draws a mark where the routine aims.
-function renderGroups(rows: Row[], idPrefix: string, titled = true): string {
+export function renderGroups(rows: Row[], idPrefix: string, titled = true): string {
   const max = Math.max(TARGET.high + 4, ...rows.map((row) => Math.max(row.sets, row.planned ?? 0)));
   const pct = (value: number): string => `${((value / max) * 100).toFixed(1)}%`;
   const titles = Object.fromEntries(GROUPS.map((group) => [group.zone, group.title]));
@@ -116,6 +119,10 @@ function renderGroups(rows: Row[], idPrefix: string, titled = true): string {
   return `<div class="mv-groups" style="--mv-low:${pct(TARGET.low)};--mv-high:${pct(TARGET.high)}">${groups}</div>`;
 }
 
+// The body with each muscle in the colour of its group in the list; the ones not trained stay grey.
+export const zoneBody = (muscles: readonly { name: string; sets: number }[]): string =>
+  trainedBodySvg(new Map(muscles.map(({ name, sets }) => [name, zoneOf(sets)])), 'is-zones');
+
 const unknownNote = (unknown: number, verb: string): string =>
   (unknown ? `<p class="pr-note">${setsLabel(unknown)} de ejercicios sin ficha en el banco no ${verb} aquí.</p>` : '');
 
@@ -134,6 +141,7 @@ export function renderMuscleVolume(data: GymData, bank: BankIndex | undefined, n
     <section class="pr blk muscle-volume" aria-labelledby="mv-title">
       <div class="pr-head"><h2 id="mv-title">Series por músculo</h2><span>últimos 7 días</span></div>
       <p class="pr-note">La franja marca ${TARGET.low}–${TARGET.high} series por semana, lo habitual para ganar músculo. Las de músculos secundarios cuentan media.${planned.size ? ' La raya es lo que prevé tu rutina.' : ''}</p>
+      ${zoneBody(muscles)}
       ${renderGroups(rows.filter((row) => row.sets > 0), 'mv')}
       ${pending.length ? `<details class="mv-pending">
         <summary><span>Sin entrenar esta semana</span><span class="mv-count">${pending.length}</span>${icon('chevron')}</summary>

@@ -33,6 +33,13 @@ Para revisarlos, `npm run dev` y abre `/scripts/gym-figure/review.html`. Los apr
 | `clash.js` | Mide si una parte del cuerpo atraviesa otra en una postura |
 | `pieces.js` | Qué piezas del modelo son cada músculo de la app |
 | `record.*` | Grabación con Chrome y ffmpeg |
+| `body.*`, `regions.js`, `trace.js` | El cuerpo de los mapas de músculos |
+| `page.mjs` | Abre una página en un Chrome oculto y recibe lo que dibuja |
+
+## Cuerpo de los mapas de músculos
+`npm run figure:body` deja en `gym/body/` la misma figura de pie, de frente y de espalda: su luz, sin color (`front.webp` y
+`back.webp`), y el contorno de cada músculo (`shapes.json`). La app pinta los contornos del color que toque y pone la luz
+encima. Qué músculos forman cada zona está en `regions.js`. Con `-- --check` guarda además en `out/` la figura tal como se dibujó.
 
 ## Estiramientos
 Sus posturas están en `moves/stretches.js` y se graban igual, por su id (`npm run figure -- abrazo`). Tienen una sola vista: se

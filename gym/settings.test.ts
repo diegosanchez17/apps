@@ -20,6 +20,13 @@ describe('renderSettings: account', () => {
     expect(html).not.toContain('Guardado en la nube');
   });
 
+  it('gives the workouts to take away, once there are some', () => {
+    expect(renderSettings(data, { name: 'ana', pending: 0 })).not.toContain('data-action="download-workouts"');
+    const some = migrate({ sessions: [] });
+    some.sessions = [{ id: 's', date: new Date().toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
+    expect(renderSettings(some, { name: 'ana', pending: 0 })).toContain('data-action="download-workouts"');
+  });
+
   it('offers to change the password and to sign out', () => {
     const html = renderSettings(data, { name: 'ana', pending: 0 });
     expect(html).toContain('data-action="change-password"');

@@ -79,7 +79,20 @@ describe('the chart by weeks', () => {
     const html = words(renderConsistency(data, 'count', now));
     expect(html).toContain('2 de 4 esta semana, 2 h 13 min');
     expect(html).toContain('Objetivo: 4');
-    expect(html).toContain('Media de las 9 semanas anteriores: 0,1');
+    expect(html).toContain('La semana pasada, 1 entreno.');
+  });
+  it('averages only the weeks since the first workout, the ones left empty included', () => {
+    const since = gym([at(11, 17), 'push'], [at(11, 18), 'quads'], [at(12, 1), 'push'], [at(12, 9), 'quads']);
+    expect(words(renderConsistency(since, 'count', now))).toContain('Media de las 3 semanas anteriores: 1 por semana.');
+  });
+  it('averages the nine weeks before this one once there are more', () => {
+    const long = gym([at(3, 2), 'push'], ...Array.from({ length: 9 }, (_, i): [string, string] => [at(12, 1 - i * 7), 'push']));
+    expect(words(renderConsistency(long, 'count', now))).toContain('Media de las 9 semanas anteriores: 1 por semana.');
+  });
+  it('has no average in the first week', () => {
+    const html = words(renderConsistency(gym([at(12, 9), 'push']), 'count', now));
+    expect(html).toContain('Objetivo: 4.');
+    expect(html).not.toMatch(/Media|semana pasada/);
   });
   it('switches to the time, with its own average', () => {
     const html = renderConsistency(data, 'seconds', now);

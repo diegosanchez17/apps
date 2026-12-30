@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cardFrom, readCard } from './card';
 import { DEFAULT_CHARACTER, OPTIONS } from './character';
 import { itemArt, itemSvg } from './character-items';
@@ -13,6 +13,8 @@ const mine = (item: string, owned: string[] = []) => migrate({ sessions: [], cha
 const sold = SHOP_ITEMS.filter(({ kind }) => kind === 'item');
 
 describe('things to hold', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it('those of the shop are drawn and named as in the editor, and no id is sold twice', () => {
     const named = new Map<string, string>(OPTIONS.item.map(({ id, label }) => [id, label]));
     expect(sold.length).toBeGreaterThan(0);
@@ -41,6 +43,8 @@ describe('things to hold', () => {
   });
 
   it('is seen in the profile, in the square and by friends', () => {
+    // On New Year's Eve everyone holds the grapes instead.
+    vi.setSystemTime(noon);
     const [bought, missing] = [mine('mando', ['mando']), mine('mando')];
     const art = itemArt('mando');
     expect(profileHead(bought, noon)).toContain(art);

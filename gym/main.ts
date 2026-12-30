@@ -25,7 +25,6 @@ import { ownedPets, petOf, type PetId } from './pets';
 import { openStatusSheet } from './status-sheet';
 import { coinsButton, medalSheet, navAvatar, renderMedals, renderProfile, sayLabel, saysButton } from './profile';
 import { medalsFor } from './achievements';
-import { medalSvg } from './medal-art';
 import { renderFriendLists, renderFriends, requestsButton } from './friends-view';
 import { meFrom, moodOf, peopleOf, pickIds, skyAt } from './plaza';
 import { comeNear, enterPlaza, flowerInPlaza, leavePlaza, mountPlaza, plazaSlot, updatePlaza } from './plaza-stage';
@@ -37,6 +36,10 @@ import { parentOf, titleOf, type View } from './screens';
 import { goingDay } from './today-home';
 import { renderHome } from './today-home-view';
 import { stepReps, stepWeight } from './set-steps';
+import { isTryingOther, lightenSets, lighterWeight, stallOf, type Stall } from './stall';
+import { openStallSheet, stallLabel } from './stall-sheet';
+import { openRestSheet } from './rest-sheet';
+import { hasPast, pastHtml } from './past-sets';
 import { fitName } from './fit-name';
 import { canRemoveSet, exerciseHtml, figuresOf, noteButtonLabel, noteLabel, stripHtml, type ExerciseView } from './workout-view';
 import { levelFor } from './level';
@@ -51,10 +54,15 @@ import { paintFor, paintStyle } from '../shared/color';
 import { icon } from '../shared/icons';
 import { escapeHtml } from '../shared/html';
 import {
-  findRecords, formatRestLabel, isAssisted, thisWeek, weeklyGoal, formatSet as formatRecord, historyItems, historyWeeks, renderByDay, renderConsistency, renderGeneral, renderMonth, sessionDay, showChartTip, type WeekMetric,
+  findRecords, formatRestLabel, isAssisted, thisWeek, weeklyGoal, historyItems, historyWeeks, renderByDay, renderConsistency, renderGeneral, renderMonth, sessionDay, showChartTip, type WeekMetric,
 } from './progress';
 import { showToast } from '../shared/toast';
-import { pickCheer, showCheer } from './cheers';
+import { openFinish } from './finish-sheet';
+import { handFile } from '../shared/share';
+import { drawPicture, type Picture } from './share-image';
+import { monthSummary, workoutSummary, type MonthSummary, type WorkoutSummary } from './summary';
+import { monthFigures, monthSheetHtml, monthTitle, pickWellDone, recordText, workoutFigures } from './summary-view';
+import { workoutsCsv } from './workouts-csv';
 import { closeStretches, isStretching, openStretches } from './stretch-screen';
 import { warmupFor, warmupNow } from './warmups';
 import { minutesLabel } from './stretch-view';
@@ -76,12 +84,14 @@ import { exercisePicture } from './bank-rows';
 import { bankCount } from './bank-views';
 import { openTodayPicker } from './exercise-sheet';
 import { typedTick } from './typed-tick';
-import { addToday, canSkip, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday } from './today';
+import { addToday, canSkip, restToday, resumeToday, skipToday, swapToday, syncToday, todayDay, todayRows, undoableToday } from './today';
 import {
   activeRoutine, draftKey, exerciseName, lastSetsOf, FALLBACK_COLOR, findDay, formatDuration, isBlankStart, markSetDone, markSetUndone, migrate, nextDayId,
-  MAX_NOTE_LENGTH, sessionDuration, setsToday,
+  MAX_NOTE_LENGTH, sessionDuration, setsToday, updateExercise,
   type GymData, type RoutineDay, type RoutineExercise, type Session, type SetLog,
 } from './data';
+import { dropRest, keepRest, keptRest, type Rest } from './rest';
+import { flashScreen } from './rest-flash';
 import { applyTheme, keepScreenOn, looks, refreshSettings, renderSettings, restFinished, saveSettings, settings, type GymSettings } from './settings';
 // Last, so that the shapes every screen shares win over each screen's own stylesheet.
 import './ui.css';
@@ -109,6 +119,8 @@ let refocusTimer = 0;
 let restEndsAt = 0;
 let restTotal = 0;
 let restTimer = 0;
+// The workout the rest belongs to.
+let restOf = '';
 
 const app = document.getElementById('app')!;
 const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -426,6 +438,51 @@ function progressionLabel(exerciseId: string, next: { weight?: string }): string
   return isAssisted(data.exercises[exerciseId]) ? `Prueba con ${next.weight} kg de ayuda` : `Prueba con ${next.weight} kg`;
 }
 
+// It has stopped going up, and nothing has been changed today to move it (stall.ts).
+function stallNow(exerciseId: string, sets: readonly SetLog[]): Stall | undefined {
+  const stall = sets.every((set) => set.done) ? undefined : stallOf(data, exerciseId);
+  return stall && !isTryingOther(sets, stall) ? stall : undefined;
+}
+
+function openStall(exerciseId: string): void {
+  const day = currentDay();
+  const draft = day && ensureDraft(day);
+  const sets = draft?.entries[exerciseId];
+  const stall = sets && stallNow(exerciseId, sets);
+  if (!day || !sets || !stall) return;
+  const step = weightStep(exerciseId);
+  const assisted = stall.mode === 'assisted';
+  const lighter = lighterWeight(stall.weight, step, assisted);
+  openStallSheet(exerciseName(data, exerciseId), stall, lighter, {
+    swap: () => swapForToday(exerciseId),
+    lighten() {
+      const previous = lastSetsFor(exerciseId);
+      const before = lightenSets(sets, (index) => previousSet(previous, sets, index), step, assisted);
+      persist();
+      drawExercise();
+      showToast('Hoy, más suave', `${exerciseName(data, exerciseId)} con ${lighter} kg${assisted ? ' de ayuda' : ''}`, { icon: icon('leaf'), color: day.color, action: undoAction(day, draft.id, exerciseId, (now) => {
+        now.entries[exerciseId]?.forEach((set, index) => { if (!set.done && before[index] !== undefined) set.weight = before[index]; });
+      }) });
+    },
+  });
+}
+
+// Kept in the routine, or in this workout for an exercise that is only there today. A rest under way goes on as it was.
+function changeRest(exerciseId: string): void {
+  const day = currentDay();
+  const row = day && todayRows(day, ensureDraft(day)).find((item) => item.exercise.exerciseId === exerciseId);
+  if (!day || !row) return;
+  openRestSheet(exerciseName(data, exerciseId), row.exercise.restSeconds, row.extra, (restSeconds) => {
+    if (!restToday(ensureDraft(day), exerciseId, restSeconds)) {
+      const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId);
+      if (index < 0) return;
+      updateExercise(data, activeRoutine(data).id, day.id, index, { restSeconds });
+    }
+    persist();
+    drawExercise();
+  });
+}
+
 // The note left on this exercise in the latest workout that has one.
 function lastNoteFor(exerciseId: string): { text: string; date: string } | undefined {
   for (let i = data.sessions.length - 1; i >= 0; i--) {
@@ -459,6 +516,7 @@ function exerciseView(day: RoutineDay, exerciseId: string): ExerciseView {
   const bank = bankIfLoaded();
   const def = data.exercises[exerciseId];
   const last = lastNoteFor(exerciseId);
+  const stall = raise || row.stopped ? undefined : stallNow(exerciseId, shared.sets);
   const next = nextAfter(day, exerciseId);
   return {
     row, name: exerciseName(data, exerciseId), ...shared, order: sideOrder(exerciseId),
@@ -468,7 +526,8 @@ function exerciseView(day: RoutineDay, exerciseId: string): ExerciseView {
       ...(raise ? [{ kind: 'raise' as const, text: progressionLabel(exerciseId, raise) }] : []),
       ...(guide ? [{ kind: 'guide' as const, text: `Pesos de ${exerciseName(data, guide)}` }] : []),
     ],
-    sheetId: bank && def ? bankSheetFor(def, bank)?.id : undefined,
+    ...(stall && { stall: stallLabel(stall) }),
+    sheetId: bank && def ? bankSheetFor(def, bank)?.id : undefined, hasPast: hasPast(data, exerciseId),
     note: draft.notes?.[exerciseId], lastNote: last && { date: formatDate(last.date), text: last.text },
     changedToday: !!draft.extraSets?.[exerciseId], canSkip: canSkip(draft, day, exerciseId),
     next: next ? { id: next, name: exerciseName(data, next) } : undefined,
@@ -529,7 +588,8 @@ function drawExercise(): void {
     animate(current, [{ opacity: 0.4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
   }
   if (!had) return;
-  const same = check ? box.querySelector<HTMLElement>(`.wk-check[data-set="${set}"]`) : action === 'set-close' ? box.querySelector<HTMLElement>(`.wk-line[data-set="${before}"]`) : null;
+  const same = check ? box.querySelector<HTMLElement>(`.wk-check[data-set="${set}"]`) : action === 'set-close' ? box.querySelector<HTMLElement>(`.wk-line[data-set="${before}"]`)
+    : action === 'rest' ? box.querySelector<HTMLElement>('[data-action="rest"]') : null;
   (same ?? current?.querySelector<HTMLElement>('.go') ?? box.querySelector<HTMLElement>('.wk-next .go') ?? box.querySelector<HTMLElement>('#wk-name'))?.focus({ preventScroll: true });
 }
 
@@ -674,6 +734,8 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
           ${session.note ? `<p class="session-note">${icon('edit')}<span>${escapeHtml(session.note)}</span></p>` : ''}
           <ul>${rows}</ul>
           <div class="session-acts">
+            <button type="button" class="ic" data-action="share-session" data-id="${escapeHtml(session.id)}"
+                    aria-label="Compartir entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('share')}</button>
             <button type="button" class="ic" data-action="edit-session" data-id="${escapeHtml(session.id)}" aria-haspopup="dialog"
                     aria-label="Editar entreno: ${escapeHtml(day.name)}, ${formatDate(session.date)}">${icon('edit')}</button>
             <button type="button" class="ic" data-action="delete-session" data-id="${escapeHtml(session.id)}"
@@ -1047,9 +1109,16 @@ function routinesContext(): RoutinesContext {
   };
 }
 
-function startRest(seconds: number): void {
-  restTotal = seconds;
-  restEndsAt = Date.now() + seconds * 1000;
+function startRest(seconds: number, workout: string): void {
+  const rest = { endsAt: Date.now() + seconds * 1000, total: seconds, workout };
+  keepRest(rest);
+  runRest(rest);
+}
+
+function runRest({ endsAt, total, workout }: Rest): void {
+  restTotal = total;
+  restEndsAt = endsAt;
+  restOf = workout;
   clearInterval(restTimer);
   refreshBottom();
   restTimer = window.setInterval(() => {
@@ -1057,7 +1126,9 @@ function startRest(seconds: number): void {
     refreshGamesHeader();
     if (Date.now() >= restEndsAt) {
       clearInterval(restTimer);
+      dropRest();
       restFinished();
+      flashScreen();
     }
   }, 1000);
 }
@@ -1065,6 +1136,7 @@ function startRest(seconds: number): void {
 function stopRest(): void {
   restEndsAt = 0;
   clearInterval(restTimer);
+  dropRest();
   refreshBottom();
   refreshGamesHeader();
 }
@@ -1072,6 +1144,7 @@ function stopRest(): void {
 function addRest(): void {
   restEndsAt += 15_000;
   restTotal += 15;
+  keepRest({ endsAt: restEndsAt, total: restTotal, workout: restOf });
   refreshBottom();
 }
 
@@ -1118,7 +1191,7 @@ function toggleSet(exerciseId: string, index: number): void {
   if (isFinished) chosen = { dayId: day.id, exerciseId };
   drawExercise();
   // Alternating sides, the rest waits for the other one.
-  if (log.done && restsAfter(sets, index, sideOrder(exerciseId))) startRest(exercise.restSeconds); else refreshBottom();
+  if (log.done && restsAfter(sets, index, sideOrder(exerciseId))) startRest(exercise.restSeconds, draft.id); else refreshBottom();
   const box = app.querySelector<HTMLElement>('.wk-ex');
   if (log.done) pop(box?.querySelector(`.wk-check[data-set="${index}"] i`));
   const next = isFinished ? nextAfter(day, exerciseId) : undefined;
@@ -1372,6 +1445,74 @@ function stretchAfter(id: string): void {
   });
 }
 
+// ---- Taking things out of the app: the picture of a workout or of a month, and every workout as a spreadsheet ----
+
+const isoDay = (date: string | number): string => { const at = new Date(date); return [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
+
+const pictureOfWorkout = (summary: WorkoutSummary): Promise<File> => drawPicture({
+  title: summary.name, over: new Date(summary.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }), color: summary.color,
+  figures: workoutFigures(summary), lines: summary.records.map((record) => ({ text: `Récord: ${record.exercise.name}`, value: recordText(record) })),
+  muscles: summary.muscles, character: minimiOf(data) ?? DEFAULT_CHARACTER, file: `gimchop-${isoDay(summary.date)}.png`,
+});
+
+function pictureOfMonth(month: MonthSummary, now: number): Promise<File> {
+  const most = month.muscles.filter(({ sets }) => sets > 0);
+  const muscles: Picture['muscles'] = new Map(most.map(({ name, sets }) => [name, sets >= most[0].sets / 2 ? 'main' : 'secondary']));
+  return drawPicture({
+    title: monthTitle(month).replace('Tu', 'Mi'), over: month.isNow ? `Hasta el ${new Date(now).getDate()}` : 'Resumen del mes', color: activeRoutine(data).days[0]?.color ?? FALLBACK_COLOR,
+    figures: monthFigures(month), lines: month.best.map((record) => ({ text: record.exercise.name, value: recordText(record) })),
+    muscles, character: minimiOf(data) ?? DEFAULT_CHARACTER, file: `gimchop-${month.label.replace(/ /g, '-')}.png`,
+  });
+}
+
+// Gives what to say about it, if anything: the phone's own sheet says the rest.
+async function hand(file: Promise<File>, title: string): Promise<string | undefined> {
+  try {
+    return await handFile(await file, title) === 'downloaded' ? 'Guardada' : undefined;
+  } catch {
+    return 'No se ha podido';
+  }
+}
+
+async function shareSession(button: HTMLButtonElement): Promise<void> {
+  const session = data.sessions.find((item) => item.id === button.dataset.id);
+  if (!session) return;
+  const summary = workoutSummary(data, session, bankIfLoaded());
+  button.disabled = true;
+  const said = await hand(pictureOfWorkout(summary), summary.name);
+  button.disabled = false;
+  if (said) showToast(said === 'Guardada' ? 'Imagen guardada' : 'No se ha podido crear la imagen', summary.name, { icon: icon('share'), color: summary.color });
+}
+
+function openMonth(): void {
+  const now = Date.now();
+  const month = monthSummary(data, monthBack, now, bankIfLoaded());
+  openSheet(monthSheetHtml(month), {
+    setup(body) {
+      // Drawn ahead, so that the tap opens the phone's sheet at once: browsers only allow it right after one.
+      let file: Promise<File> | undefined;
+      const picture = (): Promise<File> => (file ??= pictureOfMonth(month, now));
+      window.setTimeout(() => { if (body.isConnected) picture().catch(() => { file = undefined; }); }, 700);
+      const button = body.querySelector<HTMLButtonElement>('[data-share-month]')!;
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        const said = await hand(picture(), monthTitle(month));
+        button.disabled = false;
+        if (said) button.querySelector('span')!.textContent = said;
+      });
+    },
+    returnFocus: () => app.querySelector<HTMLElement>('[data-action="month-summary"]'),
+  });
+}
+
+async function downloadWorkouts(button: HTMLButtonElement): Promise<void> {
+  const file = new File([workoutsCsv(data)], `gimchop-entrenos-${isoDay(Date.now())}.csv`, { type: 'text/csv' });
+  button.disabled = true;
+  const how = await handFile(file, 'Entrenos de Gimchop');
+  button.disabled = false;
+  if (how === 'downloaded') showToast('Entrenos descargados', file.name, { icon: icon('download') });
+}
+
 function finishWorkout(early = false): void {
   const day = dayNow();
   if (!day) return;
@@ -1396,7 +1537,7 @@ function finishWorkout(early = false): void {
   const records = findRecords(data).filter((record) => record.sessionId === saved.id);
   const goal = weeklyGoal(data);
   const weekDone = weekBefore < goal && thisWeek(data, Date.now()).count >= goal;
-  const { coins, reasons } = coinsFor({ records: records.length, weekDone });
+  const { coins } = coinsFor({ records: records.length, weekDone });
   saved.coins = coins;
   // Games passed before the day kept them (a workout begun with an older version) pay now.
   recordPlay(data, draft.block ?? [], draft.games ?? [], blockDay(draft));
@@ -1412,29 +1553,25 @@ function finishWorkout(early = false): void {
     picking = true;
     persist();
   });
-  // A finished workout deserves fireworks: the day's colour leads, the rest of the routine joins in.
-  celebrate([day.color, day.color, ...activeRoutine(data).days.map((item) => item.color)], { style: celebrationStyle() });
   navigator.vibrate?.([30, 60, 30, 60, 60]);
-  const cheer = pickCheer();
-  // Going up a level takes the title of the card: a toast would stay hidden behind it.
+  // Going up a level takes the title of the sheet: a toast would stay hidden behind it.
   const { level } = levelFor(data.sessions.length);
   const levelUp = level > levelFor(data.sessions.length - 1).level;
   const stretches = stretchesOf(data, bankIfLoaded(), saved);
-  showCheer(levelUp ? { ...cheer, title: `¡Subes al nivel ${level}!` } : cheer, day.color,
-    stretches.length ? { label: `Estirar · ${minutesLabel(stretches)}`, run: () => stretchAfter(saved.id) } : undefined);
-  const title = reasons.includes('week') ? '¡Semana completa!' : isBlockDone ? '¡Entreno y juegos completos!' : early ? 'Entreno guardado a medias' : 'Entreno guardado';
-  showToast(title, `${day.name} · ${done} ${done === 1 ? 'serie' : 'series'}${durationSeconds !== undefined ? ` · ${formatDuration(durationSeconds)}` : ''} · +${coins} ${coins === 1 ? 'moneda' : 'monedas'}`, { color: day.color });
-
-  if (records.length) {
-    const title = records.length === 1 ? '¡Nuevo récord!' : `¡${records.length} récords nuevos!`;
-    const detail = records.map((record) => `${record.exercise.name} ${formatRecord(record.point, record.mode)}`).join(' · ');
-    showToast(title, detail, { color: day.color, icon: icon('trophy') });
-  }
-  const newMedals = medalsFor(data).filter((medal) => medal.unlocked && !medalsBefore.has(medal.id));
-  if (newMedals.length) {
-    showToast(newMedals.length === 1 ? '¡Nuevo logro!' : `¡${newMedals.length} logros nuevos!`,
-      `${newMedals.map((medal) => medal.title).join(' · ')} · míralo en Minimi`, { icon: medalSvg(newMedals.at(-1)!, { size: 'sm', fresh: true }) });
-  }
+  // Everything it earned goes in the sheet, which waits to be closed: said in notices, it was gone before it was read.
+  const summary = workoutSummary(data, saved, bankIfLoaded());
+  const medals = medalsFor(data).filter((medal) => medal.unlocked && !medalsBefore.has(medal.id));
+  // Drawn ahead, so that the tap opens the phone's sheet at once: browsers only allow it right after one.
+  let picture: Promise<File> | undefined;
+  const drawn = (): Promise<File> => (picture ??= pictureOfWorkout(summary));
+  window.setTimeout(() => { drawn().catch(() => { picture = undefined; }); }, 900);
+  openFinish(summary, { coins, medals, weekDone, gamesDone: isBlockDone }, {
+    title: levelUp ? `¡Subes al nivel ${level}!` : pickWellDone(), character: minimiOf(data) ?? DEFAULT_CHARACTER,
+    show: { colors: activeRoutine(data).days.map((item) => item.color), style: celebrationStyle() },
+    share: () => hand(drawn(), summary.name),
+    ...(stretches.length && { stretch: { label: `Estirar · ${minutesLabel(stretches)}`, run: () => stretchAfter(saved.id) } }),
+    returnFocus: () => app.querySelector<HTMLElement>('.hm-block .go'),
+  });
   void keepStorage();
 }
 
@@ -1732,8 +1869,10 @@ app.addEventListener('click', async (event) => {
   } else if (target.dataset.action === 'plaza') {
     togglePlaza();
   } else if (target.dataset.action === 'bank-info') {
-    const exercise = bankIfLoaded()?.byId.get(target.dataset.bank!);
-    if (exercise) openBankSheet(exercise);
+    const { bank, exId } = target.dataset;
+    const past = pastHtml(data, exId!);
+    const exercise = bankIfLoaded()?.byId.get(bank!);
+    if (exercise || past) openBankSheet(exercise, { name: exerciseName(data, exId!), past });
   } else if (target.dataset.action === 'shop-item') {
     openShopItem(target.dataset.id!);
   } else if (target.dataset.action === 'status') {
@@ -1820,12 +1959,22 @@ app.addEventListener('click', async (event) => {
     target.closest('.month')!.outerHTML = renderMonth(data, monthBack);
     // At either end the button just pressed is off: the focus goes to the other one.
     (app.querySelector<HTMLElement>(`.month [data-by="${by}"]:not(:disabled)`) ?? app.querySelector<HTMLElement>('.month [data-by]:not(:disabled)'))?.focus();
+  } else if (target.dataset.action === 'share-session') {
+    void shareSession(target);
+  } else if (target.dataset.action === 'month-summary') {
+    openMonth();
+  } else if (target.dataset.action === 'download-workouts') {
+    void downloadWorkouts(target);
   } else if (target.dataset.action === 'edit-session') {
     openSessionEditor(sessionEditorContext(), target.dataset.id);
   } else if (target.dataset.action === 'add-session') {
     openSessionEditor(sessionEditorContext());
   } else if (target.dataset.action === 'set-add' || target.dataset.action === 'set-remove') {
     changeSetsToday(target.dataset.exId!, target.dataset.action === 'set-add' ? 1 : -1);
+  } else if (target.dataset.action === 'rest') {
+    changeRest(target.dataset.exId!);
+  } else if (target.dataset.action === 'stall') {
+    openStall(target.dataset.exId!);
   } else if (target.dataset.action === 'today-swap') {
     swapForToday(target.dataset.exId!);
   } else if (target.dataset.action === 'today-skip') {
@@ -1869,6 +2018,9 @@ app.addEventListener('submit', (event) => {
 loadAccount(() => { if (view === 'settings' && !isSheetOpen()) render(); });
 enableBuddies(() => minimiOf(data) ?? DEFAULT_CHARACTER, () => data.characterName);
 render();
+// Reloaded in the middle of a rest: it goes on where it was.
+const rest = keptRest(new Set(Object.values(data.drafts).map(({ id }) => id)), Date.now());
+if (rest) runRest(rest);
 // The bank is its own chunk: once it arrives, the exercises on screen get their photo and their «ficha técnica».
 void loadBank().then((bank) => {
   // Exercises of the bank take its name (ids stay, so history and records keep going).

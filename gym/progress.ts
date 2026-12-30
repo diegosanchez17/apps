@@ -25,6 +25,8 @@ export interface RecordEvent {
   exercise: { id: string; name: string };
   day: { name: string; color: string };
   point: Point;
+  // The best there was until then.
+  before: Point;
   mode: ProgressMode;
 }
 
@@ -32,6 +34,7 @@ const KG = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 // Volume runs into thousands: whole kilos, grouped. es-ES leaves 4-digit numbers ungrouped, so this borrows
 // de-DE, which uses the same separators (1.234,5) and groups from 1.000.
 const VOLUME = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+export const formatKilos = (kilos: number): string => `${VOLUME.format(kilos)} kg`;
 const WEEKS_SHOWN = 10;
 const DAY_MS = 86_400_000;
 
@@ -55,7 +58,7 @@ export function sessionDay(data: GymData, session: Session): { name: string; col
   return session.day ?? { name: 'Día eliminado', color: 'var(--muted)' };
 }
 
-const hasData = (sets: SetLog[] | undefined): boolean => !!sets?.some((set) => set.weight || set.reps);
+export const hasData = (sets: SetLog[] | undefined): boolean => !!sets?.some((set) => set.weight || set.reps);
 
 // Exercises logged in a session with their sets: the day's own exercises in routine order, then any other entries.
 export function historyItems(data: GymData, session: Session): { id: string; name: string; sets: SetLog[] }[] {
@@ -138,6 +141,13 @@ function topSets(exerciseId: string, sessions: Session[], mode: ProgressMode): P
   return sessions.flatMap((session) => topSet(session, exerciseId, mode) ?? []);
 }
 
+// The best set ever of an exercise, the same one «Progreso» calls its record.
+export function recordOf(data: GymData, exerciseId: string): { point: Point; mode: ProgressMode } | undefined {
+  const mode = progressMode(data, exerciseId);
+  const points = topSets(exerciseId, data.sessions, mode);
+  return points.length ? { point: points.reduce((best, point) => (isBetter(point, best, mode) ? point : best)), mode } : undefined;
+}
+
 // Every time a session's top set beat all earlier ones. The first session of an exercise is the baseline, not a record.
 export function findRecords(data: GymData): RecordEvent[] {
   const best = new Map<string, Point>();
@@ -152,7 +162,7 @@ export function findRecords(data: GymData): RecordEvent[] {
       const previous = best.get(id);
       if (!previous || isBetter(top, previous, mode)) best.set(id, top);
       if (previous && isBetter(top, previous, mode)) {
-        events.push({ sessionId: session.id, date: session.date, exercise: { id, name: exerciseName(data, id) }, day, point: top, mode });
+        events.push({ sessionId: session.id, date: session.date, exercise: { id, name: exerciseName(data, id) }, day, point: top, before: previous, mode });
       }
     }
   }
@@ -161,7 +171,7 @@ export function findRecords(data: GymData): RecordEvent[] {
 
 // Sum of weight × reps over every set of the workout, also those of exercises that are not in its day (any more).
 // The help of assisted exercises is not load moved, so they stay out.
-function sessionVolume(data: GymData, session: Session): number {
+export function sessionVolume(data: GymData, session: Session): number {
   return Object.keys(session.entries)
     .filter((id) => !isAssisted(data.exercises[id]))
     .flatMap((id) => parsedSets(session, id))
@@ -444,6 +454,7 @@ export function renderMonth(data: GymData, back = 0, now = Date.now()): string {
       <div class="month-week" aria-hidden="true">${WEEK_INITIALS.map((initial) => `<span>${initial}</span>`).join('')}</div>
       <ol class="month-days" style="--from:${first + 1}">${days}</ol>
       ${key.size ? `<ul class="month-key">${[...key.values()].map((day) => `<li><i style="background:${escapeHtml(day.color)}"></i>${escapeHtml(day.name)}</li>`).join('')}</ul>` : ''}
+      ${sessions.length ? `<button type="button" class="go is-soft month-more" data-action="month-summary" aria-haspopup="dialog">Resumen de ${name}</button>` : ''}
     </section>`;
 }
 
@@ -477,14 +488,18 @@ export function renderConsistency(data: GymData, metric: WeekMetric, now = Date.
       <rect class="hit" x="${bandX.toFixed(1)}" y="${PAD.top}" width="${band.toFixed(1)}" height="${bottom - PAD.top}" />${bar}</g>`;
   }).join('');
   const rows = series.map(({ start, value }) => `<tr><td>${shortDate(new Date(start).toISOString())}</td><td>${format(value)}</td></tr>`).join('');
-  const average = values.slice(0, -1).reduce((sum, value) => sum + value, 0) / (WEEKS_SHOWN - 1);
+  // The weeks before this one that count: since the first workout, not the ones from before starting.
+  const first = data.sessions.reduce((oldest, { date }) => Math.min(oldest, Date.parse(date)), now);
+  const earlier = series.slice(0, -1).filter(({ start }) => start >= weekStart(first));
+  const average = earlier.reduce((sum, { value }) => sum + value, 0) / earlier.length;
   // Time is averaged only over the earlier weeks that have timed workouts.
   const timedWeeks = series.slice(0, -1).filter((week) => week.timed);
   const timeAverage = timedWeeks.length ? timedWeeks.reduce((sum, week) => sum + week.value, 0) / timedWeeks.length : 0;
   const hasTime = !isCount && Math.max(...values) > 0;
   const title = isCount ? 'Entrenos por semana' : 'Tiempo por semana';
   const hint = isCount
-    ? `Objetivo: ${WEEKLY_GOAL}. Media de las ${WEEKS_SHOWN - 1} semanas anteriores: ${KG.format(Math.round(average * 10) / 10)} por semana.`
+    ? `Objetivo: ${WEEKLY_GOAL}.${earlier.length > 1 ? ` Media de las ${earlier.length} semanas anteriores: ${KG.format(Math.round(average * 10) / 10)} por semana.`
+      : earlier.length ? ` La semana pasada, ${format(average)}.` : ''}`
     : timeAverage
       ? `Media de ${timedWeeks.length === 1 ? 'la semana anterior con tiempo' : `las ${timedWeeks.length} semanas anteriores con tiempo`}: ${formatDuration(Math.round(timeAverage))} por semana.`
       : 'El tiempo se cuenta desde que guardas entrenos con la duración medida.';

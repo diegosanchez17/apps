@@ -4,9 +4,9 @@
 import './character.css';
 import { icon } from '../shared/icons';
 import { animate } from '../shared/motion';
-import { DEFAULT_CHARACTER, fixName, isChristmas, NAME_LENGTH, ODD_EYE, OPTIONS, TRAITS, type Character, type Option, type Trait } from './character';
+import { DEFAULT_CHARACTER, fixName, isChristmas, isGrapeTime, isNewYear, NAME_LENGTH, ODD_EYE, OPTIONS, TRAITS, type Character, type Option, type Trait } from './character';
 import { characterSvg } from './character-art';
-import { coversShoes } from './character-clothes';
+import { coversShoes, isDress } from './character-clothes';
 import { hasHeadColor } from './character-extras';
 import { isSkinHidden, undressed } from './character-skin';
 import { hidesEyes, opensEyes } from './character-mood';
@@ -45,7 +45,7 @@ export interface CharacterEditorOptions {
 // `view` is the part of the drawing each option shows; traits without it are colours, shown as swatches.
 const TRAIT: Record<Trait, { label: string; view?: string }> = {
   skin: { label: 'Tono de piel' }, mood: { label: 'Expresión', view: '82 106 36 32' }, eyes: { label: 'Ojos', view: '82 106 36 32' }, eyeColor: { label: 'Color de ojos' },
-  brows: { label: 'Cejas', view: '85 106 30 30' }, freckles: { label: 'Pecas', view: '82 108 36 32' }, build: { label: 'Complexión', view: '52 128 96 96' },
+  brows: { label: 'Cejas', view: '85 106 30 30' }, freckles: { label: 'Pecas', view: '82 108 36 32' }, build: { label: 'Complexión', view: '52 128 96 96' }, figure: { label: 'Figura', view: '46 132 108 108' },
   height: { label: 'Altura', view: '40 80 120 176' }, armInk: { label: 'Tatuaje en el brazo', view: '60 150 36 40' }, bodyInk: { label: 'Tatuaje en el torso', view: '71 137 58 58' },
   legInk: { label: 'Tatuaje en la pierna', view: '75 206 30 30' }, marks: { label: 'Marcas de la piel', view: '70 104 60 60' },
   hair: { label: 'Peinado', view: '65 80 70 78' }, hairColor: { label: 'Color de pelo' }, beard: { label: 'Barba', view: '74 110 52 52' },
@@ -59,7 +59,7 @@ interface Tab { id: string; label: string; traits: Trait[] }
 const TABS: Tab[] = [
   { id: 'cara', label: 'Cara', traits: ['skin', 'mood', 'eyes', 'eyeColor', 'brows', 'beard', 'freckles'] },
   { id: 'pelo', label: 'Pelo', traits: ['hairColor', 'hair'] },
-  { id: 'cuerpo', label: 'Cuerpo', traits: ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk'] },
+  { id: 'cuerpo', label: 'Cuerpo', traits: ['figure', 'build', 'height', 'marks', 'armInk', 'bodyInk', 'legInk'] },
   { id: 'extras', label: 'Accesorios', traits: ['glasses', 'earrings', 'head', 'headColor', 'item'] },
   { id: 'ropa', label: 'Ropa', traits: ['topColor', 'top', 'bottomColor', 'bottom', 'shoesColor', 'shoes'] },
   { id: 'casa', label: 'Casa', traits: [] },
@@ -69,7 +69,7 @@ const CLOTHES = ['ropa', 'extras', 'conjuntos'];
 
 // What would change nothing right now.
 const isIdle = (trait: Trait, c: Character): boolean =>
-  (trait === 'eyes' && hidesEyes(c.mood)) || (trait === 'eyeColor' && (hidesEyes(c.mood) || (c.eyes === 'felices' && !opensEyes(c.mood)))) || (trait === 'headColor' && !hasHeadColor(c.head)) || (trait === 'topColor' && c.top === 'estampada');
+  (trait === 'eyes' && hidesEyes(c.mood)) || (trait === 'eyeColor' && (hidesEyes(c.mood) || (c.eyes === 'felices' && !opensEyes(c.mood)))) || (trait === 'headColor' && !hasHeadColor(c.head)) || (trait === 'topColor' && c.top === 'estampada') || (trait === 'bottomColor' && isDress(c.top));
 
 let layer: HTMLElement | undefined;
 let options: CharacterEditorOptions | undefined;
@@ -142,13 +142,15 @@ const optionArt = (trait: Trait, id: string): string => {
   if (trait === 'mood' || trait === 'eyes' || trait === 'brows') look.glasses = 'ninguna';
   // Nothing over the forehead, or a fringe would hide the eyebrows.
   if (trait === 'brows') { look.hair = 'rapado'; look.head = 'nada'; }
+  // A jacket or wide trousers would hide the very shape being chosen.
+  if (trait === 'figure') { look.top = 'tirantes'; look.bottom = 'mallas'; }
   // The marks go on down the arms.
   if (trait === 'marks') look.top = 'tirantes';
   // Long trousers leave little of a shoe in sight.
-  if (trait === 'shoes' && coversShoes(look.bottom)) look.bottom = 'corto';
+  if (trait === 'shoes' && coversShoes(look.top, look.bottom)) { look.bottom = 'corto'; if (isDress(look.top)) look.top = 'camiseta'; }
   // Some expressions bring their own eyes or eyebrows: each option is seen as it is.
   if (trait === 'eyes' || trait === 'brows') look.mood = 'sonrisa';
-  return characterSvg(look, { view, shake: trait === 'item', print: trait === 'top', stature: trait === 'height' || trait === 'build' ? 1 : 0, season: false });
+  return characterSvg(look, { view, shake: trait === 'item', print: trait === 'top', stature: ['height', 'build', 'figure'].includes(trait) ? 1 : 0, season: false });
 };
 
 function groupHtml(trait: Trait): string {
@@ -162,8 +164,9 @@ function groupHtml(trait: Trait): string {
       : `<button ${attrs} class="ce-swatch" style="--c:${option.color}${option.id === 'dispares' ? `;--c2:${ODD_EYE}` : ''}" aria-label="${option.label}" title="${option.label}"></button>`;
   }).join('');
   return `<section class="ce-group" data-group="${trait}"><h3 id="ce-${trait}">${label}</h3>
-    <p class="ce-note" role="status" hidden>Ahora te lo tapa la ropa.</p>${trait === 'head' && isChristmas(new Date()) ? `
-    <p class="ce-note">Hasta el 6 de enero todos llevan gorro de Navidad, salvo con pañuelo o turbante. Después vuelve lo que elijas aquí.</p>` : ''}
+    <p class="ce-note" role="status" hidden>${trait === 'bottom' ? 'El vestido ya lleva su falda. Para ponerte otra cosa, cambia la parte de arriba.' : 'Ahora te lo tapa la ropa.'}</p>${trait === 'head' && isChristmas(new Date()) ? `
+    <p class="ce-note">${isNewYear(new Date()) ? 'En Nochevieja y Año Nuevo todos llevan gorro de fiesta, y después el de Navidad hasta el 6 de enero,' : 'Hasta el 6 de enero todos llevan gorro de Navidad,'} salvo con pañuelo o turbante. Después vuelve lo que elijas aquí.</p>` : ''}${trait === 'item' && isGrapeTime(new Date()) ? `
+    <p class="ce-note">En Nochevieja todos llevan las doce uvas. Mañana vuelve lo que elijas aquí.</p>` : ''}
     <div class="${view ? 'ce-options' : trait === 'eyeColor' || OPTIONS[trait].length > 16 ? 'ce-swatches is-strip is-double' : OPTIONS[trait].length > 10 ? 'ce-swatches is-strip' : 'ce-swatches'}" role="radiogroup" aria-labelledby="ce-${trait}">${buttons}</div>${left ? `
     <p class="ce-more">Hay ${left} más en la Tienda.</p>` : ''}</section>`;
 }
@@ -221,7 +224,7 @@ function renderTab(): void {
 }
 
 // Clothes and build are seen whole; everything else, from the waist up. The zoom button overrules both.
-const WHOLE: Trait[] = ['height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
+const WHOLE: Trait[] = ['figure', 'height', 'build', 'marks', 'armInk', 'bodyInk', 'legInk', 'top', 'topColor', 'bottom', 'bottomColor', 'shoes', 'shoesColor'];
 // Without a trait (its home), whole.
 function frame(trait?: Trait): void {
   isHolding = trait === 'item';
@@ -295,7 +298,9 @@ function refresh(): void {
   for (const trait of tab.traits) {
     const group = $(`[data-group="${trait}"]`);
     group.hidden = isIdle(trait, current);
-    group.querySelector<HTMLElement>('.ce-note')!.hidden = !isSkinHidden(trait, current);
+    const isCovered = trait === 'bottom' && isDress(current.top);
+    group.classList.toggle('is-covered', isCovered);
+    group.querySelector<HTMLElement>('.ce-note')!.hidden = !isCovered && !isSkinHidden(trait, current);
     group.querySelectorAll<HTMLElement>('[role="radio"]').forEach((button) => {
       const isOn = button.dataset.id === current[trait];
       button.setAttribute('aria-checked', String(isOn));

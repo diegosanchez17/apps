@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { colorOf, DEFAULT_CHARACTER, fixCharacter, OPTIONS, TRAITS, type Character } from './character';
 import { characterSvg, LAYERS, liftOf, pieces, poseSvg, pullerSvg, walkerSvg } from './character-art';
 import { isSkinHidden, undressed } from './character-skin';
-import { bodyArt, coversShoes, lowerParts } from './character-clothes';
+import { bodyArt, coversShoes, isDress, lowerParts } from './character-clothes';
 import { hasHeadColor } from './character-extras';
 import { SPLASH_KEY, SPLASH_VERSION } from './character-splash';
 import html from './index.html?raw';
@@ -33,6 +33,15 @@ describe('Character drawing', () => {
     // All that reaches the shoes from a top is whether it is long, short or bare.
     for (const top of ['camiseta', 'corta', 'tirantes']) for (const { id: bottom } of OPTIONS.bottom) for (const { id: shoes } of OPTIONS.shoes) {
       expectSound({ ...DEFAULT_CHARACTER, top, bottom, shoes });
+    }
+    // Thousands of drawings: slow when the whole suite runs at once.
+  }, 30_000);
+
+  it('a dress brings its own skirt, whatever is worn below', () => {
+    for (const { id: top } of OPTIONS.top.filter(({ id }) => isDress(id))) {
+      const legs = OPTIONS.bottom.map(({ id: bottom }) => pieces({ ...DEFAULT_CHARACTER, top, topColor: 'rosa', bottom, bottomColor: 'verde' }).legs);
+      expect(new Set(legs).size, top).toBe(1);
+      expect(walkerSvg({ ...DEFAULT_CHARACTER, top }), top).toContain('walk-skirt');
     }
   });
 
@@ -69,7 +78,7 @@ describe('Character drawing', () => {
 
   it('torn jeans show the skin of whoever wears them', () => {
     for (const { id, color } of OPTIONS.skin) {
-      const { garment } = lowerParts({ top: 'camiseta', bottom: 'rotos', bottomColor: '#123456', shoes: 'lona', shoesColor: '#654321' }, color!, 1, (markup) => markup, { body: '', leg: '' }, 0);
+      const { garment } = lowerParts({ top: 'camiseta', topColor: '#abcdef', bottom: 'rotos', bottomColor: '#123456', shoes: 'lona', shoesColor: '#654321' }, color!, 1, (markup) => markup, (markup) => markup, { body: '', leg: '' }, 0);
       expect(garment, id).toContain(color);
     }
   });
@@ -91,13 +100,16 @@ describe('Character drawing', () => {
     for (const shoes of ['militares', 'agua']) {
       const boots = (bottom: string): string => pieces({ ...DEFAULT_CHARACTER, bottom, shoes }).legs;
       expect(boots('campana').length, shoes).not.toBe(boots('corto').length);
-      expect(lowerParts({ top: 'camiseta', bottom: 'corto', bottomColor: '#123456', shoes, shoesColor: '#654321' }, '#ffffff', 1, (markup) => markup, { body: '', leg: '' }, 0).over, shoes).not.toBe('');
+      expect(lowerParts({ top: 'camiseta', topColor: '#abcdef', bottom: 'corto', bottomColor: '#123456', shoes, shoesColor: '#654321' }, '#ffffff', 1, (markup) => markup, (markup) => markup, { body: '', leg: '' }, 0).over, shoes).not.toBe('');
     }
   });
 
   it('knows which trousers fall over the shoes', () => {
-    expect(['cargo', 'campana', 'larga', 'pijama'].every(coversShoes)).toBe(true);
-    expect(['corto', 'mallas', 'plisada', 'karate', 'nadie'].some(coversShoes)).toBe(false);
+    expect(['cargo', 'campana', 'larga', 'pijama', 'palazzo'].every((bottom) => coversShoes('camiseta', bottom))).toBe(true);
+    expect(['corto', 'mallas', 'plisada', 'karate', 'nadie'].some((bottom) => coversShoes('camiseta', bottom))).toBe(false);
+    // A dress goes in place of the trousers.
+    expect(coversShoes('vestido-largo', 'corto')).toBe(true);
+    expect(coversShoes('vestido-flores', 'campana')).toBe(false);
   });
 
   it('legs, socks and shoes share their axis in every build', () => {
@@ -345,7 +357,7 @@ describe('Walking', () => {
   // Some hats have a drawing inside the drawing: only the outer ones count.
   const layers = (svg: string): string[] => svg.split(/(?=<svg class="chr )/);
   const mirrored = (svg: string): number => svg.split('matrix(-1 0 0 1 200 0)').length;
-  const skirts = ['vaquera', 'plisada', 'larga'];
+  const skirts = ['vaquera', 'plisada', 'larga', 'padel', 'satinada', 'volantes', 'tul'];
 
   it('is three drawings, one over another, with clips of their own', () => {
     const both = walkerSvg(DEFAULT_CHARACTER) + walkerSvg(DEFAULT_CHARACTER);
@@ -357,7 +369,7 @@ describe('Walking', () => {
 
   it('a skirt goes whole with the body and never with a leg', () => {
     for (const bottom of skirts) {
-      const { garment } = lowerParts({ top: 'camiseta', bottom, bottomColor: '#123456', shoes: 'lona', shoesColor: '#654321' }, '#ffffff', 1, (markup) => markup, { body: '', leg: '' }, 0);
+      const { garment } = lowerParts({ top: 'camiseta', topColor: '#abcdef', bottom, bottomColor: '#123456', shoes: 'lona', shoesColor: '#654321' }, '#ffffff', 1, (markup) => markup, (markup) => markup, { body: '', leg: '' }, 0);
       const character = { ...DEFAULT_CHARACTER, bottom };
       const [left, right, body] = layers(walkerSvg(character));
       const color = colorOf(character, 'bottomColor');

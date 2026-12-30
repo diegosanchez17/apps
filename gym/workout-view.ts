@@ -21,8 +21,12 @@ export interface ExerciseView {
   // Sets whose weight was taken down to nothing: last time's does not come back.
   cleared: ReadonlySet<number>;
   tags: readonly { kind: 'raise' | 'guide' | 'today'; text: string }[];
+  // It has stopped going up (stall.ts): a label that opens what to do about it.
+  stall?: string;
   // Its «ficha técnica» in the bank.
   sheetId?: string;
+  // It was done before: its sheet, or one of its own when it is not in the bank, shows the last times.
+  hasPast?: boolean;
   note?: string;
   lastNote?: { date: string; text: string };
   // Sets added or taken away only for today.
@@ -162,20 +166,28 @@ function countHtml({ sets, row, name, changedToday }: ExerciseView): string {
           ${step('set-remove', !canRemoveSet(sets, perSet), 'Quitar la última serie de', 'minus')}${step('set-add', count >= MAX_SETS_PER_EXERCISE, 'Añadir una serie a', 'plus')}</div>`;
 }
 
+// The rest is changed by touching it, except in one that is over for today.
+function restHtml({ exerciseId, restSeconds }: ExerciseView['row']['exercise'], stopped: boolean): string {
+  const label = `<span class="sr-only">Descanso, </span>${minutes(restSeconds)} min`;
+  return stopped ? `<span class="wk-chip is-rest">${label}</span>`
+    : `<button type="button" class="wk-chip is-rest" data-action="rest" data-ex-id="${escapeHtml(exerciseId)}" aria-haspopup="dialog">${label}${icon('chevron')}</button>`;
+}
+
 // Under the name, which has the whole width: the goal, the rest and what is worth knowing today, each in its own label.
-const tagsHtml = ({ row: { exercise }, tags }: ExerciseView): string => `<div class="wk-tags"><span class="wk-chip">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
-          <span class="wk-chip is-rest"><span class="sr-only">Descanso, </span>${minutes(exercise.restSeconds)} min</span>
-          ${tags.map(({ kind, text }) => `<span class="wk-chip is-${kind}">${escapeHtml(text)}</span>`).join('')}</div>`;
+const tagsHtml = ({ row: { exercise, stopped }, tags, stall }: ExerciseView): string => `<div class="wk-tags"><span class="wk-chip">${exercise.sets} × ${escapeHtml(exercise.reps)}</span>
+          ${restHtml(exercise, stopped)}
+          ${tags.map(({ kind, text }) => `<span class="wk-chip is-${kind}">${escapeHtml(text)}</span>`).join('')}
+          ${stall ? `<button type="button" class="wk-chip is-stall" data-action="stall" data-ex-id="${escapeHtml(exercise.exerciseId)}" aria-haspopup="dialog">${escapeHtml(stall)}${icon('chevron')}</button>` : ''}</div>`;
 
 export function exerciseHtml(view: ExerciseView): string {
-  const { row, name, sets, next, sheetId, note, lastNote } = view;
+  const { row, name, sets, next, sheetId, hasPast, note, lastNote } = view;
   const { exercise, skipped, stopped } = row;
   const id = escapeHtml(exercise.exerciseId);
   const over = stopped || sets.every((set) => set.done);
   const resume = `<button type="button" class="go is-soft" data-action="today-resume" data-ex-id="${id}">Recuperar</button>`;
   const goOn = next ? `<button type="button" class="go" data-open="${escapeHtml(next.id)}">Siguiente: ${escapeHtml(next.name)}</button>`
     : '<button type="button" class="go" data-action="finish">Terminar entreno</button>';
-  const help = sheetId ? `<button type="button" class="wk-help" data-action="bank-info" data-bank="${escapeHtml(sheetId)}" aria-label="Ficha técnica de ${escapeHtml(name)}" aria-haspopup="dialog"><i>${icon('help')}</i></button>` : '';
+  const help = sheetId || hasPast ? `<button type="button" class="wk-help" data-action="bank-info" data-bank="${escapeHtml(sheetId ?? '')}" data-ex-id="${id}" aria-label="${sheetId ? 'Ficha técnica' : 'Últimas veces'} de ${escapeHtml(name)}" aria-haspopup="dialog"><i>${icon('help')}</i></button>` : '';
   return `
       <div class="wk-head">
         <h2 id="wk-name" tabindex="-1">${escapeHtml(name)}${help}</h2>

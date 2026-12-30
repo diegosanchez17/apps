@@ -77,6 +77,23 @@
 .pz-stars { animation: pz-twinkle 3.6s ease-in-out infinite alternate; }
 .pz-stars.is-late { animation-delay: -3.6s; }
 @keyframes pz-twinkle { from { opacity: 1; } to { opacity: .35; } }
+/* New Year's Eve: a spark goes up and opens, falls a little and goes out; the wait until the next is part of its turn. */
+.pz-rocket, .pz-boom { display: none; }
+[data-party][data-sky="noche"] :is(.pz-rocket, .pz-boom) { display: block; }
+.pz-boom { animation: pz-boom linear infinite; }
+@keyframes pz-boom {
+  0%, 17% { transform: scale(.06); opacity: 0; animation-timing-function: cubic-bezier(.12, .7, .3, 1); }
+  18% { opacity: 1; animation-timing-function: cubic-bezier(.12, .7, .3, 1); }
+  42% { transform: none; opacity: 1; animation-timing-function: ease-in; }
+  66%, 100% { transform: translateY(7%) scale(1.04); opacity: 0; }
+}
+.pz-rocket { animation: pz-rocket linear infinite; }
+@keyframes pz-rocket {
+  0% { transform: translateY(700%); opacity: 0; animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  4% { opacity: .9; }
+  17% { transform: none; opacity: .9; }
+  18%, 100% { transform: none; opacity: 0; }
+}
 .pz-cloud { animation: pz-drift linear infinite alternate; }
 @keyframes pz-drift { from { transform: translateX(-90%); } to { transform: translateX(190%); } }
 .pz-balloon { animation: pz-float 26s ease-in-out infinite alternate; }
@@ -229,6 +246,7 @@
 .pz-card-park { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 390 / 514; container-type: size; transform: translateX(-50%); transition: transform 240ms var(--ease-out); }
 .plaza-card:active .pz-card-park { transform: translateX(-50%) scale(1.02); }
 .plaza-card:focus-visible { outline: 3px solid var(--text); outline-offset: -5px; }
+.pz-card-park > .pz-booms { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pz-card-park > .pz-scene { inset: 0; width: 100%; height: 100%; }
 /* By the feet, in proportion to the park. */
 .pz-card-one { position: absolute; width: calc(var(--size) * 15cqw); aspect-ratio: 84 / 178; transform: translate(-50%, -96%); }
@@ -246,7 +264,7 @@
   .pz-card-park { transition: none; }
   .plaza-card:active .pz-card-park { transform: translateX(-50%); }
   .pz *, .pz-say, .pz-say.is-on { animation: none !important; }
-  .pz :is(.pz-snow, .pz-drop, .pz-birds) { display: none; }
+  .pz :is(.pz-snow, .pz-drop, .pz-birds, .pz-rocket) { display: none; }
   .pz-say, .pz-say.is-on { transform: none; transition: opacity 160ms; }
 }
 :root[data-motion="reduce"] .pz * { animation: none !important; }

@@ -92,6 +92,7 @@ html.ce-open { overflow: hidden; }
 .ce-group { margin-top: 16px; }
 .ce-group h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
 .ce-note { margin: -6px 0 10px; font-size: 13px; color: var(--muted); }
+.ce-group.is-covered .ce-options { display: none; }
 .ce-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 12px 10px; }
 .ce-option { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--muted); text-align: center; }
 /* A light tile in every theme: black and white hair and clothes both stand out on it. */

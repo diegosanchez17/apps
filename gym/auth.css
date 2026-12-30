@@ -25,18 +25,8 @@
 }
 .auth-guy svg { display: block; width: 100%; height: auto; }
 
-/* The name: Space Grotesk bold, lowercase. Two pink touches: the «m» leans 15° forward, as if pushing a weight,
-   and the «o» is a plate seen face on. */
-.auth-logo {
-  display: inline-flex; align-items: baseline; justify-content: center; margin: 0 0 26px;
-  font-family: 'Space Grotesk', var(--display); font-size: 48px; font-weight: 700; line-height: 1;
-  letter-spacing: -0.03em; color: var(--text); animation: auth-in 400ms var(--ease-out) 60ms both;
-}
-.auth-logo .lg-m { display: inline-block; rotate: 15deg; transform-origin: 50% 100%; margin-inline: -0.05em 0.11em; color: var(--accent); }
-.auth-logo .lg-plate {
-  width: 1ex; height: 1ex; margin-inline: 0.03em;
-  border: 0.13em solid var(--accent); border-radius: 50%;
-}
+/* The logo itself is in logo.css. */
+.auth-logo { display: flex; justify-content: center; margin: 0 0 26px; font-size: 48px; line-height: 1; animation: auth-in 400ms var(--ease-out) 60ms both; }
 .auth-title {
   margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; text-wrap: balance;
 }

@@ -24,22 +24,17 @@ function contactShadow() {
   return mesh;
 }
 
-export async function createStage(canvas, size) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(1);
-  renderer.setSize(size, size, false);
+// The light of every picture of the figure: a key light from the upper left and two cool ones from behind that draw the
+// outline. What it returns turns with the camera, so the back is as well lit as the front.
+export function lightStudio(renderer, scene) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = .95;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .1, 30);
-  scene.background = new THREE.Color('#ffffff');
   const blur = new THREE.PMREMGenerator(renderer);
   scene.environment = blur.fromScene(new RoomEnvironment(), .04).texture;
   blur.dispose();
 
-  // A key light from the upper left and two cool ones from behind that draw the outline. They turn with the camera, so
-  // the back is as well lit as the front.
   scene.add(new THREE.HemisphereLight('#ffffff', '#6f7782', .42));
   const studio = new THREE.Group();
   scene.add(studio);
@@ -57,6 +52,16 @@ export async function createStage(canvas, size) {
   key.shadow.mapSize.set(4096, 4096);
   Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.7, bottom: -1.4, near: .5, far: 8 });
   Object.assign(key.shadow, { bias: -.0004, normalBias: .005, radius: 7 });
+  return studio;
+}
+
+export async function createStage(canvas, size) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(size, size, false);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .1, 30);
+  scene.background = new THREE.Color('#ffffff');
+  const studio = lightStudio(renderer, scene);
 
   // The shadow fades out before it reaches the edge of the picture.
   const shade = new THREE.ShadowMaterial({ color: '#28303a', opacity: .18 });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { daysSinceLast, greeting } from './buddy';
 import { migrate, type GymData } from './data';
-import { dressForSeason, DEFAULT_CHARACTER, isChristmas, OPTIONS } from './character';
+import { dressForSeason, DEFAULT_CHARACTER, isChristmas, isNewYearsNight, OPTIONS } from './character';
+import { skyAt } from './plaza';
 
 // Thursday 17 December 2026, in the evening. The seed routine has 4 days: 4 workouts a week.
 const now = new Date(2026, 11, 17, 20).getTime();
@@ -45,5 +46,29 @@ describe('dressForSeason', () => {
     }
     expect(dressForSeason({ ...bare, head: 'gorra' }, new Date(2027, 0, 7)).head).toBe('gorra');
     expect(dressForSeason(bare, new Date(2026, 6, 1)).head).toBe('nada');
+  });
+
+  it('changes it for a party hat on New Year’s Eve and New Year’s Day, and then back', () => {
+    const at = (month: number, date: number, hour = 12) => dressForSeason({ ...DEFAULT_CHARACTER, head: 'gorra', item: 'cafe' }, new Date(month ? 2026 : 2027, month, date, hour));
+    expect([at(11, 30), at(11, 31), at(0, 1), at(0, 2)].map(({ head }) => head)).toEqual(['navidad', 'nochevieja', 'nochevieja', 'navidad']);
+    expect(dressForSeason({ ...DEFAULT_CHARACTER, head: 'turbante' }, new Date(2026, 11, 31)).head).toBe('turbante');
+  });
+
+  it('puts the grapes in every hand until that night is over', () => {
+    const item = (date: Date) => dressForSeason({ ...DEFAULT_CHARACTER, item: 'nada' }, date).item;
+    expect(item(new Date(2026, 11, 30, 23, 59))).toBe('nada');
+    expect(item(new Date(2026, 11, 31, 0, 0))).toBe('uvas');
+    expect(item(new Date(2027, 0, 1, 6, 59))).toBe('uvas');
+    expect(item(new Date(2027, 0, 1, 7, 0))).toBe('nada');
+  });
+
+  it('has fireworks only that night, all of it under the night sky', () => {
+    expect(isNewYearsNight(new Date(2026, 11, 31, 3))).toBe(false);
+    expect(isNewYearsNight(new Date(2027, 0, 1, 22))).toBe(false);
+    for (const date of [new Date(2026, 11, 31, 21), new Date(2026, 11, 31, 23, 59), new Date(2027, 0, 1, 0), new Date(2027, 0, 1, 6, 59)]) {
+      expect(isNewYearsNight(date)).toBe(true);
+      expect(skyAt(date.getTime())).toBe('noche');
+    }
+    expect(skyAt(new Date(2026, 11, 31, 20, 59).getTime())).not.toBe('noche');
   });
 });

@@ -25,6 +25,20 @@ describe('The exercise under way', () => {
     expect(text(html)).toContain('40 kg × 6');
   });
 
+  it('changes the rest from its own label, except once it is over for today', () => {
+    expect(exerciseHtml(view())).toMatch(/<button[^>]*data-action="rest" data-ex-id="remo"/);
+    expect(text(exerciseHtml(view()))).toContain('2:30 min');
+    const over = exerciseHtml(view({ row: row('remo', { stopped: true }), sets: [set('40', '8', true)] }));
+    expect(over).not.toContain('data-action="rest"');
+    expect(text(over)).toContain('2:30 min');
+  });
+
+  it('opens its sheet or, when it is not in the bank, the last times it was done', () => {
+    expect(exerciseHtml(view())).not.toContain('bank-info');
+    expect(exerciseHtml(view({ sheetId: 'T_Row', hasPast: true }))).toContain('aria-label="Ficha técnica de Remo en T"');
+    expect(exerciseHtml(view({ hasPast: true }))).toContain('aria-label="Últimas veces de Remo en T"');
+  });
+
   it('opens in big the one chosen by hand; one already done only closes', () => {
     expect(exerciseHtml(view({ selected: 2 }))).toContain('Serie 3 hecha');
     const done = exerciseHtml(view({ selected: 0 }));

@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "figure": "node scripts/gym-figure/record.mjs"
+    "figure": "node scripts/gym-figure/record.mjs",
+    "figure:body": "node scripts/gym-figure/body.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",

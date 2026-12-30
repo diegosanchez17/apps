@@ -2,7 +2,7 @@
 // plaza-view.ts draws it and plaza-stage.ts moves it.
 
 import { cardFrom, liveStreak, type Card } from './card';
-import { DEFAULT_CHARACTER, type Character } from './character';
+import { DEFAULT_CHARACTER, isNewYearsNight, type Character } from './character';
 import type { GymData } from './data';
 import type { Friend } from './friends';
 import { minimiOf } from './held';
@@ -85,9 +85,12 @@ export function peopleOf(me: Person, friends: Friend[], ids: string[]): Person[]
   return [me, ...found.map(personOf)];
 }
 
-// At home everyone goes to bed, whatever they did that day; in the plaza nobody does.
+// At home everyone goes to bed, whatever they did that day; in the plaza nobody does. On New Year's Eve they stay up until
+// three, with their grapes.
 export function isBedtime(now: number): boolean {
-  const hour = new Date(now).getHours();
+  const date = new Date(now);
+  const hour = date.getHours();
+  if (isNewYearsNight(date) && (hour >= 22 || hour < 3)) return false;
   return hour >= 22 || hour < 7;
 }
 

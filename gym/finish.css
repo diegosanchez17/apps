@@ -1,0 +1,88 @@
+/* The sheet at the end of a workout (finish-sheet.ts). Its top is the block of the day: same colour, same dark button. */
+.fin .sheet-grab { background: color-mix(in srgb, var(--c-on) 38%, transparent); }
+.fin .sheet-head { background: var(--c-from); color: var(--c-on); }
+.fin .sheet-head h2 { padding: 10px 0 0 4px; font-size: clamp(21px, 7vw, 27px); line-height: 1.08; text-wrap: balance; }
+.fin .sheet-x { align-self: start; margin-top: 4px; background: color-mix(in srgb, var(--c-on) 14%, transparent); color: inherit; }
+.fin .sheet-x:focus-visible { outline-color: var(--c-on); }
+
+.fin-stage { position: relative; isolation: isolate; margin: -1px -16px 0; padding: 5px 20px 0; background: var(--c-from); color: var(--c-on); }
+/* The celebration goes between the colour and what is written on it, up to the top of the sheet: until it is scrolled, the
+   title has no colour of its own and shows the one of the stage. */
+.fin-stage .celebrate { position: absolute; inset: auto 0 0; z-index: -1; width: 100%; height: calc(100% + var(--head, 0px)); }
+.fin.is-lit .sheet-head { background: none; }
+.fin.is-lit .fin-stage::before { content: ""; position: absolute; inset: calc(-1 * var(--head, 0px)) 0 0; z-index: -2; background: var(--c-from); }
+.fin-name { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+
+.fin .hm-won { margin-top: 12px; }
+.fin .hm-won li { gap: 5px; padding: 4px 11px 4px 7px; }
+
+/* Everyone stands on the edge of the sheet under them. */
+.fin-art { display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 206px; margin-top: 12px; }
+.fin-art .muscle-body { --mm-body: color-mix(in srgb, #fff 68%, var(--c-from)); flex: none; height: 200px; margin-bottom: -2px; }
+.fin-art .is-main { fill: color-mix(in srgb, #000 42%, var(--c-from)); }
+.fin-art .is-secondary { fill: color-mix(in srgb, var(--c-from) 62%, var(--mm-body)); }
+.fin-art .rig { flex: none; width: 100px; height: 190px; margin-bottom: -3px; overflow: visible; }
+.fin-art .rg-shade { display: none; }
+
+/* What was worked lights up once the sheet has settled, a muscle after another. */
+.fin-art .mm-muscle { animation: fin-lit 420ms var(--ease-out) calc(420ms + var(--i, 0) * 60ms) backwards; }
+.fin-art .mm-muscle:nth-of-type(3) { --i: 1; }
+.fin-art .mm-muscle:nth-of-type(4) { --i: 2; }
+.fin-art .mm-muscle:nth-of-type(5) { --i: 3; }
+.fin-art .mm-muscle:nth-of-type(n + 6) { --i: 4; }
+@keyframes fin-lit { from { opacity: 0; } }
+.fin-art .rig[data-act="cheer"] .rg-all { animation: rg-hop 560ms 480ms 3; }
+
+/* Its beer: up in the air while it jumps, with foam flying at each landing, and then raised beside its face. */
+.fin-art [data-act="cheer"] .rg-r .rg-arm { transform: rotate(142deg); }
+.fin-art [data-act="cheer"] .rg-held { transform: rotate(-142deg); }
+.fin-art [data-act="toast"] .rg-r .rg-arm { transform: rotate(66deg); }
+.fin-art [data-act="toast"] .rg-r .rg-elbow { transform: rotate(88deg); }
+.fin-art [data-act="toast"] .rg-held { transform: rotate(-154deg); }
+.fin-art [data-act="toast"] .rg-head { transform: rotate(4deg); }
+.fin-art [data-act="toast"] .rg-body { animation: rg-breathe 1.7s ease-in-out infinite alternate; }
+.fin-drop { opacity: 0; --x: 0px; }
+.fin-drop:nth-of-type(1) { --x: -7px; }
+.fin-drop:nth-of-type(3) { --x: 7px; }
+[data-act="cheer"] .fin-drop { animation: fin-splash 560ms 760ms 3; }
+@keyframes fin-splash {
+  0% { opacity: 0; transform: none; }
+  15% { opacity: 1; }
+  55% { transform: translate(var(--x), -11px); opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translate(calc(var(--x) * 1.7), 3px); opacity: 0; }
+}
+
+.fin .pr-totals { padding: 18px 4px; }
+.fin .pr-totals b { font-size: clamp(16px, 5vw, 21px); }
+
+/* What it won that has a name: the records, with what they beat, and the medals. */
+.fin-list { margin: 0; padding: 0; border-top: 1px solid var(--hairline); list-style: none; }
+.fin-list li { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 4px; }
+.fin-list li + li { border-top: 1px solid var(--hairline); }
+.fin-pic { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--round-icon); background: var(--c-from); color: var(--c-on); }
+.fin-pic .icon { width: 21px; height: 21px; }
+.fin-pic.is-medal { background: none; }
+.fin-pic .medal { width: 42px; height: 49px; }
+.fin-list b { display: block; font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.fin-list small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fin-list li > div { flex: 1; min-width: 0; }
+.fin-list li > strong { flex: none; font-size: 16px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* On a small phone the rest slides under the buttons. */
+.fin-go { position: sticky; bottom: -18px; z-index: 2; display: flex; gap: 10px; margin: 0 -16px -18px; padding: 10px 16px 18px; background: var(--bg); }
+.fin-go .go { flex: 1; min-width: 0; padding-inline: 10px; font-size: 16px; transition: transform 160ms var(--ease-out); }
+.fin-go .go.is-soft { background: var(--surface-2); }
+.fin-go .go:active { transform: scale(.97); }
+.fin-go .go:disabled { opacity: .6; }
+.fin-go .go:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+@media (max-height: 740px) {
+  .fin-art { height: 160px; }
+  .fin-art .muscle-body { height: 154px; }
+  .fin-art .rig { width: 78px; height: 148px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fin-art .mm-muscle, .fin-art .rig .rg-body { animation: none; }
+  .fin-go .go { transition: none; }
+}
+:root[data-motion="reduce"] .fin-art :is(.mm-muscle, .rg-body) { animation: none; }

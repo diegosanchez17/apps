@@ -69,4 +69,11 @@ describe('life at home', () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
+
+  it('takes something of its own in one hand only, and nothing unless it is given', () => {
+    const art = rigSvg(DEFAULT_CHARACTER, '', 0, '<circle class="beer" r="1" />');
+    expect(art.match(/class="rg-held"/g)).toHaveLength(1);
+    expect(art.match(/class="beer"/g)).toHaveLength(1);
+    expect(rigSvg(DEFAULT_CHARACTER)).not.toContain('rg-held');
+  });
 });

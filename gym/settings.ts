@@ -99,7 +99,7 @@ function select(key: 'theme' | 'celebration', label: string, options: Option[], 
 // The account in «Ajustes»: who is signed in and whether this phone's changes are already in the cloud.
 export interface AccountInfo { name: string; pending: number }
 
-function accountSection(account: AccountInfo): string {
+function accountSection(account: AccountInfo, workouts: number): string {
   const synced = account.pending === 0;
   return `
       <section class="st-section" aria-labelledby="st-account">
@@ -108,6 +108,7 @@ function accountSection(account: AccountInfo): string {
           <li><div class="li"><b class="li-main">${escapeHtml(account.name)}</b>
             <span class="li-end sync-state ${synced ? 'is-synced' : 'is-pending'}" data-sync-state>${synced ? 'Guardado en la nube' : 'Pendiente de subir'}</span></div></li>
           <li><button type="button" class="li" data-action="change-password"><b class="li-main">Cambiar contraseña</b>${icon('chevron')}</button></li>
+          ${workouts ? `<li><button type="button" class="li" data-action="download-workouts"><span class="li-main"><b>Descargar tus entrenos</b><small>Para Excel o Google Sheets</small></span>${icon('download')}</button></li>` : ''}
         </ul>
       </section>`;
 }
@@ -128,7 +129,7 @@ export function renderSettings(data: GymData, account: AccountInfo): string {
         </ul>
       </section>
 
-      ${accountSection(account)}
+      ${accountSection(account, data.sessions.length)}
 
       <button type="button" class="st-logout" data-action="logout">Cerrar sesión</button>
     </div>`;

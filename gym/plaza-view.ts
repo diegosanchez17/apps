@@ -3,11 +3,11 @@
 
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
-import { isChristmas, type Character } from './character';
+import { isChristmas, isNewYearsNight, type Character } from './character';
 import { characterSvg, poseSvg, pullerSvg, WALK_VIEW, walkerSvg } from './character-art';
 import type { FriendsState } from './friends-view';
 import { FACE, labelOf, lineOf, moodOf, statusOf, type Mood, type Person, type Sky } from './plaza';
-import { SCENE, sceneSvg, SQUARE } from './plaza-scene';
+import { boomsSvg, SCENE, sceneSvg, SQUARE } from './plaza-scene';
 
 // ---------- Places ----------
 
@@ -156,9 +156,10 @@ export function flowerInCard(card: HTMLElement): Point {
 export function plazaCard(people: Character[], sky: Sky): string {
   const shown = people.slice(0, 5);
   const figures = shown.map((one, i) => ({ one, x: CARD_SPOTS[shown.length][i][0], y: CARD_SPOTS[shown.length][i][1] })).sort((a, b) => a.y - b.y);
+  const view = `0 ${CARD.top} 390 ${CARD.height}`;
   return `
     <button type="button" class="plaza-card" data-action="plaza" data-sky="${sky}"${isChristmas(new Date()) ? ' data-snow' : ''}>
-      <span class="pz-card-park">${sceneSvg(`0 ${CARD.top} 390 ${CARD.height}`)}
+      <span class="pz-card-park">${isNewYearsNight(new Date()) ? boomsSvg(view) : ''}${sceneSvg(view)}
         ${figures.map(({ one, x, y }) => `<span class="pz-card-one" aria-hidden="true" style="left:${(x / 3.9).toFixed(1)}%;top:${((y - CARD.top) / CARD.height * 100).toFixed(1)}%;--size:${(scaleAt(y) * 1.24).toFixed(2)}">${characterSvg(one, { view: '58 78 84 178', shake: false, print: false })}</span>`).join('')}
       </span>
       <span class="pz-card-text"><b class="x">${PLAZA_NAME}</b>${icon('chevron')}</span>
