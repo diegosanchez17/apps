@@ -14,6 +14,7 @@ import { askConfirm } from '../shared/confirm';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import type { RoutinesContext } from './routines';
 import { isUnilateral, sideOrderHtml, type SideOrder } from './sides';
+import { isTimed, typedGoal } from './timed';
 import {
   bankForDef, bankIfLoaded, bankSheetFor, closestBank, isBankEntry, loadBank, sameMuscles, type BankExercise, type BankIndex,
 } from './bank';
@@ -22,8 +23,8 @@ import { groupStyle, mainMuscle, photoSlot, watchPhotos, watchThumbs } from './b
 import { equipmentChipsHtml, groupGridHtml, marked, tileHtml, yoursHtml } from './bank-views';
 import { readRecent, rememberViewed, yourExercises } from './bank-recent';
 import {
-  activeRoutine, addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, NEW_EXERCISE, normalizeName,
-  renameExercise, replaceExercise, setExerciseHidden, setUnilateral, updateExercise,
+  activeRoutine, addExercise, createExerciseDef, exerciseName, findDay, findExerciseIndex, hasDraftProgress, isExerciseInUse, linkSimilar, newExercise, normalizeName,
+  renameExercise, replaceExercise, setExerciseHidden, setTimed, setUnilateral, updateExercise,
   type ExerciseDef, type RoutineDay, type RoutineExercise,
 } from './data';
 import { changedDefs, saveDefs, workingCopy } from './working-copy';
@@ -181,8 +182,12 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         <span class="switch" aria-hidden="true"></span>
       </button>
       ${sideOrderHtml(data.exercises[ex.exerciseId]?.sideOrder, !isUnilateral(data.exercises[ex.exerciseId], ex.notes))}
+      <button type="button" class="pref pref-toggle ex-sides" role="switch" aria-checked="${isTimed(data.exercises[ex.exerciseId])}" data-ex-action="timed">
+        <span class="pref-text"><b>Por tiempo</b><span>Se apuntan segundos, no kilos ni repeticiones</span></span>
+        <span class="switch" aria-hidden="true"></span>
+      </button>
       <label class="field">
-        <span>Repeticiones</span>
+        <span data-ex-goal>${isTimed(data.exercises[ex.exerciseId]) ? 'Tiempo' : 'Repeticiones'}</span>
         <input data-ex-field="reps" value="${escapeHtml(ex.reps)}" inputmode="text" maxlength="12" autocomplete="off"
                enterkeyhint="done" placeholder="8-12" required />
       </label>
@@ -479,7 +484,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     if (!day()) return;
     try {
       if (exerciseId === undefined) {
-        addExercise(data, routineId, dayId, { exerciseId: chosen, ...NEW_EXERCISE });
+        addExercise(data, routineId, dayId, { exerciseId: chosen, ...newExercise(data.exercises[chosen]) });
       } else if (chosen !== exerciseId) {
         const at = position();
         if (at === undefined) return;
@@ -549,7 +554,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     for (const key of selected) {
       const id = resolve(key);
       if (!id || d.exercises.some((e) => e.exerciseId === id)) continue;
-      addExercise(data, routineId, dayId, { exerciseId: id, ...NEW_EXERCISE });
+      addExercise(data, routineId, dayId, { exerciseId: id, ...newExercise(data.exercises[id]) });
       added.push(id);
     }
     selected.length = 0;
@@ -694,6 +699,16 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     showSideOrder(on);
   }
 
+  function toggleTimed(button: HTMLElement): void {
+    const ex = current();
+    if (!ex) return;
+    const on = !isTimed(data.exercises[ex.exerciseId]);
+    setTimed(data, ex, on);
+    button.setAttribute('aria-checked', String(on));
+    body.querySelector('[data-ex-goal]')!.textContent = on ? 'Tiempo' : 'Repeticiones';
+    body.querySelector<HTMLInputElement>('[data-ex-field="reps"]')!.value = ex.reps;
+  }
+
   // How the sides are done in the workout: only for one-sided exercises.
   function showSideOrder(on: boolean): void {
     const seg = body.querySelector<HTMLElement>('.ex-side-order');
@@ -716,7 +731,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
     const ex = current();
     if (!ex) return;
     const on = isUnilateral(data.exercises[ex.exerciseId], ex.notes);
-    body.querySelector('.ex-sides')?.setAttribute('aria-checked', String(on));
+    body.querySelector('[data-ex-action="sides"]')?.setAttribute('aria-checked', String(on));
     showSideOrder(on);
   }
 
@@ -808,6 +823,8 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
           rename(view.id, view.back);
         } else if (action === 'sides') {
           toggleSides(button!);
+        } else if (action === 'timed') {
+          toggleTimed(button!);
         } else if (action === 'side-order') {
           setSideOrder(button!);
         } else if (action === 'hide') {
@@ -838,7 +855,7 @@ export function openExerciseSheet(ctx: RoutinesContext, routineId: string, dayId
         const at = position();
         const ex = current();
         if (!ex || at === undefined) return;
-        const value = input.value.trim();
+        const value = field === 'reps' ? typedGoal(isTimed(data.exercises[ex.exerciseId]), input.value.trim()) : input.value.trim();
         if (field === 'reps') {
           // Reps are required: clearing them keeps the previous value.
           if (!value || value === ex.reps) { input.value = ex.reps; return; }

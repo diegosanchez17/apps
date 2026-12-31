@@ -53,6 +53,19 @@ export const deleteAnagram = (game: AnagramGame): AnagramGame =>
 export const clearAnagram = (game: AnagramGame): AnagramGame =>
   playable(game) && game.draft ? { ...game, draft: '' } : game;
 
+// Takes one placed letter back.
+export const takeAnagram = (game: AnagramGame, index: number): AnagramGame =>
+  playable(game) && index >= 0 && index < game.draft.length ? { ...game, draft: game.draft.slice(0, index) + game.draft.slice(index + 1) } : game;
+
+// The same letters in another order, for a fresh look at them.
+export function mixAnagram(rng: Rng, game: AnagramGame): AnagramGame {
+  if (!playable(game)) return game;
+  const { word, shuffled } = game.words[game.at];
+  let mixed = shuffled;
+  for (let attempt = 0; attempt < 8 && mixed === shuffled; attempt++) mixed = scramble(rng, word);
+  return { ...game, words: game.words.map((w, i) => (i === game.at ? { word, shuffled: mixed } : w)) };
+}
+
 // Checks the typed word: right moves on to the next unsolved word; wrong keeps it to fix ('wrong'), short says so.
 export function submitAnagram(game: AnagramGame): { game: AnagramGame; error?: 'short' | 'wrong' } {
   if (!playable(game)) return { game };
@@ -84,14 +97,21 @@ export function isAnagramGame(value: unknown): value is AnagramGame {
     && typeof game.draft === 'string' && (game.draft === '' || isLetters(game.draft)) && game.draft.length <= 12;
 }
 
-// Which shuffled tiles the typed letters already took, left to right: a repeated letter takes its first free tile.
-export function usedTiles(shuffled: string, draft: string): boolean[] {
-  const used = [...shuffled].map(() => false);
-  for (const letter of draft) {
-    const index = [...shuffled].findIndex((tile, i) => tile === letter && !used[i]);
-    if (index >= 0) used[index] = true;
-  }
-  return used;
+// Which tile each typed letter took: the one that was tapped (`picks`) while it is still that letter, else the first
+// free one.
+export function tilesOf(shuffled: string, draft: string, picks: readonly number[] = []): number[] {
+  const taken: number[] = [];
+  [...draft].forEach((letter, i) => {
+    const pick = picks[i];
+    const tapped = pick !== undefined && shuffled[pick] === letter && !taken.includes(pick);
+    taken.push(tapped ? pick : [...shuffled].findIndex((tile, j) => tile === letter && !taken.includes(j)));
+  });
+  return taken;
+}
+
+export function usedTiles(shuffled: string, draft: string, picks: readonly number[] = []): boolean[] {
+  const taken = tilesOf(shuffled, draft, picks);
+  return [...shuffled].map((_, i) => taken.includes(i));
 }
 
 export const hasFreeTile = (shuffled: string, draft: string, letter: string): boolean =>

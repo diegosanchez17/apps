@@ -1,12 +1,12 @@
-// The little labels over what can be touched in the house, «Ropa» and «Juegos»: each one stays until its thing is opened
+// The little labels over what can be touched in the house, «Ropa», «Juegos» and «Logros»: each one stays until its thing is opened
 // for the first time, and never comes back. Pure; home.css draws them.
 
 import type { GymData } from './data';
 
-export const CORNERS = ['ropa', 'juegos'] as const;
+export const CORNERS = ['ropa', 'juegos', 'logros'] as const;
 export type Corner = typeof CORNERS[number];
 
-const NAMES: Record<Corner, string> = { ropa: 'Ropa', juegos: 'Juegos' };
+const NAMES: Record<Corner, string> = { ropa: 'Ropa', juegos: 'Juegos', logros: 'Logros' };
 
 export const fixFound = (raw: unknown): Corner[] => (Array.isArray(raw) ? CORNERS.filter((corner) => raw.includes(corner)) : []);
 

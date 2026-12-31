@@ -12,11 +12,12 @@ import { fixOutfits, type Outfit } from './outfits';
 import { fixStatus } from './status';
 import { MAX_COINS, SHOP_IDS } from './shop';
 import { isSideNote, isUnilateral, syncRows, type SideOrder } from './sides';
+import { goalFor, isTimed } from './timed';
 import { fixToday, type TodayChanges } from './today';
 
 export interface SetLog {
   weight: string;
-  reps: string;
+  reps: string;  // The seconds, in exercises done by time (gym/timed.ts).
   done: boolean;
   side?: 'L' | 'R';  // Only in one-sided exercises, always in pairs (see gym/sides.ts).
 }
@@ -59,6 +60,7 @@ export interface ExerciseDef {
   hidden?: boolean;  // Hidden from the picker only; never affects history.
   bankId?: string;   // Exercise of the bank (gym/bank.ts) it was picked from.
   unilateral?: boolean;  // Chosen by the person; without it the app tells from the name or the note (gym/sides.ts).
+  timed?: boolean;  // By time and not by reps: chosen by the person; without it, gym/timed.ts tells.
   sideOrder?: SideOrder;  // How its sides were last done; alternating without it.
   // The exercise it replaced in a routine, when both work the same muscles: until it has a history of its own,
   // its last sets are that one's, as a guide to the weight (see lastSetsOf).
@@ -203,6 +205,7 @@ export const MAX_NOTE_LENGTH = 500;
 export const MAX_SETS_PER_EXERCISE = 10;
 // Starting point for an exercise added from the picker.
 export const NEW_EXERCISE = { sets: 3, reps: '8-12', restSeconds: 90 };
+export const newExercise = (def: ExerciseDef | undefined): typeof NEW_EXERCISE => ({ ...NEW_EXERCISE, reps: goalFor(isTimed(def), NEW_EXERCISE.reps) });
 
 const fixNote = (value: unknown): string | undefined =>
   (typeof value === 'string' && value.trim() ? value.trim().slice(0, MAX_NOTE_LENGTH) : undefined);
@@ -308,6 +311,10 @@ export function migrate(input: unknown): GymData {
   // under a provisional entry named after the id; the user can rename or hide it later.
   const referenced = [...sessions, ...Object.values(drafts)].flatMap((session) => Object.keys(session.entries));
   for (const id of referenced) exercises[id] ??= { id, name: id };
+
+  // Exercises done by time that were added when everything went by reps.
+  const rows = [...routines.flatMap((routine) => routine.days.flatMap((day) => day.exercises)), ...Object.values(drafts).flatMap((draft) => draft.today?.extra?.map((item) => item.exercise) ?? [])];
+  for (const row of rows) if (isTimed(exercises[row.exerciseId])) row.reps = goalFor(true, row.reps);
 
   const character = fixCharacter(raw.character);
   const characterName = fixName(raw.characterName);
@@ -460,7 +467,9 @@ const loggedSets = (sets: SetLog[] | undefined): boolean => !!sets?.some((set) =
 // the similar exercise it replaced (and so on back). `from` says whose they are.
 export function lastSetsOf(data: GymData, exerciseId: string): { sets: SetLog[]; from: string } | undefined {
   const visited = new Set<string>();
-  for (let id: string | undefined = exerciseId; id && !visited.has(id); id = data.exercises[id]?.similarTo) {
+  const timed = isTimed(data.exercises[exerciseId]);
+  // Reps say nothing about seconds, nor the other way round.
+  for (let id: string | undefined = exerciseId; id && !visited.has(id) && isTimed(data.exercises[id]) === timed; id = data.exercises[id]?.similarTo) {
     visited.add(id);
     for (let i = data.sessions.length - 1; i >= 0; i--) {
       const sets = data.sessions[i].entries[id];
@@ -474,7 +483,7 @@ export function lastSetsOf(data: GymData, exerciseId: string): { sets: SetLog[];
 // it has its own. One with a history already, or the same exercise, is left as it is.
 export function linkSimilar(data: GymData, fromId: string, toId: string): void {
   const def = data.exercises[toId];
-  if (!def || fromId === toId || data.sessions.some((session) => loggedSets(session.entries[toId]))) return;
+  if (!def || fromId === toId || isTimed(def) !== isTimed(data.exercises[fromId]) || data.sessions.some((session) => loggedSets(session.entries[toId]))) return;
   def.similarTo = fromId;
 }
 
@@ -483,7 +492,10 @@ export function replaceExercise(data: GymData, routineId: string, dayId: string,
   checkIndex(day.exercises, index);
   if (day.exercises.some((e, i) => i !== index && e.exerciseId === exerciseId)) throw new Error(`Exercise already in day: ${exerciseId}`);
   if (day.exercises[index].exerciseId !== exerciseId && isSideNote(day.exercises[index].notes)) delete day.exercises[index].notes;
-  day.exercises[index].exerciseId = exerciseId;
+  const row = day.exercises[index];
+  const timed = isTimed(data.exercises[exerciseId]);
+  if (isTimed(data.exercises[row.exerciseId]) !== timed) row.reps = goalFor(timed, row.reps);
+  row.exerciseId = exerciseId;
 }
 
 export function moveExercise(data: GymData, routineId: string, dayId: string, from: number, to: number): void {
@@ -517,6 +529,16 @@ export function setUnilateral(data: GymData, id: string, unilateral: boolean): v
   const def = data.exercises[id];
   if (!def) throw new Error(`Unknown exercise: ${id}`);
   def.unilateral = unilateral;
+}
+
+// By time or by reps, with the goal of its row in the routine to match. Back to what the app tells by itself, it is as if
+// it had not been touched.
+export function setTimed(data: GymData, row: RoutineExercise, timed: boolean): void {
+  const def = data.exercises[row.exerciseId];
+  if (!def) throw new Error(`Unknown exercise: ${row.exerciseId}`);
+  delete def.timed;
+  if (isTimed(def) !== timed) def.timed = timed;
+  row.reps = goalFor(timed, row.reps);
 }
 
 export function setExerciseHidden(data: GymData, id: string, hidden: boolean): void {

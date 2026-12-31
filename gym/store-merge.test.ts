@@ -84,9 +84,9 @@ describe('the workout under way', () => {
   });
   it('never mixes the rest games of two draws', () => {
     const one = { block: ['wordsearch', 'crossword'], blockAt: '2026-12-23T18:00:00Z', games: ['crossword'] } as Partial<Session>;
-    const two = { block: ['pairs', 'nim'], blockAt: '2026-12-24T00:05:00Z' } as Partial<Session>;
+    const two = { block: ['pairs', 'slide'], blockAt: '2026-12-24T00:05:00Z' } as Partial<Session>;
     const merged = merge(account({ drafts: { [KEY]: draft('x', [EMPTY]) } }), account({ drafts: { [KEY]: draft('x', [EMPTY], two) } }), account({ drafts: { [KEY]: draft('x', [EMPTY], one) } }));
-    expect(merged.drafts[KEY]).toMatchObject({ block: ['pairs', 'nim'], blockAt: two.blockAt });
+    expect(merged.drafts[KEY]).toMatchObject({ block: ['pairs', 'slide'], blockAt: two.blockAt });
     expect(merged.drafts[KEY].games).toBeUndefined();
   });
   it('runs from the first set done on any phone to the latest one', () => {
@@ -132,6 +132,6 @@ describe('the other stores', () => {
     expect(mergeStore('gym-settings', { theme: 'dark', markToday: false }, { theme: 'light', markToday: false }, { theme: 'dark', markToday: true })).toEqual({ theme: 'light', markToday: true });
   });
   it('keeps each game half played', () => {
-    expect(mergeStore('gym-games', { version: 1 }, { version: 1, nim: { turns: 1 } }, { version: 1, pairs: { moves: 2 } })).toEqual({ version: 1, nim: { turns: 1 }, pairs: { moves: 2 } });
+    expect(mergeStore('gym-games', { version: 1 }, { version: 1, slide: { moves: 1 } }, { version: 1, pairs: { moves: 2 } })).toEqual({ version: 1, slide: { moves: 1 }, pairs: { moves: 2 } });
   });
 });

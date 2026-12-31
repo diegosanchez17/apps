@@ -89,7 +89,7 @@ export function lifetimeStats(data: GymData): { workouts: number; hours: number;
 }
 
 // Games added after the medal for playing them all.
-const GAMES_SINCE: Partial<Record<GameId, string>> = { crowns: '2026-12-24', munch: '2026-12-24' };
+const GAMES_SINCE: Partial<Record<GameId, string>> = { crowns: '2026-12-24', munch: '2026-12-24', fit: '2027-01-01' };
 
 type Def = Omit<Medal, 'unlocked' | 'at' | 'have'> & { progress(): { have: number; at?: string } };
 

@@ -531,7 +531,7 @@ export function createMunch(rng: Rng, world = newMunch(rng)): ArcadeSim {
   }
 
   return {
-    night: true,
+    ownBar: true,
     score: () => world.score,
     over: () => world.over,
     step(dt, fx: Fx, s) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Medal } from './achievements';
 import type { RecordEvent } from './progress';
 import type { MonthSummary, WorkoutSummary } from './summary';
-import { finishSheetHtml, monthFigures, monthSheetHtml, pickWellDone, WELL_DONE } from './summary-view';
+import { finishSheetHtml, monthButton, monthFigures, monthNewsHtml, monthNote, monthSheetHtml, pickWellDone, WELL_DONE } from './summary-view';
 
 const words = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const record = (name: string, weight: number, reps: number): RecordEvent =>
@@ -74,5 +74,36 @@ describe('the sheet of the month', () => {
   });
   it('leaves empty figures out of the picture', () => {
     expect(monthFigures({ workouts: 1, seconds: 0, kilos: 0, records: 0 })).toEqual([{ value: '1', label: 'entreno' }]);
+  });
+});
+
+describe('the line that calls to the month', () => {
+  const december: MonthSummary = {
+    name: 'diciembre', label: 'diciembre', isNow: false, workouts: 8, seconds: 3600, kilos: 9000, records: 4,
+    before: { name: 'noviembre', workouts: 6, seconds: 3600, kilos: 4575, records: 1 }, muscles: [], best: [],
+  };
+  const { before: earlier, ...alone } = december;
+
+  it('tells its records and what it adds to the month before', () => {
+    expect(monthNote(december)).toBe('4 récords y 4.425 kg más que en noviembre');
+    expect(monthNote({ ...december, records: 0 })).toBe('4.425 kg más que en noviembre');
+    expect(monthNote({ ...december, kilos: 0, before: { ...earlier!, kilos: 0, workouts: 7 }, records: 1 })).toBe('1 récord y 1 entreno más que en noviembre');
+  });
+  it('says so when it is only measured against the same days', () => {
+    expect(monthNote({ ...december, isNow: true, isPartial: true })).toBe('4 récords y 4.425 kg más que a estas alturas de noviembre');
+  });
+  it('does not compare a month that adds nothing', () => {
+    const less = { ...december, before: { ...earlier!, workouts: 12, kilos: 20000 } };
+    expect(monthNote(less)).toBe('4 récords en 8 entrenos');
+    expect(monthNote({ ...less, records: 0 })).toBe('8 entrenos y 9.000 kg movidos');
+    expect(monthNote({ ...alone, records: 0, kilos: 0, workouts: 1 })).toBe('1 entreno y 1 h 00 min entrenando');
+    expect(monthNote({ ...alone, records: 0, kilos: 0, seconds: 0 })).toBe('8 entrenos');
+  });
+  it('goes on the button of the calendar, not there without a workout, and on the notice', () => {
+    expect(words(monthButton(december, '#84cc16'))).toBe('Tu diciembre 4 récords y 4.425 kg más que en noviembre');
+    expect(monthButton({ ...alone, workouts: 0 }, '#84cc16')).toBe('');
+    const html = monthNewsHtml({ ...december, label: 'diciembre de 2026' });
+    expect(words(html)).toBe('Tu diciembre está listo 4 récords y 4.425 kg más que en noviembre');
+    expect(html).toContain('aria-label="Quitar el aviso"');
   });
 });

@@ -158,6 +158,10 @@ export function wordCells(word: CrossWord): [number, number][] {
 }
 
 // Filled cells whose letter is not the solution (empty ones are not wrong, just unfinished).
+// Positions in `words` of the ones already filled in right.
+export const solvedWords = (game: CrosswordGame): Set<number> =>
+  new Set(game.words.flatMap((word, index) => (wordCells(word).every(([r, c], i) => game.entries[key(r, c)] === word.word[i]) ? [index] : [])));
+
 export function wrongCells(game: CrosswordGame): string[] {
   return Object.entries(game.entries)
     .filter(([cellKey, letter]) => {

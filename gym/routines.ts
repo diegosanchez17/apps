@@ -14,6 +14,7 @@ import { dayTimeLabel, formatRestLabel } from './progress';
 import { closeSheet, commitFocusedField, openSheet, saveEdit } from './sheet';
 import { changedDefs, workingCopy, type WorkingCopy } from './working-copy';
 import { isUnilateral, sideOrderHtml } from './sides';
+import { isTimed, typedGoal } from './timed';
 import { MAX_SETS, MIN_SETS, openExerciseSheet, REST_CHOICES } from './exercise-sheet';
 import { openBankBrowser } from './bank-browser';
 import { bankEntryHtml } from './bank-views';
@@ -25,7 +26,7 @@ import { exercisePicture } from './bank-rows';
 import { askConfirm } from '../shared/confirm';
 import {
   activateRoutine, activeRoutine, addDay, createRoutine, duplicateRoutine, exerciseName,
-  findDay, findRoutine, hasDraftProgress, isBlankStart, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, setUnilateral, suggestDay, updateDay, updateExercise, removeExercise, insertExercise,
+  findDay, findRoutine, hasDraftProgress, isBlankStart, moveDay, moveExercise, removeDay, routineHasDraftProgress, removeRoutine, setTimed, setUnilateral, suggestDay, updateDay, updateExercise, removeExercise, insertExercise,
   type GymData, type Routine, type RoutineDay,
 } from './data';
 
@@ -253,6 +254,7 @@ function renderEdit(data: GymData, state: EditState): string {
     const open = openRow?.dayId === day.id && openRow.exerciseId === exercise.exerciseId;
     const name = escapeHtml(exerciseName(data, exercise.exerciseId));
     const sided = isUnilateral(data.exercises[exercise.exerciseId], exercise.notes);
+    const timed = isTimed(data.exercises[exercise.exerciseId]);
     const summary = `
         <span class="ex-thumb" data-thumb="${escapeHtml(exercise.exerciseId)}">${exercisePicture(data.exercises[exercise.exerciseId], bankIfLoaded())}</span>
         <span class="rt-ex-text"><b>${name}</b><small>${escapeHtml(exerciseLine(exercise, sided))}</small></span>
@@ -274,8 +276,12 @@ function renderEdit(data: GymData, state: EditState): string {
           <span class="switch" aria-hidden="true"></span>
         </button>
         ${sided ? sideOrderHtml(data.exercises[exercise.exerciseId]?.sideOrder, false, `data-action="rt-side-order" data-index="${index}"`) : ''}
+        <button type="button" class="rt-quick-row rt-sides" role="switch" aria-checked="${timed}" data-action="rt-timed" data-index="${index}">
+          <span class="rt-quick-label">Por tiempo</span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
         <label class="rt-quick-row">
-          <span class="rt-quick-label">Repeticiones</span>
+          <span class="rt-quick-label">${timed ? 'Tiempo' : 'Repeticiones'}</span>
           <input class="rt-reps" data-rt-reps="${index}" value="${escapeHtml(exercise.reps)}" inputmode="text" maxlength="12"
                  autocomplete="off" enterkeyhint="done" placeholder="8-12" />
         </label>
@@ -402,9 +408,9 @@ export function mountRoutines(root: HTMLElement | null, ctx: RoutinesContext): v
   if (reps && day) {
     reps.addEventListener('change', () => {
       const index = Number(reps.dataset.rtReps);
-      const value = reps.value.trim();
       const exercise = day.exercises[index];
       if (!exercise) return;
+      const value = typedGoal(isTimed(ctx.data.exercises[exercise.exerciseId]), reps.value.trim());
       if (!value || value === exercise.reps) { reps.value = exercise.reps; return; }
       updateExercise(ctx.data, routine.id, day.id, index, { reps: value });
       reps.value = value;
@@ -636,7 +642,7 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
   } else if (action === 'rt-day-edit') {
     const day = selectedDay(routine, state);
     if (day) openDaySheet(ctx, routine.id, day.id);
-  } else if (action === 'rt-toggle' || action === 'rt-sets' || action === 'rt-sides' || action === 'rt-side-order' || action === 'rt-rest') {
+  } else if (action === 'rt-toggle' || action === 'rt-sets' || action === 'rt-sides' || action === 'rt-timed' || action === 'rt-side-order' || action === 'rt-rest') {
     const day = selectedDay(routine, state);
     const index = Number(button.dataset.index);
     const exercise = day?.exercises[index];
@@ -657,6 +663,8 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
       updateExercise(ctx.data, routine.id, day.id, index, { sets });
     } else if (action === 'rt-sides') {
       setUnilateral(ctx.data, exercise.exerciseId, !isUnilateral(ctx.data.exercises[exercise.exerciseId], exercise.notes));
+    } else if (action === 'rt-timed') {
+      setTimed(ctx.data, exercise, !isTimed(ctx.data.exercises[exercise.exerciseId]));
     } else if (action === 'rt-side-order') {
       const def = ctx.data.exercises[exercise.exerciseId];
       if (!def) return true;
@@ -669,7 +677,7 @@ function handleEditorClick(button: HTMLElement, ctx: RoutinesContext, state: Edi
     saveEdit(ctx);
     // The list was redrawn: keep the focus on the same control.
     const selector = action === 'rt-sets' ? `[data-action="rt-sets"][data-step="${button.dataset.step}"]`
-      : action === 'rt-sides' ? '[data-action="rt-sides"]'
+      : action === 'rt-sides' || action === 'rt-timed' ? `[data-action="${action}"]`
       : action === 'rt-side-order' ? `[data-action="rt-side-order"][data-order="${button.dataset.order}"]` : `[data-action="rt-rest"][data-rest="${button.dataset.rest}"]`;
     const again = document.querySelector<HTMLElement>(`.rt-ex-row.is-open ${selector}`);
     (again && !(again as HTMLButtonElement).disabled ? again : document.querySelector<HTMLElement>('.rt-ex-row.is-open .ex-stepper button:not(:disabled)'))?.focus({ preventScroll: true });

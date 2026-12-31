@@ -60,12 +60,12 @@ describe('Achievements', () => {
   });
 
   it('keeps the games medal won before new games came, and asks for them from then on', () => {
-    const older = GAME_IDS.filter((id) => id !== 'crowns' && id !== 'munch');
+    const older = GAME_IDS.filter((id) => id !== 'crowns' && id !== 'munch' && id !== 'fit');
     const medal = (sessions: Session[]) => byId(medalsFor(migrate({ sessions } as never)), 'juegos');
     expect(medal([session(at(2026, 12, 1), { games: older })]).unlocked).toBe(true);
     expect(medal([session(at(2026, 12, 1), { games: older.slice(1) })]).unlocked).toBe(false);
     expect(medal([session(at(2027, 1, 10), { games: older })])).toMatchObject({ unlocked: false, have: older.length, need: GAME_IDS.length });
-    expect(medal([session(at(2027, 1, 10), { games: [...older] }), session(at(2027, 1, 12), { games: ['crowns', 'munch'] })]).unlocked).toBe(true);
+    expect(medal([session(at(2027, 1, 10), { games: [...older] }), session(at(2027, 1, 12), { games: ['crowns', 'munch', 'fit'] })]).unlocked).toBe(true);
   });
 
   it('counts the Minimi and the shop', () => {

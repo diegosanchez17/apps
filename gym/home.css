@@ -2,8 +2,10 @@
    x = 400 of the 640 of the drawing. */
 .home { position: absolute; bottom: 0; width: 640px; height: 290px; pointer-events: none; }
 
-/* In «Minimi», the Minimi in the middle and the furniture around it: the two ends of the house stay out (ui.css). */
-.pf-stage > .home { left: 50%; margin-left: -400px; }
+/* In «Minimi», the Minimi in the middle and the furniture around it: the two ends of the house stay out (ui.css). It is the
+   tall one (home-tall.ts), from y = -560 to 620, without what only the short one has. */
+.pf-stage > .home { left: 50%; bottom: auto; top: -520px; height: 1180px; margin-left: -400px; }
+.home.is-tall :is(.hm-short, .hm-air) { display: none; }
 
 .fr-stage > .home { left: 50%; margin-left: -400px; }
 
@@ -34,7 +36,8 @@
 /* The way into the games (games-corner.ts): the TV on the floor in front of everything, or a screen that belongs to the room.
    Off, once they are all passed; at night, only its screen gives light. */
 .pf-games { position: absolute; z-index: 1; left: 8px; bottom: 6px; width: 96px; height: 96px; padding: 0; border: 0; border-radius: 16px; background: transparent; touch-action: manipulation; transform-origin: 50% 94%; transition: transform 160ms var(--ease-out); }
-.pf-games.is-fixed { bottom: auto; }
+.pf-stage > .pf-games { bottom: -20px; }
+.pf-stage > .pf-games.is-fixed { bottom: auto; }
 .pf-games svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pf-games:not(.is-fixed):active { transform: scale(.96); }
 .pf-games:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #0b1020; }
@@ -57,6 +60,16 @@
 @keyframes hm-sway { 0%, 24%, 100% { transform: none; } 5% { transform: rotate(5deg); } 11% { transform: rotate(-4deg); } 17% { transform: rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { .pf-stage :is(.hm-sway, .hm-float) { animation: none !important; } }
 :root[data-motion="reduce"] .pf-stage :is(.hm-sway, .hm-float) { animation: none !important; }
+/* Over the cup of the room (home-medals.ts), which gives a little under the finger. With medals not looked at yet, it glows. */
+.pf-cups { position: absolute; padding: 0; border: 0; border-radius: 16px; background: transparent; touch-action: manipulation; }
+.pf-cups:focus-visible { outline: 3px solid #fff; outline-offset: 0; box-shadow: 0 0 0 5px #0b1020; }
+.hm-cups { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 160ms var(--ease-out); }
+.pf-stage:has(.pf-cups:active) .hm-cups { transform: scale(.96); }
+.pf-cups .md-new { z-index: 1; top: -2px; right: -2px; width: 13px; height: 13px; background: #ff3b3f; box-shadow: 0 0 0 2.5px #fffdf8; }
+.pf-cups.is-new::before { content: ""; position: absolute; inset: -16px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 222 130 / .62), rgb(255 222 130 / .22) 58%, transparent); animation: pf-new 1.8s ease-in-out infinite alternate; }
+@keyframes pf-new { from { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .hm-cups { transition: none; } .pf-cups.is-new::before { animation: none; } }
+:root[data-motion="reduce"] .pf-cups.is-new::before { animation: none; }
 /* What each one is, until it is opened for the first time (home-tags.ts). */
 .pf-tag {
   position: absolute; bottom: calc(100% + 4px); width: max-content; padding: calc(4px / var(--zoom, 1)) calc(9px / var(--zoom, 1)); border-radius: calc(11px / var(--zoom, 1)); translate: -50% 0;
@@ -66,7 +79,12 @@
 .pf-tag::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px) - 6px); bottom: -5px; width: 12px; height: 6px; background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .pf-tag.is-under { top: calc(100% + 4px); bottom: auto; }
 .pf-tag.is-under::after { top: -5px; bottom: auto; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
-.is-fixed .pf-tag { animation-delay: 2.2s; }
+.is-fixed .pf-tag, .pf-cups .pf-tag { animation-delay: 2.2s; }
+/* On the shortest phones the level comes down to where this one would be. */
+@media (max-height: 620px) {
+  .pf-cups .pf-tag { top: calc(100% + 4px); bottom: auto; }
+  .pf-cups .pf-tag::after { top: -5px; bottom: auto; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+}
 @keyframes pf-tag { 0%, 16%, 100% { transform: none; } 5% { transform: translateY(-5px); } 9% { transform: none; } 12.5% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .pf-tag { animation: none; } }
 :root[data-motion="reduce"] .pf-tag { animation: none; }

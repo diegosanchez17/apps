@@ -136,7 +136,8 @@ function row(data: GymData, day: RoutineDay, now: Date): string {
       </button></li>`;
 }
 
-export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date): string {
+// `news`: trusted markup, what goes over everything (the month just over).
+export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date, news = ''): string {
   const state = homeState(data, now);
   const next = state.kind === 'done' ? tomorrowDay(data, now) : undefined;
   const others = otherDays(data, state).filter((day) => day !== next);
@@ -145,7 +146,7 @@ export function renderHome(data: GymData, bank: BankIndex | undefined, now: Date
   const block = state.kind === 'blank' ? blankBlock() : state.kind === 'empty' ? emptyBlock()
     : state.kind === 'done' ? doneBlock(data, bank, state.session) : dayBlock(data, bank, state, now);
   return `
-    <div class="hm">
+    <div class="hm">${news}
       ${week}
       <div class="hm-seat${state.kind === 'done' ? ' is-over' : ''}">${state.kind === 'done' ? '' : perchHtml(data, now.getTime(), isUnderWay)}${block}</div>
       ${state.kind === 'blank' ? bankEntryHtml(bank?.list.length) : ''}

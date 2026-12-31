@@ -8,6 +8,7 @@ import { askConfirm } from '../shared/confirm';
 import { paintFor } from '../shared/color';
 import { closeSheet, openSheet } from './sheet';
 import { isUnilateral, syncRows } from './sides';
+import { isTimed } from './timed';
 import {
   activeRoutine, exerciseName, findDay, MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, sortSessions,
   type GymData, type Session, type SetLog,
@@ -91,6 +92,7 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
 
   const rowsHtml = (id: string, sets: SetLog[], previous: SetLog[] | undefined): string => {
     const sided = sets.some((set) => set.side);
+    const timed = isTimed(data.exercises[id]);
     const hints = hintsFor(sets, previous);
     const name = escapeHtml(exerciseName(data, id));
     return sets.map((set, index) => {
@@ -99,10 +101,10 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
       return `
         <div class="set se-set${hasData(set) ? ' done' : ''}">
           <span class="set-num">${number}</span>
-          <input inputmode="decimal" placeholder="${escapeHtml(weightAbove(sets, index) || hints[index].weight || 'kg')}" value="${escapeHtml(set.weight)}"
-                 data-hint="${escapeHtml(hints[index].weight)}" data-se-ex="${escapeHtml(id)}" data-se-set="${index}" data-se-field="weight" aria-label="Peso, ${label}" />
-          <input inputmode="numeric" placeholder="${escapeHtml(hints[index].reps || 'reps')}" value="${escapeHtml(set.reps)}"
-                 data-se-ex="${escapeHtml(id)}" data-se-set="${index}" data-se-field="reps" aria-label="Repeticiones, ${label}" />
+          ${timed ? '' : `<input inputmode="decimal" placeholder="${escapeHtml(weightAbove(sets, index) || hints[index].weight || 'kg')}" value="${escapeHtml(set.weight)}"
+                 data-hint="${escapeHtml(hints[index].weight)}" data-se-ex="${escapeHtml(id)}" data-se-set="${index}" data-se-field="weight" aria-label="Peso, ${label}" />`}
+          <input inputmode="numeric" placeholder="${escapeHtml(hints[index].reps || (timed ? 'segundos' : 'reps'))}" value="${escapeHtml(set.reps)}"
+                 data-se-ex="${escapeHtml(id)}" data-se-set="${index}" data-se-field="reps" aria-label="${timed ? 'Segundos' : 'Repeticiones'}, ${label}" />
         </div>`;
     }).join('');
   };
@@ -111,6 +113,7 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
     const sets = form.entries[id];
     const last = lastBefore(data, id, form.date, original?.id);
     const sided = sets.some((set) => set.side);
+    const timed = isTimed(data.exercises[id]);
     const count = sets.length / (sided ? 2 : 1);
     const note = form.notes[id];
     const exId = escapeHtml(id);
@@ -121,12 +124,12 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
         <div class="se-ex-head">
           <div class="se-ex-title">
             <h3>${name}</h3>
-            <p>${last ? `<b>${shortDate(last.date)}:</b> ${escapeHtml(lastLine(last.sets))}` : 'Primera vez que lo apuntas'}</p>
+            <p>${last ? `<b>${shortDate(last.date)}:</b> ${escapeHtml(lastLine(last.sets, timed))}` : 'Primera vez que lo apuntas'}</p>
           </div>
           ${canFill ? `<button type="button" class="ex-tool se-fill" data-se-fill="${exId}" aria-label="Copiar la última vez en ${name}">${icon('copy')}Copiar</button>` : ''}
         </div>
-        <div class="sets se-sets${sided ? ' is-sided' : ''}">
-          <div class="set set-head"><span></span><span>kg</span><span>reps</span></div>
+        <div class="sets se-sets${sided ? ' is-sided' : ''}${timed ? ' is-timed' : ''}">
+          <div class="set set-head"><span></span>${timed ? '<span>segundos</span>' : '<span>kg</span><span>reps</span>'}</div>
           ${rowsHtml(id, sets, last?.sets)}
         </div>
         <div class="ex-tools">
@@ -272,7 +275,7 @@ export function openSessionEditor(ctx: SessionEditorContext, sessionId?: string)
             }
           }
           // Reps typed with no weight: the weight above, as sets usually repeat it.
-          if (which === 'reps' && clean && !set.weight) {
+          if (which === 'reps' && clean && !set.weight && !isTimed(data.exercises[id])) {
             const above = weightAbove(rows, index);
             if (above) {
               set.weight = above;

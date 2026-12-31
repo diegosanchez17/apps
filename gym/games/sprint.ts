@@ -1,13 +1,18 @@
-// Sprint: run down a three-lane track; swipe (or tap a side, or the arrow keys) to change lanes. Benches and
-// dumbbells block lanes; shakes are worth a bonus. The pace keeps rising. Every row leaves at least one lane
+// Sprint: run down a three-lane track; swipe (or tap a side, or the arrow keys) to change lanes, and up to jump.
+// Benches can be jumped, for a bonus; dumbbells only dodged. Shakes are worth a bonus too. The pace keeps rising. Every row leaves at least one lane
 // free, and rows are spaced so a two-lane move fits in time. Distances are metres ahead of the runner.
 
 import { roundRect, type ArcadeSim, type Fx } from './arcade-run';
+import { FX_FONT } from './parts';
 import { randomInt, type Rng } from './random';
 
 export const SP_LANES = 3;
 export const SP_VIEW = 70;
 export const SP_SHAKE = 15;
+export const SP_LEAP = 10;
+// Seconds in the air, and how high (as a fraction of the jump) clears a bench.
+export const SP_AIR = 0.62;
+const SP_CLEAR = 0.34;
 const HIT_DEPTH = 0.9;
 
 export type ThingKind = 'bench' | 'dumbbell' | 'shake';
@@ -18,16 +23,18 @@ export interface SprintWorld {
   distance: number;
   bonus: number;
   speed: number;
+  // Seconds since the feet left the ground; -1 on it.
+  air: number;
   things: Thing[];
   // Distance at which the next row appears (in run distance).
   nextRow: number;
   over: boolean;
 }
 
-export type SprintEvent = { kind: 'shake'; lane: number } | { kind: 'hit'; lane: number };
+export type SprintEvent = { kind: 'shake'; lane: number } | { kind: 'leap'; lane: number } | { kind: 'hit'; lane: number };
 
 export function newSprint(): SprintWorld {
-  return { lane: 1, distance: 0, bonus: 0, speed: 13, things: [], nextRow: 30, over: false };
+  return { lane: 1, distance: 0, bonus: 0, speed: 13, air: -1, things: [], nextRow: 30, over: false };
 }
 
 export const sprintScore = (world: SprintWorld): number => Math.floor(world.distance) + world.bonus;
@@ -39,6 +46,15 @@ export function moveLane(world: SprintWorld, direction: -1 | 1): boolean {
   world.lane = lane;
   return true;
 }
+
+export function jumpSprint(world: SprintWorld): boolean {
+  if (world.over || world.air >= 0) return false;
+  world.air = 0;
+  return true;
+}
+
+// Height of the feet as a fraction of the jump's peak (0 on the ground).
+export const sprintHeight = (world: SprintWorld): number => (world.air < 0 ? 0 : Math.sin((world.air / SP_AIR) * Math.PI));
 
 // Metres between rows at this speed: room for two lane changes at a human pace (about 0.3 s each).
 export const rowGap = (speed: number): number => Math.max(speed * 0.75, 20 - (speed - 13) * 0.35);
@@ -59,6 +75,10 @@ export function stepSprint(world: SprintWorld, dt: number, rng: Rng): SprintEven
   const events: SprintEvent[] = [];
   if (world.over) return events;
   const step = world.speed * dt;
+  if (world.air >= 0) {
+    world.air += dt;
+    if (world.air >= SP_AIR) world.air = -1;
+  }
   world.distance += step;
   world.speed = Math.min(32, 13 + world.distance / 45);
   while (world.distance >= world.nextRow) {
@@ -74,6 +94,10 @@ export function stepSprint(world: SprintWorld, dt: number, rng: Rng): SprintEven
       thing.taken = true;
       world.bonus += SP_SHAKE;
       events.push({ kind: 'shake', lane: thing.lane });
+    } else if (thing.kind === 'bench' && sprintHeight(world) >= SP_CLEAR) {
+      thing.taken = true;
+      world.bonus += SP_LEAP;
+      events.push({ kind: 'leap', lane: thing.lane });
     } else {
       world.over = true;
       events.push({ kind: 'hit', lane: thing.lane });
@@ -91,6 +115,10 @@ export function createSprint(rng: Rng): ArcadeSim {
   let size = { w: 1, h: 1 };
   let shownLane = 1;
   let stride = 0;
+  let lean = 0;
+  let landed = 0;
+  let wasUp = false;
+  let shown = 0;
   // Perspective: z metres ahead → a 0–1 scale; the horizon sits at 28 % of the height.
   const CAM = 9;
   const view = (z: number) => CAM / (Math.max(-CAM * 0.6, z) + CAM);
@@ -106,29 +134,45 @@ export function createSprint(rng: Rng): ArcadeSim {
     return { x: size.w / 2 + (lane - 1) * laneW * s, y: horizon + (base - horizon) * s, s };
   };
   return {
-    night: true,
     score: () => sprintScore(world),
     over: () => world.over,
     step(dt, fx: Fx, s) {
       size = s;
-      shownLane += (world.lane - shownLane) * Math.min(1, dt * 16);
-      if (!world.over) stride += dt * world.speed * 0.9;
+      const slide = (world.lane - shownLane) * Math.min(1, dt * 16);
+      shownLane += slide;
+      lean += ((world.lane - shownLane) * 0.32 - lean) * Math.min(1, dt * 18);
+      landed = Math.max(0, landed - dt * 5);
+      if (!world.over && world.air < 0) stride += dt * world.speed * 0.9;
       for (const e of stepSprint(world, dt, rng)) {
         const p = project(e.lane, 0);
         if (e.kind === 'shake') {
-          fx.text(`+${SP_SHAKE}`, p.x, p.y - 70, '#ffd43b', 24);
-          fx.burst(p.x, p.y - 30, '#f472b6', 12);
+          fx.text(`+${SP_SHAKE}`, p.x, p.y - 110, '#ffd43b', 30);
+          fx.boom(p.x, p.y - 40, '#ff7ac0', 1.1);
+          fx.punch(0.018);
           fx.buzz(10);
+        } else if (e.kind === 'leap') {
+          fx.text(`¡SALTO! +${SP_LEAP}`, p.x, p.y - 150, '#8ff0ff', 26);
+          fx.boom(p.x, p.y - 20, '#8ff0ff', 0.9);
+          fx.buzz([8, 20, 14]);
         } else {
-          fx.shake(16);
-          fx.burst(p.x, p.y - 30, '#e5484d', 20);
+          fx.shake(20);
+          fx.slow(0.3, 0.5);
+          fx.boom(p.x, p.y - 40, '#ff5a67', 1.8);
           fx.buzz([40, 40, 60]);
         }
       }
+      const feet = project(shownLane, 0);
+      if (wasUp && world.air < 0) { landed = 1; fx.burst(feet.x, feet.y, '#e9a08d', 8); }
+      wasUp = world.air >= 0;
+      // Every 100 m, said out loud.
+      const hundred = Math.floor(world.distance / 100);
+      if (hundred > shown) { shown = hundred; fx.text(`${hundred * 100} m`, size.w / 2, size.h * 0.36, '#fff', 38); }
     },
+    jump(fx) { if (jumpSprint(world)) fx.buzz(6); },
     press(x, _y, fx) { if (moveLane(world, x < 0.5 ? -1 : 1)) fx.buzz(4); },
     swipe(direction, fx) { if (moveLane(world, direction)) fx.buzz(4); },
     key(key, fx) {
+      if (key === 'ArrowUp' || key === ' ') { if (jumpSprint(world)) fx.buzz(6); return true; }
       if (key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
       if (moveLane(world, key === 'ArrowLeft' ? -1 : 1)) fx.buzz(4);
       return true;
@@ -137,15 +181,22 @@ export function createSprint(rng: Rng): ArcadeSim {
       size = { w, h };
       const { horizon, base, laneW } = geo();
       const yAt = (sc: number) => horizon + (base - horizon) * sc;
-      const far = view(SP_VIEW);
+      // The track goes on to the foot of the stand.
+      const far = view(900);
       const near = view(-CAM * 0.6);
       const trackEdge = (side: number, sc: number) => w / 2 + side * laneW * 1.5 * sc;
       // Sky at dusk, warm low down.
       const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-      sky.addColorStop(0, '#16203a');
-      sky.addColorStop(0.65, '#3b3f6b');
-      sky.addColorStop(1, '#e8875f');
+      sky.addColorStop(0, '#1b0f45');
+      sky.addColorStop(0.5, '#6d2a72');
+      sky.addColorStop(1, '#ff9358');
       ctx.fillStyle = sky;
+      ctx.fillRect(-20, -20, w + 40, horizon + 20);
+      const sun = ctx.createRadialGradient(w / 2, horizon, 0, w / 2, horizon, w * 0.5);
+      sun.addColorStop(0, 'rgba(255,240,180,.95)');
+      sun.addColorStop(0.25, 'rgba(255,190,110,.6)');
+      sun.addColorStop(1, 'rgba(255,140,80,0)');
+      ctx.fillStyle = sun;
       ctx.fillRect(0, 0, w, horizon);
       // Floodlights on both sides, with their glow.
       for (const side of [-1, 1]) {
@@ -180,8 +231,22 @@ export function createSprint(rng: Rng): ArcadeSim {
         }
       }
       ctx.globalAlpha = 1;
+      // Cameras going off among the fans.
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 5; i++) {
+        const tick = Math.floor(stride * 0.5 + i * 0.37);
+        const x = ((tick * 73 + i * 191) % 100) / 100 * w;
+        const r = 4 * (1 - ((stride * 0.5 + i * 0.37) % 1));
+        ctx.beginPath();
+        ctx.arc(x, standTop + 4 + ((tick * 31 + i * 7) % 10) / 10 * (horizon - standTop - 8), r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       // Infield grass, with mowing stripes that run past.
-      ctx.fillStyle = '#2f7d43';
+      const grass = ctx.createLinearGradient(0, horizon, 0, h);
+      grass.addColorStop(0, '#7fae4a');
+      grass.addColorStop(0.3, '#2f8b45');
+      grass.addColorStop(1, '#0f5230');
+      ctx.fillStyle = grass;
       ctx.fillRect(0, horizon, w, h - horizon);
       ctx.fillStyle = 'rgba(255,255,255,.06)';
       for (let m = -(world.distance % 16); m < SP_VIEW; m += 16) {
@@ -190,7 +255,11 @@ export function createSprint(rng: Rng): ArcadeSim {
         ctx.fillRect(0, yAt(b), w, yAt(a) - yAt(b));
       }
       // The track, its outer white lines and lane lines.
-      ctx.fillStyle = '#c2533f';
+      const track = ctx.createLinearGradient(0, horizon, 0, h);
+      track.addColorStop(0, '#ff9d6b');
+      track.addColorStop(0.35, '#d8503c');
+      track.addColorStop(1, '#9c2a2c');
+      ctx.fillStyle = track;
       ctx.beginPath();
       ctx.moveTo(trackEdge(-1.08, far), yAt(far));
       ctx.lineTo(trackEdge(1.08, far), yAt(far));
@@ -226,6 +295,22 @@ export function createSprint(rng: Rng): ArcadeSim {
         ctx.moveTo(w / 2 + side * laneW * far, yAt(far));
         ctx.lineTo(w / 2 + side * laneW * near, yAt(near));
         ctx.stroke();
+      }
+      // Lamps along both sides of the track give the speed.
+      for (let m = 12 - (world.distance % 12); m < SP_VIEW; m += 12) {
+        const a = view(m);
+        for (const side of [-1, 1]) {
+          const x = w / 2 + side * laneW * 1.78 * a;
+          const y = yAt(a);
+          ctx.fillStyle = 'rgba(20,14,40,.85)';
+          ctx.fillRect(x - 3 * a, y - 52 * a, 6 * a, 52 * a);
+          const light = ctx.createRadialGradient(x, y - 54 * a, 0, x, y - 54 * a, 26 * a);
+          light.addColorStop(0, 'rgba(255,240,190,.95)');
+          light.addColorStop(0.3, 'rgba(255,214,120,.5)');
+          light.addColorStop(1, 'rgba(255,214,120,0)');
+          ctx.fillStyle = light;
+          ctx.fillRect(x - 26 * a, y - 80 * a, 52 * a, 52 * a);
+        }
       }
       // Speed streaks on the grass once the pace is up.
       if (world.speed > 18 && !world.over) {
@@ -270,6 +355,21 @@ export function createSprint(rng: Rng): ArcadeSim {
           ctx.fill();
           ctx.fillStyle = 'rgba(255,255,255,.22)';
           ctx.fillRect(p.x - u * 0.36, p.y - u * 0.445, u * 0.72, u * 0.02);
+          // An arrow over it while there is time: this one can be jumped.
+          if (t.z > 4 && t.z < 34 && !t.taken) {
+            const ay = p.y - u * (0.72 + Math.sin(stride * 1.6) * 0.04);
+            ctx.fillStyle = '#8ff0ff';
+            ctx.beginPath();
+            ctx.moveTo(p.x, ay - u * 0.16);
+            ctx.lineTo(p.x + u * 0.17, ay + u * 0.03);
+            ctx.lineTo(p.x + u * 0.07, ay + u * 0.03);
+            ctx.lineTo(p.x + u * 0.07, ay + u * 0.14);
+            ctx.lineTo(p.x - u * 0.07, ay + u * 0.14);
+            ctx.lineTo(p.x - u * 0.07, ay + u * 0.03);
+            ctx.lineTo(p.x - u * 0.17, ay + u * 0.03);
+            ctx.closePath();
+            ctx.fill();
+          }
         } else if (t.kind === 'dumbbell') {
           // A dumbbell lying across: chrome handle and hexagonal plates.
           const bar = ctx.createLinearGradient(0, p.y - u * 0.2, 0, p.y - u * 0.13);
@@ -325,17 +425,22 @@ export function createSprint(rng: Rng): ArcadeSim {
   // The runner seen from behind: legs and arms in a running cycle, the body bobbing, a race bib on the back.
   function drawRunner(ctx: CanvasRenderingContext2D, at: { x: number; y: number; s: number }, laneW: number, shirt: string): void {
     const u = laneW * at.s;
-    const cycle = world.over ? 0 : stride * 2.4;
-    const bob = Math.abs(Math.sin(cycle)) * u * 0.035;
+    const up = sprintHeight(world);
+    const cycle = world.over ? 0 : up ? 1.1 : stride * 2.4;
+    const bob = up ? 0 : Math.abs(Math.sin(cycle)) * u * 0.035 - Math.sin(landed * Math.PI) * u * 0.05;
     const skin = '#e8b48a';
     const x = at.x;
-    const ground = at.y;
+    const ground = at.y - up * u * 0.62;
     const hip = ground - u * 0.46 - bob;
     const shoulder = hip - u * 0.34;
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath();
-    ctx.ellipse(x, ground, u * 0.2, u * 0.05, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, at.y, u * (0.2 - up * 0.07), u * 0.05, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.save();
+    ctx.translate(x, ground);
+    ctx.rotate(lean);
+    ctx.translate(-x, -ground);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     // Legs: the one pushing off kicks its heel up, showing the sole.
@@ -397,7 +502,7 @@ export function createSprint(rng: Rng): ArcadeSim {
     ctx.fillStyle = '#111827';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `900 ${Math.max(7, u * 0.08)}px system-ui, sans-serif`;
+    ctx.font = `900 ${Math.max(7, u * 0.08)}px ${FX_FONT}`;
     ctx.fillText('17', x, shoulder + u * 0.137);
     // Neck, ears and the back of the head.
     ctx.fillStyle = skin;
@@ -415,5 +520,6 @@ export function createSprint(rng: Rng): ArcadeSim {
     ctx.beginPath();
     ctx.arc(x - u * 0.025, shoulder - u * 0.17, u * 0.025, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 }

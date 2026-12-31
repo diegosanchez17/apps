@@ -90,6 +90,30 @@ export const monthFigures = ({ workouts, seconds, kilos, records }: Totals): Fig
   ...(records > 0 ? [{ value: String(records), label: records === 1 ? 'récord' : 'récords' }] : []),
 ];
 
+// The best that can be said of it in a line: its records and what it adds to the month before. One that adds nothing is
+// not compared, only told.
+export function monthNote({ workouts, seconds, kilos, records, before, isPartial }: MonthSummary): string {
+  const done = plural(workouts, 'entreno', 'entrenos');
+  const won = plural(records, 'récord', 'récords');
+  const more = !before ? '' : kilos - before.kilos >= 1 ? formatKilos(kilos - before.kilos) : workouts > before.workouts ? plural(workouts - before.workouts, 'entreno', 'entrenos') : '';
+  if (before && more) return `${records ? `${won} y ` : ''}${more} más que ${isPartial ? 'a estas alturas de' : 'en'} ${before.name}`;
+  if (records) return `${won} en ${done}`;
+  return kilos >= 1 ? `${done} y ${formatKilos(kilos)} movidos` : seconds > 0 ? `${done} y ${formatDuration(seconds)} entrenando` : done;
+}
+
+// What opens it from the calendar of «Progreso», in the colour of the routine.
+export const monthButton = (month: MonthSummary, color: string): string => (month.workouts === 0 ? '' : `
+      <button type="button" class="month-more" style="${escapeHtml(paintStyle(color))}" data-action="month-summary" aria-haspopup="dialog">
+        <span class="li-main"><b>${monthTitle(month)}</b><small>${monthNote(month)}</small></span>${icon('chevron')}
+      </button>`);
+
+// And over «Entreno» while it is news. Opening it or closing it, it is gone.
+export const monthNewsHtml = (month: MonthSummary): string => `
+      <div class="hm-news" role="group" aria-label="Resumen de ${month.name}">
+        <button type="button" class="hm-news-go" data-action="month-news" aria-haspopup="dialog"><span class="li-main"><b>Tu ${month.name} está listo</b><small>${monthNote(month)}</small></span></button>
+        <button type="button" class="hm-news-x" data-action="month-news-close" aria-label="Quitar el aviso">${icon('close')}</button>
+      </div>`;
+
 export function monthSheetHtml(month: MonthSummary): string {
   const { before, muscles, best } = month;
   const count = (value: number): string => String(value);

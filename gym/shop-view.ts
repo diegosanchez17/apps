@@ -13,7 +13,6 @@ import type { GymData } from './data';
 import { minimiOf } from './held';
 import { homeThumb } from './home-art';
 import { homeOf, type HomeId } from './homes';
-import { MASCOTS } from './mascots';
 import { petSvg } from './pet-art';
 import type { PetId } from './pets';
 import { closeSheet, openSheet } from './sheet';
@@ -97,7 +96,7 @@ export function renderShop(data: GymData, family: ShopKind): string {
   return `
     <div class="shop">
       <div class="days rt-days sh-families" role="group" aria-label="Qué quieres ver">${pills}</div>
-      <div class="sh-lead"><p class="sh-note">${FAMILIES.find(({ kind }) => kind === family)!.note}</p>${MASCOTS}</div>
+      <div class="sh-lead"><p class="sh-note">${FAMILIES.find(({ kind }) => kind === family)!.note}</p></div>
       <ul class="sh-grid">${shopFamily(family).map((item) => card(data, item)).join('')}</ul>
     </div>`;
 }

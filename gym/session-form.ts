@@ -79,11 +79,12 @@ export function weightAbove(rows: readonly SetLog[], index: number): string {
 }
 
 // Last time in one short line: sets at the same weight grouped («60 × 8, 8, 7 · 65 × 5»), both sides as «10/9».
-export function lastLine(sets: readonly SetLog[]): string {
+export function lastLine(sets: readonly SetLog[], timed = false): string {
   const sided = isSided(sets);
   const rows = sided
     ? sets.flatMap((set, index) => (index % 2 ? [] : [{ weight: set.weight || sets[index + 1]?.weight || '', reps: [set.reps, sets[index + 1]?.reps].filter(Boolean).join('/') }]))
     : sets.map((set) => ({ weight: set.weight, reps: set.reps }));
+  if (timed) return `${rows.map(({ reps }) => reps).filter(Boolean).join(', ') || '–'} s`;
   const groups: { weight: string; reps: string[] }[] = [];
   for (const row of rows) {
     if (!row.weight && !row.reps) continue;

@@ -25,13 +25,15 @@ export const solid = (x: number, y: number, w: number, h: number, fill: string, 
 export const contact = (x: number, rx: number, y = 208): string => oval(x, y, rx, 5.5, '#0b1020', 'opacity=".16"') + oval(x, y - 1, rx * 0.78, 3.4, '#0b1020', 'opacity=".2"');
 // Over the wall and the floor and under the furniture: clear around the Minimi, darker into the corners.
 export const air = (uid: string, warm = '#fff6dc', dark = '#0b1020', depth = 0.24): string =>
-  `<defs><radialGradient id="${uid}a" cx=".62" cy=".5" r=".72"><stop offset="0" stop-color="${warm}" stop-opacity=".24"/><stop offset=".48" stop-color="${warm}" stop-opacity="0"/><stop offset=".5" stop-color="${dark}" stop-opacity="0"/><stop offset="1" stop-color="${dark}" stop-opacity="${depth}"/></radialGradient></defs>${r(0, -40, 640, 290, `url(#${uid}a)`)}`;
+  `<defs><radialGradient id="${uid}a" cx=".62" cy=".5" r=".72"><stop offset="0" stop-color="${warm}" stop-opacity=".24"/><stop offset=".48" stop-color="${warm}" stop-opacity="0"/><stop offset=".5" stop-color="${dark}" stop-opacity="0"/><stop offset="1" stop-color="${dark}" stop-opacity="${depth}"/></radialGradient></defs>${r(0, -40, 640, 290, `url(#${uid}a)`, 0, 'class="hm-air"')}`;
+// What only the room of 290 has: the tall one (home-tall.ts) has a ceiling of its own, higher up.
+export const short = (art: string): string => `<g class="hm-short">${art}</g>`;
 // What comes in through a window and lies on the floor.
 export const beam = (x: number, w: number, color = '#fff3c4', opacity = 0.3): string => p(`M${x} 204h${w}l${n(w * 0.28)} 46H${n(x - w * 0.28)}Z`, color, `opacity="${opacity}"`);
 
 // ---------- Floors ----------
 
-const far = (x: number, y: number): number => Math.round(400 + (x - 400) * (1 + (0.35 * (y - 204)) / 46));
+export const far = (x: number, y: number): number => Math.round(400 + (x - 400) * (1 + (0.35 * (y - 204)) / 46));
 // Floor lines running towards the viewer.
 export const seams = (color: string, step = 40, w = 1.5): string => line(range(Math.floor(640 / step) + 1, (i) => `M${i * step} 204L${far(i * step, 250)} 250`), color, w);
 // Boards of two tones, each cut at a different point.
@@ -42,6 +44,18 @@ export const boards = (base: string, other: string, seam: string): string =>
 export const slabs = (base: string, joint: string, step = 56): string =>
   r(0, 204, 640, 46, base) + line('M-10 215H650M-10 230H650', joint, 1.5)
   + line(range(Math.ceil(640 / step) + 1, (i) => { const x = i * step; const half = x + step / 2; return `M${far(x, 204)} 204L${far(x, 215)} 215M${far(half, 215)} 215L${far(half, 230)} 230M${far(x, 230)} 230L${far(x, 250)} 250`; }), joint, 1.5);
+// The same floors on this side of the room, for the tall one: from 249 down to 620, wider the nearer they are.
+const NEAR = 620;
+export const boardsOn = (base: string, other: string, seam: string): string =>
+  r(-700, 249, 2200, NEAR - 249, base) + p(range(16, (i) => (i % 3 === 1 ? `M${far(i * 40, 249)} 249H${far(i * 40 + 40, 249)}L${far(i * 40 + 40, NEAR)} ${NEAR}H${far(i * 40, NEAR)}Z` : '')), other) + seamsOn(seam, 40, 2)
+  + line(range(16, (i) => { const y = 262 + ((i * 53) % 170); return `M${far(i * 40, y)} ${y}H${far(i * 40 + 40, y)}`; }), seam, 2);
+export const seamsOn = (color: string, step = 40, w = 1.8): string => line(range(Math.floor(640 / step) + 1, (i) => `M${far(i * step, 249)} 249L${far(i * step, NEAR)} ${NEAR}`), color, w);
+export const rowsOn = (color: string, w = 1.8): string => line('M-700 254H1500M-700 290H1500M-700 342H1500M-700 420H1500M-700 530H1500', color, w);
+export const slabsOn = (base: string, joint: string, step = 56): string => {
+  const rows = [249, 254, 290, 342, 420, 530];
+  return r(-700, 249, 2200, NEAR - 249, base) + rowsOn(joint)
+    + line(range(Math.ceil(640 / step) + 1, (i) => rows.slice(0, -1).map((y, k) => { const x = i * step + (k % 2 ? step / 2 : 0); return `M${far(x, y)} ${y}L${far(x, rows[k + 1])} ${rows[k + 1]}`; }).join('')), joint, 1.8);
+};
 // A round rug with its thickness; the colours go from the edge inwards.
 export const rug = (colors: readonly string[], fringe = '', x = 400, rx = 106): string =>
   oval(x, 238.5, rx + 3, 14, '#0b1020', 'opacity=".2"') + (fringe && line(range(29, (i) => { const a = (Math.PI * i) / 28; return `M${n(x + Math.cos(a) * rx)} ${n(235.5 + Math.sin(a) * 13)}L${n(x + Math.cos(a) * (rx + 6))} ${n(236 + Math.sin(a) * 15.6)}`; }), fringe, 1.6))

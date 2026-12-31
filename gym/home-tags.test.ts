@@ -14,11 +14,13 @@ const tags = (data: GymData, done = 0): string[] => {
 };
 
 describe('the labels in the house', () => {
-  it('name the clothes and the games until each is opened, and are kept with the account', () => {
+  it('name the clothes, the games and the medals until each is opened, and are kept with the account', () => {
     const data = mine();
-    expect(tags(data)).toEqual(['Ropa', 'Juegos']);
+    expect(tags(data)).toEqual(['Logros', 'Ropa', 'Juegos']);
     expect(markFound(data, 'ropa')).toBe(true);
     expect(markFound(data, 'ropa')).toBe(false);
+    expect(tags(data)).toEqual(['Logros', 'Juegos']);
+    markFound(data, 'logros');
     expect(tags(data)).toEqual(['Juegos']);
     markFound(data, 'juegos');
     expect(tags(migrate(JSON.parse(JSON.stringify(data))))).toEqual([]);
@@ -26,9 +28,9 @@ describe('the labels in the house', () => {
 
   it('leave the clothes for later without a Minimi, and the games once they are all passed', () => {
     const blank = migrate({ sessions: [] });
-    expect(tags(blank)).toEqual(['Juegos']);
+    expect(tags(blank)).toEqual(['Logros', 'Juegos']);
     expect(markFound(blank, 'ropa')).toBe(false);
-    expect(tags(mine(), BLOCK_SIZE)).toEqual(['Ropa']);
+    expect(tags(mine(), BLOCK_SIZE)).toEqual(['Logros', 'Ropa']);
   });
 
   it('stay inside the house in all of them', () => {

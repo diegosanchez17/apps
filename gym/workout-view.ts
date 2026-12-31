@@ -7,6 +7,7 @@ import { MAX_NOTE_LENGTH, MAX_SETS_PER_EXERCISE, type SetLog } from './data';
 import { moreMenuHtml, type MenuItem } from './more-menu';
 import { shownSet } from './set-steps';
 import { isSided, nextRow, previousSet, rowOrder, type SideOrder } from './sides';
+import { goalSeconds } from './timed';
 import type { TodayRow } from './today';
 
 export interface ExerciseView {
@@ -15,7 +16,11 @@ export interface ExerciseView {
   sets: SetLog[];
   // Last time's, which fill in what is still empty.
   previous?: SetLog[];
+  // By time: its sets have only seconds.
+  timed?: boolean;
   order: SideOrder;
+  // Its stopwatch is on, for the set `selected`: the seconds held or, below 0, those left to start (watch.ts).
+  watch?: number;
   // Position of the set opened by hand; otherwise it is the first still to do.
   selected?: number;
   // Sets whose weight was taken down to nothing: last time's does not come back.
@@ -43,9 +48,10 @@ export const noteButtonLabel = (text: string | undefined, name: string): string 
 const minutes = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 // What a set shows: its own figures and, where it has none, last time's.
-export const figuresOf = ({ sets, previous, cleared }: Pick<ExerciseView, 'sets' | 'previous' | 'cleared'>, index: number): { weight: string; reps: string } => {
+export const figuresOf = ({ sets, previous, cleared, timed }: Pick<ExerciseView, 'sets' | 'previous' | 'cleared' | 'timed'>, index: number): { weight: string; reps: string } => {
   const last = previousSet(previous, sets, index);
-  return shownSet(sets[index], last && cleared.has(index) ? { ...last, weight: '' } : last);
+  const shown = shownSet(sets[index], last && cleared.has(index) ? { ...last, weight: '' } : last);
+  return timed ? { ...shown, weight: '' } : shown;
 };
 
 // Up to five fit; with more it slides (main.ts keeps the open one in sight). It ends with the way to add another one,
@@ -63,7 +69,8 @@ export function stripHtml(rows: readonly TodayRow[], entries: Record<string, Set
 const sideOf = (set: SetLog): string => (set.side === 'R' ? 'derecha' : 'izquierda');
 const numberOf = (sets: SetLog[], index: number): number => (isSided(sets) ? Math.floor(index / 2) : index) + 1;
 
-function figureText({ weight, reps }: { weight: string; reps: string }): string {
+function figureText({ weight, reps }: { weight: string; reps: string }, timed = false): string {
+  if (timed) return reps ? `${reps} s` : NONE;
   if (!weight) return reps ? `${reps} reps` : NONE;
   return `${weight} kg × ${reps || NONE}`;
 }
@@ -72,14 +79,27 @@ function figureText({ weight, reps }: { weight: string; reps: string }): string 
 function stepperHtml(view: ExerciseView, index: number, field: 'weight' | 'reps', label: string): string {
   const own = view.sets[index][field];
   const shown = figuresOf(view, index)[field] || NONE;
-  const [unit, what] = field === 'weight' ? ['kg', 'kilos'] : ['reps', 'repeticiones'];
+  const [unit, what] = field === 'weight' ? ['kg', 'kilos'] : view.timed ? ['segundos', 'segundos'] : ['reps', 'repeticiones'];
   const at = `data-ex="${escapeHtml(view.row.exercise.exerciseId)}" data-set="${index}" data-field="${field}"`;
   const step = (by: 1 | -1): string => `<button type="button" class="wk-step" data-step="${by}" ${at} aria-label="${by < 0 ? 'Menos' : 'Más'} ${what}">${icon(by < 0 ? 'minus' : 'plus')}</button>`;
   return `
           <div class="wk-num">${step(-1)}
             <label><input class="x" inputmode="${field === 'weight' ? 'decimal' : 'numeric'}" autocomplete="off" value="${escapeHtml(own)}" placeholder="${escapeHtml(shown)}" style="--len:${(own || shown).length}" ${at}
-              aria-label="${field === 'weight' ? 'Peso' : 'Repeticiones'}, ${label}"><small>${unit}</small></label>${step(1)}
+              aria-label="${field === 'weight' ? 'Peso' : view.timed ? 'Segundos' : 'Repeticiones'}, ${label}"><small>${unit}</small></label>${step(1)}
           </div>`;
+}
+
+// What changes every second, for main.ts to keep it up to date.
+export const watchFigure = (seconds: number): string => String(Math.abs(seconds));
+export const isGoalMet = (goal: string, seconds: number): boolean => goalSeconds(goal).some((least) => seconds >= least);
+
+// In place of the figure and its buttons, which are as tall, so nothing moves under the finger.
+function watchHtml(seconds: number, goal: string): string {
+  const isReady = seconds < 0;
+  return `
+          <div class="wk-face${isGoalMet(goal, seconds) ? ' is-met' : ''}" role="timer"><b class="x" data-watch>${watchFigure(seconds)}</b><small>${isReady ? 'Colócate' : `Objetivo: ${escapeHtml(goal)}`}</small></div>
+          <button type="button" class="go wk-done" data-action="${isReady ? 'watch-now' : 'watch-stop'}">${isReady ? `${icon('play')}Empezar ya` : `${icon('stop')}Parar y apuntar`}</button>
+          <button type="button" class="go is-soft" data-action="watch-cancel">Cancelar</button>`;
 }
 
 function currentHtml(view: ExerciseView, index: number): string {
@@ -90,12 +110,15 @@ function currentHtml(view: ExerciseView, index: number): string {
   const label = `serie ${number}${isSided(sets) ? ` ${sideOf(set)}` : ''} de ${escapeHtml(view.name)}`;
   const button = set.done ? '<button type="button" class="go is-soft" data-action="set-close">Listo</button>'
     : `<button type="button" class="go wk-done" data-action="set-done" data-set="${index}">${icon('check')}${alternate ? `${set.side === 'R' ? 'Derecha' : 'Izquierda'} hecha` : `Serie ${number} hecha`}</button>`;
-  const title = alternate ? `Serie ${number}, ${sideOf(set)}` : set.done || view.selected === index ? `Serie ${number}` : '';
+  // Starting the stopwatch of the one that was next brings in no title: the buttons would move under the finger.
+  const isPicked = view.selected === index && (view.watch === undefined || nextRow(sets, order) !== index);
+  const title = alternate ? `Serie ${number}, ${sideOf(set)}` : set.done || isPicked ? `Serie ${number}` : '';
   return `
         <li class="wk-cur" data-set="${index}">
           ${title ? `<p>${title}</p>` : ''}
-          <div class="wk-nums">${stepperHtml(view, index, 'weight', label)}${stepperHtml(view, index, 'reps', label)}</div>
-          ${button}
+          ${view.watch !== undefined ? watchHtml(view.watch, view.row.exercise.reps) : `<div class="wk-nums${view.timed ? ' is-one' : ''}">${view.timed ? '' : stepperHtml(view, index, 'weight', label)}${stepperHtml(view, index, 'reps', label)}</div>
+          ${view.timed && !set.done ? `<button type="button" class="go is-soft" data-action="watch-start" data-set="${index}">${icon('timer')}Cronómetro</button>` : ''}
+          ${button}`}
         </li>`;
 }
 
@@ -104,7 +127,7 @@ function lineHtml(view: ExerciseView, index: number): string {
   const set = sets[index];
   const sided = isSided(sets);
   const number = numberOf(sets, index);
-  const figures = figureText(figuresOf(view, index));
+  const figures = figureText(figuresOf(view, index), view.timed);
   const label = `Serie ${number}${sided ? ` ${sideOf(set)}` : ''}`;
   return `
         <li class="wk-set${set.done ? ' is-done' : ''}">

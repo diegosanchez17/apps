@@ -240,19 +240,6 @@ html:has(#app[inert]) { overflow: hidden; }
 .trophies-head b { font-family: var(--display); font-size: 22px; font-weight: 900; font-stretch: 118%; }
 .trophies-head span { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .trophies-head .icon { width: 16px; height: 16px; }
-/* «Perfil» shows a card: the count and a peek at the last medals and the next one; the whole case is a level below. */
-.trophies-card {
-  display: block; width: 100%; margin-top: 12px; padding: 14px 10px 10px; border: 0; border-radius: var(--radius);
-  background: var(--surface); color: var(--text); text-align: left; -webkit-tap-highlight-color: transparent;
-  transition: transform 160ms var(--ease-out);
-}
-.trophies-card:active { transform: scale(.98); }
-.trophies-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.trophies-card .trophies-bar { background: var(--surface-2); }
-.trophies-peek { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
-.md-peek { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 2px; text-align: center; }
-.md-peek.is-locked .md-title { color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .trophies-card { transition: none; } }
 .trophies-bar { height: 6px; margin: 8px 4px 6px; border-radius: 999px; background: var(--surface); overflow: hidden; }
 .trophies-bar i {
   display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #cd8645, #cfd6dc 50%, #f3c233);
@@ -520,6 +507,8 @@ button.ex-thumb:focus-visible { outline: 2px solid var(--day-ink); outline-offse
 .se-fill { flex: none; min-height: 32px; padding: 0 10px; font-size: 12.5px; }
 .se-sets .set { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); }
 .sets.se-sets.is-sided .set { grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr); }
+.sets.se-sets.is-timed .set { grid-template-columns: 30px minmax(0, 1fr); }
+.sets.se-sets.is-sided.is-timed .set { grid-template-columns: 50px minmax(0, 1fr); }
 .se-sets .set input { height: 44px; background: var(--surface-2); }
 .se-ex .ex-note { margin-top: 10px; }
 .se-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1276,8 +1265,10 @@ html:root[data-theme="dark"] .sheet-panel { --surface-2: #2b2628; }
   --day-ink: color-mix(in srgb, var(--day), var(--ink-to) var(--ink-amt));
 }
 /* Toasts (such as «Deshacer») sit above the sheet. */
-/* Over the tab bar, where it sat over the bottom edge before. */
-body .toast-region { z-index: 50; bottom: calc(96px + var(--nav-h) + env(safe-area-inset-bottom)); }
+/* Right over the tab bar; over the rest bar (62px and its gap) only while that one shows and no layer covers it. */
+body .toast-region { z-index: 50; bottom: calc(8px + var(--nav-h) + env(safe-area-inset-bottom)); transition: bottom 220ms var(--ease-out); }
+body:has(#app:not([inert]) > .bottom.is-rest) .toast-region { bottom: calc(78px + var(--nav-h) + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { body .toast-region { transition: none; } }
 
 .ex-back {
   flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -10px;
@@ -1750,26 +1741,7 @@ html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"
 }
 html:root:is([data-theme="midnight"], [data-theme="carbon"], [data-theme="abyss"], [data-theme="vino"], [data-theme="trainer"]) .sheet-panel { --surface-2: var(--sand); }
 
-/* ---------- Mascotas de los temas Hello Kitty (Mochi) y Pokémon (Chispa) ---------- */
-.mascots, .mascot, .mascot-img { display: none; }
-/* The owner's image for the active theme wins over the drawing while it loads fine. */
-html:root[data-theme="kawaii"] .mascot-img-kawaii, html:root[data-theme="trainer"] .mascot-img-trainer {
-  display: block; width: 100%; height: 100%; object-fit: contain;
-}
-/* Cut-out figures: a soft drop shadow lifts them off the card. */
-.mascot-img { filter: drop-shadow(0 4px 6px rgb(0 0 0 / .18)); }
-html:root[data-theme="kawaii"] .mascots:has(.mascot-img-kawaii) .mascot-mochi,
-html:root[data-theme="trainer"] .mascots:has(.mascot-img-trainer) .mascot-chispa { display: none; }
-html:root:is([data-theme="kawaii"], [data-theme="trainer"]) .mascots { display: block; }
-html:root[data-theme="kawaii"] .mascot-mochi, html:root[data-theme="trainer"] .mascot-chispa { display: block; width: 100%; height: 100%; }
 .games-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.games-head-row .mascots { width: 72px; height: 72px; margin: -12px 4px -6px 0; flex: none; }
-.games-head-row .mascots .mascot-chispa { width: 90px; margin-left: -18px; }
-/* A small idle bob, so they feel alive; still with reduced motion. */
-@media (prefers-reduced-motion: no-preference) {
-  .mascot { animation: mascot-bob 2.6s var(--ease-out, ease-out) infinite alternate; transform-origin: 50% 100%; }
-}
-@keyframes mascot-bob { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-3px) scale(1.02, .98); } }
 /* The Hello Kitty and Pokémon backgrounds live in gym/index.html, so their image URLs resolve from the page. */
 
 /* The delete confirmation dialog is shared/confirm.css. */

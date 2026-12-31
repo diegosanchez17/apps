@@ -16,11 +16,11 @@ describe('the workouts as a spreadsheet', () => {
       { date: new Date(2026, 10, 2, 9, 0).toISOString(), entries: { bench: [{ weight: '55', reps: '8', done: true }] } },
     );
     const [head, ...body] = rows(data);
-    expect(head).toEqual(['Fecha', 'Hora', 'Entreno', 'Duración (min)', 'Ejercicio', 'Serie', 'Lado', 'Peso (kg)', 'Ayuda (kg)', 'Repeticiones', 'Nota']);
+    expect(head).toEqual(['Fecha', 'Hora', 'Entreno', 'Duración (min)', 'Ejercicio', 'Serie', 'Lado', 'Peso (kg)', 'Ayuda (kg)', 'Repeticiones', 'Tiempo (s)', 'Nota']);
     expect(body.map((row) => row[0])).toEqual(['02/11/2026', '09/12/2026', '09/12/2026']);
     expect(body[1].slice(1, 4)).toEqual(['18:05', 'Empuje', '60']);
-    expect(body[1].slice(5)).toEqual(['1', '', '62,5', '', '8', '']);
-    expect(body[2].slice(5)).toEqual(['2', '', '60', '', '7', '']);
+    expect(body[1].slice(5)).toEqual(['1', '', '62,5', '', '8', '', '']);
+    expect(body[2].slice(5)).toEqual(['2', '', '60', '', '7', '', '']);
     // Excel reads the accents only with the mark in front.
     expect(workoutsCsv(data).startsWith('\uFEFF')).toBe(true);
   });

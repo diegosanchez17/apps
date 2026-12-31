@@ -52,6 +52,21 @@ export function generateWordSearch(rng: Rng, size = WS_SIZE, count = WS_WORDS, p
 }
 
 // Cells on the straight line from a to b (row, column or 45° diagonal), or null if they are not aligned.
+// The line a finger draws from `start`, `dr` rows and `dc` columns away (fractions too): along the nearest of the
+// eight directions, as long as the finger went and never out of the grid.
+export function snapLine(start: Cell, dr: number, dc: number, size: number): Cell[] {
+  const angle = (Math.round(Math.atan2(dr, dc) / (Math.PI / 4)) * Math.PI) / 4;
+  const [sr, sc] = [Math.round(Math.sin(angle)), Math.round(Math.cos(angle))];
+  const reach = Math.round(sr && sc ? (Math.abs(dr) + Math.abs(dc)) / 2 : Math.max(Math.abs(dr), Math.abs(dc)));
+  const line: Cell[] = [start];
+  for (let i = 1; i <= reach; i++) {
+    const [r, c] = [start[0] + sr * i, start[1] + sc * i];
+    if (r < 0 || c < 0 || r >= size || c >= size) break;
+    line.push([r, c]);
+  }
+  return line;
+}
+
 export function lineBetween(a: Cell, b: Cell): Cell[] | null {
   const dr = b[0] - a[0];
   const dc = b[1] - a[1];

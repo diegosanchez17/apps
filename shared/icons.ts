@@ -97,6 +97,7 @@ const PATHS = {
   swap: '<path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19"/>',
   skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>',
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   play: '<path d="M8 5.5l10.5 6.5L8 18.5z"/>',
   undo: '<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a5 5 0 0 1 0 10h-3"/>',
   restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/>',

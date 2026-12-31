@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeBankIndex, type BankExercise } from './bank';
 import { migrate, type GymData, type Session } from './data';
-import { monthSummary, workoutSummary } from './summary';
+import { lastMonth, monthNews, monthSummary, workoutSummary } from './summary';
 
 const bank = makeBankIndex([
   { id: 'B1', name: 'Press banca', group: 'Pecho', primary: ['Pecho'], secondary: ['Tríceps', 'Hombros'], focus: [], equipment: 'Barra', steps: [] },
@@ -51,6 +51,11 @@ describe('a month', () => {
     expect(month).toMatchObject({ name: 'diciembre', label: 'diciembre de 2026', isNow: false, workouts: 2 });
     expect(month.before).toMatchObject({ name: 'noviembre', workouts: 2, records: 1 });
   });
+  it('says when it is only against the first days of the one before', () => {
+    expect(monthSummary(data, 0, Date.parse(at(12, 29))).isPartial).toBe(true);
+    expect(monthSummary(data, 0, Date.parse(at(12, 30))).isPartial).toBeUndefined();
+    expect(monthSummary(data, -1, Date.parse(at(1, 5, 18, 2027))).isPartial).toBeUndefined();
+  });
   it('takes a shorter month before whole, and says nothing of an empty one', () => {
     const march = gym([at(2, 28), { bench: sets('60', 8) }], [at(3, 1), { bench: sets('60', 8) }]);
     expect(monthSummary(march, 0, Date.parse(at(3, 31)), bank).before).toMatchObject({ workouts: 1 });
@@ -62,5 +67,24 @@ describe('a month', () => {
     expect(month.best.map((record) => record.point.weight)).toEqual([67.5]);
     // In the first days there is not a week to average yet.
     expect(monthSummary(gym([at(12, 2), { bench: sets('60', 8) }]), 0, Date.parse(at(12, 2, 20)), bank).muscles[0]).toEqual({ name: 'Pecho', sets: 1 });
+  });
+});
+
+describe('the month just over', () => {
+  const data = gym([at(12, 2), { bench: sets('65', 8) }], [at(1, 2, 18, 2027), { bench: sets('70', 8) }]);
+  const on = (d: number, h = 9): number => Date.parse(at(1, d, h, 2027));
+
+  it('is news the first seven days of the next one', () => {
+    expect(monthNews(data, on(1, 0))).toMatchObject({ name: 'diciembre', workouts: 1, isNow: false });
+    expect(monthNews(data, on(7, 23))).toBeDefined();
+    expect(monthNews(data, on(8, 0))).toBeUndefined();
+  });
+  it('until it is looked at, and again the month after', () => {
+    expect(lastMonth(on(3))).toBe('2026-12');
+    expect(monthNews(data, on(3), '2026-12')).toBeUndefined();
+    expect(monthNews(data, Date.parse(at(2, 3, 9, 2027)), '2026-12')).toMatchObject({ name: 'enero' });
+  });
+  it('is not without a workout in it', () => {
+    expect(monthNews(gym([at(11, 2), { bench: sets('65', 8) }]), on(1))).toBeUndefined();
   });
 });

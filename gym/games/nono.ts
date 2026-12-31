@@ -54,6 +54,16 @@ const colOf = (cells: readonly number[], size: number, c: number): number[] => A
 export const rowClues = (game: NonoGame): number[][] => Array.from({ length: game.size }, (_, r) => runs(rowOf(game.solution, game.size, r)));
 export const colClues = (game: NonoGame): number[][] => Array.from({ length: game.size }, (_, c) => runs(colOf(game.solution, game.size, c)));
 
+// Every way to lay a clue's runs in an empty line.
+const layouts = (clue: readonly number[], size: number): number[][] =>
+  Array.from({ length: 1 << size }, (_, mask) => Array.from({ length: size }, (_, k) => (mask >> k) & 1)).filter((line) => runs(line).join() === clue.join());
+
+// What a clue settles by itself: 1 for the squares filled in all its layouts, 0 for the empty ones, undefined for the rest.
+export function clueSure(clue: readonly number[], size: number): (number | undefined)[] {
+  const all = layouts(clue, size);
+  return all[0].map((v, k) => (all.every((line) => line[k] === v) ? v : undefined));
+}
+
 // Line logic: every way to lay a line's runs that agrees with what is known; a square the same in all of them is
 // settled. Repeated over rows and columns until nothing changes. True when that settles the whole picture.
 export function isLineSolvable(solution: readonly number[], size: number): boolean {
@@ -61,12 +71,11 @@ export function isLineSolvable(solution: readonly number[], size: number): boole
   const lines: number[][] = [];
   for (let r = 0; r < size; r++) lines.push(Array.from({ length: size }, (_, c) => r * size + c));
   for (let c = 0; c < size; c++) lines.push(Array.from({ length: size }, (_, r) => r * size + c));
-  const clues = lines.map((cells) => runs(cells.map((i) => solution[i])));
-  const patterns = Array.from({ length: 1 << size }, (_, mask) => Array.from({ length: size }, (_, k) => (mask >> k) & 1));
+  const ways = lines.map((cells) => layouts(runs(cells.map((i) => solution[i])), size));
   for (let changed = true; changed;) {
     changed = false;
     lines.forEach((cells, li) => {
-      const fits = patterns.filter((p) => runs(p).join() === clues[li].join() && cells.every((cell, k) => known[cell] === undefined || known[cell] === p[k]));
+      const fits = ways[li].filter((p) => cells.every((cell, k) => known[cell] === undefined || known[cell] === p[k]));
       cells.forEach((cell, k) => {
         if (known[cell] !== undefined || !fits.length) return;
         if (fits.every((p) => p[k] === fits[0][k])) { known[cell] = fits[0][k]; changed = true; }

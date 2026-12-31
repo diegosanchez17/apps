@@ -149,6 +149,12 @@ describe('splash weight', () => {
     for (const id of IDS) expect(html.match(new RegExp(`class="weight" data-w="${id}"`, 'g'))?.length, id).toBe(1);
   });
 
+  it('carries the logo on every weight, in outlines', () => {
+    expect(html.match(/<use href="#splash-logo"/g)).toHaveLength(IDS.length);
+    // Text would show in another typeface: this screen paints before the logo's one loads.
+    expect(html).not.toContain('<text');
+  });
+
   it('shows only the chosen weight', () => {
     // One rule hides the other weights: its selectors run straight into display: none, never into another rule.
     const rule = html.match(/((?:#splash\[data-weight="\w+"\] \.weight:not\(\[data-w="\w+"\]\),?\s*)+)\{([^}]*)\}/);

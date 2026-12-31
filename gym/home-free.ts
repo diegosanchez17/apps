@@ -1,7 +1,7 @@
 // The rooms that are free (homes.ts), with the rules of home-art.ts: 640 x 290 from y = -40, the floor at 204 and the
 // Minimi at x = 400. A phone shows from 221 to 579 and from 14 down: what matters is inside, and the rest is a bonus.
 
-import { air, beam, boards, books, contact, disc, dumbbell, gleam, glow, kettle, leaf, line, oval, p, r, range, rug, shade, slabs, solid, swayFrom } from './home-bits';
+import { air, beam, boards, books, contact, disc, dumbbell, gleam, glow, kettle, leaf, line, oval, p, r, range, rug, shade, short, slabs, solid, swayFrom } from './home-bits';
 
 // Everyone's first home: a window with curtains, a bed with its quilt and what has been won so far.
 export const habitacion = (uid: string): string => {
@@ -14,11 +14,11 @@ export const habitacion = (uid: string): string => {
     <g class="hm-side">${solid(126, 34, 74, 170, '#efe3cd', 3)}${r(136, 46, 54, 62, '#dccdb1', 3)}${r(136, 118, 54, 74, '#dccdb1', 3)}${disc(190, 114, 4, '#d9a43a')}</g>
     <!-- poster and medals -->
     <g class="hm-side"><g transform="translate(-6 0) rotate(-2 250 60)">${r(230, 28, 46, 64, '#2c5b66', 2)}${r(233, 31, 40, 58, '#f3bd5e', 1)}${p('M233 89V66l12-13 10 11 8-8 10 12v21Z', '#d9634c')}${p('M233 89V77l14-9 12 8 14-6v19Z', '#a83f33')}${disc(262, 44, 6, '#fff3d6')}${gleam('M233 31h16l-16 26Z', 0.22)}</g>
-    ${solid(277, 38, 28, 6, '#8a5a36', 2)}${medal(284, 78, '#d9434a', '#f2c14b')}${medal(297, 68, '#3d6fa8', '#d3dae4')}</g>
+    ${short(solid(277, 38, 28, 6, '#8a5a36', 2) + medal(284, 78, '#d9434a', '#f2c14b') + medal(297, 68, '#3d6fa8', '#d3dae4'))}</g>
     <!-- drawers with a lamp, a cup and a plant -->
     <g class="hm-side">${contact(271, 50)}${solid(228, 143, 86, 60, '#e6b680', 4)}${solid(224, 138, 94, 8, '#f3cd98', 3)}${[150, 176].map((y) => `${solid(234, y, 74, 22, '#d6a26b', 3)}${r(263, y + 8, 16, 4, '#7c5433', 2)}`).join('')}
     <g class="hm-glow">${disc(242, 114, 24, '#ffe6a0', 'opacity=".22"')}</g>${r(240, 118, 4, 18, '#d9a43a')}${oval(242, 137, 9, 2.6, '#d9a43a')}${p('M235 102h14l7 19h-28Z', '#ffe9b4')}${gleam('M235 102h5l-5 19h-7Z', 0.5)}
-    ${p('M264 138v-4h16v4ZM270 134v-6h4v6ZM263 111h18q0 16-9 17-9-1-9-17Z', '#f2c14b')}${gleam('M265 112h4q0 9 2 13-6-3-6-13Z', 0.55)}${line('M263 114q-6 0-4 5 2 4 6 3M281 114q6 0 4 5-2 4-6 3', '#e0a92f', 2)}
+    ${short(p('M264 138v-4h16v4ZM270 134v-6h4v6ZM263 111h18q0 16-9 17-9-1-9-17Z', '#f2c14b') + gleam('M265 112h4q0 9 2 13-6-3-6-13Z', 0.55) + line('M263 114q-6 0-4 5 2 4 6 3M281 114q6 0 4 5-2 4-6 3', '#e0a92f', 2))}
     ${leaf(301, 130, 0, 0.5, '#4fa869')}${leaf(301, 130, -44, 0.46, '#3f8f5b')}${leaf(301, 130, 44, 0.46, '#3f8f5b')}${leaf(301, 130, -76, 0.34, '#4fa869')}${leaf(301, 130, 76, 0.34, '#4fa869')}${p('M293 128h16l-2.5 10h-11Z', '#f4ece0')}${shade('M304 128h5l-2.5 10h-4Z')}</g>
     <!-- window behind the Minimi -->
     ${r(322, -10, 156, 140, '#2f626d', 4, 'opacity=".35"')}${r(324, -10, 152, 136, '#f7f0e4', 4)}
@@ -68,18 +68,22 @@ export const garaje = (uid: string): string => `
     <!-- rubber mat -->
     ${r(294, 226, 212, 22, '#0b1020', 6, 'opacity=".25"')}${r(294, 223, 212, 23, '#2b303a', 6)}${r(301, 226, 198, 16, '#3b414e', 4)}${line('M314 234h172', '#f2c14b', 2, 'stroke-dasharray="10 8" opacity=".8"')}`;
 
+// Geraniums in their pot; its rim is at `y` + 2.
+export const pot = (x: number, y: number, bloom: string, light: string): string => `${oval(x + 2, y + 18, 12, 2.5, '#0b1020', 'opacity=".12"')}${[[-8, -2], [8, -2], [0, -6], [-4, 2], [5, 2]].map(([a, b]) => disc(x + a, y + b, 6, a > 0 ? '#3f8a4a' : '#57a862')).join('')}${[[-9, -5], [-2, -10], [6, -8], [10, -1], [-5, 0], [3, -2]].map(([a, b], i) => disc(x + a, y + b, i % 2 ? 3.2 : 3.8, bloom) + disc(x + a - 1, y + b - 1, 1.2, light)).join('')}${p(`M${x - 10} ${y + 4}h20l-3 14h-14Z`, '#3d7fb8')}${shade(`M${x + 4} ${y + 4}h6l-3 14h-4Z`)}${solid(x - 11.5, y + 2, 23, 4.5, '#6aa9dc', 1.5)}`;
+// The curved tiles along the top of a wall, at `y`.
+export const eaves = (y: number): string => `${range(33, (i) => { const x = i * 20; return p(`M${x - 10} ${y + 20}v-11q0-9 10-9t10 9v11Z`, i % 2 ? '#df7f57' : '#cc6b43') + p(`M${x - 7} ${y + 17}v-8q0-5 5-6-2 4-2 14Z`, '#fff', 'opacity=".25"'); })}${r(0, y + 17, 640, 4, '#a9502f')}${shade(`M0 ${y + 21}h640v7H0Z`, 0.16)}`;
+
 // A whitewashed Andalusian patio: blue door, tiles, geraniums, a barred window and a cat asleep on the bench.
 export const patio = (uid: string): string => {
-  const pot = (x: number, y: number, bloom: string, light: string): string => `${oval(x + 2, y + 18, 12, 2.5, '#0b1020', 'opacity=".12"')}${[[-8, -2], [8, -2], [0, -6], [-4, 2], [5, 2]].map(([a, b]) => disc(x + a, y + b, 6, a > 0 ? '#3f8a4a' : '#57a862')).join('')}${[[-9, -5], [-2, -10], [6, -8], [10, -1], [-5, 0], [3, -2]].map(([a, b], i) => disc(x + a, y + b, i % 2 ? 3.2 : 3.8, bloom) + disc(x + a - 1, y + b - 1, 1.2, light)).join('')}${p(`M${x - 10} ${y + 4}h20l-3 14h-14Z`, '#3d7fb8')}${shade(`M${x + 4} ${y + 4}h6l-3 14h-4Z`)}${solid(x - 11.5, y + 2, 23, 4.5, '#6aa9dc', 1.5)}`;
   // Scattered with no rows to see, thicker and lower towards the right.
   const chance = (i: number, k: number): number => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
   const vine = Array.from({ length: 62 }, (_, i) => { const away = chance(i, 1); return { x: Math.round(494 + away * 150), y: Math.round(4 + chance(i, 2) * (14 + away * away * 74)), i }; });
   const lemons = [[246, 100], [262, 118], [283, 104], [272, 84], [250, 80], [290, 122], [238, 120]];
   const tiles = (dx: number, dy: number, size: number): string => range(64, (i) => { const x = (i % 32) * 20 + 10 + dx; const y = (i < 32 ? 163 : 183) + dy; return `M${x} ${y - size}L${x + size} ${y} ${x} ${y + size} ${x - size} ${y}Z`; });
   return `
-    ${r(0, -40, 640, 70, '#8fd8f2')}${r(0, -6, 640, 34, '#b9e8f6')}<g class="hm-sun">${disc(300, -16, 18, '#fff3b8', 'opacity=".5"')}${disc(300, -16, 11, '#ffeb9a')}</g>${oval(446, -18, 20, 6, '#fff')}${oval(438, -23, 10, 7, '#fff')}${oval(150, -8, 18, 5, '#fff')}
+    ${short(`${r(0, -40, 640, 70, '#8fd8f2')}${r(0, -6, 640, 34, '#b9e8f6')}<g class="hm-sun">${disc(300, -16, 18, '#fff3b8', 'opacity=".5"')}${disc(300, -16, 11, '#ffeb9a')}</g>${oval(446, -18, 20, 6, '#fff')}${oval(438, -23, 10, 7, '#fff')}${oval(150, -8, 18, 5, '#fff')}`)}
     ${r(0, 20, 640, 184, '#fbf3e4')}${line('M210 56h24M316 128h12M470 44h16M590 128h22M330 66h10M150 110h24', '#ecdcbd', 3)}
-    ${range(33, (i) => { const x = i * 20; return p(`M${x - 10} 27v-11q0-9 10-9t10 9v11Z`, i % 2 ? '#df7f57' : '#cc6b43') + p(`M${x - 7} 24v-8q0-5 5-6-2 4-2 14Z`, '#fff', 'opacity=".25"'); })}${r(0, 24, 640, 4, '#a9502f')}${shade('M0 28h640v7H0Z', 0.16)}
+    ${short(eaves(7))}
     <!-- tiled wall -->
     ${r(0, 150, 640, 50, '#fbf8ee')}${p(tiles(0, 0, 9), '#3d7fb8')}${p(tiles(0, 0, 5), '#fbf8ee')}${p(tiles(0, 0, 2.6), '#eda43c')}${p(tiles(10, 10, 3.4), '#2f9e8f')}${line(`M0 173H640${range(33, (i) => `M${i * 20} 153V193`)}`, '#d9e0dc', 1)}${solid(0, 147, 640, 6, '#2c6396', 0)}${r(0, 193, 640, 11, '#2c6396')}
     ${slabs('#d68f64', '#bd774c', 48)}<g fill="#3d7fb8">${range(9, (i) => `<ellipse cx="${88 + i * 78}" cy="230" rx="4.5" ry="2"/>`)}</g>${air(uid, '#fff6dc', '#5b2d12', 0.2)}${p('M452 28h188v120H560Z', '#fff', 'opacity=".28"')}
@@ -103,6 +107,9 @@ export const patio = (uid: string): string => {
     ${rug(['#c49a58', '#f0dcab', '#dcb872', '#f0dcab', '#dcb872'], '#d8b577')}${kettle(318, 222, 0.85, '#2c6396', '#a4cdee')}`;
 };
 
+// The light of the changing room, on its two rods.
+export const tubes = line('M356-40v44M444-40v44', '#8b8577', 2) + solid(330, 2, 140, 10, '#d3ccbc', 3) + `<g class="hm-glow">${r(337, 11, 126, 6, '#fffbe6', 3)}${p('M326 17h148l40 52H286Z', '#fff7cf', 'opacity=".35"')}</g>`;
+
 // The changing room of the gym: lockers, a basin and the bag ready on the bench.
 export const vestuario = (uid: string): string => {
   const locker = (x: number, i: number): string => `${solid(x, 34, 36, 162, i % 2 ? '#4470bd' : '#3b63ac', 2)}${r(x + 3, 38, 2.5, 154, '#7ea3e2', 1.2)}${line(`M${x + 11} 48h15M${x + 11} 54h15M${x + 11} 60h15M${x + 11} 180h15M${x + 11} 186h15`, '#28477f', 2.5)}${r(x + 10, 72, 16, 11, '#f5efe0', 2)}${line(`M${x + 14} 77.5h8`, '#3b63ac', 2)}${solid(x + 27, 108, 4.5, 17, '#f2c14b', 2)}`;
@@ -110,7 +117,7 @@ export const vestuario = (uid: string): string => {
     ${r(0, -40, 640, 244, '#f6eedd')}${r(0, 86, 640, 118, '#55bdaf')}${p(range(40, (i) => `M${((i * 7) % 26) * 25 + 8} ${88 + (i % 5) * 22}h25v20h-25Z`), '#67cabd')}${line(range(26, (i) => `M${i * 25 + 8} 88v110`) + 'M0 108h640M0 130h640M0 152h640M0 174h640', '#44a597', 1.5)}${solid(0, 79, 640, 8, '#f39355', 0)}${r(0, 196, 640, 8, '#2f7f76')}
     ${slabs('#cfdcdc', '#b3c4c5', 48)}${air(uid)}${p('M318 206h164l38 26H280Z', '#fff', 'opacity=".4"')}
     <!-- light -->
-    ${line('M356-40v44M444-40v44', '#8b8577', 2)}${solid(330, 2, 140, 10, '#d3ccbc', 3)}<g class="hm-glow">${r(337, 11, 126, 6, '#fffbe6', 3)}${p('M326 17h148l40 52H286Z', '#fff7cf', 'opacity=".35"')}</g>
+    ${short(tubes)}
     <!-- weighing machine, for wide screens -->
     <g class="hm-side">${contact(176, 24)}${solid(156, 194, 40, 10, '#59616e', 3)}${solid(172, 90, 8, 106, '#c3cad3', 2)}${disc(176, 82, 18, '#59616e')}${disc(176, 82, 14, '#fffdf6')}${line('M176 82l6-9', '#e5484d', 2.5)}</g>
     <!-- mirror and basin -->

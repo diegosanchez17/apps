@@ -17,14 +17,14 @@ import { isFlowDone, isFlowGame, newFlow, type FlowGame } from './flow';
 import { isArcadeGame, isArcadePassed, newArcade, type ArcadeGame } from './arcade';
 import { isLightsDone, isLightsGame, newLights, type LightsGame } from './lights';
 import { isSlideDone, isSlideGame, newSlide, type SlideGame } from './slide';
-import { isNimGame, newNim, type NimGame } from './nim';
+import { fitStatus, isFitGame, newFit, type FitGame } from './fit';
 import { isNonoDone, isNonoGame, newNono, NN_PICTURES, type NonoGame } from './nono';
 import { isCrownsDone, isCrownsGame, newCrowns, type CrownsGame } from './crowns';
 import { shuffle, type Rng } from './random';
 import { ANSWERS_5, CROSS_ENTRIES, SEARCH_WORDS } from './words';
 
-export type GameId = 'wordsearch' | 'crossword' | 'hidden' | 'anagram' | 'pairs' | 'sequence' | 'lift' | 'stopwatch' | 'plates' | 'parking' | 'boarding' | 'flow' | 'lights' | 'slide' | 'nim' | 'nono' | 'crowns' | 'stack' | 'merge' | 'rope' | 'sprint' | 'munch';
-export const GAME_IDS: readonly GameId[] = ['wordsearch', 'crossword', 'hidden', 'anagram', 'pairs', 'sequence', 'lift', 'stopwatch', 'plates', 'parking', 'boarding', 'flow', 'lights', 'slide', 'nim', 'nono', 'crowns', 'stack', 'merge', 'rope', 'sprint', 'munch'];
+export type GameId = 'wordsearch' | 'crossword' | 'hidden' | 'anagram' | 'pairs' | 'sequence' | 'lift' | 'stopwatch' | 'plates' | 'parking' | 'boarding' | 'flow' | 'lights' | 'slide' | 'fit' | 'nono' | 'crowns' | 'stack' | 'merge' | 'rope' | 'sprint' | 'munch';
+export const GAME_IDS: readonly GameId[] = ['wordsearch', 'crossword', 'hidden', 'anagram', 'pairs', 'sequence', 'lift', 'stopwatch', 'plates', 'parking', 'boarding', 'flow', 'lights', 'slide', 'fit', 'nono', 'crowns', 'stack', 'merge', 'rope', 'sprint', 'munch'];
 
 export interface GamesState {
   version: 1;
@@ -43,7 +43,7 @@ export interface GamesState {
   flow?: FlowGame;
   lights?: LightsGame;
   slide?: SlideGame;
-  nim?: NimGame;
+  fit?: FitGame;
   nono?: NonoGame;
   crowns?: CrownsGame;
   stack?: ArcadeGame;
@@ -70,7 +70,7 @@ const GUARDS: Record<GameId, (value: unknown) => boolean> = {
   flow: isFlowGame,
   lights: isLightsGame,
   slide: isSlideGame,
-  nim: isNimGame,
+  fit: isFitGame,
   nono: isNonoGame,
   crowns: isCrownsGame,
   stack: isArcadeGame,
@@ -119,7 +119,7 @@ export function isWon(state: GamesState, id: GameId): boolean {
     case 'flow': return !!state.flow && isFlowDone(state.flow);
     case 'lights': return !!state.lights && isLightsDone(state.lights);
     case 'slide': return !!state.slide && isSlideDone(state.slide);
-    case 'nim': return state.nim?.result === 'won';
+    case 'fit': return !!state.fit && fitStatus(state.fit) === 'won';
     case 'nono': return !!state.nono && isNonoDone(state.nono);
     case 'crowns': return !!state.crowns && isCrownsDone(state.crowns);
     case 'stack': case 'merge': case 'rope': case 'sprint': case 'munch': return !!state[id] && isArcadePassed(id, state[id]!);
@@ -143,7 +143,7 @@ export function hasProgress(state: GamesState, id: GameId): boolean {
     case 'flow': return !!state.flow && state.flow.paths.some((p) => p.length > 1) && !isFlowDone(state.flow);
     case 'lights': return !!state.lights && state.lights.taps.length > 0 && !isLightsDone(state.lights);
     case 'slide': return !!state.slide && state.slide.moves > 0 && !isSlideDone(state.slide);
-    case 'nim': return !!state.nim && state.nim.turns > 0 && !state.nim.result;
+    case 'fit': return !!state.fit && state.fit.score > 0 && fitStatus(state.fit) === 'playing';
     case 'nono': return !!state.nono && state.nono.marks.some(Boolean) && !isNonoDone(state.nono);
     case 'crowns': return !!state.crowns && state.crowns.marks.some(Boolean) && !isCrownsDone(state.crowns);
     // A run is not saved while it is played: leaving it ends it.
@@ -154,7 +154,7 @@ export function hasProgress(state: GamesState, id: GameId): boolean {
 // How much unseen content each game needs to build a full game; below it, a new round starts.
 // Levanta la barra and Cuenta los discos are generated, with no list to run out of.
 const MIN_FRESH: Record<GameId, number> = {
-  wordsearch: 24, crossword: 80, hidden: 1, pairs: PAIRS_PER_GAME, anagram: AN_WORDS, lift: 0, plates: 0, stopwatch: 0, sequence: 0, parking: 0, boarding: 0, flow: 0, lights: 0, slide: 0, nim: 0, nono: 1, crowns: 0, stack: 0, merge: 0, rope: 0, sprint: 0, munch: 0,
+  wordsearch: 24, crossword: 80, hidden: 1, pairs: PAIRS_PER_GAME, anagram: AN_WORDS, lift: 0, plates: 0, stopwatch: 0, sequence: 0, parking: 0, boarding: 0, flow: 0, lights: 0, slide: 0, fit: 0, nono: 1, crowns: 0, stack: 0, merge: 0, rope: 0, sprint: 0, munch: 0,
 };
 
 // What the saved game of `id` shows, in the terms `seen` keeps.
@@ -166,7 +166,7 @@ function lastUsed(state: GamesState, id: GameId): string[] {
     case 'pairs': return state.pairs ? [...new Set(state.pairs.cards)] : [];
     case 'anagram': return state.anagram?.words.map((w) => w.word) ?? [];
     case 'nono': return state.nono ? [state.nono.name] : [];
-    case 'lift': case 'plates': case 'stopwatch': case 'sequence': case 'parking': case 'boarding': case 'flow': case 'lights': case 'slide': case 'nim': case 'crowns': case 'stack': case 'merge': case 'rope': case 'sprint': case 'munch': return [];
+    case 'lift': case 'plates': case 'stopwatch': case 'sequence': case 'parking': case 'boarding': case 'flow': case 'lights': case 'slide': case 'fit': case 'crowns': case 'stack': case 'merge': case 'rope': case 'sprint': case 'munch': return [];
   }
 }
 
@@ -239,8 +239,8 @@ export function startGame(state: GamesState, id: GameId, rng: Rng): GamesState {
       next.slide = newSlide(rng);
       usedNow = [];
       break;
-    case 'nim':
-      next.nim = newNim(rng);
+    case 'fit':
+      next.fit = newFit(rng);
       usedNow = [];
       break;
     case 'nono':

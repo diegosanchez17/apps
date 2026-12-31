@@ -57,15 +57,15 @@ describe('the games of the day', () => {
 
   it('drop what is not valid', () => {
     expect(fixPlays('x')).toEqual([]);
-    expect(fixPlays([null, { day: 'ayer', games: [] }, { day: '2026-12-02', games: ['pairs', 'chess'], paid: 1 }, { day: '2026-12-01', games: ['nim'], paid: true }, { day: '2026-12-01', games: ['pairs'] }]))
-      .toEqual([{ day: '2026-12-01', games: ['nim', 'pairs'], paid: true }, { day: '2026-12-02', games: ['pairs'] }]);
+    expect(fixPlays([null, { day: 'ayer', games: [] }, { day: '2026-12-02', games: ['pairs', 'chess'], paid: 1 }, { day: '2026-12-01', games: ['slide'], paid: true }, { day: '2026-12-01', games: ['pairs'] }]))
+      .toEqual([{ day: '2026-12-01', games: ['slide', 'pairs'], paid: true }, { day: '2026-12-02', games: ['pairs'] }]);
     expect(migrate({ sessions: [] })).not.toHaveProperty('plays');
   });
 
   it('are joined when two phones played apart', () => {
     const phone = (plays: object[]) => migrate({ sessions: [], plays });
-    const merged = mergeStore('gym', phone([]), phone([{ day: '2026-12-01', games: ['nim'], paid: true }]),
+    const merged = mergeStore('gym', phone([]), phone([{ day: '2026-12-01', games: ['slide'], paid: true }]),
       phone([{ day: '2026-12-01', games: ['pairs'] }, { day: '2026-12-02', games: ['flow'] }])) as GymData;
-    expect(merged.plays).toEqual([{ day: '2026-12-01', games: expect.arrayContaining(['nim', 'pairs']), paid: true }, { day: '2026-12-02', games: ['flow'] }]);
+    expect(merged.plays).toEqual([{ day: '2026-12-01', games: expect.arrayContaining(['slide', 'pairs']), paid: true }, { day: '2026-12-02', games: ['flow'] }]);
   });
 });

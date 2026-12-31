@@ -16,8 +16,9 @@ export function stepWeight(text: string, by: 1 | -1, step: number, assisted: boo
   return assisted ? '0' : '';
 }
 
-export function stepReps(text: string, by: 1 | -1): string {
-  const next = Math.round(numberIn(text)) + by;
+// Seconds go five at a time.
+export function stepReps(text: string, by: 1 | -1, timed = false): string {
+  const next = Math.round(numberIn(text)) + by * (timed ? 5 : 1);
   return next > 0 ? String(next) : '';
 }
 

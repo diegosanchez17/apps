@@ -318,6 +318,7 @@ button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2
 .wk-cur { padding: 14px 0; }
 .wk-cur > p { margin: 0 0 9px; font-size: 14px; font-weight: 700; }
 .wk-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wk-nums.is-one { grid-template-columns: minmax(0, 1fr); }
 .wk-num { container-type: inline-size; position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; height: 84px; border-radius: var(--round-btn); background: var(--surface-2); }
 .wk-num label { display: grid; align-content: center; height: 100%; cursor: text; text-align: center; }
 .wk-num input {
@@ -329,6 +330,11 @@ button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2
 .wk-num small { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--muted); }
 .wk-num:has(input:focus) { box-shadow: inset 0 0 0 2px var(--text); }
 .wk-num:has([aria-invalid="true"]) { box-shadow: inset 0 0 0 2px var(--warn); }
+/* The stopwatch, to be read from the floor. */
+.wk-face { display: grid; align-content: center; height: 84px; border-radius: var(--round-btn); background: var(--surface-2); text-align: center; }
+.wk-face b { font-size: 46px; line-height: 50px; font-variant-numeric: tabular-nums; }
+.wk-face small { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--muted); }
+.wk-face.is-met b { color: var(--day-ink); }
 .wk-step {
   display: grid; place-items: center; width: 46px; height: 84px; padding: 0; border: 0; border-radius: var(--round-btn); background: none; color: var(--muted);
   touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
@@ -376,7 +382,7 @@ button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2
 #app > .container:has(~ .bottom.is-rest) { --rest-room: calc(90px + var(--nav-h) + env(safe-area-inset-bottom)); }
 @media (max-width: 359px) {
   .wk-block { padding: 0 12px; }
-  .wk-num, .wk-step { height: 76px; }
+  .wk-num, .wk-step, .wk-face { height: 76px; }
   .wk-num { grid-template-columns: 40px minmax(0, 1fr) 40px; }
   .wk-num input { font-size: min(26px, calc((100cqw - 80px) / (var(--len, 2) * .74))); }
   .wk-step { width: 40px; }
@@ -505,7 +511,25 @@ button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2
 .month-key i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
 
 /* «Tu mes» (summary-view.ts): what it added up to, beside the month before. */
-.month-more { min-height: 48px; margin-top: 14px; font-size: 16px; }
+.month-more {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 66px; margin-top: 14px; padding: 11px 14px 12px 16px; border: 0; border-radius: var(--round-card);
+  background: var(--c-from); color: var(--c-on); line-height: 1.3; text-align: left; -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--ease-out);
+}
+.month-more:active, .hm-news:has(.hm-news-go:active) { transform: scale(.98); }
+.month-more:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.month-more .icon { flex: none; width: 18px; height: 18px; }
+:is(.month-more, .hm-news) b { display: block; font-size: 17px; font-weight: 800; }
+:is(.month-more, .hm-news) small { display: block; margin-top: 1px; font-size: 14px; font-weight: 600; text-wrap: pretty; }
+/* The same, told over «Entreno» in the first days of the next one: inverted, so it is the first thing seen. */
+.hm-news { display: flex; align-items: center; margin-bottom: 12px; border-radius: var(--round-card); background: var(--text); color: var(--bg); transition: transform 160ms var(--ease-out); }
+.hm-news button { border: 0; background: none; color: inherit; -webkit-tap-highlight-color: transparent; }
+.hm-news-go { display: flex; flex: 1; min-width: 0; padding: 11px 0 12px 16px; border-radius: var(--round-card); line-height: 1.3; text-align: left; }
+.hm-news-x { display: grid; flex: none; place-items: center; width: 48px; height: 48px; margin-right: 4px; padding: 0; border-radius: var(--round-icon); }
+.hm-news-x .icon { width: 18px; height: 18px; }
+.hm-news button:focus-visible { outline: 2px solid var(--bg); outline-offset: -5px; }
+.container.enter .hm-news { animation: hm-news 420ms var(--ease-out) 160ms backwards; }
+@keyframes hm-news { from { opacity: 0; transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .month-more, .hm-news { transition: none; } .container.enter .hm-news { animation: none; } }
 .ms { display: grid; padding-bottom: 8px; }
 .ms-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .ms-figs > div { min-width: 0; padding: 14px 12px; border-radius: var(--round-card); background: var(--surface-2); }
@@ -603,52 +627,63 @@ button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2
 
 /* ---------- «Minimi» ---------- */
 
-/* The house is the top of the screen: the title is only for screen readers, the buttons stand over the wall. */
+/* The house is the screen, down to behind the tab bar: the title is only for screen readers, and the coins, the gear and
+   the level stand over its ceiling. */
 .top.is-bare { position: absolute; padding: 0; border: 0; view-transition-name: none; }
 .top.is-bare .top-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.pf-room { position: relative; aspect-ratio: 375 / 290; min-height: 0; margin: 0 -16px; overflow: hidden; overflow: clip; container-type: inline-size; }
+#app > .container:has(> .pf-room) { display: grid; grid-template-rows: minmax(min-content, 1fr); padding: 0; }
+/* Lying down there is not height enough for it all, and it scrolls. */
+.pf-room {
+  position: relative; width: 100%; max-width: 560px; min-height: calc(278px + min(100vw, 560px) * .7625); margin: 0 auto; overflow: hidden; overflow: clip; container-type: inline-size;
+}
 /* Only the room cuts it, and `clip` cannot be scrolled: focusing something at its edge would shift the whole house.
-   Everything in it keeps the pixels it was drawn in, and grows or shrinks as one with the width there is: home-zoom.ts sets --zoom. */
-.pf-stage { --zoom: 1; width: 375px; height: 290px; overflow: visible; transform: scale(var(--zoom)); transform-origin: 0 0; }
-@media (min-width: 562px) { .pf-room { margin-top: 12px; border-radius: var(--round-block); } }
-/* What it says is still read at its size, under the buttons and beside its head. */
+   Everything in it keeps the pixels it was drawn in, and grows or shrinks as one with the room there is: home-zoom.ts sets --zoom and --aside.
+   Under it, the tab bar and a part of the height to spare, on the floor; the rest of it goes to the wall. */
+.pf-stage {
+  --zoom: 1; position: absolute; left: var(--aside, 0px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px + clamp(36px, (100% - 530px) * .4, 170px));
+  width: 375px; height: 290px; overflow: visible; transform: scale(var(--zoom)); transform-origin: 0 100%;
+}
+@media (min-width: 562px) { .pf-room { margin-block: 12px; border-radius: var(--round-block); } }
+/* What it says is still read at its size, beside its head. */
 .pf-stage .hm-says {
-  top: calc(60px / var(--zoom)); max-width: 141px; padding: calc(6px / var(--zoom)) calc(9px / var(--zoom)); border-radius: calc(13px / var(--zoom)); font-size: calc(13px / var(--zoom)); line-height: 1.2;
+  top: 64px; max-width: 141px; padding: calc(6px / var(--zoom)) calc(9px / var(--zoom)); border-radius: calc(13px / var(--zoom)); font-size: calc(13px / var(--zoom)); line-height: 1.2;
 }
 .pf-stage .hm-says:not(.is-dream)::after { scale: calc(1 / var(--zoom)); transform-origin: 100% 0; }
 .pf-stage .hm-says.is-left::after { transform-origin: 0 0; }
 /* Whoever is not going about has it on its left, away from its pet. */
-.pf-stage:not(:has(.hm-rig)) .hm-says { left: auto; right: calc(50% + 38px); }
-.pf-stage:not(:has(.hm-rig)) .hm-says::after { left: auto; right: -7px; transform-origin: 0 0; clip-path: polygon(0 0, 100% 88%, 0 78%); }
-/* Over the bed, between the coins, up to four digits of them, and the gear. */
-.pf-stage .hm-says.is-dream { top: calc(10px / var(--zoom)); right: calc(68px / var(--zoom)); max-width: calc(375px - 194px / var(--zoom)); }
-.pf-stage .hm-says.is-dream::after { content: none; }
+.pf-stage:not(:has(.hm-rig)) .hm-says:not(.is-dream) { left: auto; right: calc(50% + 38px); }
+.pf-stage:not(:has(.hm-rig)) .hm-says:not(.is-dream)::after { left: auto; right: -7px; transform-origin: 0 0; clip-path: polygon(0 0, 100% 88%, 0 78%); }
 .pf-stage .pf-pet::before { content: ""; position: absolute; inset: -8px; }
-.pf-room > :is(.pill, .ic) { position: absolute; z-index: 2; top: 12px; background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .16); }
-.pf-coins { left: 16px; margin: 0; color: var(--text); font-size: 16px; }
-.pf-gear { right: 16px; border-radius: 50%; }
 .pf-room button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; box-shadow: 0 0 0 5px var(--bg); }
 
-.pf-id.blk { gap: 14px; margin-top: 16px; padding: 14px 16px; }
+/* Two rows over the ceiling: the coins and the gear, and who lives here. */
+.pf-hud { position: absolute; z-index: 2; inset: 12px 16px auto; display: grid; gap: 10px; }
+.pf-row { display: flex; align-items: center; justify-content: space-between; }
+.pf-row > :is(.pill, .ic) { background: var(--bg); box-shadow: 0 2px 10px rgb(0 0 0 / .16); }
+.pf-coins { margin: 0; color: var(--text); font-size: 16px; }
+.pf-gear { border-radius: 50%; }
+/* With no Minimi yet, making it is what comes first. */
+.pf-create { flex: 1; width: auto; min-width: 0; min-height: 44px; margin: 0 10px; padding: 0 10px; font-size: 16px; white-space: nowrap; box-shadow: 0 2px 10px rgb(0 0 0 / .16); }
+.pf-id.blk { gap: 12px; padding: 10px 12px 10px 10px; box-shadow: 0 12px 28px -14px rgb(0 0 0 / .5); }
 /* The level on its plate; beside it, the name with its rank and how far the next one is. */
 .pf-plate {
-  flex: none; display: grid; justify-items: center; align-content: center; gap: 3px; width: 66px; height: 74px; margin: 0;
+  flex: none; display: grid; justify-items: center; align-content: center; gap: 3px; width: 62px; height: 66px; margin: 0;
   border-radius: var(--round-icon); background: var(--brand); color: var(--brand-on);
 }
 .pf-plate small { font-size: 12px; font-weight: 700; line-height: 1; }
-.pf-plate b { font-size: min(30px, calc(58px / var(--digits))); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.pf-plate b { font-size: min(29px, calc(54px / var(--digits))); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
 .pf-who { container-type: inline-size; gap: 0; }
-.pf-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.pf-name { margin: 0; font-size: clamp(16px, calc(100cqi / (var(--len) * .8)), 24px); font-weight: 800; }
+.pf-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.pf-name { margin: 0; font-size: clamp(16px, calc(100cqi / (var(--len) * .8)), 22px); font-weight: 800; }
 .pf-rank { font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--muted); }
-.pf-bar { align-self: stretch; height: 8px; margin: 8px 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--text) 13%, transparent); overflow: hidden; }
+.pf-bar { align-self: stretch; height: 8px; margin: 6px 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--text) 13%, transparent); overflow: hidden; }
 .pf-bar i { display: block; height: 100%; border-radius: 4px; background: var(--brand); transform: translateX(calc((var(--done) - 1) * 100%)); animation: pf-bar 700ms var(--ease-out) 200ms backwards; }
 @keyframes pf-bar { from { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) { .pf-bar i { animation: none; } }
 .pf-next { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--muted); text-wrap: balance; }
 .pf-call { min-height: 32px; padding: 0 14px; background: var(--surface-2); font-size: 15px; }
-.pf-create { margin-top: 16px; }
-@media (max-width: 359px) { .pf-id.blk { gap: 10px; padding-inline: 12px; } .pf-plate { width: 62px; } }
+@media (max-width: 359px) { .pf-id.blk { gap: 10px; } .pf-plate { width: 56px; } .pf-create { font-size: 14px; } }
+
 
 /* Its outfits, four across: the one it has on, with the edge of what is chosen. */
 .of-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
@@ -665,16 +700,12 @@ button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2
 .of-add .icon { width: 24px; height: 24px; }
 .of-item:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-.trophies-card { margin-top: 12px; padding: 16px 8px 14px; }
 .trophies-head { align-items: center; padding: 0 4px; }
-.trophies-card .trophies-head { padding: 0 8px; }
 .trophies-head b { font-family: var(--font); font-size: 17px; font-weight: 700; font-stretch: 100%; }
 .trophies-head span { gap: 4px; font-size: 14px; font-weight: 500; }
-.trophies-card:focus-visible { outline-color: var(--text); }
 /* The names take the width the block leaves them. */
 .md-grid { gap: 14px 4px; padding: 14px 8px 10px; }
-.trophies-peek { gap: 4px; }
-:is(.md-item, .md-peek) { padding-inline: 0; }
+.md-item { padding-inline: 0; }
 .md-title { font-size: 13px; font-weight: 600; }
 .md-progress { font-size: 13px; font-weight: 500; }
 .trophies .trophies-bar { margin: 8px 0 0; }
@@ -704,10 +735,9 @@ button.wk-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2
 .shop { gap: 0; margin-top: 0; }
 .sh-families .day-tab { font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; }
 .sh-families .day-tab.active { background: var(--text); color: var(--bg); }
-/* The note of the family, and beside it the mascot of the theme that has one. */
-.sh-lead { position: relative; display: flex; align-items: center; min-height: 24px; margin-bottom: 12px; }
+/* The note of the family. */
+.sh-lead { display: flex; align-items: center; min-height: 24px; margin-bottom: 12px; }
 .sh-note { margin: 0; font-size: 14px; font-weight: 500; }
-.sh-lead .mascots { position: absolute; right: 4px; bottom: -14px; z-index: 1; width: 64px; height: 64px; pointer-events: none; }
 .sh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; margin: 0; padding: 0; list-style: none; }
 .sh-grid .sh-card { display: grid; align-content: start; gap: 4px; width: 100%; height: 100%; }
 .sh-grid .sh-card .sh-preview { width: 100%; height: 124px; margin-bottom: 4px; border-radius: var(--round-card); }

@@ -14,10 +14,11 @@ export function sideOrderHtml(order: SideOrder | undefined, hidden: boolean, att
 }
 type Side = NonNullable<SetLog['side']>;
 
-const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // Only the clear cases: lunges, alternating lifts and the like are left for the person to mark.
-const BY_NAME = /\b(unilateral(es)?|(a|con|de) una? (mano|brazo|pierna|pie)|bulgaras?|pistol|patadas? de gluteo)\b/;
+// «Plancha lateral» only at the start: «Flexión con giro a plancha lateral» turns to both sides in the same set.
+const BY_NAME = /^planchas? lateral(es)?\b|\b(unilateral(es)?|(a|con|de) una? (mano|brazo|pierna|pie)|bulgaras?|pistol|patadas? de gluteo)\b/;
 const BY_NOTE = /\b(por|cada) (pierna|brazo|lado|mano)\b/;
 
 // What the person chose for the exercise, else what its name or its note in the routine says.
@@ -83,7 +84,8 @@ export const restsAfter = (sets: readonly SetLog[], index: number, order: SideOr
   !isSided(sets) || order === 'block' || !!sets[index % 2 ? index - 1 : index + 1]?.done;
 
 // "60 kg · 8/8/7" when every set used the same weight, "60×8 · 55×8" otherwise.
-function formatSide(sets: readonly SetLog[]): string {
+function formatSide(sets: readonly SetLog[], timed: boolean): string {
+  if (timed) return `${sets.filter((set) => set.reps).map((set) => set.reps).join('/') || '–'} s`;
   const filled = sets.filter((set) => set.weight || set.reps);
   const weights = new Set(filled.map((set) => set.weight));
   // With the body's own weight: just the reps.
@@ -93,10 +95,10 @@ function formatSide(sets: readonly SetLog[]): string {
 }
 
 // Both sides are told apart only when they differ.
-export function formatSets(sets: readonly SetLog[]): string {
-  if (!isSided(sets)) return formatSide(sets);
-  const left = formatSide(sets.filter((set) => set.side !== 'R'));
-  const right = formatSide(sets.filter((set) => set.side === 'R'));
+export function formatSets(sets: readonly SetLog[], timed = false): string {
+  if (!isSided(sets)) return formatSide(sets, timed);
+  const left = formatSide(sets.filter((set) => set.side !== 'R'), timed);
+  const right = formatSide(sets.filter((set) => set.side === 'R'), timed);
   if (left === right) return `${left} por lado`;
   return [left && `Izq ${left}`, right && `Der ${right}`].filter(Boolean).join(' · ');
 }

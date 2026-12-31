@@ -36,12 +36,14 @@ import { parentOf, titleOf, type View } from './screens';
 import { goingDay } from './today-home';
 import { renderHome } from './today-home-view';
 import { stepReps, stepWeight } from './set-steps';
+import { isTimed } from './timed';
+import { isMark, startWatch, watchSeconds, type Watch } from './watch';
 import { isTryingOther, lightenSets, lighterWeight, stallOf, type Stall } from './stall';
 import { openStallSheet, stallLabel } from './stall-sheet';
 import { openRestSheet } from './rest-sheet';
 import { hasPast, pastHtml } from './past-sets';
 import { fitName } from './fit-name';
-import { canRemoveSet, exerciseHtml, figuresOf, noteButtonLabel, noteLabel, stripHtml, type ExerciseView } from './workout-view';
+import { canRemoveSet, exerciseHtml, figuresOf, noteButtonLabel, noteLabel, isGoalMet, stripHtml, watchFigure, type ExerciseView } from './workout-view';
 import { levelFor } from './level';
 import { closeCharacterEditor, isCharacterEditorOpen, openCharacterEditor } from './character-editor';
 import { syncSplash } from './character-splash';
@@ -60,8 +62,8 @@ import { showToast } from '../shared/toast';
 import { openFinish } from './finish-sheet';
 import { handFile } from '../shared/share';
 import { drawPicture, type Picture } from './share-image';
-import { monthSummary, workoutSummary, type MonthSummary, type WorkoutSummary } from './summary';
-import { monthFigures, monthSheetHtml, monthTitle, pickWellDone, recordText, workoutFigures } from './summary-view';
+import { lastMonth, monthNews, monthSummary, workoutSummary, type MonthSummary, type WorkoutSummary } from './summary';
+import { monthButton, monthFigures, monthNewsHtml, monthSheetHtml, monthTitle, pickWellDone, recordText, workoutFigures } from './summary-view';
 import { workoutsCsv } from './workouts-csv';
 import { closeStretches, isStretching, openStretches } from './stretch-screen';
 import { warmupFor, warmupNow } from './warmups';
@@ -429,7 +431,7 @@ function weightStep(exerciseId: string): number {
 // (less help in assisted ones); with the body's own weight, `weight` is undefined and it is time to add some.
 function progression(exercise: RoutineExercise, previous: readonly SetLog[] | undefined): { weight?: string } | undefined {
   // Another exercise's sets are a guide, not a reason to go up.
-  if (!previous || borrowedFrom(exercise.exerciseId) || !shouldRaiseWeight(exercise, previous)) return undefined;
+  if (!previous || isTimed(data.exercises[exercise.exerciseId]) || borrowedFrom(exercise.exerciseId) || !shouldRaiseWeight(exercise, previous)) return undefined;
   return { weight: nextWeight(previous, weightStep(exercise.exerciseId), isAssisted(data.exercises[exercise.exerciseId])) };
 }
 
@@ -502,9 +504,13 @@ let selectedSet: { exerciseId: string; index: number } | undefined;
 const clearedWeights = new Set<string>();
 const clearedKey = (draft: Session, exerciseId: string, index: number): string => [draft.id, exerciseId, index].join('|');
 
-const setsView = (draft: Session, exerciseId: string): Pick<ExerciseView, 'sets' | 'previous' | 'cleared'> => {
+// The stopwatch under way, if any (watch.ts). Only while its exercise is on screen.
+let watch: Watch | undefined;
+let watchTimer = 0;
+
+const setsView = (draft: Session, exerciseId: string): Pick<ExerciseView, 'sets' | 'previous' | 'cleared' | 'timed'> => {
   const sets = draft.entries[exerciseId] ?? [];
-  return { sets, previous: lastSetsFor(exerciseId), cleared: new Set(sets.flatMap((_, index) => (clearedWeights.has(clearedKey(draft, exerciseId, index)) ? [index] : []))) };
+  return { sets, timed: isTimed(data.exercises[exerciseId]), previous: lastSetsFor(exerciseId), cleared: new Set(sets.flatMap((_, index) => (clearedWeights.has(clearedKey(draft, exerciseId, index)) ? [index] : []))) };
 };
 
 function exerciseView(day: RoutineDay, exerciseId: string): ExerciseView {
@@ -520,11 +526,12 @@ function exerciseView(day: RoutineDay, exerciseId: string): ExerciseView {
   const next = nextAfter(day, exerciseId);
   return {
     row, name: exerciseName(data, exerciseId), ...shared, order: sideOrder(exerciseId),
-    selected: selectedSet?.exerciseId === exerciseId && shared.sets[selectedSet.index] ? selectedSet.index : undefined,
+    ...(watch?.exerciseId === exerciseId && watch.workout === draft.id && { watch: watchSeconds(watch, Date.now()) }),
+    selected: watch?.exerciseId === exerciseId && watch.workout === draft.id ? watch.index : selectedSet?.exerciseId === exerciseId && shared.sets[selectedSet.index] ? selectedSet.index : undefined,
     tags: [
       ...(row.extra ? [{ kind: 'today' as const, text: 'Solo hoy' }] : []),
       ...(raise ? [{ kind: 'raise' as const, text: progressionLabel(exerciseId, raise) }] : []),
-      ...(guide ? [{ kind: 'guide' as const, text: `Pesos de ${exerciseName(data, guide)}` }] : []),
+      ...(guide ? [{ kind: 'guide' as const, text: `${shared.timed ? 'Tiempos' : 'Pesos'} de ${exerciseName(data, guide)}` }] : []),
     ],
     ...(stall && { stall: stallLabel(stall) }),
     sheetId: bank && def ? bankSheetFor(def, bank)?.id : undefined, hasPast: hasPast(data, exerciseId),
@@ -628,7 +635,10 @@ function scheduleAdvance(dayId: string, exerciseId: string): void {
 
 function renderWorkout(): string {
   const day = currentDay();
-  if (picking || !day) return renderHome(data, bankIfLoaded(), new Date());
+  if (picking || !day) {
+    const news = monthNews(data, Date.now(), settings.monthSeen);
+    return renderHome(data, bankIfLoaded(), new Date(), news && monthNewsHtml(news));
+  }
   const open = openId(day);
   if (!open) {
     return `<section class="hm-block"><h2 class="x">Este día aún no tiene ejercicios</h2>
@@ -690,7 +700,8 @@ let chartMetric: WeekMetric = 'count';
 let monthBack = 0;
 const openExercises = new Set<string>();
 
-const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric, bankIfLoaded(), Date.now(), monthBack)}</div>`;
+const monthMore = (): string => monthButton(monthSummary(data, monthBack, Date.now()), activeRoutine(data).days[0]?.color ?? FALLBACK_COLOR);
+const renderStats = (): string => `<div class="history stats-all">${renderGeneral(data, chartMetric, bankIfLoaded(), Date.now(), monthBack, monthMore())}</div>`;
 const renderDays = (): string => `<div class="history stats-day">${renderByDay(data, currentDay(), openExercises, (id) => exercisePicture(data.exercises[id], bankIfLoaded()))}</div>`;
 
 // Sessions whose exercises are unfolded in «Historial». Kept across re-renders, forgotten on reload.
@@ -710,7 +721,7 @@ function renderSessionRow(session: Session, records: Set<string> | undefined, in
     const record = records?.has(item.id);
     const note = session.notes?.[item.id];
     return `<li${record ? ' class="is-record"' : ''}><span>${escapeHtml(item.name)}</span>
-      <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets)).replace(' · Der ', '<br>Der ')}</span>
+      <span>${record ? `${icon('trophy')}<span class="sr-only">Récord: </span>` : ''}${escapeHtml(formatSets(item.sets, isTimed(data.exercises[item.id]))).replace(' · Der ', '<br>Der ')}</span>
       ${note ? `<p class="session-ex-note">${escapeHtml(note)}</p>` : ''}</li>`;
   }).join('');
   const meta = [plural(series, 'serie', 'series'), ...(records?.size ? [plural(records.size, 'marca', 'marcas')] : []), ...(session.stretched ? ['estirado'] : [])].join(', ');
@@ -967,6 +978,7 @@ function redrawUnderPills(): void {
 
 // A screen that hangs from another one: its button opens it and its arrow goes back, with the focus on that button.
 function openView(next: View): void {
+  if (next === 'medals') foundCorner('logros', app.querySelector('.pf-cups'));
   leaveRoutine(() => navigate('push', (animated) => {
     resetRoutines(routinesState);
     view = next;
@@ -1156,6 +1168,70 @@ const restClock: RestClock = {
   skip: stopRest,
 };
 
+// ---- Stopwatch of the sets by time ----
+
+function dropWatch(): void {
+  watch = undefined;
+  window.clearInterval(watchTimer);
+}
+
+function openWatch(exerciseId: string, index: number): void {
+  const day = workoutDay();
+  if (!day) return;
+  // The next set has begun: the rest is over.
+  stopRest();
+  dropWatch();
+  watch = startWatch(ensureDraft(day).id, exerciseId, index, Date.now());
+  runWatch();
+}
+
+function runWatch(): void {
+  let before = watchSeconds(watch!, Date.now());
+  window.clearInterval(watchTimer);
+  drawExercise();
+  watchTimer = window.setInterval(() => {
+    const day = workoutDay();
+    const draft = day && ensureDraft(day);
+    // Gone to another exercise or screen, or its set taken away.
+    if (!watch || !day || draft?.id !== watch.workout || openId(day) !== watch.exerciseId || !draft.entries[watch.exerciseId]?.[watch.index]) { dropWatch(); return; }
+    const seconds = watchSeconds(watch, Date.now());
+    if (seconds === before) return;
+    const goal = todayRows(day, draft).find((row) => row.exercise.exerciseId === watch!.exerciseId)?.exercise.reps ?? '';
+    // Nobody looks at the phone from a plank: the screen lights up when it starts and at the goal.
+    if (isMark(goal, before, seconds)) { restFinished(); flashScreen(); }
+    if (before < 0 && seconds >= 0) drawExercise();
+    before = seconds;
+    const figure = app.querySelector<HTMLElement>('[data-watch]');
+    if (!figure) return;
+    figure.textContent = watchFigure(seconds);
+    figure.parentElement!.classList.toggle('is-met', isGoalMet(goal, seconds));
+  }, 100);
+}
+
+// Without waiting to be in place.
+function startWatchNow(): void {
+  if (!watch || watchSeconds(watch, Date.now()) >= 0) return;
+  watch.from = Date.now();
+  runWatch();
+}
+
+// Writes down what was held and ticks the set, which starts the rest.
+function stopWatch(): void {
+  const day = workoutDay();
+  if (!watch || !day) return;
+  const { exerciseId, index } = watch;
+  const seconds = watchSeconds(watch, Date.now());
+  const log = ensureDraft(day).entries[exerciseId]?.[index];
+  // A second tap of the one that started it.
+  if (seconds < 1 || !log) return;
+  dropWatch();
+  log.reps = String(seconds);
+  log.done = false;
+  toggleSet(exerciseId, index);
+  const said = app.querySelector('[data-said]');
+  if (said) said.textContent = `${seconds} segundos`;
+}
+
 // Ticks a set, or takes its tick back. What it shows is what is saved, last time's figures included.
 function toggleSet(exerciseId: string, index: number): void {
   const day = currentDay();
@@ -1167,6 +1243,7 @@ function toggleSet(exerciseId: string, index: number): void {
   const { sets, previous } = shared;
   const log = sets[index];
   if (!log) return;
+  dropWatch();
   if (log.done) {
     log.done = false;
     // One that still holds last time's figures, copied by the tick, is left empty again: a stray tick leaves nothing.
@@ -1175,7 +1252,7 @@ function toggleSet(exerciseId: string, index: number): void {
     markSetUndone(draft);
   } else {
     const shown = figuresOf(shared, index);
-    const unweighted = shared.cleared.has(index) || (!!previous?.some((set) => set.reps) && previous.every((set) => !set.weight));
+    const unweighted = shared.timed || shared.cleared.has(index) || (!!previous?.some((set) => set.reps) && previous.every((set) => !set.weight));
     const missing = missingField({ ...log, ...shown }, unweighted);
     // Nothing to save yet: instead of ticking, it goes to the figure that is missing.
     if (missing) { askFigure(exerciseId, index, missing); return; }
@@ -1205,6 +1282,7 @@ function toggleSet(exerciseId: string, index: number): void {
 }
 
 function openSet(exerciseId: string, index: number): void {
+  dropWatch();
   window.clearTimeout(refocusTimer);
   selectedSet = { exerciseId, index };
   drawExercise();
@@ -1254,13 +1332,13 @@ function stepFigure(button: HTMLElement): void {
   const by = button.dataset.step === '1' ? 1 : -1;
   const shared = setsView(at.draft, at.exerciseId);
   const shown = figuresOf(shared, at.index)[at.field];
-  const next = at.field === 'reps' ? stepReps(shown, by) : stepWeight(shown, by, weightStep(at.exerciseId), isAssisted(data.exercises[at.exerciseId]));
+  const next = at.field === 'reps' ? stepReps(shown, by, shared.timed) : stepWeight(shown, by, weightStep(at.exerciseId), isAssisted(data.exercises[at.exerciseId]));
   // One rep is the least of a set that is done, or of one that would go back to last time's.
   if (next === shown || (at.field === 'reps' && !next && (at.log.done || previousSet(shared.previous, shared.sets, at.index)?.reps))) return;
   writeFigure(at, next);
   showFigure(input, at);
   const said = app.querySelector('[data-said]');
-  if (said) said.textContent = next ? `${next} ${at.field === 'weight' ? 'kilos' : 'repeticiones'}` : 'Sin peso';
+  if (said) said.textContent = next ? `${next} ${at.field === 'weight' ? 'kilos' : shared.timed ? 'segundos' : 'repeticiones'}` : 'Sin peso';
 }
 
 // Held down, they go on by themselves; the click that comes when it is let go is then not one more step.
@@ -1484,9 +1562,28 @@ async function shareSession(button: HTMLButtonElement): Promise<void> {
   if (said) showToast(said === 'Guardada' ? 'Imagen guardada' : 'No se ha podido crear la imagen', summary.name, { icon: icon('share'), color: summary.color });
 }
 
-function openMonth(): void {
+// The month just over has been looked at, or its notice closed: it is not news any more, here or on another phone.
+function markMonthSeen(): void {
+  settings.monthSeen = lastMonth(Date.now());
+  saveSettings();
+}
+
+// Takes its notice away, and what was under it slides up to its place.
+function dropMonthNews(): void {
+  const news = app.querySelector<HTMLElement>('.hm-news');
+  const under = news?.nextElementSibling;
+  if (!news || !under) return;
+  const before = under.getBoundingClientRect().top;
+  const rest = [...news.parentElement!.children].filter((el) => el !== news);
+  news.remove();
+  const gap = before - under.getBoundingClientRect().top;
+  if (!prefersReducedMotion()) for (const el of rest) animate(el as HTMLElement, [{ transform: `translateY(${gap}px)` }, { transform: 'none' }], { duration: 280 });
+}
+
+function openMonth(back = monthBack): void {
   const now = Date.now();
-  const month = monthSummary(data, monthBack, now, bankIfLoaded());
+  const month = monthSummary(data, back, now, bankIfLoaded());
+  if (back === -1) markMonthSeen();
   openSheet(monthSheetHtml(month), {
     setup(body) {
       // Drawn ahead, so that the tap opens the phone's sheet at once: browsers only allow it right after one.
@@ -1501,7 +1598,8 @@ function openMonth(): void {
         if (said) button.querySelector('span')!.textContent = said;
       });
     },
-    returnFocus: () => app.querySelector<HTMLElement>('[data-action="month-summary"]'),
+    onClose: dropMonthNews,
+    returnFocus: () => app.querySelector<HTMLElement>('[data-action="month-summary"], .hm-block .go'),
   });
 }
 
@@ -1681,7 +1779,7 @@ function swapForToday(from: string): void {
   if (!day) return;
   openPickerToday(day, from, ([to]) => {
     const draft = ensureDraft(day);
-    const undo = undoableToday(draft, [from, to], () => swapToday(draft, day, from, to, new Date()), (now) => swapToday(now, day, to, from, new Date()));
+    const undo = undoableToday(draft, [from, to], () => swapToday(draft, day, from, to, new Date(), data.exercises), (now) => swapToday(now, day, to, from, new Date(), data.exercises));
     showToday(day.id, to);
     showToast('Cambiado solo hoy', `${exerciseName(data, from)} por ${exerciseName(data, to)}`, {
       icon: icon('swap'), color: day.color, action: undoAction(day, draft.id, from, undo),
@@ -1695,7 +1793,7 @@ function skipForToday(id: string): void {
   const draft = ensureDraft(day);
   if (!canSkip(draft, day, id)) return;
   const next = nextPending(todayDay(day, draft).exercises.map((exercise) => exercise.exerciseId), draft.entries, id);
-  const undo = undoableToday(draft, [id], () => skipToday(draft, day, id, new Date()), (now) => addToday(now, day, [id], new Date()));
+  const undo = undoableToday(draft, [id], () => skipToday(draft, day, id, new Date()), (now) => addToday(now, day, [id], new Date(), data.exercises));
   showToday(day.id, next);
   showToast('Hoy no', exerciseName(data, id), { icon: icon('skip'), color: day.color, action: undoAction(day, draft.id, id, undo) });
 }
@@ -1711,7 +1809,7 @@ function addForToday(): void {
   const day = currentDay();
   if (!day) return;
   openPickerToday(day, undefined, (ids) => {
-    addToday(ensureDraft(day), day, ids, new Date());
+    addToday(ensureDraft(day), day, ids, new Date(), data.exercises);
     persist();
     redrawExercises('', 'today-add');
   });
@@ -1822,7 +1920,7 @@ app.addEventListener('change', (event) => {
   typed.leave((target) => target instanceof Node && !!block?.contains(target), () => {
     const now = document.activeElement;
     if (now !== input && now instanceof HTMLInputElement && block?.contains(now)) return;
-    if (!at.log.done && currentDay()?.id === dayId) toggleSet(at.exerciseId, at.index);
+    if (!at.log.done && !watch && currentDay()?.id === dayId) toggleSet(at.exerciseId, at.index);
   });
 });
 
@@ -1913,6 +2011,17 @@ app.addEventListener('click', async (event) => {
     const day = currentDay();
     const open = day && openId(day);
     if (open) openSet(open, Number(target.dataset.set));
+  } else if (target.dataset.action === 'watch-start') {
+    const day = currentDay();
+    const open = day && openId(day);
+    if (open) openWatch(open, Number(target.dataset.set));
+  } else if (target.dataset.action === 'watch-now') {
+    startWatchNow();
+  } else if (target.dataset.action === 'watch-stop') {
+    stopWatch();
+  } else if (target.dataset.action === 'watch-cancel') {
+    dropWatch();
+    drawExercise();
   } else if (target.dataset.action === 'set-close') {
     selectedSet = undefined;
     drawExercise();
@@ -1956,13 +2065,19 @@ app.addEventListener('click', async (event) => {
     const { by } = target.dataset;
     monthBack += Number(by);
     app.querySelector('main')?.classList.remove('enter');
-    target.closest('.month')!.outerHTML = renderMonth(data, monthBack);
+    target.closest('.month')!.outerHTML = renderMonth(data, monthBack, Date.now(), monthMore());
     // At either end the button just pressed is off: the focus goes to the other one.
     (app.querySelector<HTMLElement>(`.month [data-by="${by}"]:not(:disabled)`) ?? app.querySelector<HTMLElement>('.month [data-by]:not(:disabled)'))?.focus();
   } else if (target.dataset.action === 'share-session') {
     void shareSession(target);
   } else if (target.dataset.action === 'month-summary') {
     openMonth();
+  } else if (target.dataset.action === 'month-news') {
+    openMonth(-1);
+  } else if (target.dataset.action === 'month-news-close') {
+    markMonthSeen();
+    dropMonthNews();
+    app.querySelector<HTMLElement>('.hm-block .go')?.focus({ preventScroll: true });
   } else if (target.dataset.action === 'download-workouts') {
     void downloadWorkouts(target);
   } else if (target.dataset.action === 'edit-session') {

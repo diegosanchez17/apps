@@ -20,7 +20,7 @@ function effortOf(sets: readonly SetLog[] | undefined, mode: ProgressMode): { we
   const done = (sets ?? []).map((set) => ({ weight: parseNumber(set.weight) || 0, reps: parseNumber(set.reps) || 0 })).filter(({ reps }) => reps > 0);
   if (!done.length) return undefined;
   const weights = done.map(({ weight }) => weight);
-  return { weight: mode === 'assisted' ? Math.min(...weights) : Math.max(...weights), reps: done.reduce((sum, { reps }) => sum + reps, 0) };
+  return { weight: mode === 'time' ? 0 : mode === 'assisted' ? Math.min(...weights) : Math.max(...weights), reps: done.reduce((sum, { reps }) => sum + reps, 0) };
 }
 
 // Changing the weight, up or down, starts the count again: something is being tried already.

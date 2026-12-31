@@ -41,6 +41,8 @@ export interface MonthSummary extends Totals {
   name: string;
   label: string;
   isNow: boolean;
+  // Measured against only the first days of the month before, as many as this one has so far.
+  isPartial?: true;
   // The month before; one still under way is measured against the same days of it. None when nothing was done in it.
   before?: Totals & { name: string };
   // Sets of each muscle, as an average week of the month has them.
@@ -50,7 +52,23 @@ export interface MonthSummary extends Totals {
 }
 
 const DAY_MS = 86_400_000;
+// How long «Entreno» tells that the month just over can be looked at.
+const NEWS_DAYS = 7;
 const MONTH = new Intl.DateTimeFormat('es-ES', { month: 'long' });
+
+// «2026-12», the month before this one: the mark of having looked at it.
+export function lastMonth(now: number): string {
+  const today = new Date(now);
+  const at = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// In the first days of a month, the one before, if it was trained and nobody has looked at it yet. `seen`: a mark of lastMonth.
+export function monthNews(data: GymData, now: number, seen?: string): MonthSummary | undefined {
+  if (new Date(now).getDate() > NEWS_DAYS || seen === lastMonth(now)) return undefined;
+  const month = monthSummary(data, -1, now);
+  return month.workouts > 0 ? month : undefined;
+}
 
 // `back`: 0 is this month, -1 the one before.
 export function monthSummary(data: GymData, back: number, now: number, bank?: BankIndex): MonthSummary {
@@ -71,7 +89,8 @@ export function monthSummary(data: GymData, back: number, now: number, bank?: Ba
   };
   // Up to the end of the same day, or of the month before when it is shorter.
   const sameDay = new Date(earlier.getFullYear(), earlier.getMonth(), today.getDate() + 1);
-  const before = totals(earlier, isNow && sameDay < start ? sameDay : start);
+  const isPartial = isNow && sameDay < start;
+  const before = totals(earlier, isPartial ? sameDay : start);
   const days = isNow ? today.getDate() : Math.round((end.getTime() - start.getTime()) / DAY_MS);
   const weeks = Math.max(1, days / 7);
   const best = new Map<string, RecordEvent>();
@@ -79,6 +98,7 @@ export function monthSummary(data: GymData, back: number, now: number, bank?: Ba
   const name = MONTH.format(start);
   return {
     ...totals(start, end), name, label: start.getFullYear() === today.getFullYear() ? name : `${name} de ${start.getFullYear()}`, isNow,
+    ...(isPartial && { isPartial }),
     ...(before.workouts > 0 && { before: { ...before, name: MONTH.format(earlier) } }),
     muscles: bank ? volumeBetween(data, bank, start.getTime() - 1, end.getTime() - 1).muscles.map((muscle) => ({ ...muscle, sets: Math.round((muscle.sets / weeks) * 10) / 10 })) : [],
     best: [...best.values()].reverse(),

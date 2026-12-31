@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { migrate } from './data';
 import { DEFAULT_CHARACTER } from './character';
-import { medalPreview, navAvatar, profileHead, renderMedals, renderProfile } from './profile';
-import type { Medal } from './achievements';
+import { navAvatar, profileHead, renderMedals, renderProfile } from './profile';
 
 const now = new Date(2026, 11, 10, 18).getTime(); // A Thursday.
 
@@ -30,7 +29,7 @@ describe('Profile', () => {
   it('writes nothing over the house: only the Minimi stands in it', () => {
     const data = migrate({ sessions: [], character: DEFAULT_CHARACTER, characterName: 'Kiko' });
     const [stage, words] = profileHead(data, now).split('class="pf-id blk"');
-    expect(stage).toMatch(/class="home"[\s\S]*class="pf-me"/);
+    expect(stage).toMatch(/class="home is-tall"[\s\S]*class="pf-me"/);
     expect(stage).not.toMatch(/Kiko|Nivel/);
     for (const word of ['Kiko', '<small>Nivel</small> <b class="x">1</b>']) expect(words).toContain(word);
   });
@@ -64,7 +63,6 @@ describe('Profile', () => {
     expect(html).toContain('1 de 26');
     expect(html.match(/data-medal="/g)).toHaveLength(26);
     expect(html.match(/<div class="md-grid blk">/g)).toHaveLength(html.match(/class="md-group"/g)!.length);
-    expect(renderProfile(data, new Set(), now)).toContain('class="trophies-card blk"');
     expect(html.match(/md-new/g)).toHaveLength(1);
     expect(renderMedals(data, new Set(['entrenos-1']))).not.toContain('md-new');
   });
@@ -76,38 +74,13 @@ describe('Profile', () => {
   });
 });
 
-describe('Medal preview', () => {
-  const medal = (id: string, extra: Partial<Medal>): Medal =>
-    ({ id, group: 'entrenos', tier: 1, glyph: 'dumbbell', title: id, detail: '', unlocked: false, have: 0, need: 10, ...extra });
-
-  it('shows the last three earned, newest first, dated ones before undated', () => {
-    const medals = [
-      medal('a', { unlocked: true, at: '2026-03-01T10:00:00.000Z' }),
-      medal('b', { unlocked: true }),
-      medal('c', { unlocked: true, at: '2026-05-01T10:00:00.000Z' }),
-      medal('d', { unlocked: true, at: '2026-04-01T10:00:00.000Z' }),
-      medal('e', { unlocked: true, at: '2026-02-01T10:00:00.000Z' }),
-    ];
-    expect(medalPreview(medals).recent.map((m) => m.id)).toEqual(['c', 'd', 'a']);
-  });
-
-  it('picks as next the locked medal closest to done, the smaller goal on a tie', () => {
-    const medals = [
-      medal('far', { have: 1, need: 50 }),
-      medal('half-big', { have: 10, need: 20 }),
-      medal('half-small', { have: 5, need: 10 }),
-      medal('done', { unlocked: true, have: 10, need: 10 }),
-    ];
-    expect(medalPreview(medals).next?.id).toBe('half-small');
-    expect(medalPreview([medal('x', { unlocked: true })]).next).toBeUndefined();
-  });
-
-  it('puts a card on the profile instead of every medal, with the count and a dot for unseen ones', () => {
+describe('The medals in the house', () => {
+  it('are a corner of it that opens them all, with the count said and a dot for unseen ones', () => {
     const data = migrate({ sessions: [] });
     data.sessions = [{ id: 's', date: new Date(now).toISOString(), routineId: 'rutina-03', dayId: 'push', entries: {} }];
     const html = renderProfile(data, new Set());
-    expect(html).toContain('data-view="medals"');
-    expect(html).toContain('1 de 26');
+    expect(html).toMatch(/class="pf-cups is-new" data-action="open" data-view="medals"[^>]*aria-label="Logros: 1 de 26, hay nuevos"/);
+    expect(html.match(/data-view="medals"/g)).toHaveLength(1);
     expect(html).toContain('md-new');
     expect(html).not.toContain('class="md-group"');
     expect(renderProfile(data, new Set(['entrenos-1']))).not.toContain('md-new');

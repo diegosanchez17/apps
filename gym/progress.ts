@@ -6,6 +6,7 @@ import { lifetimeStats } from './achievements';
 import type { BankIndex } from './bank';
 import { renderMuscleVolume } from './muscles';
 import { activeRoutine, exerciseName, findDay, formatDuration, normalizeName, type ExerciseDef, type GymData, type RoutineDay, type Session, type SetLog } from './data';
+import { isTimed } from './timed';
 
 interface Point {
   date: string;
@@ -81,7 +82,10 @@ function shortDate(iso: string): string {
 // - weight: the usual case, more kilos is better.
 // - assisted: the kilos are help from the machine (assisted pull-ups, dips), so fewer is better and 0 is none.
 // - reps: no set of it ever had a weight (pull-ups, push-ups with the body's own weight), so more reps is better.
-export type ProgressMode = 'weight' | 'assisted' | 'reps';
+// - time: held or done for a while (planks); its seconds are where the reps would be, and more is better.
+export type ProgressMode = 'weight' | 'assisted' | 'reps' | 'time';
+
+const isByCount = (mode: ProgressMode): boolean => mode === 'reps' || mode === 'time';
 
 const ASSISTED = /asistid|assisted/;
 
@@ -89,12 +93,14 @@ export const isAssisted = (def: ExerciseDef | undefined): boolean =>
   !!def && (ASSISTED.test(normalizeName(def.name)) || ASSISTED.test((def.bankId ?? '').toLowerCase()));
 
 export function progressMode(data: GymData, exerciseId: string): ProgressMode {
+  if (isTimed(data.exercises[exerciseId])) return 'time';
   if (isAssisted(data.exercises[exerciseId])) return 'assisted';
   const weighted = data.sessions.some((session) => session.entries[exerciseId]?.some((set) => parseNumber(set.weight) > 0));
   return weighted ? 'weight' : 'reps';
 }
 
 export function formatSet(point: Pick<Point, 'weight' | 'reps'>, mode: ProgressMode = 'weight'): string {
+  if (mode === 'time') return `${point.reps} s`;
   if (mode === 'reps') return `${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`;
   const load = mode === 'assisted'
     ? (point.weight > 0 ? `${KG.format(point.weight)} kg de ayuda` : 'Sin ayuda')
@@ -110,7 +116,7 @@ export function estimatedMax(weight: number, reps: number): number {
 }
 
 function isBetter(a: { weight: number; reps: number }, b: { weight: number; reps: number }, mode: ProgressMode = 'weight'): boolean {
-  if (mode === 'reps') return a.reps > b.reps;
+  if (isByCount(mode)) return a.reps > b.reps;
   if (mode === 'assisted') return a.weight < b.weight || (a.weight === b.weight && a.reps > b.reps);
   const ea = estimatedMax(a.weight, a.reps);
   const eb = estimatedMax(b.weight, b.reps);
@@ -123,7 +129,7 @@ function parsedSets(session: Session, exerciseId: string, mode: ProgressMode = '
   return (session.entries[exerciseId] ?? []).flatMap((set) => {
     const weight = parseNumber(set.weight);
     const reps = parseNumber(set.reps) || 0;
-    if (mode === 'reps') return reps > 0 ? [{ weight: 0, reps }] : [];
+    if (isByCount(mode)) return reps > 0 ? [{ weight: 0, reps }] : [];
     if (mode === 'assisted') return set.weight.trim() !== '' && weight >= 0 ? [{ weight, reps }] : [];
     return weight > 0 ? [{ weight, reps }] : [];
   });
@@ -170,10 +176,10 @@ export function findRecords(data: GymData): RecordEvent[] {
 }
 
 // Sum of weight × reps over every set of the workout, also those of exercises that are not in its day (any more).
-// The help of assisted exercises is not load moved, so they stay out.
+// The help of assisted exercises is not load moved, and seconds are not reps, so they stay out.
 export function sessionVolume(data: GymData, session: Session): number {
   return Object.keys(session.entries)
-    .filter((id) => !isAssisted(data.exercises[id]))
+    .filter((id) => !isAssisted(data.exercises[id]) && !isTimed(data.exercises[id]))
     .flatMap((id) => parsedSets(session, id))
     .reduce((total, set) => total + set.weight * set.reps, 0);
 }
@@ -417,8 +423,8 @@ function firstMonth(sessions: Session[], today: Date): number {
 }
 
 // A month as a calendar, each trained day in the colour of its workout like the week in «Entreno», and under it whose
-// colour each one is. `back`: 0 is this month, -1 the one before.
-export function renderMonth(data: GymData, back = 0, now = Date.now()): string {
+// colour each one is. `back`: 0 is this month, -1 the one before. `more`: trusted markup, what opens its summary.
+export function renderMonth(data: GymData, back = 0, now = Date.now(), more = ''): string {
   const today = new Date(now);
   const start = new Date(today.getFullYear(), today.getMonth() + back, 1);
   const length = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
@@ -454,7 +460,7 @@ export function renderMonth(data: GymData, back = 0, now = Date.now()): string {
       <div class="month-week" aria-hidden="true">${WEEK_INITIALS.map((initial) => `<span>${initial}</span>`).join('')}</div>
       <ol class="month-days" style="--from:${first + 1}">${days}</ol>
       ${key.size ? `<ul class="month-key">${[...key.values()].map((day) => `<li><i style="background:${escapeHtml(day.color)}"></i>${escapeHtml(day.name)}</li>`).join('')}</ul>` : ''}
-      ${sessions.length ? `<button type="button" class="go is-soft month-more" data-action="month-summary" aria-haspopup="dialog">Resumen de ${name}</button>` : ''}
+      ${more}
     </section>`;
 }
 
@@ -570,9 +576,9 @@ function renderExerciseProgress(id: string, name: string, points: Point[], mode:
   const last = points.at(-1)!;
   const best = points.reduce((record, point) => (isBetter(point, record, mode) ? point : record));
   const describe = (point: Point): string => formatSet(point, mode);
-  // The line follows the estimated max with weights, the reps with the body's own weight, the help in assisted ones.
-  const value = (point: Point): number => (mode === 'reps' ? point.reps : mode === 'weight' ? estimatedMax(point.weight, point.reps) : point.weight);
-  const unit = mode === 'reps' ? 'reps' : mode === 'assisted' ? 'kg de ayuda' : 'kg';
+  // The line follows the estimated max with weights, the reps with the body's own weight, the seconds in those by time, the help in assisted ones.
+  const value = (point: Point): number => (isByCount(mode) ? point.reps : mode === 'weight' ? estimatedMax(point.weight, point.reps) : point.weight);
+  const unit = mode === 'time' ? 's' : mode === 'reps' ? 'reps' : mode === 'assisted' ? 'kg de ayuda' : 'kg';
   const maxNote = (point: Point): string => (mode === 'weight' && point.reps > 1 ? ` · 1RM ≈ ${KG.format(value(point))} kg` : '');
   const chartPoints = points.map((point) => ({ date: point.date, value: value(point), tip: `${shortDate(point.date)} · ${describe(point)}${maxNote(point)}` }));
   const bodyId = `exp-body-${index}`;
@@ -582,7 +588,7 @@ function renderExerciseProgress(id: string, name: string, points: Point[], mode:
       <button type="button" class="exp-row" data-action="toggle-exercise" data-id="${escapeHtml(id)}" aria-expanded="${open}" aria-controls="${bodyId}">
         <span class="rt-pic" aria-hidden="true"><span class="hm-pic" data-figure="${escapeHtml(id)}">${picture}</span></span>
         <span class="exp-main"><strong>${escapeHtml(name)}</strong><span class="exp-meta">${describe(last)}</span></span>
-        ${points.length > 1 ? renderDelta(value(first), value(last), KG, mode === 'reps' ? 'reps' : 'kg', mode === 'assisted') : ''}
+        ${points.length > 1 ? renderDelta(value(first), value(last), KG, mode === 'assisted' ? 'kg' : unit, mode === 'assisted') : ''}
         <span class="session-chevron" aria-hidden="true">${icon('chevron')}</span>
       </button>
       <div class="session-body" id="${bodyId}"><div class="exp-body">
@@ -619,8 +625,8 @@ function renderDayProgress(data: GymData, day: RoutineDay, openExercises: Set<st
 }
 
 // «General»: what covers every workout.
-export const renderGeneral = (data: GymData, metric: WeekMetric, bank?: BankIndex, now = Date.now(), month = 0): string => (data.sessions.length
-  ? renderTotals(data, now) + renderMonth(data, month, now) + renderConsistency(data, metric, now) + renderMuscleVolume(data, bank, now) + renderRecords(data)
+export const renderGeneral = (data: GymData, metric: WeekMetric, bank?: BankIndex, now = Date.now(), month = 0, more = ''): string => (data.sessions.length
+  ? renderTotals(data, now) + renderMonth(data, month, now, more) + renderConsistency(data, metric, now) + renderMuscleVolume(data, bank, now) + renderRecords(data)
   : `<section class="hm-block"><h2 class="x">Aquí verás tu progreso</h2>
       <p class="hm-detail">En cuanto guardes tu primer entreno: cuántos llevas, tus semanas y tus récords.</p></section>`);
 

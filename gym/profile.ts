@@ -1,5 +1,6 @@
-// The «Minimi» view: the person's character at home, its name and level, and the last medals. Touching the
-// Minimi opens its editor, and the clothes hanging there, those it wears; the coins, which lead to «Tienda», and «Ajustes» stand over the house.
+// The «Minimi» view: the person's character at home, in a house that fills the screen. Touching the Minimi opens its
+// editor; the clothes hanging there, those it wears; the cup of the room, «Logros». Over the ceiling, in two rows, the
+// coins, which lead to «Tienda», with «Ajustes», and its name and level.
 
 import { escapeHtml } from '../shared/html';
 import { icon } from '../shared/icons';
@@ -10,7 +11,8 @@ import { characterSvg } from './character-art';
 import type { GymData } from './data';
 import type { GamesToday } from './daily-games';
 import { gamesCorner } from './games-corner';
-import { homeSvg } from './home-art';
+import { tallHomeSvg } from './home-art';
+import { fullness, medalsCorner } from './home-medals';
 import { isBedtime, meFrom } from './plaza';
 import { minimiOf } from './held';
 import { isTagged, tagHtml } from './home-tags';
@@ -23,7 +25,7 @@ import { MEDAL_GROUPS, medalsFor, type Medal } from './achievements';
 import { medalSvg } from './medal-art';
 import { balance } from './shop';
 
-// The top of the profile: its whole house with the Minimi in the middle and, under it, who it is.
+// The house with the Minimi in the middle and, over it, who it is.
 
 // Beside the Minimi, by day: a touch and it jumps (main.ts).
 function petButton(data: GymData, now: number): string {
@@ -31,7 +33,7 @@ function petButton(data: GymData, now: number): string {
   return pet && !isBedtime(now) ? `<button type="button" class="hm-pet pf-pet" data-action="pet" aria-label="Acariciar a tu mascota: ${petName(pet).toLowerCase()}">${petSvg(pet)}</button>` : '';
 }
 
-// What it says. With nothing to say, nothing hangs over the house: the phrase is written from the strip under it.
+// What it says. With nothing to say, nothing hangs over the house: the phrase is written from the strip with its name.
 export function saysButton(data: GymData, now = Date.now()): string {
   const { status } = data;
   return status ? `<button type="button" class="${saysClass(now)}" data-action="status" aria-label="Tu frase: ${escapeHtml(status)}. Cambiarla">${escapeHtml(status)}</button>` : '';
@@ -54,8 +56,11 @@ function clothesButton(home: HomeId, hasTag: boolean): string {
   return `<button type="button" class="pf-clothes" data-character="ropa" style="left:${x - 212.5}px;top:${y + 40}px;width:${w}px;height:${h}px" aria-label="Ropa y conjuntos">${tag}</button>`;
 }
 
-export function profileHead(data: GymData, now = Date.now(), games?: GamesToday): string {
+export function profileHead(data: GymData, now = Date.now(), games?: GamesToday, seen?: ReadonlySet<string>): string {
   const name = data.characterName;
+  const all = medalsFor(data);
+  const won = all.filter((medal) => medal.unlocked);
+  const medals = { earned: won.length, total: all.length, hasNew: !!seen && won.some(({ id }) => !seen.has(id)), hasTag: isTagged(data, 'logros') };
   const { level, rank, done, needed } = levelFor(data.sessions.length);
   const left = needed - done;
   const home = homeOf(data);
@@ -66,16 +71,19 @@ export function profileHead(data: GymData, now = Date.now(), games?: GamesToday)
   return `
     <section class="pf-room" aria-label="Tu Minimi">
     <div class="pf-stage">
-      ${homeSvg(home, isBedtime(now))}
+      ${tallHomeSvg(home, isBedtime(now), fullness(medals.earned, medals.total))}
       <button type="button" class="pf-me" data-character aria-label="${data.character || data.characterName ? 'Editar tu Minimi' : 'Crear tu Minimi'}">
         <span class="pf-shadow" aria-hidden="true"></span>
         ${figure}
       </button>
-      ${clothesButton(home, isTagged(data, 'ropa'))}${games ? gamesCorner(home, games, isBedtime(now), isTagged(data, 'juegos')) : ''}${petButton(data, now)}${saysButton(data, now)}
+      ${medalsCorner(home, medals)}${clothesButton(home, isTagged(data, 'ropa'))}${games ? gamesCorner(home, games, isBedtime(now), isTagged(data, 'juegos')) : ''}${petButton(data, now)}${saysButton(data, now)}
     </div>
+    <div class="pf-hud">
+    <div class="pf-row">
       ${coinsButton(data)}
+      ${data.character || data.characterName ? '' : '<button type="button" class="go pf-create" data-character>Crea tu Minimi</button>'}
       <button type="button" class="ic pf-gear" data-action="open" data-view="settings" aria-label="Ajustes">${icon('gear')}</button>
-    </section>
+    </div>
     <div class="pf-id blk">
       <p class="pf-plate" style="--digits:${String(level).length}"><small>Nivel</small> <b class="x">${level}</b></p>
       <div class="pf-who">
@@ -89,11 +97,13 @@ export function profileHead(data: GymData, now = Date.now(), games?: GamesToday)
       </div>
       ${data.character || data.characterName ? `<button type="button" class="ic pf-say" data-action="status" aria-label="${sayLabel(data)}">${icon('say')}</button>` : ''}
     </div>
-    ${data.character || data.characterName ? '' : '<button type="button" class="go pf-create" data-character>Crea tu Minimi</button>'}`;
+    </div>
+    </section>`;
 }
 
-const ONE_DECIMAL = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 const LONG_DATE = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const ONE_DECIMAL = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 
 // «23/50», «7,2/10 t»: how far a locked medal is.
 export function medalProgress(medal: Medal): string {
@@ -112,40 +122,10 @@ function medalItem(medal: Medal, seen: ReadonlySet<string>, i: number): string {
       </button>`;
 }
 
-// What the profile shows: the last three earned (dated ones newest first, then the undated ones) and the locked
-// one closest to done (the smaller goal on a tie).
-export function medalPreview(medals: readonly Medal[]): { recent: Medal[]; next?: Medal } {
-  const stamp = (medal: Medal): number => (medal.at ? Date.parse(medal.at) : -Infinity);
-  const recent = medals.filter((medal) => medal.unlocked).sort((a, b) => stamp(b) - stamp(a)).slice(0, 3);
-  const share = (medal: Medal): number => medal.have / medal.need;
-  const next = medals.filter((medal) => !medal.unlocked)
-    .sort((a, b) => share(b) - share(a) || a.need - b.need)[0];
-  return { recent, next };
-}
-
 const counter = (earned: number, total: number): string => `
       <div class="trophies-bar" aria-hidden="true"><i style="--done:${earned / total}"></i></div>`;
 
-export function renderProfile(data: GymData, seen: ReadonlySet<string>, now = Date.now(), games?: GamesToday): string {
-  const medals = medalsFor(data);
-  const earned = medals.filter((medal) => medal.unlocked).length;
-  const unseen = medals.some((medal) => medal.unlocked && !seen.has(medal.id));
-  const { recent, next } = medalPreview(medals);
-  const shown = [...recent, ...(next ? [next] : [])];
-  return `
-    ${profileHead(data, now, games)}
-    <button type="button" class="trophies-card blk" data-action="open" data-view="medals" aria-label="Logros: ${earned} de ${medals.length}${unseen ? ', hay nuevos' : ''}">
-      <span class="trophies-head"><b>Logros</b><span>${earned} de ${medals.length}${icon('chevron')}</span></span>
-      <span class="trophies-peek" aria-hidden="true">
-        ${shown.map((medal) => `
-        <span class="md-peek${medal.unlocked ? '' : ' is-locked'}">
-          <span class="md-art">${medalSvg(medal)}${medal.unlocked && !seen.has(medal.id) ? '<i class="md-new"></i>' : ''}</span>
-          <span class="md-title">${escapeHtml(medal.title)}</span>
-          ${medal.unlocked ? '' : `<span class="md-progress">${medalProgress(medal)}</span>`}
-        </span>`).join('')}
-      </span>
-    </button>`;
-}
+export const renderProfile = (data: GymData, seen: ReadonlySet<string>, now = Date.now(), games?: GamesToday): string => profileHead(data, now, games, seen);
 
 // «Logros», a level below the profile: every medal by group.
 export function renderMedals(data: GymData, seen: ReadonlySet<string>): string {

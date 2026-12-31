@@ -4,10 +4,9 @@ import { renderCrowns } from './crowns-view';
 import { clearCrowns, crownClash, CR_SIZE, isCrownsDone, isCrownsGame, newCrowns, paintCrowns, solveCrowns, strokeCrowns, tapCrowns, undoCrowns } from './crowns';
 import { isLightsDone, isLightsGame, litCount, newLights, resetLights, tapLight, undoLights } from './lights';
 import { isSlideDone, isSlideGame, newSlide, resetSlide, slideDistance, slideLine, slideTap, SL_MAX, SL_MIN } from './slide';
-import { bestMove, isNimDone, isNimGame, newNim, nimLeft, playNim } from './nim';
-import { clearNono, isLineSolvable, isNonoDone, isNonoGame, markNono, newNono, NN_PICTURES, NN_SIZE, paintNono, rowClues, rowOver, strokeNono } from './nono';
+import { clearNono, clueSure, colClues, isLineSolvable, isNonoDone, isNonoGame, markNono, newNono, NN_PICTURES, NN_SIZE, paintNono, rowClues, rowOver, strokeNono } from './nono';
 import { nonoArt } from './nono-art';
-import { renderNono } from './nono-view';
+import { clueSays, renderNono } from './nono-view';
 
 describe('Apaga los focos', () => {
   it('deals a lit board that its own taps switch off', () => {
@@ -66,38 +65,6 @@ describe('Desliza y ordena', () => {
   });
 });
 
-describe('El último disco', () => {
-  it('starts from a position you can win', () => {
-    for (const seed of [1, 2, 3, 4]) {
-      const game = newNim(createRng(seed));
-      expect(bestMove(game.bars)).toBeDefined();
-      expect(isNimGame(game)).toBe(true);
-    }
-  });
-
-  it('is always won by playing the best move, and the machine answers each turn', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const rng = createRng(seed);
-      let game = newNim(rng);
-      while (!isNimDone(game)) {
-        const move = bestMove(game.bars)!;
-        const before = nimLeft(game);
-        game = playNim(game, move.bar, move.take, rng);
-        if (!isNimDone(game)) expect(nimLeft(game)).toBeLessThan(before - move.take);
-      }
-      expect(game.result).toBe('won');
-    }
-  });
-
-  it('can be lost', () => {
-    const rng = createRng(2);
-    let game = newNim(rng);
-    // Always one plate off the first loaded bar: the machine, sharp at the end, takes the last.
-    for (let i = 0; i < 40 && !isNimDone(game); i++) game = playNim(game, game.bars.findIndex(Boolean), 1, rng);
-    expect(game.result).toBe('lost');
-  });
-});
-
 describe('Dibujo oculto', () => {
   it('only has pictures the clues settle by logic', () => {
     const usable = NN_PICTURES.filter((p) => isLineSolvable(p.rows.join('').split('').map((ch) => (ch === '#' ? 1 : 0)), NN_SIZE));
@@ -134,6 +101,33 @@ describe('Dibujo oculto', () => {
     const game = markNono(cross(), 0, 'fill');
     expect(rowOver(game, 0)).toBe(false);
     expect(rowOver(markNono(game, 1, 'fill'), 0)).toBe(true);
+  });
+
+  it('says what each number means, and what it settles by itself', () => {
+    expect(clueSure([3, 1], 5)).toEqual([1, 1, 1, 0, 1]);
+    expect(clueSure([3], 5)).toEqual([undefined, undefined, 1, undefined, undefined]);
+    expect(clueSure([2, 1], 5)).toEqual([undefined, 1, undefined, undefined, undefined]);
+    expect(clueSure([1, 1], 5)).toEqual(Array(5).fill(undefined));
+    expect(clueSure([], 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(clueSays([3], 5)).toBe('3 casillas rellenas seguidas.');
+    expect(clueSays([1], 5)).toBe('Una sola casilla rellena.');
+    expect(clueSays([3, 1], 5)).toBe('3 seguidas y luego 1 suelta, con un hueco o más en medio.');
+    expect(clueSays([1, 1, 1], 5)).toBe('3 casillas rellenas, con un hueco o más entre una y otra.');
+    expect(clueSays([5], 5)).toBe('Las 5: va toda rellena.');
+    expect(clueSays([], 5)).toBe('Ninguna: va toda vacía.');
+    // It is never wrong about the picture.
+    for (const picture of NN_PICTURES) {
+      const game = newNono(createRng(1), [picture]);
+      rowClues(game).forEach((clue, r) => clueSure(clue, NN_SIZE).forEach((v, c) => { if (v !== undefined) expect(game.solution[r * NN_SIZE + c]).toBe(v); }));
+      colClues(game).forEach((clue, c) => clueSure(clue, NN_SIZE).forEach((v, r) => { if (v !== undefined) expect(game.solution[r * NN_SIZE + c]).toBe(v); }));
+    }
+  });
+
+  it('explains the numbers with an example, and each one can be asked about', () => {
+    const html = renderNono(cross(), 'fill');
+    expect(html.match(/class="nn-eg"/g)).toHaveLength(2);
+    expect(html.match(/<button[^>]*data-clue=/g)).toHaveLength(2 * NN_SIZE);
+    expect(html).toContain('aria-label="Fila 3: 5. Explicar"');
   });
 
   it('has a drawing for every picture, mirrored with it, and shows it once solved', () => {

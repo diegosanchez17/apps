@@ -3,8 +3,9 @@
 
 import type { GymData } from './data';
 import { historyItems, isAssisted, parseNumber, sessionDay } from './progress';
+import { isTimed } from './timed';
 
-const COLUMNS = ['Fecha', 'Hora', 'Entreno', 'Duración (min)', 'Ejercicio', 'Serie', 'Lado', 'Peso (kg)', 'Ayuda (kg)', 'Repeticiones', 'Nota'];
+const COLUMNS = ['Fecha', 'Hora', 'Entreno', 'Duración (min)', 'Ejercicio', 'Serie', 'Lado', 'Peso (kg)', 'Ayuda (kg)', 'Repeticiones', 'Tiempo (s)', 'Nota'];
 
 // What the person wrote. A spreadsheet takes a cell that begins like a formula for one, and would run it.
 const text = (value: string): string => {
@@ -29,12 +30,13 @@ export function workoutsCsv(data: GymData): string {
     ];
     return historyItems(data, session).flatMap(({ id, name, sets }) => {
       const helped = isAssisted(data.exercises[id]);
+      const timed = isTimed(data.exercises[id]);
       return sets.flatMap((set, index) => {
         if (!set.weight && !set.reps) return [];
         const weight = number(set.weight);
         return [[
           ...start, text(name), String((set.side ? Math.floor(index / 2) : index) + 1), set.side ? (set.side === 'R' ? 'Derecho' : 'Izquierdo') : '',
-          helped ? '' : weight, helped ? weight : '', number(set.reps), text(session.notes?.[id] ?? ''),
+          helped ? '' : weight, helped ? weight : '', timed ? '' : number(set.reps), timed ? number(set.reps) : '', text(session.notes?.[id] ?? ''),
         ].join(';')];
       });
     });

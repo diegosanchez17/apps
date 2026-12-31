@@ -13,6 +13,8 @@ export interface GymSettings {
   theme: Theme;
   // Bought in «Tienda»; `effective` sends anything not owned back to the default.
   celebration: string;
+  // The last month whose summary was opened from «Entreno», or its notice closed (lastMonth in summary.ts).
+  monthSeen?: string;
 }
 
 const DEFAULTS: GymSettings = { theme: 'system', celebration: 'fireworks' };

@@ -13,7 +13,8 @@ export const stallLabel = ({ count }: Stall): string => `${count} entrenos sin s
 // `lighter`: the kilos of a lighter day; none with the body's own weight.
 export function stallSheetHtml(name: string, stall: Stall, lighter?: string): string {
   const { count, mode, weight } = stall;
-  const stuck = mode === 'reps' ? 'las mismas repeticiones' : formatSet({ weight, reps: 0 }, mode).replace('Sin', 'sin');
+  const isByCount = mode === 'reps' || mode === 'time';
+  const stuck = mode === 'time' ? 'los mismos segundos' : mode === 'reps' ? 'las mismas repeticiones' : formatSet({ weight, reps: 0 }, mode).replace('Sin', 'sin');
   const option = (way: Way, picture: Parameters<typeof icon>[0], title: string, detail: string): string => `
       <button type="button" class="nr-option" data-way="${way}">
         <span class="nr-icon" aria-hidden="true">${icon(picture)}</span>
@@ -25,7 +26,7 @@ export function stallSheetHtml(name: string, stall: Stall, lighter?: string): st
       <h2 id="sheet-title">${stallLabel(stall)}</h2>
       <button type="button" class="sheet-x" data-sheet-close aria-label="Cerrar">${icon('close')}</button>
     </div>
-    <p class="nr-where">Llevas ${count} entrenos de ${escapeHtml(name)} con ${stuck}${mode === 'reps' ? '' : ' y sin sacar más repeticiones'}. Le pasa a todo el mundo; esto suele ayudar:</p>
+    <p class="nr-where">Llevas ${count} entrenos de ${escapeHtml(name)} con ${stuck}${isByCount ? '' : ' y sin sacar más repeticiones'}. Le pasa a todo el mundo; esto suele ayudar:</p>
     <div class="nr-options">${lighter ? option('lighten', 'leaf', `Hoy con ${lighter} kg${mode === 'assisted' ? ' de ayuda' : ''}`, 'Un día suave para recuperar y volver a subir.') : ''}${
       option('swap', 'swap', 'Cambiar de ejercicio', 'Otro para los mismos músculos, solo hoy.')}
     </div>`;

@@ -2,7 +2,8 @@
 // draft, as changes over the day of the routine (never a copy of it), so the routine stays as it is and an edit of it
 // halfway through still shows. Pure, so it is tested on its own.
 
-import { MAX_SETS_PER_EXERCISE, NEW_EXERCISE, setsToday, syncDraft, type ExerciseDef, type RoutineDay, type RoutineExercise, type Session, type SetLog } from './data';
+import { MAX_SETS_PER_EXERCISE, newExercise, setsToday, syncDraft, type ExerciseDef, type RoutineDay, type RoutineExercise, type Session, type SetLog } from './data';
+import { goalFor, isTimed } from './timed';
 import { isSided } from './sides';
 
 export interface TodayChanges {
@@ -146,7 +147,7 @@ export function skipToday(draft: Session, day: RoutineDay, id: string, now: Date
 
 // `to` takes the place of `from` with its reps and rest, and the sets that were left to do. Going back to one that was
 // in the workout before takes it up where it was.
-export function swapToday(draft: Session, day: RoutineDay, from: string, to: string, now: Date): void {
+export function swapToday(draft: Session, day: RoutineDay, from: string, to: string, now: Date, defs: Record<string, ExerciseDef> = {}): void {
   const row = liveRow(day, draft, from);
   if (!row || from === to || liveRow(day, draft, to)) return;
   const total = setsToday(draft, row.exercise);
@@ -158,7 +159,7 @@ export function swapToday(draft: Session, day: RoutineDay, from: string, to: str
   const next = {
     exercise: {
       exerciseId: to, sets: Math.max(1, total - (stays ? setCount(draft.entries[from]) : 0)),
-      reps: row.exercise.reps, restSeconds: row.exercise.restSeconds,
+      reps: isTimed(defs[from]) === isTimed(defs[to]) ? row.exercise.reps : goalFor(isTimed(defs[to]), row.exercise.reps), restSeconds: row.exercise.restSeconds,
     },
     ...(stays ? { after: from } : at >= 0 && extra[at].after !== undefined && { after: extra[at].after }),
   };
@@ -176,13 +177,13 @@ export function restToday(draft: Session, id: string, restSeconds: number): bool
   return !!own;
 }
 
-export function addToday(draft: Session, day: RoutineDay, ids: readonly string[], now: Date): void {
+export function addToday(draft: Session, day: RoutineDay, ids: readonly string[], now: Date, defs: Record<string, ExerciseDef> = {}): void {
   for (const id of ids) {
     if (isStopped(draft, id)) { resumeToday(draft, id); continue; }
     if (liveRow(day, draft, id)) continue;
     const today = draft.today ??= { at: '' };
     today.at = now.toISOString();
-    today.extra = [...(today.extra ?? []), { exercise: { exerciseId: id, ...NEW_EXERCISE } }];
+    today.extra = [...(today.extra ?? []), { exercise: { exerciseId: id, ...newExercise(defs[id]) } }];
   }
 }
 

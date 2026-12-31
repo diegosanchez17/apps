@@ -26,7 +26,7 @@ describe('at home', () => {
   it('shows it on the list, on the sheet and in «Perfil», with the room in the dark', () => {
     const list = (now: number) => renderFriendLists({ status: 'ready', friends: [friend('2026-10-20')], busy: new Set() }, now);
     for (const html of [list(night), friendSheet(friend('2026-10-20'), night), profileHead(mine('2026-10-20'), night), profileHead(mine(), night)]) {
-      expect(html).toMatch(/class="home is-night"[\s\S]*in-bed/);
+      expect(html).toMatch(/class="home( is-tall)? is-night"[\s\S]*in-bed/);
     }
     for (const html of [list(noon), friendSheet(friend('2026-10-20'), noon), profileHead(mine('2026-10-20'), noon)]) expect(html).not.toMatch(/is-night|in-bed|hm-pace/);
     expect(profileHead(mine('2026-10-01'), noon)).toContain('hm-pace');

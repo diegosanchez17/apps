@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isArcadeGame, isArcadePassed } from './arcade';
 import { dropStack, newStack, STACK_BASE, stackScore, stepStack } from './stack';
 import { dangerLine, dropDisc, MG_HEIGHT, MG_LINE, MG_LINE_LOWEST, MG_POINTS, MG_TIERS, newMerge, nextTier, stepMerge } from './merge';
-import { jumpRope, newRope, RP_AIR, stepRope } from './rope';
-import { moveLane, newSprint, sprintScore, stepSprint, SP_LANES } from './sprint';
+import { jumpRope, newRope, ropeCue, ropeFever, RP_AIR, RP_FEVER, stepRope } from './rope';
+import { jumpSprint, moveLane, newSprint, sprintScore, stepSprint, SP_AIR, SP_LANES, SP_LEAP } from './sprint';
 import { isOpen, MAZES, MU_COLS, MU_LIVES, MU_POINTS, MU_ROWS, newMunch, STEP, steerMunch, stepMunch, whereIs } from './munch';
 import { createRng } from './random';
 
@@ -25,9 +25,13 @@ describe('Torre de discos', () => {
     world.mover.x = world.plates[0].x;
     expect(dropStack(world)).toBe('perfect');
     expect(world.plates[1].w).toBeCloseTo(STACK_BASE);
-    world.mover.x = world.plates[1].x + 0.1;
+    // The next one comes in along the other side, and only that side is cut.
+    expect(world.mover.axis).toBe('z');
+    world.mover.z = world.plates[1].z + 0.1;
     expect(dropStack(world)).toBe('cut');
-    expect(world.plates[2].w).toBeCloseTo(STACK_BASE - 0.1);
+    expect(world.plates[2].d).toBeCloseTo(STACK_BASE - 0.1);
+    expect(world.plates[2].w).toBeCloseTo(STACK_BASE);
+    expect(world.chips[0].d).toBeCloseTo(0.1);
     expect(world.chips).toHaveLength(1);
     expect(stackScore(world)).toBe(2);
   });
@@ -43,9 +47,25 @@ describe('Torre de discos', () => {
   it('slides faster as the tower grows', () => {
     const world = newStack();
     const start = world.speed;
-    run(5, () => { world.mover.x = world.plates[world.plates.length - 1].x; dropStack(world); });
+    run(5, () => { const { x, z } = world.plates[world.plates.length - 1]; Object.assign(world.mover, { x, z }); dropStack(world); });
     expect(world.speed).toBeGreaterThan(start);
     stepStack(world, 0.1);
+  });
+
+  it('gives some width back after three perfect ones, never past the first slab', () => {
+    const world = newStack();
+    world.mover.x = world.plates[0].x + 0.1;
+    dropStack(world);
+    const narrow = world.plates[1].w;
+    run(3, () => { const { x, z } = world.plates[world.plates.length - 1]; Object.assign(world.mover, { x, z }); dropStack(world); });
+    expect(world.plates[4].w).toBeGreaterThan(narrow);
+    run(20, () => { const { x, z } = world.plates[world.plates.length - 1]; Object.assign(world.mover, { x, z }); dropStack(world); });
+    expect(world.plates.every((p) => p.w <= STACK_BASE + 1e-9 && p.d <= STACK_BASE + 1e-9)).toBe(true);
+  });
+
+  it('goes back and forth over the tower without leaving it for good', () => {
+    const world = newStack();
+    run(600, () => { stepStack(world, 1 / 60); expect(Math.abs(world.mover.x - world.plates[0].x)).toBeLessThanOrEqual(0.67); });
   });
 });
 
@@ -69,6 +89,26 @@ describe('Fusiona pesos', () => {
       expect(d.x).toBeGreaterThanOrEqual(MG_TIERS[d.tier].r - 1e-6);
       expect(d.y).toBeLessThanOrEqual(MG_HEIGHT - MG_TIERS[d.tier].r + 1e-6);
     }
+  });
+
+  it('pays a little more for each fusion of a chain', () => {
+    const world = newMerge(createRng(1));
+    const pair = (x: number) => world.discs.push({ x, y: MG_HEIGHT - 0.05, vx: 0, vy: 0, tier: 0, age: 2 }, { x: x + 0.05, y: MG_HEIGHT - 0.05, vx: 0, vy: 0, tier: 0, age: 2 });
+    pair(0.1);
+    expect(stepMerge(world, 1 / 60)[0]).toMatchObject({ chain: 1, points: MG_POINTS[1] });
+    pair(0.8);
+    expect(stepMerge(world, 1 / 60)[0]).toMatchObject({ chain: 2, points: MG_POINTS[1] + 1 });
+    run(90, () => stepMerge(world, 1 / 60));
+    pair(0.8);
+    expect(stepMerge(world, 1 / 60)[0]).toMatchObject({ chain: 1 });
+  });
+
+  it('shows the plate that comes after the next one', () => {
+    const rng = createRng(8);
+    const world = newMerge(rng);
+    const { after } = world;
+    dropDisc(world, rng);
+    expect(world.next).toBe(after);
   });
 
   it('waits between drops and ends when the pile stays over the line', () => {
@@ -121,7 +161,7 @@ describe('Comba infinita', () => {
     stepRope(world, untilJump);
     expect(jumpRope(world)).toBe(true);
     const events = stepRope(world, RP_AIR / 2 + 0.001);
-    expect(events).toEqual([{ kind: 'clear', perfect: true }]);
+    expect(events).toEqual([{ kind: 'clear', perfect: true, points: 1 }]);
     expect(world.jumps).toBe(1);
   });
 
@@ -130,6 +170,23 @@ describe('Comba infinita', () => {
     const events = stepRope(world, (Math.ceil(world.phase) - world.phase) * world.period + 0.01);
     expect(events).toEqual([{ kind: 'trip' }]);
     expect(world.over).toBe(true);
+  });
+
+  it('starts a fever after five on time, where jumps count twice, and ends it with a late one', () => {
+    const world = newRope();
+    const jump = (early = 0) => {
+      const wait = ropeCue(world) - early;
+      stepRope(world, wait > 0 ? wait : wait + world.period);
+      jumpRope(world);
+      return stepRope(world, RP_AIR / 2 + early + 0.001)[0];
+    };
+    run(RP_FEVER - 1, () => expect(jump()).toMatchObject({ perfect: true, points: 1 }));
+    expect(ropeFever(world)).toBe(false);
+    expect(jump()).toMatchObject({ points: 2 });
+    expect(ropeFever(world)).toBe(true);
+    expect(world.score).toBe(world.jumps + 1);
+    expect(jump(0.1)).toMatchObject({ perfect: false, points: 1 });
+    expect(ropeFever(world)).toBe(false);
   });
 
   it('cannot jump again while rising', () => {
@@ -165,6 +222,26 @@ describe('Sprint', () => {
     expect(rows.size).toBeGreaterThan(0);
     for (const lanes of rows.values()) expect(lanes.size).toBeLessThan(SP_LANES);
     expect(world.speed).toBeGreaterThan(13);
+  });
+
+  it('jumps over a bench for a bonus, but not over a dumbbell', () => {
+    const rng = createRng(5);
+    const inTheAir = () => {
+      const world = newSprint();
+      expect(jumpSprint(world)).toBe(true);
+      expect(jumpSprint(world)).toBe(false);
+      stepSprint(world, SP_AIR / 2, rng);
+      return world;
+    };
+    const over = inTheAir();
+    over.things.push({ lane: 1, z: 0.5, kind: 'bench' });
+    expect(stepSprint(over, 1 / 60, rng)).toEqual([{ kind: 'leap', lane: 1 }]);
+    expect(over.bonus).toBe(SP_LEAP);
+    run(30, () => stepSprint(over, 1 / 60, rng));
+    expect(over.bonus).toBe(SP_LEAP);
+    const into = inTheAir();
+    into.things.push({ lane: 1, z: 0.5, kind: 'dumbbell' });
+    expect(stepSprint(into, 1 / 60, rng)).toEqual([{ kind: 'hit', lane: 1 }]);
   });
 
   it('ends on a hit and adds a bonus for a shake', () => {

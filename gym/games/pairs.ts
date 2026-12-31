@@ -1,7 +1,7 @@
 // Parejas: 16 face-down cards, 8 of 20 icons twice. Two that do not match stay open until the next flip.
 
 import { isIndex, pickN, shuffle, type Rng } from './random';
-import type { IconName } from '../../shared/icons';
+import type { ArtName } from './art';
 
 export interface PairsGame {
   cards: string[];
@@ -10,13 +10,13 @@ export interface PairsGame {
   moves: number;
 }
 
-export const PAIR_ICONS: readonly IconName[] = [
+export const PAIR_ICONS: readonly ArtName[] = [
   'dumbbell', 'kettlebell', 'timer', 'trophy', 'shoe', 'bottle', 'plate', 'heart', 'ball', 'bike',
   'rope', 'racket', 'medal', 'whistle', 'glove', 'target', 'star', 'mountain', 'waves', 'coffee',
 ];
 
 // What a screen reader says for each card face.
-export const PAIR_NAMES: Record<string, string> = {
+export const PAIR_NAMES: Record<ArtName, string> = {
   dumbbell: 'mancuerna', kettlebell: 'pesa rusa', timer: 'cronómetro', trophy: 'trofeo',
   shoe: 'zapatilla', bottle: 'botella', plate: 'disco', heart: 'corazón',
   ball: 'balón', bike: 'bicicleta', rope: 'comba', racket: 'raqueta', medal: 'medalla', whistle: 'silbato',
